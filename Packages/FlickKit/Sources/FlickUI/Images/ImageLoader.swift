@@ -1,0 +1,57 @@
+import Foundation
+import FlickCore
+import FlickNet
+import FlickStorage
+import FlickCatalog
+
+/// Fetches artwork through the provider that owns it, caching bytes on disk.
+/// Port of `load` in `DESK/app/src/images.rs` (the `oneshot-img` protocol is
+/// replaced by direct calls). Downloaded titles' local artwork (`LOCAL_SERVER`)
+/// belongs to the downloads chantier.
+public actor ImageLoader {
+    private let cache: ImageCache
+    private let catalog: Catalog
+    private let http: HTTPClient
+    private var inflight: [String: Task<Data, any Error>] = [:]
+    private var palettes: [ImageRef: Palette] = [:]
+
+    public init(cache: ImageCache, catalog: Catalog, http: HTTPClient) {
+        self.cache = cache
+        self.catalog = catalog
+        self.http = http
+    }
+
+    /// The cached bytes, else the server's, stored for next time. One fetch
+    /// per key at a time: the same picture asked twice at once is downloaded once.
+    public func data(_ image: ImageRef, size: ImageSize) async throws -> Data {
+        let key = cacheKey(image, size: size)
+        if let hit = await cache.get(key) { return hit }
+        if let running = inflight[key] { return try await running.value }
+        let task = Task { [cache, catalog, http] () throws -> Data in
+            if let hit = await cache.get(key) { return hit }
+            let provider = try await catalog.provider(image.item.server)
+            let url = try provider.imageURL(image, size: size)
+            var request = URLRequest(url: url)
+            // Defence in depth: credentials only go to the server's own host.
+            if let host = url.host?.lowercased(), host == provider.descriptor.baseURL.host?.lowercased() {
+                for (name, value) in provider.authHeaders() { request.setValue(value, forHTTPHeaderField: name) }
+            }
+            let (bytes, _) = try await http.data(for: request)
+            // A failed cache write must not lose the picture.
+            try? await cache.put(key, data: bytes)
+            return bytes
+        }
+        inflight[key] = task
+        defer { inflight[key] = nil }
+        return try await task.value
+    }
+
+    /// The palette of an image's smallest rendition, memoised.
+    public func palette(_ image: ImageRef) async throws -> Palette {
+        if let known = palettes[image] { return known }
+        let bytes = try await data(image, size: .tiny)
+        let value = try PaletteExtractor.palette(from: bytes)
+        palettes[image] = value
+        return value
+    }
+}

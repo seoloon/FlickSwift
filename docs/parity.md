@@ -107,7 +107,7 @@ Une ligne par commande enregistrée dans `generate_handler!`. Le client Swift n'
 | `DESK/app/src/commands/system.rs` | `diagnostics` | 5 | todo |  |
 | `DESK/app/src/commands/system.rs` | `set_fullscreen` | 4 | todo |  |
 | `DESK/app/src/commands/system.rs` | `window_pip` | 2 | adapted (PiP système sur iOS / iPadOS / tvOS ; fenêtre réduite + PiP système sur macOS ; spec §5) |  |
-| `DESK/app/src/commands/system.rs` | `palette` | 1 | todo |  |
+| `DESK/app/src/commands/system.rs` | `palette` | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Images/ImageLoader.swift` (`palette`; the app command is wired in task 12) |
 | `DESK/app/src/commands/system.rs` | `tmdb_palette` | 3 | todo |  |
 | `DESK/app/src/commands/system.rs` | `cache_clear` | 1 | todo |  |
 | `DESK/app/src/commands/updates.rs` | `update_check` | 1 | dropped (mise à jour intégrée supprimée : App Store ; spec §5) | — |
@@ -432,7 +432,7 @@ Un fichier de tests = une ligne. Les tests sont portés en Swift Testing par le 
 |---|---|---|---|---|
 | `DESK/app/src/commands/people.rs` | app/src/commands/people.rs (4 tests) | 3 | todo |  |
 | `DESK/app/src/downloads.rs` | app/src/downloads.rs (1 test) | 5 | todo |  |
-| `DESK/app/src/images.rs` | app/src/images.rs (2 tests) | 1 | todo |  |
+| `DESK/app/src/images.rs` | app/src/images.rs (2 tests) | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Images/ImageLoader.swift`, `Palette.swift` (avatar/TMDB/local routes: later chantiers) |
 | `DESK/app/src/offline.rs` | app/src/offline.rs (2 tests) | 5 | todo |  |
 | `DESK/crates/capabilities/src/macos/audio.rs` | crates/capabilities/src/macos/audio.rs (5 tests) | 2 | todo |  |
 | `DESK/crates/capabilities/src/macos/mod.rs` | crates/capabilities/src/macos/mod.rs (3 tests) | 2 | todo |  |

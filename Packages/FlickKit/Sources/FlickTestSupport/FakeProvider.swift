@@ -31,6 +31,9 @@ public final class FakeProvider: MediaProvider, Sendable {
         public var adjacent: Adjacent?
         /// Pages served by `items(_:)`, by the first requested kind.
         public var itemsByKind: [ItemKind: [MediaItem]]?
+        /// What `imageURL` answers (`nil`: unsupported) and the headers `authHeaders` returns.
+        public var imageURL: URL?
+        public var authHeaders: [String: String] = [:]
     }
 
     private let state: Mutex<Configuration>
@@ -131,10 +134,11 @@ public final class FakeProvider: MediaProvider, Sendable {
     public func personItems(_ name: String, hint: ItemRef?) async throws -> [MediaItem] { try await answer("personItems", \.personItems) }
 
     public func imageURL(_ image: ImageRef, size: ImageSize) throws -> URL {
-        throw FlickError.unsupported("test")
+        guard let url = snapshot.imageURL else { throw FlickError.unsupported("test") }
+        return url
     }
 
-    public func authHeaders() -> [String: String] { [:] }
+    public func authHeaders() -> [String: String] { snapshot.authHeaders }
 }
 
 private final class CallLog: @unchecked Sendable {

@@ -28,7 +28,7 @@ let package = Package(
         .target(name: "FlickCatalog", dependencies: ["FlickCore", "FlickNet", "FlickStorage", "FlickProviders"]),
         .testTarget(name: "FlickCatalogTests", dependencies: ["FlickCatalog", "FlickCore", "FlickNet", "FlickStorage", "FlickTestSupport"]),
         .target(name: "FlickUI", dependencies: ["FlickCatalog"]),
-        .testTarget(name: "FlickUITests", dependencies: ["FlickUI", "FlickTestSupport"]),
+        .testTarget(name: "FlickUITests", dependencies: ["FlickUI", "FlickCore", "FlickNet", "FlickStorage", "FlickCatalog", "FlickTestSupport"]),
     ],
     swiftLanguageModes: [.v6]
 )
