@@ -16,7 +16,7 @@ let package = Package(
         .package(url: "https://github.com/groue/GRDB.swift", from: "7.0.0"),
     ],
     targets: [
-        .target(name: "FlickTestSupport", path: "Sources/FlickTestSupport"),
+        .target(name: "FlickTestSupport", dependencies: ["FlickCore", "FlickNet"], path: "Sources/FlickTestSupport"),
         .target(name: "FlickCore", dependencies: []),
         .testTarget(name: "FlickCoreTests", dependencies: ["FlickCore", "FlickTestSupport"]),
         .target(name: "FlickNet", dependencies: ["FlickCore"]),

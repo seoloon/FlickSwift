@@ -478,7 +478,7 @@ Un fichier de tests = une ligne. Les tests sont portés en Swift Testing par le 
 | `DESK/crates/flicksync/tests/session.rs` | crates/flicksync/tests/session.rs (4 tests) | 5 | todo |  |
 | `DESK/crates/mpv/src/node.rs` | crates/mpv/src/node.rs (2 tests) | 2 | todo |  |
 | `DESK/crates/mpv/src/render.rs` | crates/mpv/src/render.rs (1 test) | 2 | todo |  |
-| `DESK/crates/net/src/lib.rs` | crates/net/src/lib.rs (4 tests) | 1 | todo |  |
+| `DESK/crates/net/src/lib.rs` | crates/net/src/lib.rs (4 tests) | 1 | ported | Packages/FlickKit/Sources/FlickNet/{HTTPClient,Redact,URLJoin}.swift, Sources/FlickTestSupport/StubURLProtocol.swift; Tests/FlickNetTests/NetTests.swift. `ipFamily`: adapted (URLSession ne force pas la famille IP); connect timeout capped at 10 s: adapted (single request timeout) |
 | `DESK/crates/playback/src/tests.rs` | crates/playback/src/tests.rs (27 tests) | 2 | todo |  |
 | `DESK/crates/player/src/options.rs` | crates/player/src/options.rs (10 tests) | 2 | todo |  |
 | `DESK/crates/player/src/presenter/macos.rs` | crates/player/src/presenter/macos.rs (3 tests) | 2 | dropped (Video presentation supprimée ; spec §5) | — |
