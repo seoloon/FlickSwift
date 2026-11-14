@@ -502,12 +502,12 @@ Un fichier de tests = une ligne. Les tests sont portés en Swift Testing par le 
 | `DESK/crates/providers/plex/tests/people.rs` | crates/providers/plex/tests/people.rs (6 tests) | 3 | todo |  |
 | `DESK/crates/providers/plex/tests/watchlist.rs` | crates/providers/plex/tests/watchlist.rs (6 tests) | 3 | todo |  |
 | `DESK/crates/providers/tmdb/tests/tmdb.rs` | crates/providers/tmdb/tests/tmdb.rs (14 tests) | 3 | todo |  |
-| `DESK/crates/storage/src/cache.rs` | crates/storage/src/cache.rs (2 tests) | 1 | todo |  |
-| `DESK/crates/storage/src/images.rs` | crates/storage/src/images.rs (4 tests) | 1 | todo |  |
-| `DESK/crates/storage/src/lib.rs` | crates/storage/src/lib.rs (5 tests) | 1 | todo |  |
+| `DESK/crates/storage/src/cache.rs` | crates/storage/src/cache.rs (2 tests) | 1 | ported | `Packages/FlickKit/Sources/FlickStorage/MetadataCache.swift` |
+| `DESK/crates/storage/src/images.rs` | crates/storage/src/images.rs (4 tests) | 1 | ported | `Packages/FlickKit/Sources/FlickStorage/ImageCache.swift` |
+| `DESK/crates/storage/src/lib.rs` | crates/storage/src/lib.rs (5 tests) | 1 | ported | `Packages/FlickKit/Sources/FlickStorage/{Store,Paths,JSONStore}.swift` |
 | `DESK/crates/storage/src/pin.rs` | crates/storage/src/pin.rs (12 tests) | 3 | todo |  |
 | `DESK/crates/storage/src/profiles.rs` | crates/storage/src/profiles.rs (17 tests) | 3 | todo |  |
-| `DESK/crates/storage/src/secrets.rs` | crates/storage/src/secrets.rs (2 tests) | 1 | todo |  |
+| `DESK/crates/storage/src/secrets.rs` | crates/storage/src/secrets.rs (2 tests) | 1 | adapted (Keychain, one item per key, no vault) | `Packages/FlickKit/Sources/FlickStorage/Secrets.swift` |
 | `DESK/ui/src/lib/intro.test.ts` | ui/src/lib/intro.test.ts (3 tests) | 4 | todo |  |
 | `DESK/ui/src/lib/history.test.ts` | ui/src/lib/history.test.ts (1 test) | 1 | todo |  |
 | `DESK/ui/src/lib/format.test.ts` | ui/src/lib/format.test.ts (5 tests) | 1 | todo |  |
