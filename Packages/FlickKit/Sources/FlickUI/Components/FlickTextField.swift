@@ -1,0 +1,86 @@
+import SwiftUI
+
+/// A glass text field with a label above it. Focused: lighter fill and a white ring.
+struct FlickTextField: View {
+    enum Kind: Sendable { case text, password, url, search }
+
+    var label: String
+    @Binding var text: String
+    var kind: Kind
+    var prompt: String?
+    var large: Bool
+    var onSubmit: (() -> Void)?
+
+    @FocusState private var focused: Bool
+    @Environment(\.metrics) private var metrics
+
+    init(_ label: String, text: Binding<String>, kind: Kind = .text, prompt: String? = nil,
+         large: Bool = false, onSubmit: (() -> Void)? = nil) {
+        self.label = label
+        _text = text
+        self.kind = kind
+        self.prompt = prompt
+        self.large = large
+        self.onSubmit = onSubmit
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if !large {
+                Text(label)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(Theme.mutedForeground)
+                    .padding(.horizontal, 4)
+            }
+            field
+                .textFieldStyle(.plain)
+                .focused($focused)
+                .autocorrectionDisabled()
+                #if os(iOS)
+                .textInputAutocapitalization(.never)
+                .keyboardType(kind == .url ? .URL : .default)
+                #endif
+                .font(.system(size: large ? 24 : 15, weight: large ? .medium : .regular))
+                .foregroundStyle(.white)
+                .tint(.white)
+                .padding(.horizontal, large ? 24 : 16)
+                .frame(height: large ? 64 : 48)
+                .background {
+                    let shape = RoundedRectangle(cornerRadius: metrics.radius2XL, style: .continuous)
+                    ZStack {
+                        Color.clear.flickGlass(in: shape)
+                        shape.fill(.white.opacity(focused ? 0.14 : 0))
+                    }
+                }
+                .overlay {
+                    RoundedRectangle(cornerRadius: metrics.radius2XL, style: .continuous)
+                        .strokeBorder(.white.opacity(0.85), lineWidth: 2)
+                        .opacity(focused ? 1 : 0)
+                }
+                .flickAnimation(.easeOut(duration: 0.2), value: focused)
+                .accessibilityLabel(label)
+        }
+    }
+
+    @ViewBuilder private var field: some View {
+        let p = Text(prompt ?? "").foregroundStyle(.white.opacity(0.35))
+        if kind == .password {
+            SecureField(label, text: $text, prompt: p).onSubmit { onSubmit?() }
+        } else {
+            TextField(label, text: $text, prompt: p).onSubmit { onSubmit?() }
+        }
+    }
+}
+
+#Preview {
+    @Previewable @State var name = ""
+    @Previewable @State var pass = "secret"
+    VStack(spacing: 20) {
+        FlickTextField("Server name", text: $name, prompt: "Living room")
+        FlickTextField("Password", text: $pass, kind: .password)
+        FlickTextField("Search", text: $name, kind: .search, prompt: "Search", large: true)
+    }
+    .frame(maxWidth: 420)
+    .padding(40)
+    .background(LinearGradient(colors: [.purple, .black], startPoint: .top, endPoint: .bottom))
+}

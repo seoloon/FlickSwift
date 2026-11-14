@@ -19,9 +19,6 @@ public struct ArtworkImage: View {
 
     private struct LoadKey: Hashable { var ref: ImageRef?; var size: ImageSize }
 
-    /// Neutral dark card colour until `Theme.card` exists (task 11).
-    private static let placeholder = Color(.sRGB, red: 0.07, green: 0.07, blue: 0.08)
-
     public init(_ ref: ImageRef?, size: ImageSize, contentMode: ContentMode = .fill) {
         self.ref = ref
         self.size = size
@@ -30,7 +27,7 @@ public struct ArtworkImage: View {
 
     public var body: some View {
         ZStack {
-            Self.placeholder
+            Theme.card
             if let blur {
                 Image(decorative: blur, scale: 1).resizable().aspectRatio(contentMode: contentMode)
             }

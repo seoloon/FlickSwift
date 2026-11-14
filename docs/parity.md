@@ -203,23 +203,23 @@ Les 21 premières lignes sont les fichiers de `ui/src/components/tv` (le design 
 |---|---|---|---|---|
 | `DESK/ui/src/components/tv/AccountPills.tsx` | AccountPills | 3 | todo |  |
 | `DESK/ui/src/components/tv/BackButton.tsx` | BackButton | 1 | todo |  |
-| `DESK/ui/src/components/tv/Button.tsx` | Button | 1 | todo |  |
+| `DESK/ui/src/components/tv/Button.tsx` | Button | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Components/FlickButton.swift` |
 | `DESK/ui/src/components/tv/Card.tsx` | Card | 1 | todo |  |
-| `DESK/ui/src/components/tv/ClampedText.tsx` | ClampedText | 1 | todo |  |
-| `DESK/ui/src/components/tv/Feedback.tsx` | Feedback | 1 | todo |  |
-| `DESK/ui/src/components/tv/FlickMark.tsx` | FlickMark | 1 | todo |  |
-| `DESK/ui/src/components/tv/FlickWordmark.tsx` | FlickWordmark | 1 | todo |  |
+| `DESK/ui/src/components/tv/ClampedText.tsx` | ClampedText | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Components/ClampedText.swift` |
+| `DESK/ui/src/components/tv/Feedback.tsx` | Feedback | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Components/Feedback.swift` (also Pill from Page.tsx) |
+| `DESK/ui/src/components/tv/FlickMark.tsx` | FlickMark | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Components/FlickMark.swift` |
+| `DESK/ui/src/components/tv/FlickWordmark.tsx` | FlickWordmark | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Components/FlickWordmark.swift` |
 | `DESK/ui/src/components/tv/Hero.tsx` | Hero | 1 | todo |  |
 | `DESK/ui/src/components/tv/ItemMenu.tsx` | ItemMenu | 1 | todo |  |
 | `DESK/ui/src/components/tv/Page.tsx` | Page | 1 | todo |  |
 | `DESK/ui/src/components/tv/PinPad.tsx` | PinPad | 3 | todo |  |
 | `DESK/ui/src/components/tv/ProfileAvatar.tsx` | ProfileAvatar | 3 | todo |  |
-| `DESK/ui/src/components/tv/Segmented.tsx` | Segmented | 1 | todo |  |
+| `DESK/ui/src/components/tv/Segmented.tsx` | Segmented | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Components/Segmented.swift` |
 | `DESK/ui/src/components/tv/ServerBadge.tsx` | ServerBadge | 1 | todo |  |
 | `DESK/ui/src/components/tv/SettingsList.tsx` | SettingsList | 1 | todo |  |
 | `DESK/ui/src/components/tv/Shelf.tsx` | Shelf | 1 | todo |  |
-| `DESK/ui/src/components/tv/Switch.tsx` | Switch | 1 | todo |  |
-| `DESK/ui/src/components/tv/TextField.tsx` | TextField | 1 | todo |  |
+| `DESK/ui/src/components/tv/Switch.tsx` | Switch | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Components/FlickSwitch.swift` |
+| `DESK/ui/src/components/tv/TextField.tsx` | TextField | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Components/FlickTextField.swift` |
 | `DESK/ui/src/components/tv/TmdbLogo.tsx` | TmdbLogo | 1 | todo |  |
 | `DESK/ui/src/components/tv/TvDialog.tsx` | TvDialog | 1 | todo |  |
 | `DESK/ui/src/nav/Focusable.tsx` | nav/Focusable | 4 | todo |  |
@@ -232,12 +232,12 @@ Les 21 premières lignes sont les fichiers de `ui/src/components/tv` (le design 
 | `DESK/ui/src/lib/errors.ts` | lib/errors | 1 | todo |  |
 | `DESK/ui/src/lib/favorites.ts` | lib/favorites | 3 | todo |  |
 | `DESK/ui/src/lib/fonts.ts` | lib/fonts | 2 | todo |  |
-| `DESK/ui/src/lib/format.ts` | lib/format | 1 | todo |  |
+| `DESK/ui/src/lib/format.ts` | lib/format | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Components/Format.swift` |
 | `DESK/ui/src/lib/history.ts` | lib/history | 1 | todo |  |
 | `DESK/ui/src/lib/intro.ts` | lib/intro | 4 | todo |  |
 | `DESK/ui/src/lib/itemMenu.ts` | lib/itemMenu | 1 | todo |  |
 | `DESK/ui/src/lib/mode.ts` | lib/mode | 4 | todo |  |
-| `DESK/ui/src/lib/motion.ts` | lib/motion | 1 | todo |  |
+| `DESK/ui/src/lib/motion.ts` | lib/motion | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Design/Motion.swift` |
 | `DESK/ui/src/lib/person.ts` | lib/person | 3 | todo |  |
 | `DESK/ui/src/lib/profiles.ts` | lib/profiles | 3 | todo |  |
 | `DESK/ui/src/lib/quality.ts` | lib/quality | 2 | todo |  |
@@ -510,7 +510,7 @@ Un fichier de tests = une ligne. Les tests sont portés en Swift Testing par le 
 | `DESK/crates/storage/src/secrets.rs` | crates/storage/src/secrets.rs (2 tests) | 1 | adapted (Keychain, one item per key, no vault) | `Packages/FlickKit/Sources/FlickStorage/Secrets.swift` |
 | `DESK/ui/src/lib/intro.test.ts` | ui/src/lib/intro.test.ts (3 tests) | 4 | todo |  |
 | `DESK/ui/src/lib/history.test.ts` | ui/src/lib/history.test.ts (1 test) | 1 | todo |  |
-| `DESK/ui/src/lib/format.test.ts` | ui/src/lib/format.test.ts (5 tests) | 1 | todo |  |
+| `DESK/ui/src/lib/format.test.ts` | ui/src/lib/format.test.ts (5 tests) | 1 | ported | `Packages/FlickKit/Tests/FlickUITests/FormatTests.swift` |
 | `DESK/ui/src/lib/profiles.test.ts` | ui/src/lib/profiles.test.ts (9 tests) | 3 | todo |  |
 | `DESK/ui/src/lib/updates.test.ts` | ui/src/lib/updates.test.ts (5 tests) | 1 | dropped (mise à jour intégrée supprimée : App Store ; spec §5) | — |
 | `DESK/ui/src/lib/person.test.ts` | ui/src/lib/person.test.ts (8 tests) | 3 | todo |  |

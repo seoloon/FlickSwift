@@ -1,0 +1,122 @@
+import SwiftUI
+
+enum FlickButtonVariant: Sendable { case primary, glass, ghost, danger }
+enum FlickButtonSize: Sendable {
+    case sm, md, lg, iconSmall, icon, iconLarge
+
+    fileprivate var height: CGFloat {
+        switch self {
+        case .sm, .iconSmall: 36
+        case .md, .icon: 44
+        case .lg, .iconLarge: 52
+        }
+    }
+    fileprivate var isIcon: Bool { self == .iconSmall || self == .icon || self == .iconLarge }
+    fileprivate var padding: CGFloat { switch self { case .sm: 16; case .md: 20; case .lg: 28; default: 0 } }
+    fileprivate var font: CGFloat { switch self { case .sm: 13; case .md: 15; default: 16 } }
+    fileprivate var gap: CGFloat { switch self { case .sm: 6; case .md: 8; default: 10 } }
+    fileprivate var iconSize: CGFloat {
+        switch self {
+        case .sm: 16
+        case .md: 18.4
+        case .lg: 20
+        case .iconSmall: 18
+        case .icon: 20
+        case .iconLarge: 24
+        }
+    }
+}
+
+/// tvOS-style button: a pill on glass; active (focus or hover) it turns white
+/// on black, grows to x1.08 on the `focus` spring and drops a deep shadow.
+struct FlickButton: View {
+    var title: String?
+    var icon: String?
+    var iconFilled: Bool
+    var variant: FlickButtonVariant
+    var size: FlickButtonSize
+    var label: String?
+    var action: () -> Void
+
+    init(_ title: String? = nil, icon: String? = nil, iconFilled: Bool = false,
+         variant: FlickButtonVariant = .glass, size: FlickButtonSize = .md, label: String? = nil,
+         action: @escaping () -> Void) {
+        self.title = title
+        self.icon = icon
+        self.iconFilled = iconFilled
+        self.variant = variant
+        self.size = size
+        self.label = label
+        self.action = action
+    }
+
+    var body: some View {
+        Button(action: action) {
+            FlickInteractive { active in
+                content(active: active)
+            }
+        }
+        .buttonStyle(FlickPressStyle())
+        .tint(.white)
+        .flickFocusable()
+        .accessibilityLabel(label ?? title ?? "")
+    }
+
+    private func foreground(active: Bool) -> Color {
+        if active || variant == .primary { return .black }
+        switch variant {
+        case .ghost: return .white.opacity(0.8)
+        case .danger: return Theme.destructive
+        default: return .white
+        }
+    }
+
+    @ViewBuilder private func content(active: Bool) -> some View {
+        HStack(spacing: size.gap) {
+            if let icon {
+                Image(systemName: iconFilled ? icon + ".fill" : icon)
+                    .font(.system(size: size.iconSize, weight: .semibold))
+            }
+            if let title, !size.isIcon {
+                Text(title).font(.system(size: size.font, weight: .semibold)).lineLimit(1)
+            }
+        }
+        .foregroundStyle(foreground(active: active))
+        .padding(.horizontal, size.padding)
+        .frame(width: size.isIcon ? size.height : nil, height: size.height)
+        .background {
+            ZStack {
+                if variant == .glass || variant == .danger { Color.clear.flickGlass() }
+                Capsule().fill(.white).opacity(active || variant == .primary ? 1 : 0)
+            }
+        }
+        .shadow(color: .black.opacity(active ? 0.7 : 0), radius: 18, y: 16)
+        .scaleEffect(active ? 1.08 : 1)
+        .flickAnimation(Motion.focus, value: active)
+        .modifier(DisabledDim())
+    }
+}
+
+private struct DisabledDim: ViewModifier {
+    @Environment(\.isEnabled) private var enabled
+    func body(content: Content) -> some View { content.opacity(enabled ? 1 : 0.4) }
+}
+
+#Preview {
+    VStack(spacing: 20) {
+        HStack(spacing: 16) {
+            FlickButton("Play", icon: "play", iconFilled: true, variant: .primary, size: .lg) {}
+            FlickButton("Details", icon: "info.circle") {}
+            FlickButton("More", variant: .ghost, size: .sm) {}
+            FlickButton("Remove", icon: "trash", variant: .danger) {}
+        }
+        HStack(spacing: 16) {
+            FlickButton(icon: "heart", size: .iconSmall, label: "Favourite") {}
+            FlickButton(icon: "heart", size: .icon, label: "Favourite") {}
+            FlickButton(icon: "heart", size: .iconLarge, label: "Favourite") {}
+            FlickButton("Disabled") {}.disabled(true)
+        }
+    }
+    .padding(60)
+    .background(LinearGradient(colors: [.indigo, .black], startPoint: .top, endPoint: .bottom))
+}

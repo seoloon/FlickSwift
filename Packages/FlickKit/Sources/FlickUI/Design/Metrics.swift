@@ -1,0 +1,41 @@
+import SwiftUI
+import FlickCore
+
+/// Layout tokens (`--gutter`, `--poster-w`…). 1 rem = 16 pt on desktop.
+struct Metrics: Hashable, Sendable {
+    var gutter: Double
+    var pageTop: Double
+    var posterWidth: Double
+    var thumbWidth: Double
+    var cardGap: Double
+    var sidebarWidth: Double
+    var sidebarCollapsedWidth: Double
+    /// Where screens start: right of the sidebar (heroes bleed under it).
+    var contentLeft: Double
+
+    /// `--radius: 0.875rem`; the others derive from it as in index.css.
+    static let baseRadius: Double = 14
+    var radiusSM: Double { Self.baseRadius * 0.6 }
+    var radiusMD: Double { Self.baseRadius * 0.8 }
+    var radiusLG: Double { Self.baseRadius }
+    var radiusXL: Double { Self.baseRadius * 1.4 }
+    var radius2XL: Double { Self.baseRadius * 1.8 }
+    var radius3XL: Double { Self.baseRadius * 2.2 }
+    var radius4XL: Double { Self.baseRadius * 2.6 }
+
+    static let desktop = Metrics(gutter: 56, pageTop: 64, posterWidth: 168, thumbWidth: 320, cardGap: 24,
+                                 sidebarWidth: 248, sidebarCollapsedWidth: 90.4, contentLeft: 248)
+    static let desktopCompact = Metrics(gutter: 56, pageTop: 64, posterWidth: 144, thumbWidth: 272, cardGap: 18,
+                                        sidebarWidth: 248, sidebarCollapsedWidth: 90.4, contentLeft: 248)
+    /// Phone layout (this plan's choice); no sidebar.
+    static let phone = Metrics(gutter: 20, pageTop: 16, posterWidth: 116, thumbWidth: 248, cardGap: 12,
+                               sidebarWidth: 0, sidebarCollapsedWidth: 0, contentLeft: 0)
+
+    static func desktop(_ density: Density) -> Metrics {
+        density == .compact ? .desktopCompact : .desktop
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var metrics: Metrics = .desktop
+}
