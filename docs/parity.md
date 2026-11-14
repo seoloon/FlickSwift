@@ -16,17 +16,17 @@ Une ligne par commande enregistrée dans `generate_handler!`. Le client Swift n'
 
 | Desktop | Élément | Chantier | Statut | Swift |
 |---|---|---|---|---|
-| `DESK/app/src/commands/servers.rs` | `servers_list` | 1 | todo |  |
-| `DESK/app/src/commands/servers.rs` | `server_status` | 1 | todo |  |
-| `DESK/app/src/commands/servers.rs` | `server_remove` | 1 | todo |  |
-| `DESK/app/src/commands/servers.rs` | `server_set_enabled` | 1 | todo |  |
+| `DESK/app/src/commands/servers.rs` | `servers_list` | 1 | ported | `Packages/FlickKit/Sources/FlickCatalog/ServerRegistry.swift`, `Packages/FlickKit/Tests/FlickCatalogTests/ServerRegistryTests.swift` (`entries`; the `all` filter and active-profile members: chantier 3) |
+| `DESK/app/src/commands/servers.rs` | `server_status` | 1 | ported | `Packages/FlickKit/Sources/FlickCatalog/ServerRegistry.swift`, `Packages/FlickKit/Tests/FlickCatalogTests/ServerRegistryTests.swift` (`refreshStatus`) |
+| `DESK/app/src/commands/servers.rs` | `server_remove` | 1 | ported | `Packages/FlickKit/Sources/FlickCatalog/ServerRegistry.swift`, `Packages/FlickKit/Tests/FlickCatalogTests/ServerRegistryTests.swift` (`remove`; profile cleanup: chantier 3) |
+| `DESK/app/src/commands/servers.rs` | `server_set_enabled` | 1 | ported | `Packages/FlickKit/Sources/FlickCatalog/ServerRegistry.swift`, `Packages/FlickKit/Tests/FlickCatalogTests/ServerRegistryTests.swift` (`setEnabled`) |
 | `DESK/app/src/commands/servers.rs` | `jellyfin_probe` | 1 | todo |  |
 | `DESK/app/src/commands/servers.rs` | `jellyfin_login` | 1 | todo |  |
 | `DESK/app/src/commands/servers.rs` | `jellyfin_quick_connect_start` | 1 | todo |  |
 | `DESK/app/src/commands/servers.rs` | `jellyfin_quick_connect_poll` | 1 | todo |  |
 | `DESK/app/src/commands/servers.rs` | `plex_pin_start` | 1 | todo |  |
-| `DESK/app/src/commands/servers.rs` | `plex_pin_poll` | 1 | todo |  |
-| `DESK/app/src/commands/servers.rs` | `plex_add_servers` | 1 | todo |  |
+| `DESK/app/src/commands/servers.rs` | `plex_pin_poll` | 1 | ported | `Packages/FlickKit/Sources/FlickCatalog/ServerRegistry.swift`, `Packages/FlickKit/Tests/FlickCatalogTests/ServerRegistryTests.swift` (`pollPlexPin`) |
+| `DESK/app/src/commands/servers.rs` | `plex_add_servers` | 1 | ported | `Packages/FlickKit/Sources/FlickCatalog/ServerRegistry.swift`, `Packages/FlickKit/Tests/FlickCatalogTests/ServerRegistryTests.swift` (`addPlexServers`; Plex Home member PIN gating and `homeMember` registration: todo chantier 3) |
 | `DESK/app/src/commands/profiles.rs` | `profiles_state` | 3 | todo |  |
 | `DESK/app/src/commands/profiles.rs` | `profiles_discover` | 3 | todo |  |
 | `DESK/app/src/commands/profiles.rs` | `profiles_configure` | 3 | todo |  |

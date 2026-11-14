@@ -1,33 +1,60 @@
 import Foundation
 import FlickCore
+import Synchronization
 
 /// A configurable `MediaProvider` for tests of the layers above providers.
 ///
 /// Every read answers from its configured value after `delay`, or throws
 /// `error` when one is set. A read left unconfigured (`nil`) throws
 /// `FlickError.unsupported`, like a server without the feature. Configure it
-/// before sharing it: the properties are plain vars.
-public final class FakeProvider: MediaProvider, @unchecked Sendable {
+/// before or while sharing it with `configure { }`: the state is lock-guarded.
+public final class FakeProvider: MediaProvider, Sendable {
     public let kind: ProviderKind
     public let descriptor: ServerDescriptor
 
-    public var delay: Duration
-    public var error: FlickError?
-    public var homeRows: [HomeRow]?
-    public var librariesResult: [Library]?
-    public var searchResults: [MediaItem]?
-    public var similarResults: [MediaItem]?
-    public var favoritesResult: [MediaItem]?
-    public var personResult: [MediaItem]?
-    public var genresResult: [String]?
-    public var byGenreResult: [MediaItem]?
-    public var itemResult: MediaItem?
-    public var childrenResult: [MediaItem]?
-    public var adjacentResult: Adjacent?
-    /// Pages served by `items(_:)`, by the first requested kind.
-    public var itemsByKind: [ItemKind: [MediaItem]]?
+    /// Everything a test can configure, behind one lock: tests change it
+    /// while Catalog tasks read it.
+    public struct Configuration: Sendable {
+        public var delay: Duration
+        public var error: FlickError?
+        public var status: ServerStatus = .unauthorized
+        public var homeRows: [HomeRow]?
+        public var libraries: [Library]?
+        public var search: [MediaItem]?
+        public var similar: [MediaItem]?
+        public var favorites: [MediaItem]?
+        public var personItems: [MediaItem]?
+        public var genres: [String]?
+        public var byGenre: [MediaItem]?
+        public var item: MediaItem?
+        public var children: [MediaItem]?
+        public var adjacent: Adjacent?
+        /// Pages served by `items(_:)`, by the first requested kind.
+        public var itemsByKind: [ItemKind: [MediaItem]]?
+    }
 
+    private let state: Mutex<Configuration>
     private let calls = CallLog()
+
+    /// Changes the configuration atomically, whatever is reading it.
+    public func configure(_ change: (inout Configuration) -> Void) {
+        state.withLock { change(&$0) }
+    }
+
+    private var snapshot: Configuration { state.withLock { $0 } }
+
+    public var delay: Duration {
+        get { snapshot.delay }
+        set { configure { $0.delay = newValue } }
+    }
+    public var error: FlickError? {
+        get { snapshot.error }
+        set { configure { $0.error = newValue } }
+    }
+    public var statusResult: ServerStatus {
+        get { snapshot.status }
+        set { configure { $0.status = newValue } }
+    }
 
     public init(
         descriptor: ServerDescriptor = FakeProvider.makeDescriptor(),
@@ -48,20 +75,11 @@ public final class FakeProvider: MediaProvider, @unchecked Sendable {
     ) {
         self.kind = descriptor.kind
         self.descriptor = descriptor
-        self.delay = delay
-        self.error = error
-        self.homeRows = homeRows
-        self.librariesResult = libraries
-        self.searchResults = search
-        self.similarResults = similar
-        self.favoritesResult = favorites
-        self.personResult = personItems
-        self.genresResult = genres
-        self.byGenreResult = byGenre
-        self.itemResult = item
-        self.childrenResult = children
-        self.adjacentResult = adjacent
-        self.itemsByKind = itemsByKind
+        self.state = Mutex(Configuration(
+            delay: delay, error: error, homeRows: homeRows, libraries: libraries, search: search,
+            similar: similar, favorites: favorites, personItems: personItems, genres: genres,
+            byGenre: byGenre, item: item, children: children, adjacent: adjacent, itemsByKind: itemsByKind
+        ))
     }
 
     /// A fresh Jellyfin-looking descriptor with its own id.
@@ -81,35 +99,36 @@ public final class FakeProvider: MediaProvider, @unchecked Sendable {
         calls.count(method)
     }
 
-    private func answer<T>(_ method: String, _ value: T?) async throws -> T {
+    private func answer<T>(_ method: String, _ pick: (Configuration) -> T?) async throws -> T {
         calls.record(method)
-        if delay > .zero { try await Task.sleep(for: delay) }
-        if let error { throw error }
-        guard let value else { throw FlickError.unsupported("test") }
+        let config = snapshot
+        if config.delay > .zero { try await Task.sleep(for: config.delay) }
+        if let error = config.error { throw error }
+        guard let value = pick(config) else { throw FlickError.unsupported("test") }
         return value
     }
 
-    public func status() async -> ServerStatus { .unauthorized }
-    public func libraries() async throws -> [Library] { try await answer("libraries", librariesResult) }
-    public func home() async throws -> [HomeRow] { try await answer("home", homeRows) }
+    public func status() async -> ServerStatus { snapshot.status }
+    public func libraries() async throws -> [Library] { try await answer("libraries", \.libraries) }
+    public func home() async throws -> [HomeRow] { try await answer("home", \.homeRows) }
 
     public func items(_ query: ItemQuery) async throws -> Page<MediaItem> {
-        let found = try await answer("items", itemsByKind)
+        let found = try await answer("items", \.itemsByKind)
         let all = query.kinds.first.flatMap { found[$0] } ?? []
         return Page(items: Array(all.prefix(query.limit)), start: query.start, total: all.count)
     }
 
-    public func item(_ id: ItemRef) async throws -> MediaItem { try await answer("item", itemResult) }
-    public func children(_ id: ItemRef, kind: ItemKind) async throws -> [MediaItem] { try await answer("children", childrenResult) }
-    public func search(_ term: String, limit: Int) async throws -> [MediaItem] { try await answer("search", searchResults) }
-    public func similar(_ id: ItemRef, limit: Int) async throws -> [MediaItem] { try await answer("similar", similarResults) }
-    public func adjacentEpisodes(_ id: ItemRef) async throws -> Adjacent { try await answer("adjacent", adjacentResult) }
-    public func setPlayed(_ id: ItemRef, _ played: Bool) async throws { _ = try await answer("setPlayed", ()) }
-    public func setFavorite(_ id: ItemRef, _ favorite: Bool) async throws { _ = try await answer("setFavorite", ()) }
-    public func favorites(limit: Int) async throws -> [MediaItem] { try await answer("favorites", favoritesResult) }
-    public func genres(_ kind: ItemKind) async throws -> [String] { try await answer("genres", genresResult) }
-    public func byGenre(_ query: GenreQuery) async throws -> [MediaItem] { try await answer("byGenre", byGenreResult) }
-    public func personItems(_ name: String, hint: ItemRef?) async throws -> [MediaItem] { try await answer("personItems", personResult) }
+    public func item(_ id: ItemRef) async throws -> MediaItem { try await answer("item", \.item) }
+    public func children(_ id: ItemRef, kind: ItemKind) async throws -> [MediaItem] { try await answer("children", \.children) }
+    public func search(_ term: String, limit: Int) async throws -> [MediaItem] { try await answer("search", \.search) }
+    public func similar(_ id: ItemRef, limit: Int) async throws -> [MediaItem] { try await answer("similar", \.similar) }
+    public func adjacentEpisodes(_ id: ItemRef) async throws -> Adjacent { try await answer("adjacent", \.adjacent) }
+    public func setPlayed(_ id: ItemRef, _ played: Bool) async throws { _ = try await answer("setPlayed") { _ in () } }
+    public func setFavorite(_ id: ItemRef, _ favorite: Bool) async throws { _ = try await answer("setFavorite") { _ in () } }
+    public func favorites(limit: Int) async throws -> [MediaItem] { try await answer("favorites", \.favorites) }
+    public func genres(_ kind: ItemKind) async throws -> [String] { try await answer("genres", \.genres) }
+    public func byGenre(_ query: GenreQuery) async throws -> [MediaItem] { try await answer("byGenre", \.byGenre) }
+    public func personItems(_ name: String, hint: ItemRef?) async throws -> [MediaItem] { try await answer("personItems", \.personItems) }
 
     public func imageURL(_ image: ImageRef, size: ImageSize) throws -> URL {
         throw FlickError.unsupported("test")

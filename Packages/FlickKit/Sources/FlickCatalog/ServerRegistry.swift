@@ -1,0 +1,290 @@
+import Foundation
+import Observation
+import OSLog
+import FlickCore
+import FlickNet
+import FlickProviders
+import FlickStorage
+
+/// A stored connection as the Servers screen shows it.
+public struct ServerEntry: Hashable, Sendable {
+    public var server: ServerDescriptor
+    /// False when the connection is turned off or its token is missing from
+    /// the credential store.
+    public var connected: Bool
+    /// The last health check, `nil` until `refreshStatus` ran.
+    public var status: ServerStatus?
+}
+
+/// What the person picks from after signing in to plex.tv.
+public struct PlexServerChoice: Hashable, Sendable {
+    public var machineID: String
+    public var name: String
+    public var owned: Bool
+    public var version: String?
+    /// Best reachable address, if any.
+    public var url: URL?
+}
+
+/// The app's server state: the stored connections, their tokens (Keychain
+/// only: `servers.json`, logs and errors never hold one) and the live
+/// providers of the `Catalog`. Port of the server part of
+/// `DESK/app/src/state.rs` and of `commands/servers.rs`.
+///
+/// Profiles come in chantier 3: until then every connection that is not
+/// turned off is loaded.
+@MainActor @Observable
+public final class ServerRegistry {
+    /// Keychain slot of the plex.tv account token (adds more servers without a new PIN).
+    public static let plexAccountKey = "plex-account"
+
+    /// Keychain slot of a Plex user's own plex.tv token (their Watchlist),
+    /// keyed by plex.tv account id.
+    public static func plexUserKey(_ userID: String) -> String { "plex-user:\(userID)" }
+
+    public typealias MakeProvider = @Sendable (ServerDescriptor, String) -> any MediaProvider
+
+    public private(set) var entries: [ServerEntry] = []
+
+    @ObservationIgnored private var servers: [ServerDescriptor]
+    @ObservationIgnored private var live: Set<ServerID> = []
+    @ObservationIgnored private var statuses: [ServerID: ServerStatus] = [:]
+
+    @ObservationIgnored private let store: Store
+    @ObservationIgnored private let secrets: any SecretsBackend
+    @ObservationIgnored private let catalog: Catalog
+    @ObservationIgnored private let http: HTTPClient
+    @ObservationIgnored private let injected: MakeProvider?
+    @ObservationIgnored private let version: String
+    @ObservationIgnored private let log = Logger(subsystem: "com.seoloon.flick", category: "provider")
+
+    /// `makeProvider` replaces the real Jellyfin/Plex providers (tests).
+    public init(
+        store: Store, secrets: any SecretsBackend = KeychainBackend(), catalog: Catalog, http: HTTPClient,
+        version: String = "0.1.0", makeProvider: MakeProvider? = nil
+    ) {
+        self.store = store
+        self.secrets = secrets
+        self.catalog = catalog
+        self.http = http
+        self.version = version
+        self.injected = makeProvider
+        self.servers = store.loadServers()
+        rebuild()
+    }
+
+    // MARK: Identities and auth
+
+    public func jellyfinIdentity() throws -> JellyfinIdentity {
+        let id = try store.identity()
+        return JellyfinIdentity(device: id.deviceName, deviceId: id.deviceId, version: version)
+    }
+
+    public func plexIdentity() throws -> PlexIdentity {
+        let id = try store.identity()
+        return PlexIdentity(version: version, clientIdentifier: id.deviceId, deviceName: id.deviceName, platform: Self.platformName)
+    }
+
+    public func jellyfinAuth() throws -> JellyfinAuth {
+        JellyfinAuth(http: http, identity: try jellyfinIdentity())
+    }
+
+    public func plexAuth() throws -> PlexAuth {
+        PlexAuth(http: http, identity: try plexIdentity())
+    }
+
+    private static var platformName: String {
+        #if os(macOS)
+        "macOS"
+        #elseif os(tvOS)
+        "tvOS"
+        #else
+        "iOS"
+        #endif
+    }
+
+    // MARK: Providers
+
+    /// Instantiates the provider for a stored descriptor with its token.
+    private func buildProvider(_ d: ServerDescriptor, token: String) throws -> any MediaProvider {
+        if let injected { return injected(d, token) }
+        switch d.kind {
+        case .jellyfin:
+            return JellyfinProvider(descriptor: d, http: http, identity: try jellyfinIdentity(), token: token)
+        case .plex:
+            return PlexProvider(
+                descriptor: d, http: http, identity: try plexIdentity(), token: token,
+                owned: d.user.isAdmin, watchlist: try plexWatchlist(d)
+            )
+        }
+    }
+
+    /// The plex.tv Watchlist of a Plex connection's user: their own token,
+    /// else (connections made before per-user tokens) the signed-in
+    /// account's, used only once plex.tv confirms it is this user's.
+    private func plexWatchlist(_ d: ServerDescriptor) throws -> PlexWatchlist? {
+        let identity = try plexIdentity()
+        if let token = (try? Secrets.load(key: Self.plexUserKey(d.user.id), in: secrets)) ?? nil {
+            return PlexWatchlist(http: http, identity: identity, token: token)
+        }
+        if !d.homeMember, let token = (try? Secrets.load(key: Self.plexAccountKey, in: secrets)) ?? nil {
+            return PlexWatchlist(http: http, identity: identity, token: token, expectedUser: d.user.id)
+        }
+        return nil
+    }
+
+    private func rebuild() {
+        entries = servers.map { ServerEntry(server: $0, connected: live.contains($0.id), status: statuses[$0.id]) }
+    }
+
+    // MARK: Lifecycle
+
+    /// Connects the stored connections that are not turned off. A missing
+    /// token is not an error: the server is listed as needing sign-in.
+    public func restore() async {
+        var providers: [any MediaProvider] = []
+        for d in servers {
+            if d.disabled {
+                log.info("server \(d.name, privacy: .public) disabled; not connecting")
+                continue
+            }
+            do {
+                guard let token = try Secrets.loadToken(for: d.id, in: secrets) else {
+                    log.warning("server \(d.name, privacy: .public): no stored token; sign-in required")
+                    continue
+                }
+                providers.append(try buildProvider(d, token: token))
+            } catch {
+                log.error("server \(d.name, privacy: .public): could not connect: \(String(describing: error), privacy: .public)")
+            }
+        }
+        await catalog.replace(providers)
+        live = Set(providers.map(\.descriptor.id))
+        statuses = statuses.filter { live.contains($0.key) }
+        rebuild()
+    }
+
+    /// Persists a new or updated connection and its token and connects it.
+    /// Signing in again as the same user on the same server keeps the
+    /// connection's id (caches refer to it).
+    @discardableResult
+    public func register(_ descriptor: ServerDescriptor, token: String) async throws -> ServerDescriptor {
+        var d = descriptor
+        if let existing = servers.first(where: { $0.kind == d.kind && $0.remoteID == d.remoteID && $0.user.id == d.user.id }) {
+            d = d.merged(with: existing)
+        }
+        try Secrets.storeToken(token, for: d.id, in: secrets)
+        var updated = servers.filter { $0.id != d.id }
+        updated.append(d)
+        try store.saveServers(updated)
+        servers = updated
+        if d.disabled {
+            await catalog.remove(d.id)
+            live.remove(d.id)
+        } else {
+            await catalog.add(try buildProvider(d, token: token))
+            live.insert(d.id)
+        }
+        statuses[d.id] = nil
+        rebuild()
+        log.info("server \(d.name, privacy: .public) connected")
+        return d
+    }
+
+    /// Forgets a connection: its token, its cached metadata, its entry.
+    public func remove(_ id: ServerID) async throws {
+        await catalog.remove(id)
+        live.remove(id)
+        try Secrets.deleteToken(for: id, in: secrets)
+        let kept = servers.filter { $0.id != id }
+        try store.saveServers(kept)
+        servers = kept
+        statuses[id] = nil
+        rebuild()
+    }
+
+    /// Turns a server on or off. Off keeps it and its token but takes it out
+    /// of the catalogue; on reconnects it with the stored token.
+    public func setEnabled(_ id: ServerID, _ enabled: Bool) async throws {
+        guard let index = servers.firstIndex(where: { $0.id == id }) else {
+            throw FlickError.notFound(FlickCode.srvNotConnected.tag("This server is no longer in Flick. Add it again in Settings › Servers."))
+        }
+        var updated = servers
+        updated[index].disabled = !enabled
+        try store.saveServers(updated)
+        servers = updated
+        let d = updated[index]
+        if enabled, let token = try Secrets.loadToken(for: id, in: secrets) {
+            await catalog.add(try buildProvider(d, token: token))
+            live.insert(id)
+        } else {
+            if enabled { log.warning("server \(d.name, privacy: .public) enabled without a stored token; sign-in required") }
+            await catalog.remove(id)
+            live.remove(id)
+        }
+        statuses[id] = nil
+        rebuild()
+        log.info("server \(d.name, privacy: .public) toggled, enabled: \(enabled)")
+    }
+
+    /// Checks a connection's health. A server that is not connected has no status.
+    public func refreshStatus(_ id: ServerID) async {
+        if let provider = try? await catalog.provider(id) {
+            statuses[id] = await provider.status()
+        } else {
+            statuses[id] = nil
+        }
+        rebuild()
+    }
+
+    // MARK: Plex
+
+    /// `nil` while the person has not approved the PIN yet. Once approved the
+    /// account token is kept (to add servers later without a new PIN) and
+    /// the servers the account can reach are offered.
+    public func pollPlexPin(id: Int) async throws -> (account: PlexAccount, choices: [PlexServerChoice])? {
+        let auth = try plexAuth()
+        guard let account = try await auth.pollPin(id: id) else { return nil }
+        let found = try await auth.discover(accountToken: account.token)
+        try Secrets.store(account.token, key: Self.plexAccountKey, in: secrets)
+        storePlexUserToken(account.userID, account.token)
+        let choices = found.map {
+            PlexServerChoice(machineID: $0.machineID, name: $0.name, owned: $0.owned, version: $0.version, url: $0.reachable.first)
+        }
+        return (account, choices)
+    }
+
+    /// The account of the plex.tv sign-in kept from a previous PIN.
+    public func storedPlexAccount() async throws -> PlexAccount {
+        guard let token = try Secrets.load(key: Self.plexAccountKey, in: secrets) else { throw FlickError.unauthorized }
+        return try await plexAuth().account(token: token)
+    }
+
+    /// Without it the person only loses Plex favourites.
+    private func storePlexUserToken(_ userID: String, _ token: String) {
+        do {
+            try Secrets.store(token, key: Self.plexUserKey(userID), in: secrets)
+        } catch {
+            log.warning("plex.tv token not stored, Plex favourites unavailable: \(String(describing: error), privacy: .public)")
+        }
+    }
+
+    /// Connects the chosen Plex servers for `account`, each with the access
+    /// token plex.tv gives for it.
+    public func addPlexServers(machineIDs: [String], account: PlexAccount) async throws -> [ServerDescriptor] {
+        let auth = try plexAuth()
+        // Before the connections, so their providers get the Watchlist.
+        storePlexUserToken(account.userID, account.token)
+        var added: [ServerDescriptor] = []
+        for server in try await auth.discover(accountToken: account.token) where machineIDs.contains(server.machineID) {
+            let base = try PlexAuth.requireReachable(server)
+            let d = ServerDescriptor(
+                id: ServerID(), kind: .plex, name: server.name, remoteID: server.machineID, baseURL: base,
+                alternateURLs: Array(server.reachable.dropFirst()), version: server.version,
+                user: UserProfile(id: account.userID, name: account.username, avatar: account.avatar, isAdmin: server.owned)
+            )
+            added.append(try await register(d, token: server.accessToken))
+        }
+        return added
+    }
+}
