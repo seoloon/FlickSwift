@@ -15,6 +15,9 @@ public struct ArtworkImage: View {
 
     @Environment(\.imageLoader) private var loader
     @State private var loaded: CGImage?
+    @State private var blur: CGImage?
+
+    private struct LoadKey: Hashable { var ref: ImageRef?; var size: ImageSize }
 
     /// Neutral dark card colour until `Theme.card` exists (task 11).
     private static let placeholder = Color(.sRGB, red: 0.07, green: 0.07, blue: 0.08)
@@ -28,7 +31,7 @@ public struct ArtworkImage: View {
     public var body: some View {
         ZStack {
             Self.placeholder
-            if let hash = ref?.blurhash, let blur = BlurHash.image(hash) {
+            if let blur {
                 Image(decorative: blur, scale: 1).resizable().aspectRatio(contentMode: contentMode)
             }
             if let loaded {
@@ -37,24 +40,42 @@ public struct ArtworkImage: View {
             }
         }
         .clipped()
-        .task(id: ref) { await load() }
+        .task(id: LoadKey(ref: ref, size: size)) { await load() }
     }
 
     private func load() async {
         loaded = nil
+        blur = nil
+        if let hash = ref?.blurhash { blur = await Self.blur(hash) }
         guard let ref, let loader else { return }
         guard let data = try? await loader.data(ref, size: size), !Task.isCancelled,
-              let image = Self.decode(data, maxPixels: size.maxWidth) else { return }
+              let image = await Self.decode(data, maxPixels: size.maxWidth), !Task.isCancelled else { return }
         withAnimation(.easeIn(duration: 0.25)) { loaded = image }
     }
 
-    private static func decode(_ data: Data, maxPixels: Int?) -> CGImage? {
-        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
-        guard let maxPixels else { return CGImageSourceCreateImageAtIndex(source, 0, nil) }
+    @concurrent private static func blur(_ hash: String) async -> CGImage? { BlurHash.cachedImage(hash) }
+
+    @concurrent private static func decode(_ data: Data, maxPixels: Int?) async -> CGImage? {
+        ArtworkDecoder.decode(data, maxPixels: maxPixels)
+    }
+}
+
+/// Bounded decoding of server pictures: never a full decode of unknown size.
+enum ArtworkDecoder {
+    /// Cap for `.original` (4K).
+    static let originalCap = 3840
+
+    static func decode(_ data: Data, maxPixels: Int?) -> CGImage? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil), CGImageSourceGetCount(source) > 0,
+              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = properties[kCGImagePropertyPixelWidth] as? Int,
+              let height = properties[kCGImagePropertyPixelHeight] as? Int,
+              (1...PaletteExtractor.maxDimension).contains(width), (1...PaletteExtractor.maxDimension).contains(height)
+        else { return nil }
         return CGImageSourceCreateThumbnailAtIndex(source, 0, [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceThumbnailMaxPixelSize: maxPixels,
+            kCGImageSourceThumbnailMaxPixelSize: min(maxPixels ?? originalCap, originalCap),
         ] as CFDictionary)
     }
 }

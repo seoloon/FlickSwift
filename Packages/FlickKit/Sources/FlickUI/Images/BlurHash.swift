@@ -1,5 +1,6 @@
 import Foundation
 import CoreGraphics
+import Synchronization
 
 /// Minimal BlurHash decoder (https://blurha.sh) for instant placeholders.
 enum BlurHash {
@@ -26,6 +27,16 @@ enum BlurHash {
     }
 
     private static func signPow(_ v: Float, _ e: Float) -> Float { copysignf(powf(abs(v), e), v) }
+
+    private static let memo = Mutex<[String: CGImage]>([:])
+
+    /// Decoded once per hash; the memo is bounded.
+    static func cachedImage(_ hash: String) -> CGImage? {
+        if let hit = memo.withLock({ $0[hash] }) { return hit }
+        guard let made = image(hash) else { return nil }
+        memo.withLock { if $0.count >= 256 { $0.removeAll() }; $0[hash] = made }
+        return made
+    }
 
     /// A `width`×`height` image, or nil when the hash is malformed.
     static func image(_ hash: String, width: Int = 32, height: Int = 32) -> CGImage? {

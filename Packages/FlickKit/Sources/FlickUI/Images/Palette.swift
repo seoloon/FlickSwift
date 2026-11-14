@@ -19,6 +19,8 @@ public enum PaletteExtractor {
 
     /// The side the artwork is reduced to before clustering.
     private static let side = 48
+    /// Longest side accepted from a server.
+    static let maxDimension = 16384
 
     public static func palette(from data: Data) throws -> Palette {
         let pixels = try thumbnailPixels(data)
@@ -42,16 +44,24 @@ public enum PaletteExtractor {
         .other(FlickCode.imgDecode.tag("A picture could not be read (\(detail))."))
     }
 
-    /// The picture reduced to at most 48×48 (aspect kept, never enlarged), as RGB.
-    private static func thumbnailPixels(_ data: Data) throws -> [RGB] {
+    /// The picture fitted to 48×48 (aspect kept), as RGB.
+    /// `image::thumbnail` dimensions: scale by min(48/w, 48/h), up or down, at least 1 px.
+    static func thumbnailSize(width: Int, height: Int) -> (Int, Int) {
+        let ratio = min(Double(side) / Double(width), Double(side) / Double(height))
+        return (max(Int((Double(width) * ratio).rounded()), 1), max(Int((Double(height) * ratio).rounded()), 1))
+    }
+
+    static func thumbnailPixels(_ data: Data) throws -> [RGB] {
         guard !data.isEmpty, let source = CGImageSourceCreateWithData(data as CFData, nil), CGImageSourceGetCount(source) > 0 else {
             throw undecodable("unrecognised format")
         }
         let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
-        let width = (properties?[kCGImagePropertyPixelWidth] as? Int) ?? 0
-        let height = (properties?[kCGImagePropertyPixelHeight] as? Int) ?? 0
+        let sourceWidth = (properties?[kCGImagePropertyPixelWidth] as? Int) ?? 0
+        let sourceHeight = (properties?[kCGImagePropertyPixelHeight] as? Int) ?? 0
+        // Missing or absurd sizes are refused before anything is decoded (decompression bombs).
+        guard (1...maxDimension).contains(sourceWidth), (1...maxDimension).contains(sourceHeight) else { throw undecodable("unsupported picture size") }
         let image: CGImage?
-        if max(width, height) > side {
+        if max(sourceWidth, sourceHeight) > side {
             image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
                 kCGImageSourceCreateThumbnailFromImageAlways: true,
                 kCGImageSourceCreateThumbnailWithTransform: true,
@@ -61,7 +71,8 @@ public enum PaletteExtractor {
             image = CGImageSourceCreateImageAtIndex(source, 0, nil)
         }
         guard let image, image.width > 0, image.height > 0 else { throw undecodable("empty picture") }
-        let w = image.width, h = image.height
+        // The desktop's `thumbnail` also scales small pictures up to fit 48x48.
+        let (w, h) = thumbnailSize(width: image.width, height: image.height)
         var bytes = [UInt8](repeating: 0, count: w * h * 4)
         let drawn = bytes.withUnsafeMutableBytes { buffer -> Bool in
             guard let context = CGContext(
@@ -69,6 +80,7 @@ public enum PaletteExtractor {
                 space: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB(),
                 bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
             ) else { return false }
+            context.interpolationQuality = .high
             context.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
             return true
         }
