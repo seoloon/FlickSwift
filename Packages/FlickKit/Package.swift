@@ -1,0 +1,34 @@
+// swift-tools-version: 6.2
+import PackageDescription
+
+let package = Package(
+    name: "FlickKit",
+    platforms: [.iOS(.v26), .tvOS(.v26), .macOS(.v26)],
+    products: [
+        .library(name: "FlickCore", targets: ["FlickCore"]),
+        .library(name: "FlickNet", targets: ["FlickNet"]),
+        .library(name: "FlickStorage", targets: ["FlickStorage"]),
+        .library(name: "FlickProviders", targets: ["FlickProviders"]),
+        .library(name: "FlickCatalog", targets: ["FlickCatalog"]),
+        .library(name: "FlickUI", targets: ["FlickUI"]),
+    ],
+    dependencies: [
+        .package(url: "https://github.com/groue/GRDB.swift", from: "7.0.0"),
+    ],
+    targets: [
+        .target(name: "FlickTestSupport", path: "Sources/FlickTestSupport"),
+        .target(name: "FlickCore", dependencies: []),
+        .testTarget(name: "FlickCoreTests", dependencies: ["FlickCore", "FlickTestSupport"]),
+        .target(name: "FlickNet", dependencies: ["FlickCore"]),
+        .testTarget(name: "FlickNetTests", dependencies: ["FlickNet", "FlickTestSupport"]),
+        .target(name: "FlickStorage", dependencies: ["FlickNet", .product(name: "GRDB", package: "GRDB.swift")]),
+        .testTarget(name: "FlickStorageTests", dependencies: ["FlickStorage", "FlickTestSupport"]),
+        .target(name: "FlickProviders", dependencies: ["FlickStorage"]),
+        .testTarget(name: "FlickProvidersTests", dependencies: ["FlickProviders", "FlickTestSupport"]),
+        .target(name: "FlickCatalog", dependencies: ["FlickProviders"]),
+        .testTarget(name: "FlickCatalogTests", dependencies: ["FlickCatalog", "FlickTestSupport"]),
+        .target(name: "FlickUI", dependencies: ["FlickCatalog"]),
+        .testTarget(name: "FlickUITests", dependencies: ["FlickUI", "FlickTestSupport"]),
+    ],
+    swiftLanguageModes: [.v6]
+)
