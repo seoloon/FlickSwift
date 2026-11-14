@@ -11,7 +11,9 @@ enum SVGPath {
         var cur = CGPoint.zero, start = CGPoint.zero
         var lastCubic: CGPoint?, lastQuad: CGPoint?
 
-        while let next = scanner.nextCommand() {
+        while true {
+            let before = scanner.position
+            guard let next = scanner.nextCommand() else { break }
             cmd = next ?? cmd
             let rel = cmd.isLowercase
             func abs(_ p: CGPoint) -> CGPoint { rel ? CGPoint(x: cur.x + p.x, y: cur.y + p.y) : p }
@@ -56,6 +58,8 @@ enum SVGPath {
             default:
                 return path
             }
+            // Always make progress: stray numbers (e.g. after Z) end the parse.
+            if scanner.position == before { return path }
         }
         return path
     }
@@ -76,6 +80,7 @@ enum SVGPath {
         private let chars: [Character]
         private var i = 0
         init(_ s: String) { chars = Array(s) }
+        var position: Int { i }
 
         private mutating func skipSeparators() {
             while i < chars.count, chars[i] == " " || chars[i] == "," || chars[i] == "\n" || chars[i] == "\t" { i += 1 }
@@ -100,6 +105,15 @@ enum SVGPath {
                 if c.isNumber { i += 1 } else if c == ".", !seenDot { seenDot = true; i += 1 } else { break }
             }
             guard i > begin else { return nil }
+            // Exponent: e/E, optional sign, at least one digit.
+            if i < chars.count, chars[i] == "e" || chars[i] == "E" {
+                var j = i + 1
+                if j < chars.count, chars[j] == "-" || chars[j] == "+" { j += 1 }
+                if j < chars.count, chars[j].isNumber {
+                    while j < chars.count, chars[j].isNumber { j += 1 }
+                    i = j
+                }
+            }
             return Double(String(chars[begin..<i]))
         }
 
