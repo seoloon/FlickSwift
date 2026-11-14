@@ -1,0 +1,520 @@
+# Registre de parité desktop → Apple
+
+Ce registre liste **chaque** élément du desktop (`DESK/` = dépôt `flick_desktop`) : commande Tauri, écran, composant `components/tv`, ligne de réglage, cas limite documenté, fichier de tests. Il garantit qu'aucune fonctionnalité n'est perdue (spec §6).
+
+**Colonnes.** `Desktop` : chemin sous `DESK/`. `Élément` : nom tel qu'il apparaît dans le desktop (en anglais). `Chantier` : 1 Socle, 2 Lecteur, 3 Profils / favoris / personnes, 4 Flick Frame, 5 Flick Server. `Statut` : `todo`, `ported`, `adapted (raison)` ou `dropped (raison)`. `Swift` : chemin du code correspondant, rempli quand l'élément n'est plus `todo` (`—` pour `dropped`).
+
+**Règles.** Chaque chantier remplit d'abord sa part en lisant le code desktop, puis fait passer ses lignes de `todo` à `ported` / `adapted` / `dropped`. Un chantier ne se clôt qu'avec zéro `todo` dans sa part. Les lignes `adapted` et `dropped` reprennent les décisions de la spec §5 ; toute nouvelle décision de ce genre s'ajoute ici avec sa raison.
+
+**Vérification du nombre de commandes.** Le desktop enregistre 99 commandes Tauri (`generate_handler!` de `DESK/app/src/main.rs`). Le décompte exact est `grep -rc "^#\[tauri::command" DESK/app/src` (somme = 99) : il compte aussi la forme `#[tauri::command(async)]`, que `#\[tauri::command\]` seul ne voit pas (63, dont une ligne de commentaire dans `commands/mod.rs`).
+
+**Tests.** Le décompte des tests Rust (`#[test]` / `#[tokio::test]`) donne 366 sur 78 fichiers, dont 57 dans `crates/cast` (supprimé) ; la spec en annonce 353 au total, l'écart (13) n'est pas expliqué : à reconfirmer à la clôture du chantier 1. Les tests TS sont 47 sur 10 fichiers.
+
+## Commandes Tauri (99)
+
+Une ligne par commande enregistrée dans `generate_handler!`. Le client Swift n'a pas de couche IPC : chaque ligne devient une API du paquet Swift qui porte la logique (spec §4.4), et la colonne `Swift` pointe vers elle.
+
+| Desktop | Élément | Chantier | Statut | Swift |
+|---|---|---|---|---|
+| `DESK/app/src/commands/servers.rs` | `servers_list` | 1 | todo |  |
+| `DESK/app/src/commands/servers.rs` | `server_status` | 1 | todo |  |
+| `DESK/app/src/commands/servers.rs` | `server_remove` | 1 | todo |  |
+| `DESK/app/src/commands/servers.rs` | `server_set_enabled` | 1 | todo |  |
+| `DESK/app/src/commands/servers.rs` | `jellyfin_probe` | 1 | todo |  |
+| `DESK/app/src/commands/servers.rs` | `jellyfin_login` | 1 | todo |  |
+| `DESK/app/src/commands/servers.rs` | `jellyfin_quick_connect_start` | 1 | todo |  |
+| `DESK/app/src/commands/servers.rs` | `jellyfin_quick_connect_poll` | 1 | todo |  |
+| `DESK/app/src/commands/servers.rs` | `plex_pin_start` | 1 | todo |  |
+| `DESK/app/src/commands/servers.rs` | `plex_pin_poll` | 1 | todo |  |
+| `DESK/app/src/commands/servers.rs` | `plex_add_servers` | 1 | todo |  |
+| `DESK/app/src/commands/profiles.rs` | `profiles_state` | 3 | todo |  |
+| `DESK/app/src/commands/profiles.rs` | `profiles_discover` | 3 | todo |  |
+| `DESK/app/src/commands/profiles.rs` | `profiles_configure` | 3 | todo |  |
+| `DESK/app/src/commands/profiles.rs` | `profile_check_pin` | 3 | todo |  |
+| `DESK/app/src/commands/profiles.rs` | `profile_switch` | 3 | todo |  |
+| `DESK/app/src/commands/profiles.rs` | `profile_create` | 3 | todo |  |
+| `DESK/app/src/commands/profiles.rs` | `profile_update` | 3 | todo |  |
+| `DESK/app/src/commands/profiles.rs` | `profile_set_pin` | 3 | todo |  |
+| `DESK/app/src/commands/profiles.rs` | `profile_detach` | 3 | todo |  |
+| `DESK/app/src/commands/profiles.rs` | `profile_merge` | 3 | todo |  |
+| `DESK/app/src/commands/profiles.rs` | `profile_unmerge` | 3 | todo |  |
+| `DESK/app/src/commands/profiles.rs` | `profile_delete` | 3 | todo |  |
+| `DESK/app/src/commands/catalog.rs` | `home` | 1 | todo |  |
+| `DESK/app/src/commands/catalog.rs` | `libraries` | 1 | todo |  |
+| `DESK/app/src/commands/catalog.rs` | `items` | 1 | todo |  |
+| `DESK/app/src/commands/catalog.rs` | `item` | 1 | todo |  |
+| `DESK/app/src/commands/catalog.rs` | `item_cached` | 1 | todo |  |
+| `DESK/app/src/commands/catalog.rs` | `children` | 1 | todo |  |
+| `DESK/app/src/commands/catalog.rs` | `similar` | 1 | todo |  |
+| `DESK/app/src/commands/catalog.rs` | `adjacent` | 1 | todo |  |
+| `DESK/app/src/commands/catalog.rs` | `search` | 1 | todo |  |
+| `DESK/app/src/commands/catalog.rs` | `genres` | 1 | todo |  |
+| `DESK/app/src/commands/catalog.rs` | `by_genre` | 1 | todo |  |
+| `DESK/app/src/commands/catalog.rs` | `recommendations` | 1 | todo |  |
+| `DESK/app/src/commands/catalog.rs` | `set_played` | 1 | todo |  |
+| `DESK/app/src/commands/catalog.rs` | `markers` | 2 | todo |  |
+| `DESK/app/src/commands/catalog.rs` | `prerolls` | 2 | todo |  |
+| `DESK/app/src/commands/catalog.rs` | `favorites` | 3 | todo |  |
+| `DESK/app/src/commands/catalog.rs` | `set_favorite` | 3 | todo |  |
+| `DESK/app/src/commands/cast.rs` | `cast_devices` | 2 | adapted (AirPlay natif : AVRoutePickerView, bascule vers AVPlayer, HLS demandé au serveur si nécessaire ; spec §4.3 et §5) |  |
+| `DESK/app/src/commands/cast.rs` | `cast_start` | 2 | adapted (AirPlay natif : AVRoutePickerView, bascule vers AVPlayer, HLS demandé au serveur si nécessaire ; spec §4.3 et §5) |  |
+| `DESK/app/src/commands/cast.rs` | `cast_command` | 2 | adapted (AirPlay natif : AVRoutePickerView, bascule vers AVPlayer, HLS demandé au serveur si nécessaire ; spec §4.3 et §5) |  |
+| `DESK/app/src/commands/cast.rs` | `cast_status` | 2 | adapted (AirPlay natif : AVRoutePickerView, bascule vers AVPlayer, HLS demandé au serveur si nécessaire ; spec §4.3 et §5) |  |
+| `DESK/app/src/commands/cast.rs` | `cast_stop` | 2 | adapted (AirPlay natif : AVRoutePickerView, bascule vers AVPlayer, HLS demandé au serveur si nécessaire ; spec §4.3 et §5) |  |
+| `DESK/app/src/commands/cast.rs` | `cast_pair_begin` | 2 | dropped (appairage HAP géré par le système ; spec §4.3) | — |
+| `DESK/app/src/commands/cast.rs` | `cast_pair_finish` | 2 | dropped (appairage HAP géré par le système ; spec §4.3) | — |
+| `DESK/app/src/commands/people.rs` | `tmdb_status` | 3 | todo |  |
+| `DESK/app/src/commands/people.rs` | `tmdb_set_key` | 3 | todo |  |
+| `DESK/app/src/commands/people.rs` | `tmdb_remove_key` | 3 | todo |  |
+| `DESK/app/src/commands/people.rs` | `person_details` | 3 | todo |  |
+| `DESK/app/src/commands/people.rs` | `person_server` | 3 | todo |  |
+| `DESK/app/src/commands/people.rs` | `person_items` | 3 | todo |  |
+| `DESK/app/src/commands/flicksync.rs` | `flicksync_status` | 5 | todo |  |
+| `DESK/app/src/commands/flicksync.rs` | `flicksync_create` | 5 | todo |  |
+| `DESK/app/src/commands/flicksync.rs` | `flicksync_join` | 5 | todo |  |
+| `DESK/app/src/commands/flicksync.rs` | `flicksync_leave` | 5 | todo |  |
+| `DESK/app/src/commands/flicksync.rs` | `flicksync_state` | 5 | todo |  |
+| `DESK/app/src/commands/flicksync.rs` | `flicksync_select_media` | 5 | todo |  |
+| `DESK/app/src/commands/flicksync.rs` | `flicksync_chat` | 5 | todo |  |
+| `DESK/app/src/commands/flicksync.rs` | `flicksync_update_room` | 5 | todo |  |
+| `DESK/app/src/commands/flicksync.rs` | `flicksync_close_room` | 5 | todo |  |
+| `DESK/app/src/commands/flicksync.rs` | `flicksync_resync_media` | 5 | todo |  |
+| `DESK/app/src/commands/flicksync.rs` | `flicksync_debug` | 5 | todo |  |
+| `DESK/app/src/commands/flicksync.rs` | `flicksync_current_item` | 5 | todo |  |
+| `DESK/app/src/commands/flickserver.rs` | `flickserver_diagnose` | 5 | todo |  |
+| `DESK/app/src/commands/flickserver.rs` | `flickserver_invitation` | 5 | todo |  |
+| `DESK/app/src/commands/flickserver.rs` | `flickserver_add_invitation` | 5 | todo |  |
+| `DESK/app/src/commands/flickserver.rs` | `flickserver_clear_invitation` | 5 | todo |  |
+| `DESK/app/src/commands/downloads.rs` | `downloads_status` | 5 | todo |  |
+| `DESK/app/src/commands/downloads.rs` | `downloads_list` | 5 | todo |  |
+| `DESK/app/src/commands/downloads.rs` | `downloads_enqueue` | 5 | todo |  |
+| `DESK/app/src/commands/downloads.rs` | `downloads_pause` | 5 | todo |  |
+| `DESK/app/src/commands/downloads.rs` | `downloads_resume` | 5 | todo |  |
+| `DESK/app/src/commands/downloads.rs` | `downloads_remove` | 5 | todo |  |
+| `DESK/app/src/commands/downloads.rs` | `downloads_clear` | 5 | todo |  |
+| `DESK/app/src/commands/downloads.rs` | `downloads_open_folder` | 5 | todo |  |
+| `DESK/app/src/commands/offline.rs` | `offline_check` | 5 | todo |  |
+| `DESK/app/src/commands/playback.rs` | `play` | 2 | todo |  |
+| `DESK/app/src/commands/playback.rs` | `player_reload` | 2 | todo |  |
+| `DESK/app/src/commands/playback.rs` | `player_command` | 2 | todo |  |
+| `DESK/app/src/commands/playback.rs` | `player_snapshot` | 2 | todo |  |
+| `DESK/app/src/commands/playback.rs` | `player_stats` | 2 | todo |  |
+| `DESK/app/src/commands/playback.rs` | `player_viewport` | 2 | adapted (la vidéo est placée par l'app, plus de rectangle CSS ; « présentation gérée par l'app », spec §5) |  |
+| `DESK/app/src/commands/system.rs` | `settings_get` | 1 | todo |  |
+| `DESK/app/src/commands/system.rs` | `settings_set` | 1 | todo |  |
+| `DESK/app/src/commands/system.rs` | `capabilities` | 2 | todo |  |
+| `DESK/app/src/commands/system.rs` | `about` | 1 | todo |  |
+| `DESK/app/src/commands/system.rs` | `diagnostics` | 5 | todo |  |
+| `DESK/app/src/commands/system.rs` | `set_fullscreen` | 4 | todo |  |
+| `DESK/app/src/commands/system.rs` | `window_pip` | 2 | adapted (PiP système sur iOS / iPadOS / tvOS ; fenêtre réduite + PiP système sur macOS ; spec §5) |  |
+| `DESK/app/src/commands/system.rs` | `palette` | 1 | todo |  |
+| `DESK/app/src/commands/system.rs` | `tmdb_palette` | 3 | todo |  |
+| `DESK/app/src/commands/system.rs` | `cache_clear` | 1 | todo |  |
+| `DESK/app/src/commands/updates.rs` | `update_check` | 1 | dropped (mise à jour intégrée supprimée : App Store ; spec §5) | — |
+| `DESK/app/src/commands/updates.rs` | `update_install` | 1 | dropped (mise à jour intégrée supprimée : App Store ; spec §5) | — |
+| `DESK/app/src/commands/admin.rs` | `admin_overview` | 5 | todo |  |
+| `DESK/app/src/commands/admin.rs` | `admin_run_task` | 5 | todo |  |
+| `DESK/app/src/commands/admin.rs` | `admin_scan_library` | 5 | todo |  |
+
+## Écrans et cadres
+
+| Desktop | Élément | Chantier | Statut | Swift |
+|---|---|---|---|---|
+| `DESK/ui/src/App.tsx` | `/play` (PlayerRoute) | 2 | todo |  |
+| `DESK/ui/src/App.tsx` | `/profiles` (ProfilePicker) | 3 | todo |  |
+| `DESK/ui/src/App.tsx` | Cadre `Shell` (route de mise en page) | 1 | todo |  |
+| `DESK/ui/src/App.tsx` | `/` (Home) | 1 | todo |  |
+| `DESK/ui/src/App.tsx` | `/libraries` (Libraries) | 1 | todo |  |
+| `DESK/ui/src/App.tsx` | `/library/:id` (LibraryGrid) | 1 | todo |  |
+| `DESK/ui/src/App.tsx` | `/item/:id` (Detail) | 1 | todo |  |
+| `DESK/ui/src/App.tsx` | `/search` (Search) | 1 | todo |  |
+| `DESK/ui/src/App.tsx` | `/search/genre` (GenreGrid) | 1 | todo |  |
+| `DESK/ui/src/App.tsx` | `/servers` (redirige vers `/settings?s=servers`) | 1 | todo |  |
+| `DESK/ui/src/App.tsx` | `/favorites` (Favorites) | 3 | todo |  |
+| `DESK/ui/src/App.tsx` | `/watch` (Watch) | 5 | todo |  |
+| `DESK/ui/src/App.tsx` | `/person/:ref` (PersonPage) | 3 | todo |  |
+| `DESK/ui/src/App.tsx` | `/settings` (Settings, 14 sections) | 1 | todo |  |
+| `DESK/ui/src/App.tsx` | `/admin` (Admin) | 5 | todo |  |
+| `DESK/ui/src/App.tsx` | `/debug` (Debug) | 5 | todo |  |
+| `DESK/ui/src/features/servers/Servers.tsx` | Servers (ServerManager, ajout Jellyfin / Plex) | 1 | todo |  |
+| `DESK/ui/src/features/home/Home.tsx` | Home (Continue Watching, Next Up, rangées, recommandations) | 1 | todo |  |
+| `DESK/ui/src/features/library/Libraries.tsx` | Libraries | 1 | todo |  |
+| `DESK/ui/src/features/library/LibraryGrid.tsx` | LibraryGrid | 1 | todo |  |
+| `DESK/ui/src/features/detail/Detail.tsx` | Detail (versions, saisons, épisodes, Also on, heure de fin) | 1 | todo |  |
+| `DESK/ui/src/features/search/Search.tsx` | Search | 1 | todo |  |
+| `DESK/ui/src/features/search/GenreGrid.tsx` | GenreGrid | 1 | todo |  |
+| `DESK/ui/src/features/search/GenreTile.tsx` | GenreTile | 1 | todo |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Settings (cadre, sélecteur de sections, liens `?s=`) | 1 | todo |  |
+| `DESK/ui/src/features/favorites/Favorites.tsx` | Favorites (favoris et Watchlist Plex) | 3 | todo |  |
+| `DESK/ui/src/features/person/PersonPage.tsx` | PersonPage | 3 | todo |  |
+| `DESK/ui/src/features/person/KnownForCard.tsx` | KnownForCard | 3 | todo |  |
+| `DESK/ui/src/features/profiles/ProfilePicker.tsx` | ProfilePicker (sélecteur animé) | 3 | todo |  |
+| `DESK/ui/src/features/profiles/ProfileGate.tsx` | ProfileGate (« Who's watching? » au démarrage) | 3 | todo |  |
+| `DESK/ui/src/features/profiles/ProfileSwitcher.tsx` | ProfileSwitcher (changement rapide) | 3 | todo |  |
+| `DESK/ui/src/features/profiles/ProfileTile.tsx` | ProfileTile | 3 | todo |  |
+| `DESK/ui/src/features/profiles/ProfileEditor.tsx` | ProfileEditor | 3 | todo |  |
+| `DESK/ui/src/features/profiles/AccountSignIn.tsx` | AccountSignIn | 3 | todo |  |
+| `DESK/ui/src/features/profiles/OtherUserDialog.tsx` | OtherUserDialog | 3 | todo |  |
+| `DESK/ui/src/features/profiles/ProfilesSettings.tsx` | ProfilesSettings (section Profiles) | 3 | todo |  |
+| `DESK/ui/src/features/player/PlayerView.tsx` | PlayerView (interface du lecteur) | 2 | todo |  |
+| `DESK/ui/src/features/player/PlayerMenu.tsx` | PlayerMenu (menu unique Audio / Sous-titres / Vidéo / Infos) | 2 | todo |  |
+| `DESK/ui/src/features/player/EpisodesPanel.tsx` | EpisodesPanel | 2 | todo |  |
+| `DESK/ui/src/features/player/CastPanel.tsx` | CastPanel | 2 | adapted (remplacé par AVRoutePickerView / AirPlay natif ; spec §4.3) |  |
+| `DESK/ui/src/features/player/explain.ts` | explain (texte de la décision de lecture) | 2 | todo |  |
+| `DESK/ui/src/features/player/route.ts` | route (paramètres de la route `/play`) | 2 | todo |  |
+| `DESK/ui/src/features/player/store.ts` | store du lecteur | 2 | todo |  |
+| `DESK/ui/src/features/watch/Watch.tsx` | Watch (Watch Together) | 5 | todo |  |
+| `DESK/ui/src/features/watch/RoomPanel.tsx` | RoomPanel | 5 | todo |  |
+| `DESK/ui/src/features/watch/RoomParts.tsx` | RoomParts (participants, chat, hôte) | 5 | todo |  |
+| `DESK/ui/src/features/watch/ChatBanner.tsx` | ChatBanner | 5 | todo |  |
+| `DESK/ui/src/features/watch/WatchEvents.tsx` | WatchEvents | 5 | todo |  |
+| `DESK/ui/src/features/watch/store.ts` | store Watch Together | 5 | todo |  |
+| `DESK/ui/src/features/watch/WatchSettings.tsx` | WatchSettings (onglet Watch Together de Flick Server) | 5 | todo |  |
+| `DESK/ui/src/features/downloads/Downloads.tsx` | Downloads (file FlickDD, téléchargés) | 5 | todo |  |
+| `DESK/ui/src/features/downloads/DownloadEvents.tsx` | DownloadEvents | 5 | todo |  |
+| `DESK/ui/src/features/downloads/OfflineWatcher.tsx` | OfflineWatcher | 5 | todo |  |
+| `DESK/ui/src/features/downloads/StatusBars.tsx` | StatusBars | 5 | todo |  |
+| `DESK/ui/src/features/downloads/store.ts` | store téléchargements | 5 | todo |  |
+| `DESK/ui/src/features/downloads/format.ts` | format (tailles, durées restantes) | 5 | todo |  |
+| `DESK/ui/src/features/server/FlickServerSettings.tsx` | FlickServerSettings (onglets Connection / Watch Together / Downloads) | 5 | todo |  |
+| `DESK/ui/src/features/server/Connection.tsx` | Connection (invitation, Test Connection) | 5 | todo |  |
+| `DESK/ui/src/features/admin/Admin.tsx` | Admin (tâches, scan de bibliothèque) | 5 | todo |  |
+| `DESK/ui/src/features/debug/Debug.tsx` | Debug (diagnostics) | 5 | todo |  |
+| `DESK/ui/src/features/intro/FlickIntro.tsx` | FlickIntro (intro Remotion) | 4 | todo |  |
+| `DESK/ui/src/features/intro/LaunchIntro.tsx` | LaunchIntro | 4 | todo |  |
+| `DESK/ui/src/features/intro/mark.ts` | mark (tracé de la marque) | 4 | todo |  |
+| `DESK/ui/src/features/intro/wordmark.ts` | wordmark (tracé du mot-symbole) | 4 | todo |  |
+| `DESK/ui/src/features/settings/TmdbSettings.tsx` | TmdbSettings (section Metadata) | 3 | todo |  |
+| `DESK/ui/src/features/settings/UpdateSettings.tsx` | UpdateSettings (Settings › Updates) | 1 | dropped (App Store ; spec §5) | — |
+| `DESK/ui/src/features/updates/UpdatePrompt.tsx` | UpdatePrompt (invite de mise à jour) | 1 | dropped (App Store ; spec §5) | — |
+| `DESK/ui/src/shell/Shell.tsx` | Shell (cadre bureau) | 1 | todo |  |
+| `DESK/ui/src/shell/Sidebar.tsx` | Sidebar (barre latérale flottante en verre, repliable) | 1 | todo |  |
+| `DESK/ui/src/shell/TabBar.tsx` | TabBar (barre d'onglets iPhone ; tvOS au chantier 4) | 1 | todo |  |
+| `DESK/ui/src/shell/TitleBar.tsx` | TitleBar | 1 | adapted (style overlay macOS conservé, feux tricolores dans l'en-tête de la barre latérale ; barre Windows n/a ; spec §5) |  |
+| `DESK/ui/src/shell/AmbientBackdrop.tsx` | AmbientBackdrop (fond de palette) | 1 | todo |  |
+| `DESK/ui/src/shell/navItems.ts` | navItems | 1 | todo |  |
+| `DESK/ui/src/components/ErrorBoundary.tsx` | ErrorBoundary | 1 | todo |  |
+
+## Composants (`components/tv`, navigation, bibliothèque UI)
+
+Les 21 premières lignes sont les fichiers de `ui/src/components/tv` (le design system, spec §4.4 `FlickUI`). Suivent la navigation (`nav/`) et les modules `lib/` qui portent de la logique d'interface.
+
+| Desktop | Élément | Chantier | Statut | Swift |
+|---|---|---|---|---|
+| `DESK/ui/src/components/tv/AccountPills.tsx` | AccountPills | 3 | todo |  |
+| `DESK/ui/src/components/tv/BackButton.tsx` | BackButton | 1 | todo |  |
+| `DESK/ui/src/components/tv/Button.tsx` | Button | 1 | todo |  |
+| `DESK/ui/src/components/tv/Card.tsx` | Card | 1 | todo |  |
+| `DESK/ui/src/components/tv/ClampedText.tsx` | ClampedText | 1 | todo |  |
+| `DESK/ui/src/components/tv/Feedback.tsx` | Feedback | 1 | todo |  |
+| `DESK/ui/src/components/tv/FlickMark.tsx` | FlickMark | 1 | todo |  |
+| `DESK/ui/src/components/tv/FlickWordmark.tsx` | FlickWordmark | 1 | todo |  |
+| `DESK/ui/src/components/tv/Hero.tsx` | Hero | 1 | todo |  |
+| `DESK/ui/src/components/tv/ItemMenu.tsx` | ItemMenu | 1 | todo |  |
+| `DESK/ui/src/components/tv/Page.tsx` | Page | 1 | todo |  |
+| `DESK/ui/src/components/tv/PinPad.tsx` | PinPad | 3 | todo |  |
+| `DESK/ui/src/components/tv/ProfileAvatar.tsx` | ProfileAvatar | 3 | todo |  |
+| `DESK/ui/src/components/tv/Segmented.tsx` | Segmented | 1 | todo |  |
+| `DESK/ui/src/components/tv/ServerBadge.tsx` | ServerBadge | 1 | todo |  |
+| `DESK/ui/src/components/tv/SettingsList.tsx` | SettingsList | 1 | todo |  |
+| `DESK/ui/src/components/tv/Shelf.tsx` | Shelf | 1 | todo |  |
+| `DESK/ui/src/components/tv/Switch.tsx` | Switch | 1 | todo |  |
+| `DESK/ui/src/components/tv/TextField.tsx` | TextField | 1 | todo |  |
+| `DESK/ui/src/components/tv/TmdbLogo.tsx` | TmdbLogo | 1 | todo |  |
+| `DESK/ui/src/components/tv/TvDialog.tsx` | TvDialog | 1 | todo |  |
+| `DESK/ui/src/nav/Focusable.tsx` | nav/Focusable | 4 | todo |  |
+| `DESK/ui/src/nav/input.ts` | nav/input | 4 | todo |  |
+| `DESK/ui/src/nav/spatial.ts` | nav/spatial | 4 | todo |  |
+| `DESK/ui/src/nav/dragScroll.ts` | nav/dragScroll | 1 | todo |  |
+| `DESK/ui/src/nav/smoothWheel.ts` | nav/smoothWheel | 1 | todo |  |
+| `DESK/ui/src/nav/useScrollFade.ts` | nav/useScrollFade | 1 | todo |  |
+| `DESK/ui/src/lib/ambient.ts` | lib/ambient | 1 | todo |  |
+| `DESK/ui/src/lib/errors.ts` | lib/errors | 1 | todo |  |
+| `DESK/ui/src/lib/favorites.ts` | lib/favorites | 3 | todo |  |
+| `DESK/ui/src/lib/fonts.ts` | lib/fonts | 2 | todo |  |
+| `DESK/ui/src/lib/format.ts` | lib/format | 1 | todo |  |
+| `DESK/ui/src/lib/history.ts` | lib/history | 1 | todo |  |
+| `DESK/ui/src/lib/intro.ts` | lib/intro | 4 | todo |  |
+| `DESK/ui/src/lib/itemMenu.ts` | lib/itemMenu | 1 | todo |  |
+| `DESK/ui/src/lib/mode.ts` | lib/mode | 4 | todo |  |
+| `DESK/ui/src/lib/motion.ts` | lib/motion | 1 | todo |  |
+| `DESK/ui/src/lib/person.ts` | lib/person | 3 | todo |  |
+| `DESK/ui/src/lib/profiles.ts` | lib/profiles | 3 | todo |  |
+| `DESK/ui/src/lib/quality.ts` | lib/quality | 2 | todo |  |
+| `DESK/ui/src/lib/queryClient.ts` | lib/queryClient | 1 | todo |  |
+| `DESK/ui/src/lib/servers.ts` | lib/servers | 1 | todo |  |
+| `DESK/ui/src/lib/settings.ts` | lib/settings | 1 | todo |  |
+| `DESK/ui/src/lib/sidebar.ts` | lib/sidebar | 1 | todo |  |
+| `DESK/ui/src/lib/utils.ts` | lib/utils | 1 | todo |  |
+| `DESK/ui/src/lib/updates.ts` | lib/updates | 1 | dropped (mise à jour intégrée supprimée : App Store ; spec §5) | — |
+
+## Réglages
+
+Une ligne par ligne de réglage visible dans `Settings` (y compris les lignes définies hors de `features/settings/` mais affichées dans une section). Les champs de `settings.rs` sans interface sont portés avec le modèle `Settings` (chantier 1) ; les réglages propres à Apple (Player engine, Match frame rate and dynamic range) s'ajoutent par le chantier qui les crée.
+
+| Desktop | Élément | Chantier | Statut | Swift |
+|---|---|---|---|---|
+| `DESK/ui/src/features/settings/Settings.tsx` | General › Start in Flick Frame | 4 | todo |  |
+| `DESK/ui/src/features/settings/UpdateSettings.tsx` | Updates › Installed version | 1 | dropped (App Store ; spec §5) | — |
+| `DESK/ui/src/features/settings/UpdateSettings.tsx` | Updates › Install Flick <version> | 1 | dropped (App Store ; spec §5) | — |
+| `DESK/ui/src/features/settings/UpdateSettings.tsx` | Updates › Check for Updates | 1 | dropped (App Store ; spec §5) | — |
+| `DESK/ui/src/features/settings/UpdateSettings.tsx` | Updates › Check at launch | 1 | dropped (App Store ; spec §5) | — |
+| `DESK/ui/src/features/settings/Settings.tsx` | Appearance › Artwork colour in background | 1 | todo |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Appearance › Density | 1 | todo |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Appearance › Animations | 1 | todo |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Appearance › Frosted glass | 1 | todo |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Playback › Network limit | 2 | todo |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Playback › Allow Direct Stream | 2 | todo |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Playback › Allow server transcoding | 2 | todo |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Playback › Without a graphics decoder | 2 | todo |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Playback › Resume | 2 | todo |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Playback › Fullscreen on play | 2 | todo |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Playback › Play next episode automatically | 2 | todo |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Playback › Countdown | 2 | todo |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Playback › Intros and recaps | 2 | todo |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Playback › Credits | 2 | todo |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Playback › Default audio | 2 | todo |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Playback › Default subtitles | 2 | todo |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Playback › Only when audio differs | 2 | todo |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Audio › Device | 2 | adapted (macOS seulement ; iOS / tvOS : route audio système ; spec §5) |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Audio › Channels | 2 | todo |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Audio › Volume | 2 | todo |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Audio › Volume boost | 2 | todo |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Audio › Boost | 2 | todo |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Audio › Volume levelling | 2 | todo |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Audio › Exclusive mode | 2 | adapted (macOS seulement ; spec §5) |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Audio › Enable passthrough | 2 | todo |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Audio › Passthrough › Dolby Digital (AC3) | 2 | adapted (via AVPlayer sur tvOS / iOS ; mpv `coreaudio` sur macOS ; spec §5) |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Audio › Passthrough › Dolby Digital Plus (E-AC3, incl. Atmos) | 2 | adapted (via AVPlayer sur tvOS / iOS ; mpv `coreaudio` sur macOS ; spec §5) |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Audio › Passthrough › DTS | 2 | todo |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Audio › Passthrough › DTS-HD MA / DTS:X | 2 | dropped (impossible : même limite que le desktop macOS ; spec §5) | — |
+| `DESK/ui/src/features/settings/Settings.tsx` | Audio › Passthrough › Dolby TrueHD (incl. Atmos) | 2 | dropped (impossible : même limite que le desktop macOS ; spec §5) | — |
+| `DESK/ui/src/features/settings/Settings.tsx` | Audio › Re-encode surround to Dolby Digital | 2 | todo |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Video & HDR › Hardware decoding | 2 | todo |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Video & HDR › Deinterlacing | 2 | todo |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Video & HDR › Display resolution | 2 | adapted (AVDisplayCriteria sur tvOS, option désactivée par défaut, réglage « Match frame rate and dynamic range » ; options mpv sur macOS ; spec §4.2 et §5) |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Video & HDR › Frame synchronisation | 2 | adapted (AVDisplayCriteria sur tvOS, option désactivée par défaut, réglage « Match frame rate and dynamic range » ; options mpv sur macOS ; spec §4.2 et §5) |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Video & HDR › Motion smoothing | 2 | todo |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Video & HDR › Displays | 2 | todo |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Video & HDR › HDR output | 2 | todo |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Video & HDR › Tone mapping | 2 | todo |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Video & HDR › Scene-by-scene brightness analysis | 2 | todo |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Video & HDR › Check displays and audio again | 2 | todo |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Subtitles › Default subtitle language | 2 | todo |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Subtitles › Font | 2 | todo |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Subtitles › Bold | 2 | todo |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Subtitles › Size | 2 | todo |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Subtitles › Colour | 2 | todo |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Subtitles › Background | 2 | todo |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Subtitles › Outline | 2 | todo |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Subtitles › Position | 2 | todo |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Subtitles › Apply to styled subtitles | 2 | todo |  |
+| `DESK/ui/src/features/servers/Servers.tsx` | Servers › Add a Jellyfin Server (adresse, Username / Password) | 1 | todo |  |
+| `DESK/ui/src/features/servers/Servers.tsx` | Servers › Add a Jellyfin Server › Quick Connect | 1 | todo |  |
+| `DESK/ui/src/features/servers/Servers.tsx` | Servers › Add Plex Servers (connexion par PIN, choix des serveurs) | 1 | todo |  |
+| `DESK/ui/src/features/servers/Servers.tsx` | Servers › Switch activer / désactiver un serveur | 1 | todo |  |
+| `DESK/ui/src/features/servers/Servers.tsx` | Servers › Retirer un serveur | 1 | todo |  |
+| `DESK/ui/src/features/servers/Servers.tsx` | Servers › Plusieurs comptes par serveur (AccountPills) | 1 | todo |  |
+| `DESK/ui/src/features/servers/Servers.tsx` | Servers › Notice « Credential store unavailable » | 1 | adapted (Keychain toujours disponible ; la notice disparaît) |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Servers › Texte d'introduction (un seul catalogue, fusion des doublons) | 1 | todo |  |
+| `DESK/ui/src/features/settings/TmdbSettings.tsx` | Metadata › TMDB (Connected, API key or read access token, attribution) | 3 | todo |  |
+| `DESK/ui/src/features/server/Connection.tsx` | Flick Server › Invitation › Invitation link / Replace with a new link | 5 | todo |  |
+| `DESK/ui/src/features/server/Connection.tsx` | Flick Server › Invitation › Server | 5 | todo |  |
+| `DESK/ui/src/features/server/Connection.tsx` | Flick Server › Invitation › Connect / Remove | 5 | todo |  |
+| `DESK/ui/src/features/server/Connection.tsx` | Flick Server › Connection › Test Connection (rapport pas à pas) | 5 | todo |  |
+| `DESK/ui/src/features/watch/WatchSettings.tsx` | Flick Server › Watch Together › Enable watch together | 5 | todo |  |
+| `DESK/ui/src/features/watch/WatchSettings.tsx` | Flick Server › Watch Together › Status | 5 | todo |  |
+| `DESK/ui/src/features/watch/WatchSettings.tsx` | Flick Server › Watch Together › Name shown to others | 5 | todo |  |
+| `DESK/ui/src/features/downloads/Downloads.tsx` | Flick Server › Downloads › Storage › Folder | 5 | todo |  |
+| `DESK/ui/src/features/downloads/Downloads.tsx` | Flick Server › Downloads › Storage › Used | 5 | todo |  |
+| `DESK/ui/src/features/downloads/Downloads.tsx` | Flick Server › Downloads › Storage › Delete all downloads | 5 | todo |  |
+| `DESK/ui/src/features/downloads/Downloads.tsx` | Flick Server › Downloads › FlickDD · Queue (file, Time left for everything, Pause / Resume / Cancel and delete) | 5 | todo |  |
+| `DESK/ui/src/features/downloads/Downloads.tsx` | Flick Server › Downloads › Downloaded on this computer (Delete) | 5 | todo |  |
+| `DESK/ui/src/features/profiles/ProfilesSettings.tsx` | Profiles › Multiple users | 3 | todo |  |
+| `DESK/ui/src/features/profiles/ProfilesSettings.tsx` | Profiles › Profiles come from | 3 | todo |  |
+| `DESK/ui/src/features/profiles/ProfilesSettings.tsx` | Profiles › Ask at startup | 3 | todo |  |
+| `DESK/ui/src/features/profiles/ProfilesSettings.tsx` | Profiles › Liste des profils (hidden, you) | 3 | todo |  |
+| `DESK/ui/src/features/profiles/ProfilesSettings.tsx` | Profiles › Add Profile | 3 | todo |  |
+| `DESK/ui/src/features/profiles/ProfilesSettings.tsx` | Profiles › Show / Hide Hidden Profiles | 3 | todo |  |
+| `DESK/ui/src/features/profiles/ProfilesSettings.tsx` | Profiles › Choose Who’s Watching… | 3 | todo |  |
+| `DESK/ui/src/features/profiles/ProfilesSettings.tsx` | Profiles › PIN Required (PinPad) | 3 | todo |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Network & Cache › Parallel requests per server | 1 | todo |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Network & Cache › Request timeout | 1 | todo |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Network & Cache › IP version | 1 | todo |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Network & Cache › Accept self-signed certificates | 1 | todo |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Network & Cache › Playback buffer | 2 | todo |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Network & Cache › Artwork cache | 1 | todo |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Network & Cache › Details refresh after | 1 | todo |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Network & Cache › Clear artwork cache | 1 | todo |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Controls › Keyboard & Remote (Arrows, Enter, Escape / Backspace, Space, Menu key, Media keys) | 4 | adapted (Siri Remote sur tvOS ; clavier et manette ailleurs ; spec §5) |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Controls › Game Controller › Use game controllers | 4 | todo |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Controls › Game Controller › Stick dead zone | 4 | todo |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Controls › Game Controller › Swap A and B | 4 | todo |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Notifications & Privacy › Notifications › Next episode | 1 | todo |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Notifications & Privacy › Notifications › Server offline | 1 | todo |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Notifications & Privacy › Privacy › Report progress to servers | 1 | todo |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Advanced › About › Version | 1 | todo |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Advanced › About › libmpv | 2 | adapted (version de MPVKit à la place de libmpv ; chemin libmpv supprimé, MPVKit est embarqué ; spec §5) |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Advanced › About › Display | 1 | todo |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Advanced › About › Settings (dossier) | 1 | todo |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Advanced › About › Cache (dossier) | 1 | todo |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Advanced › Playback engine › Video presentation | 2 | dropped (présentation gérée par l'app ; spec §5) | — |
+| `DESK/ui/src/features/settings/Settings.tsx` | Advanced › Diagnostics › Log detail | 5 | todo |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Advanced › Diagnostics › Open diagnostics | 5 | todo |  |
+
+## Cas limites FlickSync (§66)
+
+| Desktop | Élément | Chantier | Statut | Swift |
+|---|---|---|---|---|
+| `DESK/docs/FLICKSYNC_INTEGRATION.md › Edge cases` | #1 Host never starts playback | 5 | todo |  |
+| `DESK/docs/FLICKSYNC_INTEGRATION.md › Edge cases` | #2-3 Join while playing / paused | 5 | todo |  |
+| `DESK/docs/FLICKSYNC_INTEGRATION.md › Edge cases` | #4 Join while buffering | 5 | todo |  |
+| `DESK/docs/FLICKSYNC_INTEGRATION.md › Edge cases` | #5, 25 Media not on my server | 5 | todo |  |
+| `DESK/docs/FLICKSYNC_INTEGRATION.md › Edge cases` | #6-8 Repeated seeks, simultaneous seek/play | 5 | todo |  |
+| `DESK/docs/FLICKSYNC_INTEGRATION.md › Edge cases` | #9 Host pauses while a guest buffers | 5 | todo |  |
+| `DESK/docs/FLICKSYNC_INTEGRATION.md › Edge cases` | #10-11 Disconnect during playback/seek (back-off, 60 s) | 5 | todo |  |
+| `DESK/docs/FLICKSYNC_INTEGRATION.md › Edge cases` | #12 Reconnect with stale sequence | 5 | todo |  |
+| `DESK/docs/FLICKSYNC_INTEGRATION.md › Edge cases` | #13-14 Host disconnects / reconnects | 5 | todo |  |
+| `DESK/docs/FLICKSYNC_INTEGRATION.md › Edge cases` | #15 Room destroyed | 5 | todo |  |
+| `DESK/docs/FLICKSYNC_INTEGRATION.md › Edge cases` | #16 FlickSync unavailable | 5 | todo |  |
+| `DESK/docs/FLICKSYNC_INTEGRATION.md › Edge cases` | #17 Token expires | 5 | todo |  |
+| `DESK/docs/FLICKSYNC_INTEGRATION.md › Edge cases` | #18 Non-host opens another title | 5 | todo |  |
+| `DESK/docs/FLICKSYNC_INTEGRATION.md › Edge cases` | #19 Local speed change | 5 | todo |  |
+| `DESK/docs/FLICKSYNC_INTEGRATION.md › Edge cases` | #20 Media ends | 5 | todo |  |
+| `DESK/docs/FLICKSYNC_INTEGRATION.md › Edge cases` | #21 User closes the player | 5 | todo |  |
+| `DESK/docs/FLICKSYNC_INTEGRATION.md › Edge cases` | #22 User closes Flick | 5 | todo |  |
+| `DESK/docs/FLICKSYNC_INTEGRATION.md › Edge cases` | #23-24 Jellyfin ↔ Plex, same title on both | 5 | todo |  |
+| `DESK/docs/FLICKSYNC_INTEGRATION.md › Edge cases` | #26 Malformed data | 5 | todo |  |
+
+## Garde-fous FlickDD
+
+Tirés de la section 5 (*Guard rails for unstable connections*), de la section 6 (parallélisme), de la section 7 (mobile), de la section 8 (nettoyage), de la checklist de la section 10 et du tableau d'erreurs 3.5 de `DESK/docs/flickdd-integration.md`.
+
+| Desktop | Élément | Chantier | Statut | Swift |
+|---|---|---|---|---|
+| `DESK/docs/flickdd-integration.md` | §5 › Network error, DNS, TLS, connection reset, body cut short : retry du segment depuis l'offset local | 5 | todo |  |
+| `DESK/docs/flickdd-integration.md` | §5 › Timeout ou aucun octet pendant 20 s (stall) : annuler et réessayer | 5 | todo |  |
+| `DESK/docs/flickdd-integration.md` | §5 › 5xx (dont 502 BACKEND_UNAVAILABLE) : retry avec backoff | 5 | todo |  |
+| `DESK/docs/flickdd-integration.md` | §5 › 429 RATE_LIMITED : retry après Retry-After | 5 | todo |  |
+| `DESK/docs/flickdd-integration.md` | §5 › 429 TOO_MANY_DOWNLOADS : attendre, c'est une file, pas un échec | 5 | todo |  |
+| `DESK/docs/flickdd-integration.md` | §5 › 429 QUOTA_EXCEEDED, 401, 404 sur route token : recréer la grant et reprendre avec If-Range du nouvel ETag | 5 | todo |  |
+| `DESK/docs/flickdd-integration.md` | §5 › 409 SOURCE_CHANGED : supprimer le partiel, repartir de 0 ; après 3 de suite sans progrès, échec | 5 | todo |  |
+| `DESK/docs/flickdd-integration.md` | §5 › 416 : offset au bout du fichier, vérifier et terminer | 5 | todo |  |
+| `DESK/docs/flickdd-integration.md` | §5 › 403 : arrêt, pas de retry | 5 | todo |  |
+| `DESK/docs/flickdd-integration.md` | §5 › Backoff exponentiel à gigue complète (random(0, min(60 s, 1 s · 2^n))), Retry-After respecté | 5 | todo |  |
+| `DESK/docs/flickdd-integration.md` | §5 › Give up softly : 8 échecs consécutifs sans octet mettent l'élément en pause (pas en échec), compteur remis à zéro à chaque octet | 5 | todo |  |
+| `DESK/docs/flickdd-integration.md` | §5 › Recréer une grant compte comme un échec (même compteur, même backoff) | 5 | todo |  |
+| `DESK/docs/flickdd-integration.md` | §5 › Wait for connectivity : attendre l'événement de réseau, puis retry immédiat et backoff remis à zéro | 5 | todo |  |
+| `DESK/docs/flickdd-integration.md` | §5 › Stall detection : minuteur de 20 s remis à zéro à chaque chunk | 5 | todo |  |
+| `DESK/docs/flickdd-integration.md` | §5 › One request per grant : jamais deux GET sur la même grant | 5 | todo |  |
+| `DESK/docs/flickdd-integration.md` | §5 › Respect the request rate : segments au moins de `chunk_bytes` (120 requêtes par minute et par grant) | 5 | todo |  |
+| `DESK/docs/flickdd-integration.md` | §6 › Au plus 10 grants actives par utilisateur ; le reste de la file reste local | 5 | todo |  |
+| `DESK/docs/flickdd-integration.md` | §6 › Créer la grant juste avant le début du téléchargement (pas à l'avance) ; une série = une grant par épisode | 5 | todo |  |
+| `DESK/docs/flickdd-integration.md` | §6 › Mettre en pause libère le créneau (DELETE au mieux), reprendre crée une nouvelle grant | 5 | todo |  |
+| `DESK/docs/flickdd-integration.md` | §7 › Token en query string `?token=` pour les téléchargeurs en arrière-plan ; le header gagne | 5 | todo |  |
+| `DESK/docs/flickdd-integration.md` | §7 › Wi-Fi seulement par défaut, pause (pas échec) à la perte de la condition | 5 | todo |  |
+| `DESK/docs/flickdd-integration.md` | §7 › Pause en batterie faible / Low Power Mode / limitation thermique | 5 | todo |  |
+| `DESK/docs/flickdd-integration.md` | §7 › App kill : offset repris depuis la taille réelle du fichier `.part` | 5 | todo |  |
+| `DESK/docs/flickdd-integration.md` | §8 › Annulation : DELETE de la grant, puis suppression du `.part` et de l'enregistrement | 5 | todo |  |
+| `DESK/docs/flickdd-integration.md` | §10 › Enregistrement persistant après chaque bloc écrit, fsync en fin de segment, `.part` tronqué à `offset` à la reprise | 5 | todo |  |
+| `DESK/docs/flickdd-integration.md` | §10 › Content-Range et Content-Length vérifiés ; un corps court est un segment court normal | 5 | todo |  |
+| `DESK/docs/flickdd-integration.md` | §10 › Taille finale vérifiée, renommage atomique, DELETE de la grant à la fin | 5 | todo |  |
+| `DESK/docs/flickdd-integration.md` | §10 › Le token ne figure jamais dans les logs | 5 | todo |  |
+| `DESK/docs/flickdd-integration.md` | §3.5 › 400 INVALID_PAYLOAD « empty file » : fichier vide, élément en échec | 5 | todo |  |
+| `DESK/docs/flickdd-integration.md` | §3.5 › 404 sur le premier create : « FlickDD not available on this server » | 5 | todo |  |
+| `DESK/docs/flickdd-integration.md` | §3.5 › 403 FORBIDDEN (JWT sans `downloads:create`) : masquer les téléchargements pour ce compte | 5 | todo |  |
+
+## Tests (78 fichiers Rust, 366 tests ; 10 fichiers TS, 47 tests)
+
+Un fichier de tests = une ligne. Les tests sont portés en Swift Testing par le chantier du code qu'ils couvrent ; les fixtures JSON des providers sont reprises telles quelles. Les tests `live` (Jellyfin / Plex) sont ignorés par défaut (spec §8).
+
+| Desktop | Élément | Chantier | Statut | Swift |
+|---|---|---|---|---|
+| `DESK/app/src/commands/people.rs` | app/src/commands/people.rs (4 tests) | 3 | todo |  |
+| `DESK/app/src/downloads.rs` | app/src/downloads.rs (1 test) | 5 | todo |  |
+| `DESK/app/src/images.rs` | app/src/images.rs (2 tests) | 1 | todo |  |
+| `DESK/app/src/offline.rs` | app/src/offline.rs (2 tests) | 5 | todo |  |
+| `DESK/crates/capabilities/src/macos/audio.rs` | crates/capabilities/src/macos/audio.rs (5 tests) | 2 | todo |  |
+| `DESK/crates/capabilities/src/macos/mod.rs` | crates/capabilities/src/macos/mod.rs (3 tests) | 2 | todo |  |
+| `DESK/crates/capabilities/src/macos/video.rs` | crates/capabilities/src/macos/video.rs (2 tests) | 2 | todo |  |
+| `DESK/crates/cast/src/airplay.rs` | crates/cast/src/airplay.rs (3 tests) | 2 | dropped (pile AirPlay / Chromecast maison supprimée ; spec §4.3 et §5) | — |
+| `DESK/crates/cast/src/chromecast.rs` | crates/cast/src/chromecast.rs (3 tests) | 2 | dropped (pile AirPlay / Chromecast maison supprimée ; spec §4.3 et §5) | — |
+| `DESK/crates/cast/src/discovery.rs` | crates/cast/src/discovery.rs (4 tests) | 2 | dropped (pile AirPlay / Chromecast maison supprimée ; spec §4.3 et §5) | — |
+| `DESK/crates/cast/src/hap.rs` | crates/cast/src/hap.rs (7 tests) | 2 | dropped (pile AirPlay / Chromecast maison supprimée ; spec §4.3 et §5) | — |
+| `DESK/crates/cast/src/link.rs` | crates/cast/src/link.rs (4 tests) | 2 | dropped (pile AirPlay / Chromecast maison supprimée ; spec §4.3 et §5) | — |
+| `DESK/crates/cast/src/proxy.rs` | crates/cast/src/proxy.rs (5 tests) | 2 | dropped (pile AirPlay / Chromecast maison supprimée ; spec §4.3 et §5) | — |
+| `DESK/crates/cast/src/transcode/args.rs` | crates/cast/src/transcode/args.rs (9 tests) | 2 | dropped (pile AirPlay / Chromecast maison supprimée ; spec §4.3 et §5) | — |
+| `DESK/crates/cast/src/transcode/job.rs` | crates/cast/src/transcode/job.rs (3 tests) | 2 | dropped (pile AirPlay / Chromecast maison supprimée ; spec §4.3 et §5) | — |
+| `DESK/crates/cast/src/transcode/locate.rs` | crates/cast/src/transcode/locate.rs (4 tests) | 2 | dropped (pile AirPlay / Chromecast maison supprimée ; spec §4.3 et §5) | — |
+| `DESK/crates/cast/src/transcode/plan.rs` | crates/cast/src/transcode/plan.rs (10 tests) | 2 | dropped (pile AirPlay / Chromecast maison supprimée ; spec §4.3 et §5) | — |
+| `DESK/crates/cast/src/transcode/receiver.rs` | crates/cast/src/transcode/receiver.rs (3 tests) | 2 | dropped (pile AirPlay / Chromecast maison supprimée ; spec §4.3 et §5) | — |
+| `DESK/crates/cast/src/transcode/session.rs` | crates/cast/src/transcode/session.rs (2 tests) | 2 | dropped (pile AirPlay / Chromecast maison supprimée ; spec §4.3 et §5) | — |
+| `DESK/crates/catalog/src/lib.rs` | crates/catalog/src/lib.rs (3 tests) | 1 | todo |  |
+| `DESK/crates/catalog/src/merge.rs` | crates/catalog/src/merge.rs (7 tests) | 1 | todo |  |
+| `DESK/crates/core/src/codes.rs` | crates/core/src/codes.rs (5 tests) | 1 | todo |  |
+| `DESK/crates/core/src/error.rs` | crates/core/src/error.rs (4 tests) | 1 | todo |  |
+| `DESK/crates/core/src/ids.rs` | crates/core/src/ids.rs (2 tests) | 1 | todo |  |
+| `DESK/crates/core/src/media.rs` | crates/core/src/media.rs (2 tests) | 1 | todo |  |
+| `DESK/crates/core/src/profile.rs` | crates/core/src/profile.rs (3 tests) | 3 | todo |  |
+| `DESK/crates/core/src/server.rs` | crates/core/src/server.rs (2 tests) | 1 | todo |  |
+| `DESK/crates/core/src/settings.rs` | crates/core/src/settings.rs (5 tests) | 1 | todo |  |
+| `DESK/crates/core/src/stream.rs` | crates/core/src/stream.rs (3 tests) | 1 | todo |  |
+| `DESK/crates/core/src/text.rs` | crates/core/src/text.rs (3 tests) | 1 | todo |  |
+| `DESK/crates/flickdd/src/api.rs` | crates/flickdd/src/api.rs (2 tests) | 5 | todo |  |
+| `DESK/crates/flickdd/src/engine.rs` | crates/flickdd/src/engine.rs (1 test) | 5 | todo |  |
+| `DESK/crates/flickdd/src/files.rs` | crates/flickdd/src/files.rs (4 tests) | 5 | todo |  |
+| `DESK/crates/flickdd/src/relay.rs` | crates/flickdd/src/relay.rs (3 tests) | 5 | todo |  |
+| `DESK/crates/flickdd/src/seal.rs` | crates/flickdd/src/seal.rs (3 tests) | 5 | todo |  |
+| `DESK/crates/flickdd/tests/download.rs` | crates/flickdd/tests/download.rs (9 tests) | 5 | todo |  |
+| `DESK/crates/flickserver/src/invite.rs` | crates/flickserver/src/invite.rs (13 tests) | 5 | todo |  |
+| `DESK/crates/flickserver/src/key.rs` | crates/flickserver/src/key.rs (4 tests) | 5 | todo |  |
+| `DESK/crates/flicksync/src/connection.rs` | crates/flicksync/src/connection.rs (5 tests) | 5 | todo |  |
+| `DESK/crates/flicksync/src/diagnose.rs` | crates/flicksync/src/diagnose.rs (4 tests) | 5 | todo |  |
+| `DESK/crates/flicksync/src/errors.rs` | crates/flicksync/src/errors.rs (1 test) | 5 | todo |  |
+| `DESK/crates/flicksync/src/protocol.rs` | crates/flicksync/src/protocol.rs (9 tests) | 5 | todo |  |
+| `DESK/crates/flicksync/src/room.rs` | crates/flicksync/src/room.rs (7 tests) | 5 | todo |  |
+| `DESK/crates/flicksync/src/sync.rs` | crates/flicksync/src/sync.rs (22 tests) | 5 | todo |  |
+| `DESK/crates/flicksync/tests/diagnose.rs` | crates/flicksync/tests/diagnose.rs (7 tests) | 5 | todo |  |
+| `DESK/crates/flicksync/tests/session.rs` | crates/flicksync/tests/session.rs (4 tests) | 5 | todo |  |
+| `DESK/crates/mpv/src/node.rs` | crates/mpv/src/node.rs (2 tests) | 2 | todo |  |
+| `DESK/crates/mpv/src/render.rs` | crates/mpv/src/render.rs (1 test) | 2 | todo |  |
+| `DESK/crates/net/src/lib.rs` | crates/net/src/lib.rs (4 tests) | 1 | todo |  |
+| `DESK/crates/playback/src/tests.rs` | crates/playback/src/tests.rs (27 tests) | 2 | todo |  |
+| `DESK/crates/player/src/options.rs` | crates/player/src/options.rs (10 tests) | 2 | todo |  |
+| `DESK/crates/player/src/presenter/macos.rs` | crates/player/src/presenter/macos.rs (3 tests) | 2 | dropped (Video presentation supprimée ; spec §5) | — |
+| `DESK/crates/player/src/presenter/mod.rs` | crates/player/src/presenter/mod.rs (2 tests) | 2 | dropped (Video presentation supprimée ; spec §5) | — |
+| `DESK/crates/player/src/reconcile.rs` | crates/player/src/reconcile.rs (4 tests) | 2 | todo |  |
+| `DESK/crates/player/src/tracks.rs` | crates/player/src/tracks.rs (1 test) | 2 | todo |  |
+| `DESK/crates/providers/jellyfin/src/auth.rs` | crates/providers/jellyfin/src/auth.rs (1 test) | 1 | todo |  |
+| `DESK/crates/providers/jellyfin/src/map.rs` | crates/providers/jellyfin/src/map.rs (2 tests) | 1 | todo |  |
+| `DESK/crates/providers/jellyfin/src/profile.rs` | crates/providers/jellyfin/src/profile.rs (3 tests) | 3 | todo |  |
+| `DESK/crates/providers/jellyfin/tests/genres.rs` | crates/providers/jellyfin/tests/genres.rs (3 tests) | 1 | todo |  |
+| `DESK/crates/providers/jellyfin/tests/libraries.rs` | crates/providers/jellyfin/tests/libraries.rs (1 test) | 1 | todo |  |
+| `DESK/crates/providers/jellyfin/tests/live.rs` | crates/providers/jellyfin/tests/live.rs (3 tests) | 1 | todo |  |
+| `DESK/crates/providers/jellyfin/tests/people.rs` | crates/providers/jellyfin/tests/people.rs (4 tests) | 3 | todo |  |
+| `DESK/crates/providers/jellyfin/tests/public_users.rs` | crates/providers/jellyfin/tests/public_users.rs (1 test) | 3 | todo |  |
+| `DESK/crates/providers/plex/src/map.rs` | crates/providers/plex/src/map.rs (1 test) | 1 | todo |  |
+| `DESK/crates/providers/plex/src/playback.rs` | crates/providers/plex/src/playback.rs (1 test) | 2 | todo |  |
+| `DESK/crates/providers/plex/src/watchlist.rs` | crates/providers/plex/src/watchlist.rs (1 test) | 3 | todo |  |
+| `DESK/crates/providers/plex/tests/genres.rs` | crates/providers/plex/tests/genres.rs (3 tests) | 1 | todo |  |
+| `DESK/crates/providers/plex/tests/home.rs` | crates/providers/plex/tests/home.rs (3 tests) | 1 | todo |  |
+| `DESK/crates/providers/plex/tests/live.rs` | crates/providers/plex/tests/live.rs (4 tests) | 1 | todo |  |
+| `DESK/crates/providers/plex/tests/people.rs` | crates/providers/plex/tests/people.rs (6 tests) | 3 | todo |  |
+| `DESK/crates/providers/plex/tests/watchlist.rs` | crates/providers/plex/tests/watchlist.rs (6 tests) | 3 | todo |  |
+| `DESK/crates/providers/tmdb/tests/tmdb.rs` | crates/providers/tmdb/tests/tmdb.rs (14 tests) | 3 | todo |  |
+| `DESK/crates/storage/src/cache.rs` | crates/storage/src/cache.rs (2 tests) | 1 | todo |  |
+| `DESK/crates/storage/src/images.rs` | crates/storage/src/images.rs (4 tests) | 1 | todo |  |
+| `DESK/crates/storage/src/lib.rs` | crates/storage/src/lib.rs (5 tests) | 1 | todo |  |
+| `DESK/crates/storage/src/pin.rs` | crates/storage/src/pin.rs (12 tests) | 3 | todo |  |
+| `DESK/crates/storage/src/profiles.rs` | crates/storage/src/profiles.rs (17 tests) | 3 | todo |  |
+| `DESK/crates/storage/src/secrets.rs` | crates/storage/src/secrets.rs (2 tests) | 1 | todo |  |
+| `DESK/ui/src/lib/intro.test.ts` | ui/src/lib/intro.test.ts (3 tests) | 4 | todo |  |
+| `DESK/ui/src/lib/history.test.ts` | ui/src/lib/history.test.ts (1 test) | 1 | todo |  |
+| `DESK/ui/src/lib/format.test.ts` | ui/src/lib/format.test.ts (5 tests) | 1 | todo |  |
+| `DESK/ui/src/lib/profiles.test.ts` | ui/src/lib/profiles.test.ts (9 tests) | 3 | todo |  |
+| `DESK/ui/src/lib/updates.test.ts` | ui/src/lib/updates.test.ts (5 tests) | 1 | dropped (mise à jour intégrée supprimée : App Store ; spec §5) | — |
+| `DESK/ui/src/lib/person.test.ts` | ui/src/lib/person.test.ts (8 tests) | 3 | todo |  |
+| `DESK/ui/src/lib/favorites.test.ts` | ui/src/lib/favorites.test.ts (2 tests) | 3 | todo |  |
+| `DESK/ui/src/features/watch/RoomParts.test.tsx` | ui/src/features/watch/RoomParts.test.tsx (2 tests) | 5 | todo |  |
+| `DESK/ui/src/features/watch/ChatBanner.test.ts` | ui/src/features/watch/ChatBanner.test.ts (6 tests) | 5 | todo |  |
+| `DESK/ui/src/features/downloads/format.test.ts` | ui/src/features/downloads/format.test.ts (6 tests) | 5 | todo |  |
