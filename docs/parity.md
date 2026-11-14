@@ -493,14 +493,14 @@ Un fichier de tests = une ligne. Les tests sont portés en Swift Testing par le 
 | `DESK/crates/providers/jellyfin/tests/live.rs` | crates/providers/jellyfin/tests/live.rs (3 tests) | 1 | adapted (playback/progress round trip arrives with chantier 2; read-only against any real server) | `Packages/FlickKit/Tests/FlickProvidersTests/JellyfinLiveTests.swift` |
 | `DESK/crates/providers/jellyfin/tests/people.rs` | crates/providers/jellyfin/tests/people.rs (4 tests) | 3 | ported | `Packages/FlickKit/Tests/FlickProvidersTests/JellyfinPeopleTests.swift` |
 | `DESK/crates/providers/jellyfin/tests/public_users.rs` | crates/providers/jellyfin/tests/public_users.rs (1 test) | 3 | ported | `Packages/FlickKit/Tests/FlickProvidersTests/JellyfinPublicUsersTests.swift` |
-| `DESK/crates/providers/plex/src/map.rs` | crates/providers/plex/src/map.rs (1 test) | 1 | todo |  |
+| `DESK/crates/providers/plex/src/map.rs` | crates/providers/plex/src/map.rs (1 test) | 1 | ported | `Packages/FlickKit/Sources/FlickProviders/Plex/PlexMap.swift`; `Packages/FlickKit/Sources/FlickProviders/Plex/PlexDTO.swift`; `Packages/FlickKit/Tests/FlickProvidersTests/PlexMapTests.swift` |
 | `DESK/crates/providers/plex/src/playback.rs` | crates/providers/plex/src/playback.rs (1 test) | 2 | todo |  |
-| `DESK/crates/providers/plex/src/watchlist.rs` | crates/providers/plex/src/watchlist.rs (1 test) | 3 | todo |  |
-| `DESK/crates/providers/plex/tests/genres.rs` | crates/providers/plex/tests/genres.rs (3 tests) | 1 | todo |  |
-| `DESK/crates/providers/plex/tests/home.rs` | crates/providers/plex/tests/home.rs (3 tests) | 1 | todo |  |
-| `DESK/crates/providers/plex/tests/live.rs` | crates/providers/plex/tests/live.rs (4 tests) | 1 | todo |  |
-| `DESK/crates/providers/plex/tests/people.rs` | crates/providers/plex/tests/people.rs (6 tests) | 3 | todo |  |
-| `DESK/crates/providers/plex/tests/watchlist.rs` | crates/providers/plex/tests/watchlist.rs (6 tests) | 3 | todo |  |
+| `DESK/crates/providers/plex/src/watchlist.rs` | crates/providers/plex/src/watchlist.rs (1 test) | 3 | ported | `Packages/FlickKit/Sources/FlickProviders/Plex/PlexWatchlist.swift`; `Packages/FlickKit/Tests/FlickProvidersTests/PlexWatchlistTests.swift` |
+| `DESK/crates/providers/plex/tests/genres.rs` | crates/providers/plex/tests/genres.rs (3 tests) | 1 | ported | `Packages/FlickKit/Tests/FlickProvidersTests/PlexGenresTests.swift` |
+| `DESK/crates/providers/plex/tests/home.rs` | crates/providers/plex/tests/home.rs (3 tests) | 1 | ported | `Packages/FlickKit/Sources/FlickProviders/Plex/PlexAuth.swift`; `Packages/FlickKit/Sources/FlickProviders/Plex/PlexIdentity.swift`; `Packages/FlickKit/Tests/FlickProvidersTests/PlexHomeTests.swift` (+ `PlexAuthTests.swift`: PIN, discovery, token hygiene) |
+| `DESK/crates/providers/plex/tests/live.rs` | crates/providers/plex/tests/live.rs (4 tests) | 1 | adapted (playback / decision / timeline / admin steps arrive with chantiers 2 and 5; the plex.tv and actor checks also need FLICK_PLEX_ACCOUNT_TOKEN / FLICK_PLEX_ACTOR; whole suite skipped without FLICK_PLEX_URL) | `Packages/FlickKit/Tests/FlickProvidersTests/PlexLiveTests.swift` |
+| `DESK/crates/providers/plex/tests/people.rs` | crates/providers/plex/tests/people.rs (6 tests) | 3 | ported | `Packages/FlickKit/Sources/FlickProviders/Plex/PlexProvider.swift`; `Packages/FlickKit/Tests/FlickProvidersTests/PlexPeopleTests.swift` |
+| `DESK/crates/providers/plex/tests/watchlist.rs` | crates/providers/plex/tests/watchlist.rs (6 tests) | 3 | ported | `Packages/FlickKit/Tests/FlickProvidersTests/PlexWatchlistTests.swift` |
 | `DESK/crates/providers/tmdb/tests/tmdb.rs` | crates/providers/tmdb/tests/tmdb.rs (14 tests) | 3 | todo |  |
 | `DESK/crates/storage/src/cache.rs` | crates/storage/src/cache.rs (2 tests) | 1 | ported | `Packages/FlickKit/Sources/FlickStorage/MetadataCache.swift` |
 | `DESK/crates/storage/src/images.rs` | crates/storage/src/images.rs (4 tests) | 1 | ported | `Packages/FlickKit/Sources/FlickStorage/ImageCache.swift` |

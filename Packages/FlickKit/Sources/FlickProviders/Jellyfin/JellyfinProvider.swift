@@ -131,9 +131,7 @@ public final class JellyfinProvider: MediaProvider {
         let started = ContinuousClock.now
         do {
             _ = try await http.data(for: request("GET", "System/Info"))
-            let elapsed = started.duration(to: .now)
-            let ms = Int(elapsed.components.seconds * 1000 + elapsed.components.attoseconds / 1_000_000_000_000_000)
-            return .online(latencyMs: ms, url: descriptor.baseURL)
+            return .online(latencyMs: started.millisecondsElapsed, url: descriptor.baseURL)
         } catch .unauthorized {
             return .unauthorized
         } catch {
