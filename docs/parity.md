@@ -449,8 +449,8 @@ Un fichier de tests = une ligne. Les tests sont portés en Swift Testing par le 
 | `DESK/crates/cast/src/transcode/plan.rs` | crates/cast/src/transcode/plan.rs (10 tests) | 2 | dropped (pile AirPlay / Chromecast maison supprimée ; spec §4.3 et §5) | — |
 | `DESK/crates/cast/src/transcode/receiver.rs` | crates/cast/src/transcode/receiver.rs (3 tests) | 2 | dropped (pile AirPlay / Chromecast maison supprimée ; spec §4.3 et §5) | — |
 | `DESK/crates/cast/src/transcode/session.rs` | crates/cast/src/transcode/session.rs (2 tests) | 2 | dropped (pile AirPlay / Chromecast maison supprimée ; spec §4.3 et §5) | — |
-| `DESK/crates/catalog/src/lib.rs` | crates/catalog/src/lib.rs (3 tests) | 1 | todo |  |
-| `DESK/crates/catalog/src/merge.rs` | crates/catalog/src/merge.rs (7 tests) | 1 | todo |  |
+| `DESK/crates/catalog/src/lib.rs` | crates/catalog/src/lib.rs (3 tests) | 1 | ported | `Packages/FlickKit/Sources/FlickCatalog/{Catalog,Aggregated}.swift`, `Packages/FlickKit/Tests/FlickCatalogTests/CatalogTests.swift` (set_local/set_offline/local: chantier 5; person: chantier 3) |
+| `DESK/crates/catalog/src/merge.rs` | crates/catalog/src/merge.rs (7 tests) | 1 | ported | `Packages/FlickKit/Sources/FlickCatalog/Merge.swift`, `Packages/FlickKit/Tests/FlickCatalogTests/MergeTests.swift` |
 | `DESK/crates/core/src/codes.rs` | crates/core/src/codes.rs (5 tests) | 1 | adapted (4 tests portés ; `error_document_is_up_to_date` devient `everyCodeIsUniqueAndDocumented`, `ERROR_IDENTIFIER.md` n'est pas généré ; `every_documented_code_is_raised_somewhere` reporté à la clôture du chantier : la plupart des codes ne sont levés que par les modules des tâches suivantes) | `Packages/FlickKit/Sources/FlickCore/Codes.swift`, `Packages/FlickKit/Tests/FlickCoreTests/CodesTests.swift` |
 | `DESK/crates/core/src/error.rs` | crates/core/src/error.rs (4 tests) | 1 | ported | `Packages/FlickKit/Sources/FlickCore/FlickError.swift`, `Packages/FlickKit/Tests/FlickCoreTests/FlickErrorTests.swift` |
 | `DESK/crates/core/src/ids.rs` | crates/core/src/ids.rs (2 tests) | 1 | ported | `Packages/FlickKit/Sources/FlickCore/IDs.swift`, `Packages/FlickKit/Tests/FlickCoreTests/IDsTests.swift` |
