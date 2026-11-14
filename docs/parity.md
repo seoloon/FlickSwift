@@ -485,14 +485,14 @@ Un fichier de tests = une ligne. Les tests sont portés en Swift Testing par le 
 | `DESK/crates/player/src/presenter/mod.rs` | crates/player/src/presenter/mod.rs (2 tests) | 2 | dropped (Video presentation supprimée ; spec §5) | — |
 | `DESK/crates/player/src/reconcile.rs` | crates/player/src/reconcile.rs (4 tests) | 2 | todo |  |
 | `DESK/crates/player/src/tracks.rs` | crates/player/src/tracks.rs (1 test) | 2 | todo |  |
-| `DESK/crates/providers/jellyfin/src/auth.rs` | crates/providers/jellyfin/src/auth.rs (1 test) | 1 | todo |  |
-| `DESK/crates/providers/jellyfin/src/map.rs` | crates/providers/jellyfin/src/map.rs (2 tests) | 1 | todo |  |
-| `DESK/crates/providers/jellyfin/src/profile.rs` | crates/providers/jellyfin/src/profile.rs (3 tests) | 3 | todo |  |
-| `DESK/crates/providers/jellyfin/tests/genres.rs` | crates/providers/jellyfin/tests/genres.rs (3 tests) | 1 | todo |  |
-| `DESK/crates/providers/jellyfin/tests/libraries.rs` | crates/providers/jellyfin/tests/libraries.rs (1 test) | 1 | todo |  |
-| `DESK/crates/providers/jellyfin/tests/live.rs` | crates/providers/jellyfin/tests/live.rs (3 tests) | 1 | todo |  |
-| `DESK/crates/providers/jellyfin/tests/people.rs` | crates/providers/jellyfin/tests/people.rs (4 tests) | 3 | todo |  |
-| `DESK/crates/providers/jellyfin/tests/public_users.rs` | crates/providers/jellyfin/tests/public_users.rs (1 test) | 3 | todo |  |
+| `DESK/crates/providers/jellyfin/src/auth.rs` | crates/providers/jellyfin/src/auth.rs (1 test) | 1 | ported | `Packages/FlickKit/Sources/FlickProviders/Jellyfin/JellyfinAuth.swift`; `Packages/FlickKit/Sources/FlickProviders/Jellyfin/JellyfinIdentity.swift`; `Packages/FlickKit/Tests/FlickProvidersTests/JellyfinAuthTests.swift` |
+| `DESK/crates/providers/jellyfin/src/map.rs` | crates/providers/jellyfin/src/map.rs (2 tests) | 1 | ported | `Packages/FlickKit/Sources/FlickProviders/Jellyfin/JellyfinMap.swift`; `Packages/FlickKit/Tests/FlickProvidersTests/JellyfinMapTests.swift` |
+| `DESK/crates/providers/jellyfin/src/profile.rs` | crates/providers/jellyfin/src/profile.rs (3 tests) | 3 | ported | `Packages/FlickKit/Sources/FlickProviders/Jellyfin/JellyfinDeviceProfile.swift`; `Packages/FlickKit/Tests/FlickProvidersTests/JellyfinProfileTests.swift` |
+| `DESK/crates/providers/jellyfin/tests/genres.rs` | crates/providers/jellyfin/tests/genres.rs (3 tests) | 1 | ported | `Packages/FlickKit/Tests/FlickProvidersTests/JellyfinGenresTests.swift` |
+| `DESK/crates/providers/jellyfin/tests/libraries.rs` | crates/providers/jellyfin/tests/libraries.rs (1 test) | 1 | ported | `Packages/FlickKit/Tests/FlickProvidersTests/JellyfinLibrariesTests.swift` |
+| `DESK/crates/providers/jellyfin/tests/live.rs` | crates/providers/jellyfin/tests/live.rs (3 tests) | 1 | adapted (playback/progress round trip arrives with chantier 2; read-only against any real server) | `Packages/FlickKit/Tests/FlickProvidersTests/JellyfinLiveTests.swift` |
+| `DESK/crates/providers/jellyfin/tests/people.rs` | crates/providers/jellyfin/tests/people.rs (4 tests) | 3 | ported | `Packages/FlickKit/Tests/FlickProvidersTests/JellyfinPeopleTests.swift` |
+| `DESK/crates/providers/jellyfin/tests/public_users.rs` | crates/providers/jellyfin/tests/public_users.rs (1 test) | 3 | ported | `Packages/FlickKit/Tests/FlickProvidersTests/JellyfinPublicUsersTests.swift` |
 | `DESK/crates/providers/plex/src/map.rs` | crates/providers/plex/src/map.rs (1 test) | 1 | todo |  |
 | `DESK/crates/providers/plex/src/playback.rs` | crates/providers/plex/src/playback.rs (1 test) | 2 | todo |  |
 | `DESK/crates/providers/plex/src/watchlist.rs` | crates/providers/plex/src/watchlist.rs (1 test) | 3 | todo |  |
