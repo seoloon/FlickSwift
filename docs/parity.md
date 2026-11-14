@@ -451,15 +451,15 @@ Un fichier de tests = une ligne. Les tests sont portés en Swift Testing par le 
 | `DESK/crates/cast/src/transcode/session.rs` | crates/cast/src/transcode/session.rs (2 tests) | 2 | dropped (pile AirPlay / Chromecast maison supprimée ; spec §4.3 et §5) | — |
 | `DESK/crates/catalog/src/lib.rs` | crates/catalog/src/lib.rs (3 tests) | 1 | todo |  |
 | `DESK/crates/catalog/src/merge.rs` | crates/catalog/src/merge.rs (7 tests) | 1 | todo |  |
-| `DESK/crates/core/src/codes.rs` | crates/core/src/codes.rs (5 tests) | 1 | todo |  |
-| `DESK/crates/core/src/error.rs` | crates/core/src/error.rs (4 tests) | 1 | todo |  |
-| `DESK/crates/core/src/ids.rs` | crates/core/src/ids.rs (2 tests) | 1 | todo |  |
-| `DESK/crates/core/src/media.rs` | crates/core/src/media.rs (2 tests) | 1 | todo |  |
+| `DESK/crates/core/src/codes.rs` | crates/core/src/codes.rs (5 tests) | 1 | adapted (4 tests portés ; `error_document_is_up_to_date` devient `everyCodeIsUniqueAndDocumented`, `ERROR_IDENTIFIER.md` n'est pas généré ; `every_documented_code_is_raised_somewhere` reporté à la clôture du chantier : la plupart des codes ne sont levés que par les modules des tâches suivantes) | `Packages/FlickKit/Sources/FlickCore/Codes.swift`, `Packages/FlickKit/Tests/FlickCoreTests/CodesTests.swift` |
+| `DESK/crates/core/src/error.rs` | crates/core/src/error.rs (4 tests) | 1 | ported | `Packages/FlickKit/Sources/FlickCore/FlickError.swift`, `Packages/FlickKit/Tests/FlickCoreTests/FlickErrorTests.swift` |
+| `DESK/crates/core/src/ids.rs` | crates/core/src/ids.rs (2 tests) | 1 | ported | `Packages/FlickKit/Sources/FlickCore/IDs.swift`, `Packages/FlickKit/Tests/FlickCoreTests/IDsTests.swift` |
+| `DESK/crates/core/src/media.rs` | crates/core/src/media.rs (2 tests) | 1 | ported | `Packages/FlickKit/Sources/FlickCore/Media.swift`, `Packages/FlickKit/Tests/FlickCoreTests/MediaTests.swift` |
 | `DESK/crates/core/src/profile.rs` | crates/core/src/profile.rs (3 tests) | 3 | todo |  |
-| `DESK/crates/core/src/server.rs` | crates/core/src/server.rs (2 tests) | 1 | todo |  |
-| `DESK/crates/core/src/settings.rs` | crates/core/src/settings.rs (5 tests) | 1 | todo |  |
-| `DESK/crates/core/src/stream.rs` | crates/core/src/stream.rs (3 tests) | 1 | todo |  |
-| `DESK/crates/core/src/text.rs` | crates/core/src/text.rs (3 tests) | 1 | todo |  |
+| `DESK/crates/core/src/server.rs` | crates/core/src/server.rs (2 tests) | 1 | ported | `Packages/FlickKit/Sources/FlickCore/Server.swift`, `Packages/FlickKit/Tests/FlickCoreTests/ServerTests.swift` |
+| `DESK/crates/core/src/settings.rs` | crates/core/src/settings.rs (5 tests) | 1 | ported | `Packages/FlickKit/Sources/FlickCore/Settings.swift`, `Packages/FlickKit/Tests/FlickCoreTests/SettingsTests.swift` |
+| `DESK/crates/core/src/stream.rs` | crates/core/src/stream.rs (3 tests) | 1 | ported | `Packages/FlickKit/Sources/FlickCore/Stream.swift`, `Packages/FlickKit/Tests/FlickCoreTests/StreamTests.swift` |
+| `DESK/crates/core/src/text.rs` | crates/core/src/text.rs (3 tests) | 1 | ported | `Packages/FlickKit/Sources/FlickCore/Text.swift`, `Packages/FlickKit/Tests/FlickCoreTests/TextTests.swift` |
 | `DESK/crates/flickdd/src/api.rs` | crates/flickdd/src/api.rs (2 tests) | 5 | todo |  |
 | `DESK/crates/flickdd/src/engine.rs` | crates/flickdd/src/engine.rs (1 test) | 5 | todo |  |
 | `DESK/crates/flickdd/src/files.rs` | crates/flickdd/src/files.rs (4 tests) | 5 | todo |  |
