@@ -105,4 +105,27 @@ import FlickTestSupport
             #expect(error.code == "FLK-NET-002")
         }
     }
+
+    @Test func proxyErrorNeverContainsCredentials() {
+        var settings = NetworkSettings()
+        settings.proxy = "ftp://user:hunter2@proxy.local:1080"
+        do throws(FlickError) {
+            _ = try HTTPClient(settings: settings)
+            Issue.record("expected an error")
+        } catch {
+            #expect(error.code == "FLK-NET-006")
+            #expect(!error.message.contains("hunter2"))
+            #expect(!error.message.contains("user:"))
+        }
+    }
+
+    @Test func proxyCredentialsReachTheDictionary() throws {
+        var settings = NetworkSettings()
+        settings.proxy = "socks5://alice:s3cret@10.0.0.1:1081"
+        let dictionary = try HTTPClient(settings: settings).configuration.connectionProxyDictionary
+        #expect(dictionary?["SOCKSProxy"] as? String == "10.0.0.1")
+        #expect(dictionary?["SOCKSPort"] as? Int == 1081)
+        #expect(dictionary?["kCFProxyUsernameKey"] as? String == "alice")
+        #expect(dictionary?["kCFProxyPasswordKey"] as? String == "s3cret")
+    }
 }

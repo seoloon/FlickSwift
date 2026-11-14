@@ -27,11 +27,15 @@ public final class HTTPClient: Sendable {
         var headers = config.httpAdditionalHeaders ?? [:]
         headers["User-Agent"] = Self.userAgent
         config.httpAdditionalHeaders = headers
+        var credential: URLCredential?
         if let proxy = settings.proxy {
-            config.connectionProxyDictionary = try Self.proxyDictionary(proxy)
+            let (dictionary, proxyCredential) = try Self.proxyDictionary(proxy)
+            config.connectionProxyDictionary = dictionary
+            credential = proxyCredential
         }
-        if settings.allowInvalidCertificates {
-            session = URLSession(configuration: config, delegate: TrustingDelegate(), delegateQueue: nil)
+        if settings.allowInvalidCertificates || credential != nil {
+            let delegate = PolicyDelegate(trustAnyServer: settings.allowInvalidCertificates, proxyCredential: credential)
+            session = URLSession(configuration: config, delegate: delegate, delegateQueue: nil)
         } else {
             session = URLSession(configuration: config)
         }
@@ -112,36 +116,55 @@ public final class HTTPClient: Sendable {
 
     // MARK: Proxy
 
-    private static func proxyDictionary(_ proxy: String) throws(FlickError) -> [AnyHashable: Any] {
-        let invalid = FlickError.invalid(FlickCode.netProxy.tag("The proxy address in the settings is not valid (\(Redact.tokens(proxy)))."))
+    /// The proxy dictionary and the proxy credentials, if the address carries `user:password@`.
+    /// An invalid address is reported without echoing any of it: it may hold a password.
+    private static func proxyDictionary(_ proxy: String) throws(FlickError) -> ([AnyHashable: Any], URLCredential?) {
+        let invalid = FlickError.invalid(FlickCode.netProxy.tag("The proxy address in the settings is not valid."))
         let text = proxy.contains("://") ? proxy : "http://\(proxy)"
         guard let parts = URLComponents(string: text), let host = parts.host, !host.isEmpty else { throw invalid }
         let scheme = (parts.scheme ?? "http").lowercased()
+        var dictionary: [AnyHashable: Any]
         switch scheme {
         case "http", "https":
             let port = parts.port ?? (scheme == "https" ? 443 : 80)
-            return [
+            dictionary = [
                 "HTTPEnable": 1, "HTTPProxy": host, "HTTPPort": port,
                 "HTTPSEnable": 1, "HTTPSProxy": host, "HTTPSPort": port,
             ]
         case "socks5", "socks5h", "socks":
-            return ["SOCKSEnable": 1, "SOCKSProxy": host, "SOCKSPort": parts.port ?? 1080]
+            dictionary = ["SOCKSEnable": 1, "SOCKSProxy": host, "SOCKSPort": parts.port ?? 1080]
         default:
             throw invalid
         }
+        guard let user = parts.user, !user.isEmpty else { return (dictionary, nil) }
+        let password = parts.password ?? ""
+        dictionary["kCFProxyUsernameKey"] = user
+        dictionary["kCFProxyPasswordKey"] = password
+        return (dictionary, URLCredential(user: user, password: password, persistence: .forSession))
     }
 }
 
-/// Accepts whatever certificate the server presents (the explicit
-/// "allow invalid certificates" opt-in, for LAN servers).
-private final class TrustingDelegate: NSObject, URLSessionDelegate, Sendable {
+/// The session's challenge policy: the explicit "allow invalid certificates"
+/// opt-in (for LAN servers), and the credentials of an authenticated proxy.
+private final class PolicyDelegate: NSObject, URLSessionDelegate, Sendable {
+    let trustAnyServer: Bool
+    let proxyCredential: URLCredential?
+
+    init(trustAnyServer: Bool, proxyCredential: URLCredential?) {
+        self.trustAnyServer = trustAnyServer
+        self.proxyCredential = proxyCredential
+    }
+
     func urlSession(
         _ session: URLSession,
         didReceive challenge: URLAuthenticationChallenge
     ) async -> (URLSession.AuthChallengeDisposition, URLCredential?) {
-        if challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodServerTrust,
-           let trust = challenge.protectionSpace.serverTrust {
+        let space = challenge.protectionSpace
+        if trustAnyServer, space.authenticationMethod == NSURLAuthenticationMethodServerTrust, let trust = space.serverTrust {
             return (.useCredential, URLCredential(trust: trust))
+        }
+        if let proxyCredential, space.isProxy(), challenge.previousFailureCount == 0 {
+            return (.useCredential, proxyCredential)
         }
         return (.performDefaultHandling, nil)
     }
