@@ -5,6 +5,14 @@ import FlickTestSupport
 @testable import FlickNet
 
 @Suite struct NetTests {
+    @Test func joiningAColonLeadingPathStaysUnderTheBase() {
+        let base = URL(string: "https://host/plex/")!
+        #expect(base.joining(":/scrobble").absoluteString == "https://host/plex/:/scrobble")
+        #expect(base.joining("/:/resources/x.png").absoluteString == "https://host/plex/:/resources/x.png")
+        #expect(base.joining("photo/:/transcode").absoluteString == "https://host/plex/photo/:/transcode")
+        #expect(URL(string: "https://host")!.joining(":/scrobble").absoluteString == "https://host/:/scrobble")
+    }
+
     @Test func redactsTokens() {
         #expect(Redact.tokens("http://h/a?api_key=SECRET&x=1") == "http://h/a?api_key=***&x=1")
         #expect(Redact.tokens("u?X-Plex-Token=abc") == "u?X-Plex-Token=***")

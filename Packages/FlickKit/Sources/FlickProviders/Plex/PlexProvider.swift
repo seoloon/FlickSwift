@@ -48,8 +48,6 @@ public final class PlexProvider: MediaProvider {
     // MARK: Transport
 
     private func url(_ path: String, _ query: Query = []) -> URL {
-        // A leading colon (`:/scrobble`) would be read as a URL scheme.
-        let path = path.hasPrefix(":") ? "./" + path : path
         return descriptor.baseURL.joining(path).appendingQuery(query)
     }
 
@@ -373,13 +371,23 @@ public final class PlexProvider: MediaProvider {
     }
 
     public func imageURL(_ image: ImageRef, size: ImageSize) throws -> URL {
-        guard let width = size.maxWidth else {
-            // Original: absolute URLs (metadata agents) are used as-is.
-            return plexAbsoluteURL(image.tag) ?? url(image.tag)
+        if size.maxWidth == nil, let absolute = plexAbsoluteURL(image.tag), Self.sameOrigin(absolute, descriptor.baseURL) {
+            return absolute
         }
+        if size.maxWidth == nil, plexAbsoluteURL(image.tag) == nil {
+            return url(image.tag)
+        }
+        // Sized images, and original ones that live elsewhere (metadata agents),
+        // go through the server: `authHeaders()` must only ever reach this server.
+        let width = size.maxWidth ?? ImageSize.hero.maxWidth ?? 1920
         return url("photo/:/transcode", [
             ("url", image.tag), ("width", String(width)), ("height", String(width * 3 / 2)), ("minSize", "1"), ("upscale", "0"),
         ])
+    }
+
+    private static func sameOrigin(_ a: URL, _ b: URL) -> Bool {
+        func origin(_ u: URL) -> [String?] { [u.scheme?.lowercased(), u.host()?.lowercased(), String(u.port ?? (u.scheme == "https" ? 443 : 80))] }
+        return origin(a) == origin(b)
     }
 
     public func authHeaders() -> [String: String] {

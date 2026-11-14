@@ -138,17 +138,20 @@ public struct PlexAuth: Sendable {
     public func discover(accountToken: String) async throws(FlickError) -> [DiscoveredServer] {
         let query = [("includeHttps", "1"), ("includeRelay", "1"), ("includeIPv6", "1")]
         let resources: [PlexResource] = try await http.json(for: request("GET", "api/v2/resources", query, token: accountToken))
-        let servers = resources.filter { $0.provides.split(separator: ",").contains("server") }
+        // The account token only goes to servers the account owns: a shared
+        // server without its own access token is not usable, not a reason to
+        // hand it the account's.
+        let servers = resources.filter { $0.provides.split(separator: ",").contains("server") && ($0.accessToken != nil || $0.owned) }
         return await orderedConcurrentMap(servers, limit: max(servers.count, 1)) { r in
             let token = r.accessToken ?? accountToken
             return DiscoveredServer(
                 name: r.name, machineID: r.clientIdentifier, version: r.productVersion, accessToken: token,
-                owned: r.owned, reachable: await self.rankConnections(r, token: token)
+                owned: r.owned, reachable: await self.rankConnections(r)
             )
         }
     }
 
-    private func rankConnections(_ resource: PlexResource, token: String) async -> [URL] {
+    private func rankConnections(_ resource: PlexResource) async -> [URL] {
         // Preference order before latency: local > remote > relay, https first.
         // Ties keep the server's order.
         func key(_ c: PlexConnection) -> [Int] {
@@ -164,7 +167,8 @@ public struct PlexAuth: Sendable {
             guard let url = plexAbsoluteURL(c.uri) else { return nil }
             var probe = URLRequest(url: url.joining("identity"))
             probe.timeoutInterval = 4
-            identity.apply(to: &probe, token: token)
+            // `/identity` answers without authentication: no token to a candidate address.
+            identity.apply(to: &probe, token: nil)
             return (try? await http.data(for: probe)) != nil ? url : nil
         }
         return checks.compactMap { $0 }

@@ -237,7 +237,33 @@ import FlickTestSupport
         ])
         #expect(!card.absoluteString.contains("srv"), "no token in an image URL")
         #expect(try p.imageURL(image, size: .original).absoluteString == "http://pms.test/library/metadata/1/thumb/17")
-        let absolute = ImageRef(item: ref, kind: .poster, tag: "https://metadata-static.plex.tv/x.jpg")
-        #expect(try p.imageURL(absolute, size: .original).absoluteString == "https://metadata-static.plex.tv/x.jpg")
+        let fallback = ImageRef(item: ref, kind: .poster, tag: "/:/resources/show-fallback.png")
+        #expect(try p.imageURL(fallback, size: .original).absoluteString == "http://pms.test/:/resources/show-fallback.png")
+        let own = ImageRef(item: ref, kind: .poster, tag: "http://pms.test/library/metadata/1/art/2")
+        #expect(try p.imageURL(own, size: .original).absoluteString == "http://pms.test/library/metadata/1/art/2")
+    }
+
+    @Test func originalForeignImageGoesThroughTheServer() throws {
+        let (p, _) = PlexStub.provider { _ in Stub.empty(404) }
+        let ref = ItemRef(server: p.descriptor.id, key: "1")
+        let foreign = ImageRef(item: ref, kind: .poster, tag: "https://metadata-static.plex.tv/x.jpg")
+        for size in ImageSize.allCases {
+            let url = try p.imageURL(foreign, size: size)
+            #expect(url.host == "pms.test", "the token header must only reach this server")
+            #expect(url.path == "/photo/:/transcode")
+            #expect(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "url" }?.value == foreign.tag)
+        }
+    }
+
+    @Test func nonHTTPImageSchemesAreRejected() throws {
+        let (p, _) = PlexStub.provider { _ in Stub.empty(404) }
+        let ref = ItemRef(server: p.descriptor.id, key: "1")
+        for tag in ["file:///etc/passwd", "ftp://evil.test/x.png", "javascript:alert(1)"] {
+            let url = try p.imageURL(ImageRef(item: ref, kind: .poster, tag: tag), size: .original)
+            #expect(url.host == "pms.test", "\(tag) must not be returned as is")
+            #expect(url.scheme == "http")
+        }
+        #expect(plexAbsoluteURL("file:///etc/passwd") == nil)
+        #expect(plexAbsoluteURL("ftp://x.test/") == nil)
     }
 }

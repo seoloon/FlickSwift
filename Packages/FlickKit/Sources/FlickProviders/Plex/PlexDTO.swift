@@ -330,14 +330,12 @@ struct PlexConnection: Decodable, Sendable {
     }
 }
 
-/// A Plex URL as `Url::parse` reads it: absolute, default port dropped, `/`
-/// for an empty path. `nil` for anything else (relative or malformed).
+/// A Plex URL as `Url::parse` reads it: absolute http(s), default port dropped, `/`
+/// for an empty path. `nil` for anything else (relative, other scheme, malformed).
 func plexAbsoluteURL(_ text: String?) -> URL? {
-    guard let text, var parts = URLComponents(string: text), let scheme = parts.scheme?.lowercased(), !scheme.isEmpty else { return nil }
-    if scheme == "http" || scheme == "https" {
-        guard let host = parts.host, !host.isEmpty else { return nil }
-        if (scheme == "http" && parts.port == 80) || (scheme == "https" && parts.port == 443) { parts.port = nil }
-        if parts.path.isEmpty { parts.path = "/" }
-    }
+    guard let text, var parts = URLComponents(string: text), let scheme = parts.scheme?.lowercased(),
+          scheme == "http" || scheme == "https", let host = parts.host, !host.isEmpty else { return nil }
+    if (scheme == "http" && parts.port == 80) || (scheme == "https" && parts.port == 443) { parts.port = nil }
+    if parts.path.isEmpty { parts.path = "/" }
     return parts.url
 }

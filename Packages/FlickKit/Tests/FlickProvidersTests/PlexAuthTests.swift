@@ -108,7 +108,9 @@ import FlickTestSupport
                     ["uri": "https://v6.test:32400", "local": false, "relay": false, "IPv6": true],
                 ],
             ],
-            ["name": "Friend", "provides": "server", "clientIdentifier": "m2", "connections": [["uri": "https://friend.test:32400"]]],
+            ["name": "Friend", "provides": "server", "clientIdentifier": "m2", "accessToken": "friend-token", "connections": [["uri": "https://friend.test:32400"]]],
+            ["name": "Shared without token", "provides": "server", "clientIdentifier": "m3", "connections": [["uri": "https://nope.test:32400"]]],
+            ["name": "Owned without token", "provides": "server", "clientIdentifier": "m4", "owned": true, "connections": [["uri": "ftp://x.test/"], ["uri": "https://mine.test:32400"]]],
         ] as [[String: Any]])
     }
 
@@ -120,7 +122,10 @@ import FlickTestSupport
             return Stub.json(["MediaContainer": ["machineIdentifier": "m"]])
         }
         let servers = try await auth.discover(accountToken: "acct")
-        #expect(servers.map(\.name) == ["Home PMS", "Friend"], "players are left out")
+        #expect(servers.map(\.name) == ["Home PMS", "Friend", "Owned without token"], "players and unusable shared servers are left out")
+        #expect(servers[2].accessToken == "acct", "an owned server falls back to the account token")
+        #expect(servers[2].reachable.map(\.absoluteString) == ["https://mine.test:32400/"], "only http(s) addresses")
+        #expect(session.requests.allSatisfy { $0.url?.host != "nope.test" && $0.url?.scheme != "ftp" }, "nothing is sent to an unusable server or a non-http address")
         let home = servers[0]
         #expect(home.machineID == "m1")
         #expect(home.version == "1.41.0")
@@ -129,12 +134,12 @@ import FlickTestSupport
         // local https > local http > remote > relay; unreachable and failing ones dropped; like `Url::parse`,
         // addresses end with a slash and lose their default port.
         #expect(home.reachable.map(\.absoluteString) == ["https://lan.test:32400/", "http://192.168.1.2:32400/", "https://v6.test:32400/", "https://relay.test/"])
-        #expect(servers[1].accessToken == "acct", "no server token: the account's")
+        #expect(servers[1].accessToken == "friend-token")
         #expect(!servers[1].owned)
         let probes = session.requests(to: "/identity")
-        #expect(probes.count == 7)
+        #expect(probes.count == 8)
+        #expect(probes.allSatisfy { $0.value(forHTTPHeaderField: "X-Plex-Token") == nil }, "no token to a candidate address")
         #expect(probes.allSatisfy { $0.timeoutInterval == 4 })
-        #expect(probes.filter { $0.url?.host == "lan.test" }.first?.value(forHTTPHeaderField: "X-Plex-Token") == "srv-token")
     }
 
     @Test func aServerNoAddressOfWhichAnswersIsReportedHonestly() async throws {
