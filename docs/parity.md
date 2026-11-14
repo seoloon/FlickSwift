@@ -459,7 +459,7 @@ Un fichier de tests = une ligne. Les tests sont portés en Swift Testing par le 
 | `DESK/crates/core/src/server.rs` | crates/core/src/server.rs (2 tests) | 1 | ported | `Packages/FlickKit/Sources/FlickCore/Server.swift`, `Packages/FlickKit/Tests/FlickCoreTests/ServerTests.swift` |
 | `DESK/crates/core/src/settings.rs` | crates/core/src/settings.rs (5 tests) | 1 | ported | `Packages/FlickKit/Sources/FlickCore/Settings.swift`, `Packages/FlickKit/Tests/FlickCoreTests/SettingsTests.swift` |
 | `DESK/crates/core/src/stream.rs` | crates/core/src/stream.rs (3 tests) | 1 | ported | `Packages/FlickKit/Sources/FlickCore/Stream.swift`, `Packages/FlickKit/Tests/FlickCoreTests/StreamTests.swift` |
-| `DESK/crates/core/src/text.rs` | crates/core/src/text.rs (3 tests) | 1 | ported | `Packages/FlickKit/Sources/FlickCore/Text.swift`, `Packages/FlickKit/Tests/FlickCoreTests/TextTests.swift` |
+| `DESK/crates/core/src/text.rs` | crates/core/src/text.rs (3 tests) | 1 | ported | `Packages/FlickKit/Sources/FlickCore/TextRules.swift`, `Packages/FlickKit/Tests/FlickCoreTests/TextRulesTests.swift` |
 | `DESK/crates/flickdd/src/api.rs` | crates/flickdd/src/api.rs (2 tests) | 5 | todo |  |
 | `DESK/crates/flickdd/src/engine.rs` | crates/flickdd/src/engine.rs (1 test) | 5 | todo |  |
 | `DESK/crates/flickdd/src/files.rs` | crates/flickdd/src/files.rs (4 tests) | 5 | todo |  |

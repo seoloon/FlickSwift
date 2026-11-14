@@ -1,7 +1,7 @@
 import Foundation
 
 /// Text rules shared across modules.
-public enum Text {
+public enum TextRules {
     /// Matching key for a person's name: case, accents and spacing ignored.
     public static func normalizeName(_ name: String) -> String {
         var scalars = String.UnicodeScalarView()
