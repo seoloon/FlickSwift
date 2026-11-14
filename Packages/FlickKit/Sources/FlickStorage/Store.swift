@@ -44,14 +44,28 @@ public final class Store: Sendable {
         try write(servers, to: paths.servers)
     }
 
-    public func identity() -> Identity {
-        if let found = try? read(Identity.self, at: paths.identity) { return found }
+    /// The installation identity. It is generated once, only when the file
+    /// is missing (or damaged: then kept aside first). An unreadable file
+    /// throws instead: regenerating would orphan the server-side sessions.
+    public func identity() throws -> Identity {
+        do {
+            if let found = try read(Identity.self, at: paths.identity) { return found }
+        } catch let failure as ReadFailure where failure.corrupt {
+            moveAside(paths.identity)
+        } catch let failure as ReadFailure {
+            throw failure.error
+        }
         let fresh = Identity(deviceId: UUID().uuidString.lowercased(), deviceName: Self.deviceName())
-        try? write(fresh, to: paths.identity)
+        try write(fresh, to: paths.identity)
         return fresh
     }
 
     // MARK: Files
+
+    private struct ReadFailure: Error {
+        var error: FlickError
+        var corrupt: Bool
+    }
 
     private func read<T: Decodable>(_ type: T.Type, at url: URL) throws -> T? {
         let data: Data
@@ -60,12 +74,12 @@ public final class Store: Sendable {
         } catch let error as CocoaError where error.code == .fileReadNoSuchFile || error.code == .fileNoSuchFile {
             return nil
         } catch {
-            throw FlickError.storage(FlickCode.stoFile.tag("Flick cannot read \(url.path) (\(error)). Check the folder's permissions."))
+            throw ReadFailure(error: .storage(FlickCode.stoFile.tag("Flick cannot read \(url.path) (\(error)). Check the folder's permissions.")), corrupt: false)
         }
         do {
             return try JSONStore.decoder.decode(T.self, from: data)
         } catch {
-            throw FlickError.storage(FlickCode.stoFile.tag("Flick cannot read \(url.path) (\(error)). If the file is damaged, delete it to start from the defaults."))
+            throw ReadFailure(error: .storage(FlickCode.stoFile.tag("Flick cannot read \(url.path) (\(error)). If the file is damaged, delete it to start from the defaults.")), corrupt: true)
         }
     }
 
@@ -74,16 +88,20 @@ public final class Store: Sendable {
         do {
             return try read(T.self, at: url) ?? value
         } catch {
-            let stamp = Int(Date().timeIntervalSince1970)
-            var aside = url.appendingPathExtension("corrupt-\(stamp)")
-            var n = 1
-            while FileManager.default.fileExists(atPath: aside.path) {
-                aside = url.appendingPathExtension("corrupt-\(stamp)-\(n)")
-                n += 1
-            }
-            try? FileManager.default.moveItem(at: url, to: aside)
+            moveAside(url)
             return value
         }
+    }
+
+    private func moveAside(_ url: URL) {
+        let stamp = Int(Date().timeIntervalSince1970)
+        var aside = url.appendingPathExtension("corrupt-\(stamp)")
+        var n = 1
+        while FileManager.default.fileExists(atPath: aside.path) {
+            aside = url.appendingPathExtension("corrupt-\(stamp)-\(n)")
+            n += 1
+        }
+        try? FileManager.default.moveItem(at: url, to: aside)
     }
 
     private func write<T: Encodable>(_ value: T, to url: URL) throws {

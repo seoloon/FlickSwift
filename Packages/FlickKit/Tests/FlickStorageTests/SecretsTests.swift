@@ -1,9 +1,83 @@
 import Foundation
+import Security
 import Testing
 import FlickCore
 @testable import FlickStorage
 
+/// Two fake keychains: the data protection one (needs the entitlement) and the legacy one.
+final class FakeKeychain: KeychainAPI, @unchecked Sendable {
+    private let lock = NSLock()
+    var entitled: Bool
+    var dataProtection: [String: Data] = [:]
+    var legacy: [String: Data] = [:]
+
+    init(entitled: Bool) { self.entitled = entitled }
+
+    func set(_ data: Data, key: String, dataProtection dp: Bool) -> OSStatus {
+        lock.withLock {
+            if dp {
+                guard entitled else { return errSecMissingEntitlement }
+                dataProtection[key] = data
+            } else { legacy[key] = data }
+            return errSecSuccess
+        }
+    }
+
+    func get(key: String, dataProtection dp: Bool) -> (status: OSStatus, data: Data?) {
+        lock.withLock {
+            // Unentitled, the data protection keychain just finds nothing.
+            let found = dp ? (entitled ? dataProtection[key] : nil) : legacy[key]
+            return found.map { (errSecSuccess, $0) } ?? (errSecItemNotFound, nil)
+        }
+    }
+
+    func delete(key: String, dataProtection dp: Bool) -> OSStatus {
+        lock.withLock {
+            if dp {
+                guard entitled else { return errSecMissingEntitlement }
+                return dataProtection.removeValue(forKey: key) == nil ? errSecItemNotFound : errSecSuccess
+            }
+            return legacy.removeValue(forKey: key) == nil ? errSecItemNotFound : errSecSuccess
+        }
+    }
+}
+
 @Suite struct SecretsTests {
+    #if os(macOS)
+    @Test func unsignedBuildFallsBackToLegacyKeychain() throws {
+        let fake = FakeKeychain(entitled: false)
+        let backend = KeychainBackend(api: fake)
+        try backend.set("t1", key: "k")
+        #expect(fake.legacy["k"] != nil && fake.dataProtection.isEmpty)
+        #expect(try backend.get(key: "k") == "t1")
+        try backend.remove(key: "k")
+        #expect(try backend.get(key: "k") == nil)
+    }
+
+    @Test func deleteThenEntitledBuildDoesNotResurrectLegacyToken() throws {
+        let fake = FakeKeychain(entitled: false)
+        let backend = KeychainBackend(api: fake)
+        try backend.set("old", key: "k")          // unsigned build: legacy
+        fake.entitled = true                      // later, an entitled build
+        try backend.set("new", key: "k")
+        #expect(fake.legacy["k"] == nil, "the stale legacy copy goes with the save")
+        #expect(try backend.get(key: "k") == "new")
+        try backend.remove(key: "k")
+        #expect(try backend.get(key: "k") == nil)
+        #expect(fake.legacy.isEmpty && fake.dataProtection.isEmpty)
+    }
+
+    @Test func removeClearsBothKeychains() throws {
+        let fake = FakeKeychain(entitled: true)
+        fake.dataProtection["k"] = Data("a".utf8)
+        fake.legacy["k"] = Data("stale".utf8)
+        try KeychainBackend(api: fake).remove(key: "k")
+        #expect(try KeychainBackend(api: fake).get(key: "k") == nil)
+        #expect(fake.legacy.isEmpty)
+    }
+
+    #endif
+
     @Test func secretsRoundtripAndDelete() throws {
         let backend = MemoryBackend()
         try Secrets.store("s3cret", key: "k", in: backend)

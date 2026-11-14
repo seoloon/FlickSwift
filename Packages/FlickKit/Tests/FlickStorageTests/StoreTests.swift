@@ -17,12 +17,39 @@ func makeTempDir() -> URL {
         s.audio.passthrough = true
         try store.saveSettings(s)
         #expect(store.loadSettings().audio.passthrough)
-        let a = store.identity()
-        let b = store.identity()
+        let a = try store.identity()
+        let b = try store.identity()
         #expect(a.deviceId == b.deviceId)
         // A second Store over the same folder sees the same identity.
         let again = try Store(paths: Paths(root: dir.appendingPathComponent("cfg")))
-        #expect(again.identity().deviceId == a.deviceId)
+        #expect(try again.identity().deviceId == a.deviceId)
+    }
+
+    @Test func identityIsRegeneratedOnlyWhenMissing() throws {
+        let dir = makeTempDir()
+        let store = try Store(paths: Paths(root: dir))
+        let a = try store.identity()
+        #expect(try store.identity() == a)
+        // Unreadable (a folder where the file should be): an error, file untouched.
+        let file = dir.appendingPathComponent("identity.json")
+        try FileManager.default.removeItem(at: file)
+        try FileManager.default.createDirectory(at: file, withIntermediateDirectories: false)
+        #expect(throws: FlickError.self) { try store.identity() }
+        #expect(FileManager.default.fileExists(atPath: file.path))
+        // Missing: regenerated.
+        try FileManager.default.removeItem(at: file)
+        #expect(try store.identity().deviceId != a.deviceId)
+    }
+
+    @Test func corruptIdentityIsKeptAside() throws {
+        let dir = makeTempDir()
+        let store = try Store(paths: Paths(root: dir))
+        try Data("{broken".utf8).write(to: dir.appendingPathComponent("identity.json"))
+        let fresh = try store.identity()
+        #expect(!fresh.deviceId.isEmpty)
+        let kept = try FileManager.default.contentsOfDirectory(atPath: dir.path).filter { $0.hasPrefix("identity.json.corrupt-") }
+        #expect(kept.count == 1)
+        #expect(try store.identity() == fresh)
     }
 
     @Test func corruptSettingsFallBackToDefaults() throws {
