@@ -32,24 +32,6 @@ import FlickTestSupport
         MediaItem(id: id, kind: .movie, title: "Arrival", runtimeMs: 2 * 3_600_000, user: UserState(positionMs: position), alternates: alternates)
     }
 
-    @Test func endTimeIsNowPlusRemainingRuntime() async throws {
-        let f = try await fixture { Self.movie($0, position: 30 * 60_000) }
-        await f.model.load()
-        var parts = DateComponents(year: 2026, month: 11, day: 14, hour: 20, minute: 0)
-        parts.timeZone = .current
-        let now = Calendar.current.date(from: parts)!
-        let end = try #require(f.model.endTime(now: now))
-        #expect(end == now.addingTimeInterval(90 * 60))
-        #expect(Calendar.current.dateComponents([.hour, .minute], from: end).hour == 21)
-        #expect(Calendar.current.dateComponents([.hour, .minute], from: end).minute == 30)
-    }
-
-    @Test func endTimeIsAbsentWithoutARuntimeOrForASeries() async throws {
-        let f = try await fixture { MediaItem(id: $0, kind: .series, title: "Severance", runtimeMs: 3_600_000) }
-        await f.model.load()
-        #expect(f.model.endTime(now: Date()) == nil)
-    }
-
     @Test func alsoOnListsTheOtherServersOfAMergedTitle() async throws {
         let home = FakeProvider.makeDescriptor(name: "Seoflix")
         let living = FakeProvider.makeDescriptor(name: "Livingroom", kind: .plex)
@@ -103,6 +85,36 @@ import FlickTestSupport
         #expect(f.provider.callCount("setFavorite") == 1)
         #expect(f.provider.callCount("setPlayed") == 1)
         #expect(f.committed.states.last?.played == true)
+    }
+
+    @Test func laterToggleIsVisibleImmediatelyAfterAnEarlierCommit() async throws {
+        let f = try await fixture { Self.movie($0) }
+        await f.model.load()
+        await f.model.toggleFavorite()
+        #expect(f.committed.states.last?.favorite == true)
+        f.provider.delay = .milliseconds(200)
+        let task = Task { await f.model.togglePlayed() }
+        while f.provider.callCount("setPlayed") == 0 { await Task.yield() }
+        #expect(f.model.item?.user.played == true, "shown before the server answers")
+        f.provider.delay = .zero
+        await task.value
+    }
+
+    @Test func concurrentTogglesNeverPersistAnUnconfirmedFlag() async throws {
+        let f = try await fixture { Self.movie($0) }
+        await f.model.load()
+        f.provider.delay = .milliseconds(150)
+        let played = Task { await f.model.togglePlayed() }
+        while f.provider.callCount("setPlayed") == 0 { await Task.yield() }
+        f.provider.error = .network("down")
+        let favorite = Task { await f.model.toggleFavorite() }
+        await played.value
+        await favorite.value
+        #expect(f.committed.states.count == 1)
+        #expect(f.committed.states.last?.played == true)
+        #expect(f.committed.states.last?.favorite == false, "the favourite was never confirmed")
+        #expect(f.model.item?.user.favorite == false)
+        #expect(f.model.item?.user.played == true)
     }
 
     @Test func aSeriesOpensOnTheSeasonOfItsNextUnwatchedEpisode() async throws {

@@ -32,6 +32,9 @@ final class DetailModel {
     @ObservationIgnored private var episodesBySeason: [ItemRef: [MediaItem]] = [:]
     @ObservationIgnored private var failedSeasons: Set<ItemRef> = []
     @ObservationIgnored private var inFlight: Set<ItemFlag> = []
+    @ObservationIgnored private var loadingSeasons: Set<ItemRef> = []
+    /// What the server has confirmed: only a confirmed flag changes it, and it is all the app is told.
+    @ObservationIgnored private var confirmed: UserState?
     @ObservationIgnored private let catalog: Catalog?
     @ObservationIgnored private let servers: @MainActor () -> [ServerDescriptor]
     @ObservationIgnored private let overlay: @MainActor (MediaItem) -> MediaItem
@@ -57,6 +60,7 @@ final class DetailModel {
         self.id = item.id
         self.catalog = nil
         self.item = item
+        self.confirmed = item.user
         self.seasons = seasons
         self.episodesBySeason = episodes
         self.children = children
@@ -73,9 +77,9 @@ final class DetailModel {
     /// what hangs off it. A failure to read similar titles is not one.
     func load() async {
         guard let catalog else { return }
-        if item == nil, let cached = await catalog.cachedItem(id) { item = overlay(cached) }
+        if item == nil, let cached = await catalog.cachedItem(id) { adopt(cached) }
         do {
-            item = overlay(try await catalog.item(id))
+            adopt(try await catalog.item(id))
             loadError = nil
         } catch {
             guard !Task.isCancelled, !(error is CancellationError) else { return }
@@ -98,6 +102,17 @@ final class DetailModel {
         self.similar = similar
     }
 
+    /// Takes a listed copy of the title, as the person last left it. Flags still
+    /// being sent keep their optimistic value.
+    private func adopt(_ listed: MediaItem) {
+        var next = overlay(listed)
+        if inFlight.isEmpty { confirmed = next.user } else if let current = item?.user {
+            if inFlight.contains(.played) { next.user.played = current.played; next.user.positionMs = current.positionMs }
+            if inFlight.contains(.favorite) { next.user.favorite = current.favorite }
+        }
+        item = next
+    }
+
     /// The open season: the one picked, else the first with something left
     /// to watch, else the first.
     var currentSeason: ItemRef? {
@@ -115,6 +130,8 @@ final class DetailModel {
     func loadEpisodes(force: Bool = false) async {
         guard let catalog, let season = currentSeason else { return }
         if !force, episodesBySeason[season] != nil { return }
+        guard loadingSeasons.insert(season).inserted else { return }
+        defer { loadingSeasons.remove(season) }
         failedSeasons.remove(season)
         do {
             episodesBySeason[season] = try await catalog.children(season, kind: .season)
@@ -138,15 +155,6 @@ final class DetailModel {
         return sources.filter { $0.id != item.id.server }
     }
 
-    // MARK: Time
-
-    /// When playback started `now` would end: what is left from the resume
-    /// point. Only for what plays as one piece.
-    func endTime(now: Date = Date()) -> Date? {
-        guard let item, item.kind == .movie || item.kind == .episode, let runtime = item.runtimeMs, runtime > 0 else { return nil }
-        return Format.endDate(leftMs: runtime - item.user.positionMs, now: now)
-    }
-
     // MARK: Flags
 
     func toggleFavorite() async { await flip(.favorite) }
@@ -167,7 +175,13 @@ final class DetailModel {
                 case .favorite: try await catalog.setFavorite(id, after.favorite)
                 }
             }
-            commit(id, item?.user ?? after)
+            var saved = confirmed ?? before
+            switch flag {
+            case .played: saved.played = after.played; saved.positionMs = after.positionMs
+            case .favorite: saved.favorite = after.favorite
+            }
+            confirmed = saved
+            commit(id, saved)
         } catch {
             // Only what this toggle changed goes back: the other flag may have moved since.
             switch flag {

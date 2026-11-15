@@ -48,9 +48,8 @@ struct DetailView: View {
         .onChange(of: model.item, initial: true) { _, item in ambient.show(item) }
     }
 
-    private func page(_ listed: MediaItem) -> some View {
-        let item = app.overridden(listed)
-        return ScreenScroll {
+    private func page(_ item: MediaItem) -> some View {
+        ScreenScroll {
             VStack(alignment: .leading, spacing: 0) {
                 hero(item)
                 VStack(alignment: .leading, spacing: 16) {
