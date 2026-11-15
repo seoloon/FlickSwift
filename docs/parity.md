@@ -271,7 +271,7 @@ Une ligne par ligne de réglage visible dans `Settings` (y compris les lignes d�
 | `DESK/ui/src/features/settings/Settings.tsx` | Playback › Allow Direct Stream | 2 | todo |  |
 | `DESK/ui/src/features/settings/Settings.tsx` | Playback › Allow server transcoding | 2 | todo |  |
 | `DESK/ui/src/features/settings/Settings.tsx` | Playback › Without a graphics decoder | 2 | todo |  |
-| `DESK/ui/src/features/settings/Settings.tsx` | Playback › Resume | 2 | adapted (D11 : le desktop stocke le réglage mais ne s'en sert nulle part ; ici *Ask* = les deux boutons Resume et Start Over, *Always resume* = le seul bouton Resume, *Always start over* = Play depuis 0, Resume restant dans le menu de l'élément ; à confirmer par l'auteur) |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Playback › Resume | 2 | adapted (D11 : le desktop stocke le réglage mais ne s'en sert nulle part ; ici *Ask* = les deux boutons Resume et Start Over, *Always resume* = le seul bouton Resume, *Always start over* = Play depuis 0, Resume restant dans le menu de l'élément ) |  |
 | `DESK/ui/src/features/settings/Settings.tsx` | Playback › Fullscreen on play | 2 | adapted (D13 : macOS seulement ; sur iPhone, iPad et tvOS le lecteur est toujours plein écran, et sur iPhone il force le paysage) |  |
 | `DESK/ui/src/features/settings/Settings.tsx` | Playback › Play next episode automatically | 2 | todo |  |
 | `DESK/ui/src/features/settings/Settings.tsx` | Playback › Countdown | 2 | todo |  |
@@ -299,7 +299,7 @@ Une ligne par ligne de réglage visible dans `Settings` (y compris les lignes d�
 | `DESK/ui/src/features/settings/Settings.tsx` | Video & HDR › Deinterlacing | 2 | todo |  |
 | `DESK/ui/src/features/settings/Settings.tsx` | Video & HDR › Display resolution | 2 | todo (D12 : reste sur toutes les plateformes et dans le menu du lecteur ; c'est la limite d'image côté client, `vf scale`, `lib/quality.ts`, pas un mode d'affichage : rien à remplacer sur tvOS) |  |
 | `DESK/ui/src/features/settings/Settings.tsx` | Video & HDR › Frame synchronisation | 2 | adapted (D12 : conservé sur macOS, iPadOS et iOS, où mpv l'applique ; remplacé sur tvOS par « Match frame rate and dynamic range » ; spec §4.2 et §5) |  |
-| `DESK/ui/src/features/settings/Settings.tsx` | Video & HDR › Motion smoothing | 2 | adapted (D12 : conservé sur macOS, iPadOS et iOS, où mpv l'applique ; remplacé sur tvOS par « Match frame rate and dynamic range » ; spec §4.2 et §5) |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Video & HDR › Motion smoothing | 2 | adapted (sur le desktop le lissage ne s'applique que si Frame synchronisation vaut « Match to display », Settings.tsx:326 ; D12 : conservé sur macOS, iPadOS et iOS, où mpv l'applique ; remplacé sur tvOS par « Match frame rate and dynamic range » ; spec §4.2 et §5) |  |
 | `Packages/FlickKit` (nouveau) | Video & HDR › Match frame rate and dynamic range (`video.matchDisplay`, désactivé par défaut) | 2 | todo (tvOS seulement : D12, `AVDisplayCriteria` pour les deux engins, `CMVideoFormatDescription` bâtie depuis le flux décidé pour mpv ; spec §4.2) |  |
 | `DESK/ui/src/features/settings/Settings.tsx` | Video & HDR › Displays | 2 | todo |  |
 | `DESK/ui/src/features/settings/Settings.tsx` | Video & HDR › HDR output | 2 | todo |  |
@@ -638,8 +638,8 @@ Les fichiers de code du desktop qui n'ont pas de ligne dans la section Tests, un
 | `DESK/crates/player/src/engine.rs` | player/engine (cycle de vie du cœur mpv et fil d'événements) | 2 | todo |  |
 | `DESK/crates/player/src/session.rs` | player/session (négociation, chargement, événements, rapports) | 2 | todo |  |
 | `DESK/crates/player/src/state.rs` | player/state (phases, statistiques mesurées, instantané) | 2 | todo |  |
-| `DESK/crates/player/src/presenter/macos.rs` | player/presenter/macos (`CAOpenGLLayer` sous la WebView) | 2 | dropped (présentation gérée par l'app ; spec §5) | — |
-| `DESK/crates/player/src/presenter/mod.rs` | player/presenter/mod (choix de la stratégie de présentation) | 2 | dropped (présentation gérée par l'app ; spec §5) | — |
+| `DESK/crates/player/src/presenter/macos.rs` | player/presenter/macos (`CAOpenGLLayer` sous la WebView ; remplacé par la présentation Apple) | 2 | todo (la couche de présentation Apple est du vrai travail du chantier 2 : fenêtre du lecteur, plein écran, hôte du mini-lecteur et du PiP ; équivalent Swift à venir) |  |
+| `DESK/crates/player/src/presenter/mod.rs` | player/presenter/mod (choix de la stratégie de présentation ; remplacé par la présentation Apple) | 2 | todo (la couche de présentation Apple est du vrai travail du chantier 2 : fenêtre du lecteur, plein écran, hôte du mini-lecteur et du PiP ; équivalent Swift à venir) |  |
 | `DESK/crates/player/src/presenter/windows.rs` | player/presenter/windows (présentation par composition DirectComposition) | 2 | dropped (Windows) | — |
 | `DESK/crates/mpv/src/lib.rs` | mpv/lib (chargement de libmpv à l'exécution) | 2 | todo |  |
 | `DESK/crates/mpv/src/handle.rs` | mpv/handle (`Mpv`, `Events`) | 2 | todo |  |
