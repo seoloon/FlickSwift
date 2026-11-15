@@ -30,6 +30,9 @@ public struct RootView: View {
             .task {
                 let args = ProcessInfo.processInfo.arguments
                 if args.contains("-FlickDemoServers") { router.go(.settings(section: "servers")) }
+                if let i = args.firstIndex(of: "-FlickDemoSettings"), i + 1 < args.count {
+                    router.go(.settings(section: args[i + 1] == "licenses" ? "advanced" : args[i + 1] == "root" ? nil : args[i + 1]))
+                }
                 if args.contains("-FlickDemoLibraries") { router.go(.libraries(kind: nil)) }
                 if args.contains("-FlickDemoMovies") { router.go(.libraries(kind: .movies)) }
                 if args.contains("-FlickDemoDetail") { router.go(.item(HomeDemo.ref(0), section: "home")) }

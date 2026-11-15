@@ -1,0 +1,220 @@
+import SwiftUI
+
+/// The sections of Settings that exist in the foundation. The desktop's other
+/// sections (Playback, Audio, Video & HDR, Subtitles, Metadata, Flick Server,
+/// Profiles, Controls) arrive with their chantier; General only holds
+/// *Start in Flick Frame* (chantier 4) and Updates is dropped (spec §5).
+/// Ids and titles are the desktop's (`Settings.tsx`).
+enum SettingsSection: String, CaseIterable, Hashable, Sendable {
+    case appearance, servers, network, privacy, advanced
+
+    var title: String {
+        switch self {
+        case .appearance: "Appearance"
+        case .servers: "Servers"
+        case .network: "Network & Cache"
+        case .privacy: "Notifications & Privacy"
+        case .advanced: "Advanced"
+        }
+    }
+
+    /// Port of `sectionFromParam`: a section id, or one that was merged into
+    /// another (old links still land); `nil` for anything else.
+    init?(param: String?) {
+        guard let param else { return nil }
+        let moved = ["cache": "network", "performance": "appearance", "notifications": "privacy", "debug": "advanced"]
+        self.init(rawValue: moved[param] ?? param)
+    }
+}
+
+/// How a section's pane is drawn: its title, a Back button on a phone, and
+/// whether a sections column sits to its left.
+struct PaneConfig {
+    var title: String
+    var back: (() -> Void)?
+    var wide: Bool
+}
+
+/// A section's scroller: title, then the groups, in a column of at most 768 pt.
+struct SettingsPane<Content: View>: View {
+    var config: PaneConfig
+    @ViewBuilder var content: Content
+    @Environment(\.metrics) private var metrics
+    @Environment(\.animationIntensity) private var intensity
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var shown = false
+
+    init(_ config: PaneConfig, @ViewBuilder content: () -> Content) {
+        self.config = config
+        self.content = content()
+    }
+
+    var body: some View {
+        ScreenScroll {
+            VStack(alignment: .leading, spacing: 32) {
+                if let back = config.back { FlickButton(icon: "arrow.left", size: .icon, label: "Back", action: back) }
+                Text(config.title)
+                    .font(.system(size: config.wide ? 24 : 34, weight: .bold))
+                    .tracking(-0.4)
+                    .accessibilityAddTraits(.isHeader)
+                    .padding(.top, config.wide ? 12 : 0)
+                content
+            }
+            .frame(maxWidth: 768, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.leading, config.wide ? 0 : metrics.gutter)
+            .padding(.trailing, metrics.gutter)
+            .padding(.top, metrics.pageTop)
+            .padding(.bottom, 96)
+            .opacity(shown ? 1 : 0)
+            .offset(y: shown ? 0 : 12)
+        }
+        .task(id: config.title) {
+            shown = false
+            withAnimation(Motion.reduced(Motion.enter, intensity: intensity, reduceMotion: reduceMotion)) { shown = true }
+        }
+    }
+}
+
+/// Settings. macOS, tvOS and iPad in regular width: sections on the left,
+/// the section's rows on the right (the desktop). iPhone and compact
+/// widths: the list of sections, then the section's page.
+struct SettingsView: View {
+    /// The section the route asked for (`Route.settings(section:)`).
+    var section: String?
+    @Environment(AppModel.self) private var app
+    @Environment(\.metrics) private var metrics
+    /// The width this screen has (after the sidebar): the sections column needs room for the rows beside it.
+    @State private var width: CGFloat = 1_000
+
+    @State private var selected: SettingsSection?
+    @State private var licences = false
+
+    private var wide: Bool { width >= 880 }
+
+    var body: some View {
+        Group {
+            if wide { split } else { stacked }
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .onAppear { select(section) }
+        .onChange(of: section) { _, new in select(new) }
+        #if DEBUG
+        .task {
+            let args = ProcessInfo.processInfo.arguments
+            if let i = args.firstIndex(of: "-FlickDemoSettings"), i + 1 < args.count, args[i + 1] == "licenses" {
+                selected = .advanced
+                licences = true
+            }
+            if args.contains("-FlickDemoNoBlur") { app.settings.appearance.blur = false }
+        }
+        #endif
+    }
+
+    private func select(_ param: String?) {
+        licences = false
+        selected = SettingsSection(param: param)
+    }
+
+    private var visibleSections: [SettingsSection] { SettingsSection.allCases }
+
+    // MARK: Layouts
+
+    private var split: some View {
+        HStack(alignment: .top, spacing: 40) {
+            VStack(alignment: .leading, spacing: 16) {
+                Text("Settings")
+                    .font(.system(size: 44, weight: .bold))
+                    .tracking(-1)
+                    .padding(.horizontal, 16)
+                    .accessibilityAddTraits(.isHeader)
+                ScrollView {
+                    VStack(spacing: 2) {
+                        ForEach(visibleSections, id: \.self) { item in
+                            SectionButton(title: item.title, active: current == item) { open(item) }
+                        }
+                    }
+                    .padding(.vertical, 2)
+                }
+                .scrollIndicators(.hidden)
+            }
+            .frame(width: 240)
+            .padding(.leading, metrics.gutter)
+            .padding(.top, metrics.pageTop)
+            pane(for: current, back: nil)
+        }
+    }
+
+    private var current: SettingsSection { selected ?? visibleSections[0] }
+
+    @ViewBuilder private var stacked: some View {
+        if let selected {
+            pane(for: selected, back: { if licences { licences = false } else { self.selected = nil } })
+        } else {
+            Page {
+                PageHeader("Settings", lead: "Servers, appearance and how Flick connects.")
+                SettingsGroup {
+                    ForEach(visibleSections, id: \.self) { item in
+                        LinkRow(item.title) { open(item) }
+                    }
+                }
+            }
+        }
+    }
+
+    private func open(_ item: SettingsSection) {
+        licences = false
+        selected = item
+    }
+
+    @ViewBuilder private func pane(for item: SettingsSection, back: (() -> Void)?) -> some View {
+        if item == .advanced && licences {
+            SettingsPane(PaneConfig(title: "Licences", back: { licences = false }, wide: wide)) { LicensesView() }
+        } else if item == .servers {
+            ServersView(pane: PaneConfig(title: item.title, back: back, wide: wide))
+        } else {
+            SettingsPane(PaneConfig(title: item.title, back: back, wide: wide)) {
+                SettingsRows(section: item, showLicences: { licences = true })
+            }
+        }
+    }
+}
+
+/// One entry of the sections column: a soft pill behind the open section, white when focused.
+private struct SectionButton: View {
+    var title: String
+    var active: Bool
+    var action: () -> Void
+
+    var body: some View {
+        Button(action: action) { EmptyView() }
+            .buttonStyle(SectionStyle(title: title, active: active))
+            .flickFocusable()
+            .accessibilityLabel(title)
+            .accessibilityAddTraits(active ? [.isSelected] : [])
+    }
+}
+
+private struct SectionStyle: ButtonStyle {
+    var title: String
+    var active: Bool
+    @Environment(\.metrics) private var metrics
+
+    func makeBody(configuration: Configuration) -> some View {
+        FlickFocusHover { focused, hovering in
+            Text(title)
+                .font(.system(size: 15, weight: .medium))
+                .lineLimit(1)
+                .padding(.horizontal, 16)
+                .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
+                .foregroundStyle(focused ? Color.black : active ? .white : .white.opacity(hovering ? 1 : 0.6))
+                .background {
+                    let shape = RoundedRectangle(cornerRadius: metrics.radiusXL, style: .continuous)
+                    shape.fill(focused ? Color.white : active ? .white.opacity(0.14) : hovering ? .white.opacity(0.06) : .clear)
+                }
+                .contentShape(Rectangle())
+                .scaleEffect(focused ? 1.03 : 1)
+                .flickAnimation(Motion.focus, value: focused)
+        }
+    }
+}

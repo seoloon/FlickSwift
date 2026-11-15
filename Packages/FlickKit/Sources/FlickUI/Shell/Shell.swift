@@ -193,8 +193,7 @@ struct RouteStack: View {
     }
 }
 
-/// One route's screen. Settings arrives in the next tasks; until then
-/// it shows its title so navigation works.
+/// One route's screen.
 private struct RouteScreen: View {
     var route: Route
 
@@ -208,7 +207,7 @@ private struct RouteScreen: View {
         case .search: SearchRoute()
         case .genre(let kind, let name): GenreRoute(kind: kind, genre: name)
         case .settings(let section):
-            if section == "servers" { ServersView() } else { PlaceholderScreen(title: "Settings", drillDown: false) }
+            SettingsView(section: section)
         }
     }
 }
@@ -365,18 +364,6 @@ private struct LibraryByID: View {
             guard !Task.isCancelled else { return }
             if case .found(let library) = result { resolved = library }
             outcome = result
-        }
-    }
-}
-
-private struct PlaceholderScreen: View {
-    var title: String
-    var drillDown: Bool
-
-    var body: some View {
-        Page {
-            if drillDown { BackButton() }
-            PageHeader(title)
         }
     }
 }

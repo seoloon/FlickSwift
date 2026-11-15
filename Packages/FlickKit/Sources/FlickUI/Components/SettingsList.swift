@@ -111,6 +111,7 @@ private struct RowFace<Trailing: View>: View {
                 }
             }
             .multilineTextAlignment(.leading)
+            .layoutPriority(1)
             Spacer(minLength: 0)
             HStack(spacing: 8) { trailing }
                 .font(.system(size: compact ? 13 : 15))
@@ -274,7 +275,7 @@ struct SliderRow: View {
     var body: some View {
         RowShell(label: label, hint: hint, onArrow: { value = Self.clamp(value + Double($0) * step, range: range, step: step) }) { focused in
             Track(value: $value, range: range, step: step, focused: focused)
-            Text(format(value)).monospacedDigit().frame(width: 80, alignment: .trailing)
+            Text(format(value)).monospacedDigit().frame(width: 64, alignment: .trailing)
         }
         .accessibilityValue(format(value))
         .accessibilityAdjustableAction { direction in
@@ -310,7 +311,8 @@ struct SliderRow: View {
                 })
                 #endif
             }
-            .frame(width: compact ? 112 : 176, height: 24)
+            .frame(minWidth: 64, idealWidth: compact ? 112 : 176, maxWidth: compact ? 112 : 176)
+            .frame(height: 24)
         }
     }
 }

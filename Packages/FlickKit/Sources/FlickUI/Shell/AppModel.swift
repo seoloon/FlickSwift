@@ -156,6 +156,21 @@ public final class AppModel {
         }
     }
 
+    /// Settings › Clear artwork cache: empties the artwork folder and returns
+    /// the bytes freed (`nil` when the folder could not be cleared; the toast
+    /// says so).
+    @discardableResult
+    func clearArtworkCache() async -> Int? {
+        let before = await imageCache.sizeBytes()
+        do {
+            try await imageCache.clear()
+            return before
+        } catch {
+            show("The cache could not be cleared: \((error as? FlickError)?.message ?? error.localizedDescription)")
+            return nil
+        }
+    }
+
     /// The last settings application; the next one runs after it.
     var settingsApplied: Task<Void, Never>? { applying }
 

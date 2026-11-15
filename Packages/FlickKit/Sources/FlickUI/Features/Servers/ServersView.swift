@@ -8,6 +8,8 @@ import FlickCatalog
 struct ServersView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.openURL) private var openURL
+    /// Inside Settings: the section's pane (title, introduction), no page header.
+    var pane: PaneConfig?
 
     /// The dialog on screen: one enum, one `flickDialog`.
     @State private var sheet: Sheet?
@@ -21,10 +23,7 @@ struct ServersView: View {
     private var entries: [ServerEntry] { app.registry.entries }
 
     var body: some View {
-        Page {
-            PageHeader("Servers", lead: "Where your movies and shows come from.")
-            content
-        }
+        pageContent
         // Outside the scroller: a preference set inside it does not reach the shell's dialog host.
         .task(id: connectedIDs) { await refreshStatuses() }
         .flickDialog(isPresented: sheetShown, title: sheetTitle, description: sheetDescription) { sheetContent }
@@ -33,6 +32,23 @@ struct ServersView: View {
         #endif
         .onChange(of: jellyfinModel?.step) { _, step in if step == .done { closeSoon() } }
         .onChange(of: plexModel?.step) { _, step in if step == .done { closeSoon() } }
+    }
+
+    @ViewBuilder private var pageContent: some View {
+        if let pane {
+            SettingsPane(pane) {
+              Text("Every server you add joins one library. Titles found on several servers appear once and play from the best source. Sign-in tokens are stored in the system keychain.")
+                .font(.system(size: 15))
+                .lineSpacing(5)
+                .foregroundStyle(Theme.mutedForeground)
+              content
+            }
+        } else {
+            Page {
+                PageHeader("Servers", lead: "Where your movies and shows come from.")
+                content
+            }
+        }
     }
 
     private var content: some View {

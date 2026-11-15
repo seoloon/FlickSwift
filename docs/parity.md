@@ -129,14 +129,14 @@ Une ligne par commande enregistrée dans `generate_handler!`. Le client Swift n'
 | `DESK/ui/src/App.tsx` | `/item/:id` (Detail) | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Detail/DetailView.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Detail/DetailModel.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Detail/EpisodeList.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Detail/CastRow.swift`, `Packages/FlickKit/Tests/FlickUITests/DetailModelTests.swift` |
 | `DESK/ui/src/App.tsx` | `/search` (Search) | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Search/SearchView.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Search/SearchModel.swift`, `Packages/FlickKit/Tests/FlickUITests/SearchModelTests.swift` |
 | `DESK/ui/src/App.tsx` | `/search/genre` (GenreGrid) | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Search/GenreGridView.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Search/GenreGridModel.swift`, `Packages/FlickKit/Tests/FlickUITests/SearchModelTests.swift` |
-| `DESK/ui/src/App.tsx` | `/servers` (redirige vers `/settings?s=servers`) | 1 | todo |  |
+| `DESK/ui/src/App.tsx` | `/servers` (redirige vers `/settings?s=servers`) | 1 | ported (`Route.settings(section: "servers")`) | `Packages/FlickKit/Sources/FlickUI/Features/Settings/SettingsView.swift` |
 | `DESK/ui/src/App.tsx` | `/favorites` (Favorites) | 3 | todo |  |
 | `DESK/ui/src/App.tsx` | `/watch` (Watch) | 5 | todo |  |
 | `DESK/ui/src/App.tsx` | `/person/:ref` (PersonPage) | 3 | todo |  |
-| `DESK/ui/src/App.tsx` | `/settings` (Settings, 14 sections) | 1 | todo |  |
+| `DESK/ui/src/App.tsx` | `/settings` (Settings, 14 sections) | 1 | ported (5 sections du socle ; les autres : chantiers 2 à 5) | `Packages/FlickKit/Sources/FlickUI/Features/Settings/SettingsView.swift` |
 | `DESK/ui/src/App.tsx` | `/admin` (Admin) | 5 | todo |  |
 | `DESK/ui/src/App.tsx` | `/debug` (Debug) | 5 | todo |  |
-| `DESK/ui/src/features/servers/Servers.tsx` | Servers (ServerManager, ajout Jellyfin / Plex) | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Servers/ServersView.swift`, `ServerRow.swift` (Settings route `servers` until task 18) |
+| `DESK/ui/src/features/servers/Servers.tsx` | Servers (ServerManager, ajout Jellyfin / Plex) | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Servers/ServersView.swift`, `ServerRow.swift` (monté dans Settings › Servers) |
 | `DESK/ui/src/features/home/Home.tsx` | Home (Continue Watching, Next Up, rangées, recommandations) | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Home/HomeView.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Home/HomeModel.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Home/Featured.swift`, `Packages/FlickKit/Tests/FlickUITests/HomeModelTests.swift` (lecture Play/Resume: ouvre la fiche, todo chantier 2; hauteur du carrousel sur iPhone: 64 % de l'écran, min 480; balayage tactile pour changer de diapositive) |
 | `DESK/ui/src/features/library/Libraries.tsx` | Libraries | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Library/LibrariesView.swift` |
 | `DESK/ui/src/features/library/LibraryGrid.tsx` | LibraryGrid | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Library/LibraryGridView.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Library/LibraryGridModel.swift` (PAGE 120 comme le desktop) |
@@ -144,7 +144,7 @@ Une ligne par commande enregistrée dans `generate_handler!`. Le client Swift n'
 | `DESK/ui/src/features/search/Search.tsx` | Search | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Search/SearchView.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Search/SearchModel.swift`, `Packages/FlickKit/Tests/FlickUITests/SearchModelTests.swift` (debounce 280 ms and 2 letters as the desktop, not the brief's 300 ms; no autofocus of the field) |
 | `DESK/ui/src/features/search/GenreGrid.tsx` | GenreGrid | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Search/GenreGridView.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Search/GenreGridModel.swift`, `Packages/FlickKit/Tests/FlickUITests/SearchModelTests.swift` |
 | `DESK/ui/src/features/search/GenreTile.tsx` | GenreTile | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Search/GenreTile.swift`, `Packages/FlickKit/Tests/FlickUITests/SearchModelTests.swift` (cover drawn once per session, asked when the tile appears) |
-| `DESK/ui/src/features/settings/Settings.tsx` | Settings (cadre, sélecteur de sections, liens `?s=`) | 1 | todo |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Settings (cadre, sélecteur de sections, liens `?s=`) | 1 | ported (sections du socle seulement ; les autres arrivent avec leur chantier) | `Packages/FlickKit/Sources/FlickUI/Features/Settings/SettingsView.swift`, `SettingsSections.swift` |
 | `DESK/ui/src/features/favorites/Favorites.tsx` | Favorites (favoris et Watchlist Plex) | 3 | todo |  |
 | `DESK/ui/src/features/person/PersonPage.tsx` | PersonPage | 3 | todo |  |
 | `DESK/ui/src/features/person/KnownForCard.tsx` | KnownForCard | 3 | todo |  |
@@ -258,15 +258,15 @@ Une ligne par ligne de réglage visible dans `Settings` (y compris les lignes d�
 
 | Desktop | Élément | Chantier | Statut | Swift |
 |---|---|---|---|---|
-| `DESK/ui/src/features/settings/Settings.tsx` | General › Start in Flick Frame | 4 | todo |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | General › Start in Flick Frame | 4 | todo (section General absente tant que la ligne n'existe pas ; réglage déjà dans le modèle) |  |
 | `DESK/ui/src/features/settings/UpdateSettings.tsx` | Updates › Installed version | 1 | dropped (App Store ; spec §5) | — |
 | `DESK/ui/src/features/settings/UpdateSettings.tsx` | Updates › Install Flick <version> | 1 | dropped (App Store ; spec §5) | — |
 | `DESK/ui/src/features/settings/UpdateSettings.tsx` | Updates › Check for Updates | 1 | dropped (App Store ; spec §5) | — |
 | `DESK/ui/src/features/settings/UpdateSettings.tsx` | Updates › Check at launch | 1 | dropped (App Store ; spec §5) | — |
-| `DESK/ui/src/features/settings/Settings.tsx` | Appearance › Artwork colour in background | 1 | todo |  |
-| `DESK/ui/src/features/settings/Settings.tsx` | Appearance › Density | 1 | todo |  |
-| `DESK/ui/src/features/settings/Settings.tsx` | Appearance › Animations | 1 | todo |  |
-| `DESK/ui/src/features/settings/Settings.tsx` | Appearance › Frosted glass | 1 | todo |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Appearance › Artwork colour in background | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Settings/SettingsSections.swift` |
+| `DESK/ui/src/features/settings/Settings.tsx` | Appearance › Density | 1 | adapted (macOS et iPad seulement : la densité ne change que la mise en page bureau ; masquée sur iPhone et tvOS) | `Packages/FlickKit/Sources/FlickUI/Features/Settings/SettingsSections.swift` |
+| `DESK/ui/src/features/settings/Settings.tsx` | Appearance › Animations | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Settings/SettingsSections.swift` |
+| `DESK/ui/src/features/settings/Settings.tsx` | Appearance › Frosted glass | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Settings/SettingsSections.swift` |
 | `DESK/ui/src/features/settings/Settings.tsx` | Playback › Network limit | 2 | todo |  |
 | `DESK/ui/src/features/settings/Settings.tsx` | Playback › Allow Direct Stream | 2 | todo |  |
 | `DESK/ui/src/features/settings/Settings.tsx` | Playback › Allow server transcoding | 2 | todo |  |
@@ -313,14 +313,14 @@ Une ligne par ligne de réglage visible dans `Settings` (y compris les lignes d�
 | `DESK/ui/src/features/settings/Settings.tsx` | Subtitles › Outline | 2 | todo |  |
 | `DESK/ui/src/features/settings/Settings.tsx` | Subtitles › Position | 2 | todo |  |
 | `DESK/ui/src/features/settings/Settings.tsx` | Subtitles › Apply to styled subtitles | 2 | todo |  |
-| `DESK/ui/src/features/servers/Servers.tsx` | Servers › Add a Jellyfin Server (adresse, Username / Password) | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Servers/AddJellyfinView.swift`, `AddPlexView.swift` |
-| `DESK/ui/src/features/servers/Servers.tsx` | Servers › Add a Jellyfin Server › Quick Connect | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Servers/AddJellyfinView.swift`, `AddPlexView.swift` |
-| `DESK/ui/src/features/servers/Servers.tsx` | Servers › Add Plex Servers (connexion par PIN, choix des serveurs) | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Servers/AddJellyfinView.swift`, `AddPlexView.swift` |
-| `DESK/ui/src/features/servers/Servers.tsx` | Servers › Switch activer / désactiver un serveur | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Servers/ServersView.swift`, `ServerRow.swift` (removal asks for confirmation) |
-| `DESK/ui/src/features/servers/Servers.tsx` | Servers › Retirer un serveur | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Servers/ServersView.swift`, `ServerRow.swift` (removal asks for confirmation) |
-| `DESK/ui/src/features/servers/Servers.tsx` | Servers › Plusieurs comptes par serveur (AccountPills) | 1 | todo |  |
-| `DESK/ui/src/features/servers/Servers.tsx` | Servers › Notice « Credential store unavailable » | 1 | adapted (Keychain toujours disponible ; la notice disparaît) |  |
-| `DESK/ui/src/features/settings/Settings.tsx` | Servers › Texte d'introduction (un seul catalogue, fusion des doublons) | 1 | todo |  |
+| `DESK/ui/src/features/servers/Servers.tsx` | Servers › Add a Jellyfin Server (adresse, Username / Password) | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Servers/ServersView.swift`, `ServerRow.swift` (monté dans Settings › Servers) |
+| `DESK/ui/src/features/servers/Servers.tsx` | Servers › Add a Jellyfin Server › Quick Connect | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Servers/ServersView.swift`, `ServerRow.swift` (monté dans Settings › Servers) |
+| `DESK/ui/src/features/servers/Servers.tsx` | Servers › Add Plex Servers (connexion par PIN, choix des serveurs) | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Servers/ServersView.swift`, `ServerRow.swift` (monté dans Settings › Servers) |
+| `DESK/ui/src/features/servers/Servers.tsx` | Servers › Switch activer / désactiver un serveur | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Servers/ServersView.swift`, `ServerRow.swift` (monté dans Settings › Servers) |
+| `DESK/ui/src/features/servers/Servers.tsx` | Servers › Retirer un serveur | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Servers/ServersView.swift`, `ServerRow.swift` (monté dans Settings › Servers) |
+| `DESK/ui/src/features/servers/Servers.tsx` | Servers › Plusieurs comptes par serveur (AccountPills) | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Servers/ServersView.swift`, `ServerRow.swift` (monté dans Settings › Servers) |
+| `DESK/ui/src/features/servers/Servers.tsx` | Servers › Notice « Credential store unavailable » | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Servers/ServersView.swift`, `ServerRow.swift` (monté dans Settings › Servers) |
+| `DESK/ui/src/features/settings/Settings.tsx` | Servers › Texte d'introduction (un seul catalogue, fusion des doublons) | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Settings/SettingsView.swift`, `Features/Servers/ServersView.swift` |
 | `DESK/ui/src/features/settings/TmdbSettings.tsx` | Metadata › TMDB (Connected, API key or read access token, attribution) | 3 | todo |  |
 | `DESK/ui/src/features/server/Connection.tsx` | Flick Server › Invitation › Invitation link / Replace with a new link | 5 | todo |  |
 | `DESK/ui/src/features/server/Connection.tsx` | Flick Server › Invitation › Server | 5 | todo |  |
@@ -342,26 +342,27 @@ Une ligne par ligne de réglage visible dans `Settings` (y compris les lignes d�
 | `DESK/ui/src/features/profiles/ProfilesSettings.tsx` | Profiles › Show / Hide Hidden Profiles | 3 | todo |  |
 | `DESK/ui/src/features/profiles/ProfilesSettings.tsx` | Profiles › Choose Who’s Watching… | 3 | todo |  |
 | `DESK/ui/src/features/profiles/ProfilesSettings.tsx` | Profiles › PIN Required (PinPad) | 3 | todo |  |
-| `DESK/ui/src/features/settings/Settings.tsx` | Network & Cache › Parallel requests per server | 1 | todo |  |
-| `DESK/ui/src/features/settings/Settings.tsx` | Network & Cache › Request timeout | 1 | todo |  |
-| `DESK/ui/src/features/settings/Settings.tsx` | Network & Cache › IP version | 1 | todo |  |
-| `DESK/ui/src/features/settings/Settings.tsx` | Network & Cache › Accept self-signed certificates | 1 | todo |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Network & Cache › Parallel requests per server | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Settings/SettingsSections.swift` |
+| `DESK/ui/src/features/settings/Settings.tsx` | Network & Cache › Request timeout | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Settings/SettingsSections.swift` |
+| `DESK/ui/src/features/settings/Settings.tsx` | Network & Cache › IP version | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Settings/SettingsSections.swift` |
+| `DESK/ui/src/features/settings/Settings.tsx` | Network & Cache › Accept self-signed certificates | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Settings/SettingsSections.swift` |
 | `DESK/ui/src/features/settings/Settings.tsx` | Network & Cache › Playback buffer | 2 | todo |  |
-| `DESK/ui/src/features/settings/Settings.tsx` | Network & Cache › Artwork cache | 1 | todo |  |
-| `DESK/ui/src/features/settings/Settings.tsx` | Network & Cache › Details refresh after | 1 | todo |  |
-| `DESK/ui/src/features/settings/Settings.tsx` | Network & Cache › Clear artwork cache | 1 | todo |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Network & Cache › Artwork cache | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Settings/SettingsSections.swift` |
+| `DESK/ui/src/features/settings/Settings.tsx` | Network & Cache › Details refresh after | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Settings/SettingsSections.swift` |
+| `DESK/ui/src/features/settings/Settings.tsx` | Network & Cache › Clear artwork cache | 1 | ported (affiche la taille libérée) | `Packages/FlickKit/Sources/FlickUI/Features/Settings/SettingsSections.swift` |
 | `DESK/ui/src/features/settings/Settings.tsx` | Controls › Keyboard & Remote (Arrows, Enter, Escape / Backspace, Space, Menu key, Media keys) | 4 | adapted (Siri Remote sur tvOS ; clavier et manette ailleurs ; spec §5) |  |
 | `DESK/ui/src/features/settings/Settings.tsx` | Controls › Game Controller › Use game controllers | 4 | todo |  |
 | `DESK/ui/src/features/settings/Settings.tsx` | Controls › Game Controller › Stick dead zone | 4 | todo |  |
 | `DESK/ui/src/features/settings/Settings.tsx` | Controls › Game Controller › Swap A and B | 4 | todo |  |
-| `DESK/ui/src/features/settings/Settings.tsx` | Notifications & Privacy › Notifications › Next episode | 1 | todo |  |
-| `DESK/ui/src/features/settings/Settings.tsx` | Notifications & Privacy › Notifications › Server offline | 1 | todo |  |
-| `DESK/ui/src/features/settings/Settings.tsx` | Notifications & Privacy › Privacy › Report progress to servers | 1 | todo |  |
-| `DESK/ui/src/features/settings/Settings.tsx` | Advanced › About › Version | 1 | todo |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Notifications & Privacy › Notifications › Next episode | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Settings/SettingsSections.swift` |
+| `DESK/ui/src/features/settings/Settings.tsx` | Notifications & Privacy › Notifications › Server offline | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Settings/SettingsSections.swift` |
+| `DESK/ui/src/features/settings/Settings.tsx` | Notifications & Privacy › Privacy › Report progress to servers | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Settings/SettingsSections.swift` |
+| `DESK/ui/src/features/settings/Settings.tsx` | Advanced › About › Version | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Settings/SettingsSections.swift` |
 | `DESK/ui/src/features/settings/Settings.tsx` | Advanced › About › libmpv | 2 | adapted (version de MPVKit à la place de libmpv ; chemin libmpv supprimé, MPVKit est embarqué ; spec §5) |  |
-| `DESK/ui/src/features/settings/Settings.tsx` | Advanced › About › Display | 1 | todo |  |
-| `DESK/ui/src/features/settings/Settings.tsx` | Advanced › About › Settings (dossier) | 1 | todo |  |
-| `DESK/ui/src/features/settings/Settings.tsx` | Advanced › About › Cache (dossier) | 1 | todo |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Advanced › About › Display | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Settings/SettingsSections.swift` |
+| `Packages/FlickKit` (nouveau) | Advanced › About › Licences (MPL-2.0, GRDB MIT) | 1 | ported (ajout Apple : textes embarqués en ressources) | `Packages/FlickKit/Sources/FlickUI/Features/Settings/LicensesView.swift`, `Resources/Licenses/` |
+| `DESK/ui/src/features/settings/Settings.tsx` | Advanced › About › Settings (dossier) | 1 | adapted (macOS seulement : les dossiers du bac à sable n'ont aucun sens sur iOS / tvOS) | `Packages/FlickKit/Sources/FlickUI/Features/Settings/SettingsSections.swift` |
+| `DESK/ui/src/features/settings/Settings.tsx` | Advanced › About › Cache (dossier) | 1 | adapted (macOS seulement : les dossiers du bac à sable n'ont aucun sens sur iOS / tvOS) | `Packages/FlickKit/Sources/FlickUI/Features/Settings/SettingsSections.swift` |
 | `DESK/ui/src/features/settings/Settings.tsx` | Advanced › Playback engine › Video presentation | 2 | dropped (présentation gérée par l'app ; spec §5) | — |
 | `DESK/ui/src/features/settings/Settings.tsx` | Advanced › Diagnostics › Log detail | 5 | todo |  |
 | `DESK/ui/src/features/settings/Settings.tsx` | Advanced › Diagnostics › Open diagnostics | 5 | todo |  |
