@@ -60,6 +60,30 @@ import FlickTestSupport
         }
     }
 
+    /// `servers.json` is plain text: a `user:password@` typed into the address is dropped, never stored or shown.
+    @Test func probeDropsCredentialsTypedIntoTheAddress() async throws {
+        let (auth, session) = Stub.auth { _ in Stub.json(Self.publicInfo) }
+        let (url, _) = try await auth.probe("https://kid:hunter2@jf.example:8920/jellyfin")
+        #expect(url.absoluteString == "https://jf.example:8920/jellyfin/")
+        #expect(session.requests.first?.url?.absoluteString == "https://jf.example:8920/jellyfin/System/Info/Public")
+
+        let (plex, _) = Stub.auth { _ in Stub.json(["Id": "x", "ProductName": "Plex Media Server"]) }
+        do {
+            _ = try await plex.probe("https://kid:hunter2@plex.test")
+            Issue.record("expected an error")
+        } catch {
+            #expect(!error.message.contains("hunter2") && !error.message.contains("kid"))
+        }
+
+        let (nonsense, _) = Stub.auth { _ in Stub.json(Self.publicInfo) }
+        do {
+            _ = try await nonsense.probe("kid:hunter2@not a server")
+            Issue.record("expected an error")
+        } catch {
+            #expect(!error.message.contains("hunter2"), "the address message never echoes a password")
+        }
+    }
+
     @Test func probeRejectsNonsenseWithTheAddressMessage() async throws {
         let (auth, session) = Stub.auth { _ in Stub.json(Self.publicInfo) }
         do {

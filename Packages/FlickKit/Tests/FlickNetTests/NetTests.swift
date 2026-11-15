@@ -13,6 +13,21 @@ import FlickTestSupport
         #expect(URL(string: "https://host")!.joining(":/scrobble").absoluteString == "https://host/:/scrobble")
     }
 
+    @Test func sameOriginComparesSchemeHostAndPort() {
+        let base = URL(string: "https://Jf.Example/jellyfin/")!
+        #expect(URL(string: "https://jf.example:443/Items/1/Images")!.sameOrigin(as: base))
+        #expect(!URL(string: "http://jf.example/Items")!.sameOrigin(as: base), "plain HTTP is another origin")
+        #expect(!URL(string: "https://jf.example:8920/Items")!.sameOrigin(as: base))
+        #expect(!URL(string: "https://elsewhere.example/Items")!.sameOrigin(as: base))
+        #expect(URL(string: "http://h:80/a")!.sameOrigin(as: URL(string: "http://h/")!))
+    }
+
+    @Test func userInfoIsDroppedFromAnAddress() {
+        #expect(URL(string: "https://kid:hunter2@h:8920/jf/")!.withoutUserInfo.absoluteString == "https://h:8920/jf/")
+        #expect(URL(string: "https://kid@h/")!.withoutUserInfo.absoluteString == "https://h/")
+        #expect(URL(string: "https://h/a?x=1")!.withoutUserInfo.absoluteString == "https://h/a?x=1")
+    }
+
     @Test func redactsTokens() {
         #expect(Redact.tokens("http://h/a?api_key=SECRET&x=1") == "http://h/a?api_key=***&x=1")
         #expect(Redact.tokens("u?X-Plex-Token=abc") == "u?X-Plex-Token=***")

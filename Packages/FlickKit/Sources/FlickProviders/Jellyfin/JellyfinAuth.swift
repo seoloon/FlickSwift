@@ -47,7 +47,7 @@ public struct JellyfinAuth: Sendable {
         var input = input.trimmingCharacters(in: .whitespacesAndNewlines)
         while input.hasSuffix("/") { input.removeLast() }
         let candidates = input.hasPrefix("http://") || input.hasPrefix("https://") ? [input] : ["https://\(input)", "http://\(input)"]
-        var last = FlickError.invalid(FlickCode.netAddress.tag("\"\(input)\" is not a server address. Use something like https://my-server:8920."))
+        var last = FlickError.invalid(FlickCode.netAddress.tag("\"\(Self.withoutCredentials(input))\" is not a server address. Use something like https://my-server:8920."))
         for candidate in candidates {
             guard let url = Self.baseURL(candidate) else { continue }
             do {
@@ -60,11 +60,23 @@ public struct JellyfinAuth: Sendable {
     }
 
     /// A well-formed http(s) base URL with a host, always ending in "/".
+    /// A `user:password@` part is dropped: the address is stored in plain
+    /// text and shown in messages.
     private static func baseURL(_ text: String) -> URL? {
         guard var parts = URLComponents(string: text), let scheme = parts.scheme?.lowercased(), scheme == "http" || scheme == "https",
               let host = parts.host, !host.isEmpty, !host.contains(where: \.isWhitespace) else { return nil }
+        parts.user = nil
+        parts.password = nil
         if !parts.path.hasSuffix("/") { parts.path += "/" }
         return parts.url
+    }
+
+    /// What was typed, without anything before an `@` in the authority (a password, maybe).
+    private static func withoutCredentials(_ input: String) -> String {
+        let schemeEnd = input.range(of: "://")?.upperBound ?? input.startIndex
+        let authorityEnd = input[schemeEnd...].firstIndex { $0 == "/" || $0 == "?" || $0 == "#" } ?? input.endIndex
+        guard let at = input[schemeEnd..<authorityEnd].lastIndex(of: "@") else { return input }
+        return String(input[..<schemeEnd] + input[input.index(after: at)...])
     }
 
     private func publicInfo(_ base: URL) async throws(FlickError) -> PublicSystemInfo {
