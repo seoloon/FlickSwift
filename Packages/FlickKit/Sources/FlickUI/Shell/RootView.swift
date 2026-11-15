@@ -1,9 +1,11 @@
 import SwiftUI
 
-/// The app's only view: the shell, with the app model and the appearance
-/// settings in the environment.
+/// The app's only view: the shell, with the shared app model, this
+/// window's router and the appearance settings in the environment.
 public struct RootView: View {
     private let app = AppModel.shared
+    /// Per window (scene): each window navigates, and closes its dialogs, on its own.
+    @State private var router = Router()
 
     public init() {}
 
@@ -11,7 +13,7 @@ public struct RootView: View {
         let appearance = app.settings.appearance
         Shell()
             .environment(app)
-            .environment(app.router)
+            .environment(router)
             .environment(app.ambient)
             .environment(app.registry)
             .environment(\.imageLoader, app.images)

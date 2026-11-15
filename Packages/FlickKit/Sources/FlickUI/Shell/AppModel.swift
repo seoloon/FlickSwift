@@ -16,8 +16,8 @@ struct Toast: Identifiable, Equatable, Sendable {
 enum ItemFlag: Sendable { case played, favorite }
 
 /// The app's state, built once at launch from the real files: settings,
-/// servers, catalogue, artwork, history and ambience. `RootView` injects it
-/// (and its parts) into the environment.
+/// servers, catalogue, artwork and ambience, shared by every window. Each
+/// window has its own `Router` (`RootView`). `RootView` injects both.
 @MainActor @Observable
 public final class AppModel {
     public let store: Store
@@ -32,7 +32,6 @@ public final class AppModel {
     public let registry: ServerRegistry
     public let catalog: Catalog
     public let images: ImageLoader
-    public let router = Router()
     public let ambient: AmbientState
 
     /// Every server's libraries: Movies and TV Shows only show when one exists.
@@ -43,9 +42,10 @@ public final class AppModel {
     /// showing an item updates at once (`lib/itemMenu.ts` overrides).
     private(set) var overrides: [ItemRef: UserState] = [:]
 
-    @ObservationIgnored private let imageCache: ImageCache
+    @ObservationIgnored let imageCache: ImageCache
     @ObservationIgnored private var started = false
     @ObservationIgnored private var toastTask: Task<Void, Never>?
+    @ObservationIgnored private var applying: Task<Void, Never>?
     @ObservationIgnored private let log = Logger(subsystem: "com.seoloon.flick", category: "app")
 
     /// Builds everything under `paths`. A broken cache database or image
@@ -125,19 +125,24 @@ public final class AppModel {
         }
     }
 
+    /// Pushes the cache settings to the actors in order: each change waits
+    /// for the previous one, so the last value always wins.
     private func apply(from old: Settings) {
-        if settings.cache.metadataTTLSecs != old.cache.metadataTTLSecs {
-            let ttl = settings.cache.metadataTTLSecs
-            Task { await catalog.setTTL(ttl) }
-        }
-        if settings.cache.imageCacheMib != old.cache.imageCacheMib {
-            let bytes = settings.cache.imageCacheMib << 20
-            Task { [imageCache] in
-                await imageCache.setMaxBytes(bytes)
+        let cache = settings.cache
+        guard cache.metadataTTLSecs != old.cache.metadataTTLSecs || cache.imageCacheMib != old.cache.imageCacheMib else { return }
+        let previous = applying
+        applying = Task { [catalog, imageCache] in
+            await previous?.value
+            if cache.metadataTTLSecs != old.cache.metadataTTLSecs { await catalog.setTTL(cache.metadataTTLSecs) }
+            if cache.imageCacheMib != old.cache.imageCacheMib {
+                await imageCache.setMaxBytes(cache.imageCacheMib << 20)
                 _ = try? await imageCache.enforceLimit()
             }
         }
     }
+
+    /// The last settings application; the next one runs after it.
+    var settingsApplied: Task<Void, Never>? { applying }
 
     // MARK: Item flags (`lib/itemMenu.ts`)
 

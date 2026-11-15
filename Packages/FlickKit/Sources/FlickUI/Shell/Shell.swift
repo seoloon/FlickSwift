@@ -31,6 +31,7 @@ struct Shell: View {
 
 private struct DesktopShell: View {
     @Environment(AppModel.self) private var app
+    @Environment(Router.self) private var router
     @Environment(\.animationIntensity) private var intensity
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Per device, like the desktop's localStorage.
@@ -52,8 +53,8 @@ private struct DesktopShell: View {
             #if os(macOS)
             WindowDragStrip()
             #endif
-            Sidebar(items: app.navItems, section: app.router.section, collapsed: collapsed,
-                    go: { app.router.go($0.route) },
+            Sidebar(items: app.navItems, section: router.section, collapsed: collapsed,
+                    go: { router.go($0.route) },
                     toggle: { withAnimation(Motion.reduced(sidebarCurve, intensity: intensity, reduceMotion: reduceMotion)) { collapsed.toggle() } })
                 #if os(macOS)
                 .ignoresSafeArea()
@@ -81,13 +82,14 @@ private struct FlipShift: ViewModifier, @MainActor Animatable {
 #if os(iOS)
 private struct PhoneShell: View {
     @Environment(AppModel.self) private var app
+    @Environment(Router.self) private var router
 
     var body: some View {
         ZStack {
             AmbientBackdrop(strength: app.settings.appearance.backgroundIntensity)
             RouteStack()
                 .safeAreaBar(edge: .bottom) {
-                    PhoneTabBar(items: app.navItems, section: app.router.section) { app.router.go($0.route) }
+                    PhoneTabBar(items: app.navItems, section: router.section) { router.go($0.route) }
                         .padding(.horizontal, 16)
                         .padding(.bottom, 4)
                 }
@@ -120,12 +122,13 @@ private struct EdgeSwipeBack: View {
 /// Frame replaces it in chantier 4.
 private struct TVShell: View {
     @Environment(AppModel.self) private var app
+    @Environment(Router.self) private var router
 
     var body: some View {
         let items = app.navItems
         let selection = Binding<String>(
-            get: { app.router.section },
-            set: { id in if let item = items.first(where: { $0.id == id }) { app.router.go(item.route) } })
+            get: { router.section },
+            set: { id in if let item = items.first(where: { $0.id == id }) { router.go(item.route) } })
         ZStack {
             AmbientBackdrop(strength: app.settings.appearance.backgroundIntensity)
             TabView(selection: selection) {

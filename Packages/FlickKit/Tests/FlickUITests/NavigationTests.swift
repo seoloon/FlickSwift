@@ -56,6 +56,29 @@ private let library = ItemRef(server: ServerID(), key: "lib")
         #expect(router.current == .library(library))
     }
 
+    /// `navSection`: `/search/genre` belongs to Search whatever it was opened from.
+    @Test func genreOpenedFromAMovieDetailHighlightsSearch() {
+        let router = Router()
+        router.go(.libraries(kind: .movies))
+        router.go(.item(ref, section: router.section))
+        router.go(.genre(.movie, "Drama"))
+        #expect(router.section == "search")
+        router.back()
+        #expect(router.section == "movies")
+    }
+
+    /// One router per window: navigating or presenting in one leaves the other alone.
+    @Test func routersAreIndependent() {
+        let a = Router(), b = Router()
+        a.go(.search)
+        a.go(.genre(.movie, "Drama"))
+        b.present(dialog: "add-server")
+        a.back()
+        #expect(b.dialog?.id == "add-server")
+        #expect(b.current == .home)
+        #expect(a.current == .search)
+    }
+
     @Test func topLevelDestinationsReplaceTheStack() {
         let router = Router()
         router.go(.item(ref, section: "home"))

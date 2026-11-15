@@ -30,8 +30,9 @@ struct PresentedDialog: Hashable, Sendable {
     var dismissible: Bool
 }
 
-/// The app's history. Port of the react-router history plus `lib/history.ts`:
-/// a top-level destination (root) and the drill-downs above it.
+/// A window's history. Port of the react-router history plus `lib/history.ts`:
+/// a top-level destination (root) and the drill-downs above it. One per
+/// scene (`RootView`): windows navigate independently.
 ///
 /// Back closes the open dialog first, otherwise goes one step down the
 /// stack; at the top level it does nothing (the tvOS Menu convention: the
@@ -59,7 +60,7 @@ public final class Router {
 
     /// Opens `route`. A top-level destination replaces the stack (choosing
     /// the current entry again goes back to its top); a drill-down is pushed
-    /// and keeps the section it was opened from.
+    /// with its section (a library keeps the one it was opened from).
     public func go(_ route: Route) {
         dialog = nil
         if route.isTopLevel {
@@ -69,7 +70,10 @@ public final class Router {
             section = NavItems.section(for: route)
             return
         }
-        let next: String = if case .item = route { NavItems.section(for: route) } else { section }
+        // A library keeps the section it was opened from (the desktop carries
+        // the library's kind in its URL instead); a title carries its own;
+        // every other page has a fixed section (`navSection`).
+        let next: String = if case .library = route { section } else { NavItems.section(for: route) }
         path.append(route)
         sections.append(next)
         section = next
