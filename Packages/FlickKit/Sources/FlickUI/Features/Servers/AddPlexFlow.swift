@@ -35,7 +35,7 @@ final class AddPlexModel {
     @ObservationIgnored private var polling: PollHandle?
     @ObservationIgnored private let log = Logger(subsystem: "com.seoloon.flick", category: "servers")
 
-    init(registry: ServerRegistry, pollInterval: Duration = .seconds(2),
+    init(registry: ServerRegistry, pollInterval: Duration = .milliseconds(2500),
          sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
          openURL: @escaping @MainActor (URL) -> Void, onAdded: @escaping @MainActor () async -> Void) {
         self.registry = registry

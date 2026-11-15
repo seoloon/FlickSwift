@@ -14,7 +14,8 @@ struct DialogPresentation: Equatable {
 struct DialogPreferenceKey: PreferenceKey {
     static var defaultValue: DialogPresentation? { nil }
     static func reduce(value: inout DialogPresentation?, nextValue: () -> DialogPresentation?) {
-        if let next = nextValue() { value = next }
+        // The first dialog presented wins: dialogs that are closed write `nil` and never hide an open one.
+        if value == nil { value = nextValue() }
     }
 }
 
@@ -69,7 +70,11 @@ private struct DialogModifier<Icon: View, DialogContent: View>: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .preference(key: DialogPreferenceKey.self, value: isPresented ? presentation : nil)
+            // `transformPreference`, not `preference(key:value:)`: with several chained dialogs on one view the
+            // latter dropped the updates of all but the outermost (checked at runtime), so an inner dialog never showed.
+            .transformPreference(DialogPreferenceKey.self) { value in
+                if isPresented { DialogPreferenceKey.reduce(value: &value, nextValue: { presentation }) }
+            }
             .onChange(of: isPresented, initial: true) { _, shown in
                 if shown { router?.present(dialog: id, dismissible: dismissible) } else { router?.dismissDialog(id) }
             }

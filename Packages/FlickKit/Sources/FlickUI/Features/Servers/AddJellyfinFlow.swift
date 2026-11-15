@@ -58,7 +58,7 @@ final class AddJellyfinModel {
     @ObservationIgnored private let log = Logger(subsystem: "com.seoloon.flick", category: "servers")
 
     /// `sleep` and `pollInterval` are injected so tests never wait seconds.
-    init(registry: ServerRegistry, pollInterval: Duration = .seconds(2),
+    init(registry: ServerRegistry, pollInterval: Duration = .seconds(3),
          sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
          onAdded: @escaping @MainActor () async -> Void) {
         self.registry = registry
@@ -116,7 +116,7 @@ final class AddJellyfinModel {
         }
     }
 
-    /// Every `pollInterval` until approved, an error, or `cancel`.
+    /// Every `pollInterval` (3 s, as the desktop) until approved, an error, or `cancel`.
     private func poll(auth: JellyfinAuth, base: URL, secret: String, serverName: String) {
         polling?.cancel()
         let (interval, sleep) = (pollInterval, sleep)
@@ -128,8 +128,9 @@ final class AddJellyfinModel {
                     let session = try await auth.quickConnectPoll(base: base, secret: secret)
                     guard !Task.isCancelled, let self else { return }
                     if let session {
-                        self.polling = nil
+                        // Keep the handle until the server is kept: dropping it cancels this very task.
                         await self.finish(session)
+                        self.polling = nil
                         return
                     }
                 } catch {

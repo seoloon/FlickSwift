@@ -9,8 +9,7 @@ struct ServersView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.openURL) private var openURL
 
-    /// The one dialog on screen. A screen has a single `flickDialog`: with several chained, only the last
-    /// one reaches the shell's dialog host.
+    /// The dialog on screen: one enum, one `flickDialog`.
     @State private var sheet: Sheet?
 
     private enum Sheet {

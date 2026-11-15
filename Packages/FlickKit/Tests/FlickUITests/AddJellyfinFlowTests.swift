@@ -25,6 +25,8 @@ private struct Rig {
     let session: StubSession
     let backend = MemoryBackend()
     var added = Counter()
+    /// `Task.isCancelled` as seen by `onAdded`, i.e. while the server is being kept.
+    let cancelledDuringFinish = Counter()
 
     init(_ handler: @escaping StubHandler) throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("flick-addjf-\(UUID().uuidString)")
@@ -37,9 +39,9 @@ private struct Rig {
     }
 
     func model() -> AddJellyfinModel {
-        let added = added
+        let (added, cancelled) = (added, cancelledDuringFinish)
         return AddJellyfinModel(registry: registry, pollInterval: .milliseconds(1), sleep: { try await Task.sleep(for: $0) },
-                                onAdded: { added.bump() })
+                                onAdded: { added.bump(); if Task.isCancelled { cancelled.bump() } })
     }
 }
 
@@ -136,6 +138,7 @@ final class StubCounter: Sendable {
         #expect(model.step == .done)
         #expect(rig.registry.entries.count == 1)
         #expect(rig.added.count == 1)
+        #expect(rig.cancelledDuringFinish.count == 0, "the server is kept outside the cancelled poll")
     }
 
     @Test func quickConnectStopsPollingWhenCancelled() async throws {
