@@ -482,7 +482,7 @@ Un fichier de tests = une ligne. Les tests sont portés en Swift Testing par le 
 | `DESK/crates/flicksync/tests/diagnose.rs` | crates/flicksync/tests/diagnose.rs (7 tests) | 5 | todo |  |
 | `DESK/crates/flicksync/tests/session.rs` | crates/flicksync/tests/session.rs (4 tests) | 5 | todo |  |
 | `DESK/crates/mpv/src/node.rs` | crates/mpv/src/node.rs (2 tests) | 2 | todo |  |
-| `DESK/crates/mpv/src/render.rs` | crates/mpv/src/render.rs (1 test) | 2 | todo |  |
+| `DESK/crates/mpv/src/render.rs` | crates/mpv/src/render.rs (1 test) | 2 | adapted (rendu par `wid` sur `CAMetalLayer` via MoltenVK, sans API de rendu ni contexte OpenGL ; le test `create_opengl_without_gl_context_fails_cleanly` n'a plus d'objet. La voie PiP « render API » n'est pas retenue : voir « Spike MPVKit ») | `Packages/FlickKit/Sources/FlickPlayer/MPV/MPVMetalLayer.swift` |
 | `DESK/crates/net/src/lib.rs` | crates/net/src/lib.rs (4 tests) | 1 | ported | Packages/FlickKit/Sources/FlickNet/{HTTPClient,Redact,URLJoin}.swift, Sources/FlickTestSupport/StubURLProtocol.swift; Tests/FlickNetTests/NetTests.swift. `ipFamily`: adapted (URLSession ne force pas la famille IP); proxy credentials: passed in the proxy dictionary and answered to the proxy's challenge, not verifiable against a live proxy here; connect timeout capped at 10 s: adapted (single request timeout) |
 | `DESK/crates/playback/src/tests.rs` | crates/playback/src/tests.rs (27 tests) | 2 | todo |  |
 | `DESK/crates/player/src/options.rs` | crates/player/src/options.rs (10 tests) | 2 | todo |  |
@@ -537,3 +537,57 @@ Ce que le desktop n'a jamais eu à traiter : chaque ligne dit ce que l'app Apple
 | `DESK/ui/src` (textes en dur) | Textes de l'interface | 1 | adapted (String Catalog `Sources/FlickUI/Resources/Localizable.xcstrings`, `defaultLocalization: "en"`, convention `L("…")` ; anglais seulement, textes du desktop mot pour mot) | `Packages/FlickKit/Sources/FlickUI/Components/L10n.swift`, `Packages/FlickKit/Tests/FlickUITests/L10nTests.swift` |
 | `DESK/crates/providers/plex/src/auth.rs` | Ajout d'un serveur Plex sur tvOS (PIN `strong=true`, ouverture de plex.tv) | 4 | todo (pas de navigateur sur tvOS et le long code d'un PIN fort ne se tape pas sur plex.tv/link : PIN court de 4 caractères + plex.tv/link, ou QR code) |  |
 | `DESK/crates/cast/src/chromecast.rs` | Chromecast | 2 | dropped (décision de l'auteur ; spec §1 et §5) | — |
+
+## Spike MPVKit
+
+Chantier 2, tâche 1, mesuré le 2026-11-15 (Xcode 27.1, SDK macOS 27.0 / iOS 27.1 / tvOS 27.0, Mac Apple Silicon). Code du spike : `Packages/FlickKit/Sources/FlickPlayer/Spike/` (DEBUG seulement, supprimé par la tâche 10), lancé par `-FlickSpike <fichier ou URL>` ; médias de test : `swift scripts/make-sample-media.swift <dossier>`.
+
+**Paquet.** MPVKit `exact: "1.1.0-n9.0.2"`, produit `MPVKit` (LGPL). Module C `Libmpv`, comme la démo du tag (aucun écart de nom). mpv `v0.41.0-dirty`, FFmpeg `n9.0.2`, libplacebo `v7.360.1`, MoltenVK 1.4.2. Aucun fichier `*GPL*` ni `*smbclient*` dans `Flick.app` (macOS, simulateurs iOS et tvOS).
+
+### Résultats par plateforme
+
+| Mesure | macOS (Mac de dev) | Simulateur iOS (iPhone 17) | Simulateur tvOS (Apple TV 4K 3e gén.) | Appareil de l'auteur |
+|---|---|---|---|---|
+| Rendu `vo=gpu-next`, `gpu-api=vulkan`, `gpu-context=moltenvk`, `wid` = `MPVMetalLayer` | oui : 300 images sur 10 s, 0 perdue (`estimated-frame-number` 59 → 120 en 2 s) | oui : capture, la barre passe de x = 724 à x = 302 en 3 s | oui : capture 3840×2160, la barre passe de x = 2209 à x = 289 | à confirmer |
+| `hwdec-current` (`hwdec=auto-safe`) | `videotoolbox` (H.264 `nv12`, HEVC Main10 `p010`) | `no` en H.264 (VideoToolbox refusé par le simulateur, décodage logiciel), `videotoolbox` en HEVC | idem iOS | à confirmer |
+| `video-params/gamma` sur `hdr10-hevc.mp4` | `pq` (primaires `bt.2020`, `sig-peak` 49,26) | `pq` | `pq` | — |
+| Écran | `maximumPotentialEDR` = 2,0, `maximumEDR` = 1,0 au moment de la mesure ; `AVPlayer.eligibleForHDRPlayback` = false | `potentialEDRHeadroom` = 1,0 | pas d'API EDR | à confirmer |
+| `target-colorspace-hint=yes` avant `loadfile` | `video-target-params` = `pq` / `bt.2020`, calque `wantsEDR` = true, espace `ITUR_2100_PQ` | — | — | à confirmer |
+| `target-colorspace-hint` à chaud | oui dans les deux sens : `no` → `yes` donne `pq` / `bt.2020` + EDR, `yes` → `no` donne `gamma2.2` / `bt.709` + sRGB, sans blocage ni image perdue | accepté (cible `pq`, espace PQ) mais écran SDR : non concluant | idem | à confirmer |
+| `vo` disponibles (`option-info/vo/choices`) | `gpu-next, gpu, libmpv, null, image, tct, kitty, lavc` : aucun `vo` à base d'`AVSampleBufferDisplayLayer` | idem | idem | — |
+| PiP par `vo=libmpv` (rendu logiciel) → `CVPixelBuffer` → `AVSampleBufferDisplayLayer` | **faisable mais en logiciel / trop lent pour la 4K** : PiP système démarré (`isPictureInPictureActive` = true) ; 360p et 1080p au rythme de la vidéo (≈ 33 ms, borné par la cadence), 2160p 68–88 ms par image (11–15 i/s), source 4K comprise | `isPictureInPictureSupported` = false sur le simulateur ; rendu logiciel 2160p ≈ 91 ms | `isPictureInPictureSupported` = false ; 2160p ≈ 79 ms | à confirmer |
+| Bac à sable + runtime renforcé, sans entitlement JIT (signature ad hoc, flux HTTP local) | **plante** avec `load-scripts=no` seul : script intégré `stats` lancé par LuaJIT, `SIGKILL (Code Signature Invalid)` ; **aucun plantage** avec en plus tous les `load-*=no` (SDR et HDR10 lus, `pq` vu) | Lua absent du build iOS (`osc`, `ytdl`, `load-*` : option inconnue) | Lua absent du build tvOS | — |
+| Filtres et encodeurs | voir ci-dessous | identiques (mêmes binaires FFmpeg) | identiques | — |
+
+**Filtres du desktop (`DESK/crates/player/src/options.rs`) dans FFmpeg n9.0.2 de MPVKit.** Présents : `volume`, `scale` (et `equalizer`, `pan`, `atempo`, `aresample`, `libplacebo`, `yadif`, `bwdif`…). **Absents** : `acompressor` (Night mode), `loudnorm` (Loudness), `alimiter` (chaîne du boost), et l'encodeur `ac3` (filtre mpv `lavcac3enc`) ; `encoder-list` ne compte que 43 encodeurs (ni `ac3`, ni `eac3`, ni `png`, d'où l'échec de `screenshot-to-file`). Le variant GPL du même tag a la même liste réduite : c'est la configuration de MPVKit, pas la licence. La chaîne `vf=lavfi=[scale=…]` échoue sur des images VideoToolbox (`videotoolbox_vld`) et passe avec `hwdec=auto-copy-safe`. **À trancher par l'auteur avant les tâches 9–10** : build MPVKit maison avec ces filtres (tous LGPL), ou adaptation de Night mode / Loudness / boost / réencodage AC3.
+
+**Correctifs nécessaires, repris par la tâche 10.**
+- Core Animation (SDK 27) tue le processus (`CA_ABORT_ON_NON_MAIN_THREAD_TRANSACTION_PUSH`) dès qu'un calque est modifié hors du fil principal ; MoltenVK configure le calque depuis le fil `vo` de mpv. `MPVMetalLayer` renvoie donc tous les setters utilisés par MoltenVK sur le fil principal (`setNeedsDisplayInRect:` sans attendre). Conséquence : le fil principal ne doit jamais attendre le fil `vo` de mpv. Même règle pour tout `AVSampleBufferDisplayLayer` : il se crée sur le fil principal.
+- Sur iOS / tvOS, un `UIView` à calque Metal garde `contentScaleFactor` = 1 : le fixer à `traitCollection.displayScale`.
+- Options d'initialisation : celles du desktop, plus `gpu-api=vulkan`, `gpu-context=moltenvk`, `hwdec=auto-safe`, `load-scripts=no` et tous les `load-*=no` (`load-stats-overlay`, `load-console`, `load-auto-profiles`, `load-select`, `load-commands`, `load-positioning`, `load-context-menu`). Sur iOS / tvOS ces options et `osc` / `ytdl` n'existent pas (Lua absent) : erreur « option not found » à ignorer. `hwdec=auto-safe` essaie d'abord le décodage Vulkan (`VK_KHR_video_decode_queue` absent, deux erreurs par fichier) avant VideoToolbox.
+
+### Valeurs de `MPVAbilities` retenues (D1, D2)
+
+| Plateforme | `hdrOutput` | `pictureInPicture` | `colorspaceHintAtRuntime` | Raison |
+|---|---|---|---|---|
+| macOS | true | false | true | Sortie PQ / BT.2020 dans un calque EDR mesurée sur l'écran EDR du Mac de dev ; bascule à chaud mesurée. PiP mpv seulement en logiciel (trop lent en 4K) : non mis en production, le mini-lecteur fenêtré reste (D15) |
+| iOS / iPadOS | false | false | false | D2 : pas d'écran HDR ni de PiP sur le simulateur, attend l'appareil de l'auteur |
+| tvOS | false | false | false | D2 : idem |
+
+Matrice qui en découle :
+
+| Résultat du spike | HDR10 / HLG, écran HDR | Dolby Vision | PiP (iOS / tvOS) |
+|---|---|---|---|
+| mpv sort le HDR (macOS) | mpv (EDR + `target-colorspace-hint`) | AVPlayer si éligible, sinon mpv (reshape) | — |
+| mpv ne sort pas le HDR (iOS, tvOS tant que non confirmé) | AVPlayer si éligible, sinon tone mapping mpv | idem | — |
+| mpv fait le PiP | — | — | mpv |
+| mpv ne fait pas le PiP (iOS, tvOS, valeur actuelle) | — | — | AVPlayer à la même position si éligible, sinon indisponible (D15) |
+
+### À essayer par l'auteur (Apple TV, iPhone)
+
+Depuis Xcode, avec **sa** signature et hors de ce dépôt (rien n'est commité), schéma FlickSwift en Debug, arguments de lancement :
+1. Copier `sdr-h264.mp4` et `hdr10-hevc.mp4` (produits par `swift scripts/make-sample-media.swift <dossier>`) dans `Documents/` de l'app (Xcode › Devices › conteneur de l'app), ou les servir depuis le Mac (`python3 -m http.server 8765 --directory <dossier>`) et passer l'URL `http://<ip-du-mac>:8765/…`.
+2. `-FlickSpike Documents/sdr-h264.mp4` : l'image bouge, `hwdec-current = videotoolbox` dans la console.
+3. `-FlickSpike Documents/hdr10-hevc.mp4 -FlickSpikeOpt target-colorspace-hint=yes` sur un écran HDR (iPhone ; Apple TV avec « Match Content » / HDR) : `video-target-params/gamma = pq`, `potentialEDRHeadroom` > 1 (iPhone), image visiblement HDR. Si oui : `hdrOutput = true` pour la plateforme (une ligne dans `MPVAbilities.current`, une ligne ici).
+4. Ajouter `-FlickSpikeToggleHint` : la cible bascule et la lecture continue → `colorspaceHintAtRuntime = true`.
+5. `-FlickSpike Documents/sdr-h264.mp4 -FlickSpikePiP` : `isPictureInPictureSupported`, `isPictureInPicturePossible`, `isPictureInPictureActive` et le coût par image du rendu logiciel. Même si le PiP démarre, `pictureInPicture` reste false tant que la voie n'est pas mise en production (rendu logiciel, trop lent en 4K).

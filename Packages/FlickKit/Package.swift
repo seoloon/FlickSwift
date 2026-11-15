@@ -12,9 +12,12 @@ let package = Package(
         .library(name: "FlickProviders", targets: ["FlickProviders"]),
         .library(name: "FlickCatalog", targets: ["FlickCatalog"]),
         .library(name: "FlickUI", targets: ["FlickUI"]),
+        .library(name: "FlickPlayer", targets: ["FlickPlayer"]),
     ],
     dependencies: [
         .package(url: "https://github.com/groue/GRDB.swift", from: "7.0.0"),
+        // LGPL variant only: product "MPVKit", never its GPL twin. Pre-release tag, hence `exact:` (D20).
+        .package(url: "https://github.com/mpvkit/MPVKit", exact: "1.1.0-n9.0.2"),
     ],
     targets: [
         .target(name: "FlickTestSupport", dependencies: ["FlickCore", "FlickNet"], path: "Sources/FlickTestSupport"),
@@ -30,6 +33,8 @@ let package = Package(
         .testTarget(name: "FlickCatalogTests", dependencies: ["FlickCatalog", "FlickCore", "FlickNet", "FlickStorage", "FlickTestSupport"]),
         .target(name: "FlickUI", dependencies: ["FlickCatalog"], resources: [.process("Resources")]),
         .testTarget(name: "FlickUITests", dependencies: ["FlickUI", "FlickCore", "FlickNet", "FlickStorage", "FlickCatalog", "FlickTestSupport"]),
+        .target(name: "FlickPlayer", dependencies: ["FlickCore", .product(name: "MPVKit", package: "MPVKit")]),
+        .testTarget(name: "FlickPlayerTests", dependencies: ["FlickPlayer"]),
     ],
     swiftLanguageModes: [.v6]
 )

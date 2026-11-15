@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		000000000000000000000131 /* FlickUI in Frameworks */ = {isa = PBXBuildFile; productRef = 000000000000000000000141 /* FlickUI */; };
+		000000000000000000000132 /* FlickPlayer in Frameworks */ = {isa = PBXBuildFile; productRef = 000000000000000000000142 /* FlickPlayer */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -40,6 +41,7 @@
 			isa = PBXFrameworksBuildPhase;
 			files = (
 				000000000000000000000131 /* FlickUI in Frameworks */,
+				000000000000000000000132 /* FlickPlayer in Frameworks */,
 			);
 		};
 /* End PBXFrameworksBuildPhase section */
@@ -80,6 +82,7 @@
 			name = FlickSwift;
 			packageProductDependencies = (
 				000000000000000000000141 /* FlickUI */,
+				000000000000000000000142 /* FlickPlayer */,
 			);
 			productName = FlickSwift;
 			productReference = 000000000000000000000120 /* Flick.app */;
@@ -363,6 +366,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 000000000000000000000140 /* XCLocalSwiftPackageReference "Packages/FlickKit" */;
 			productName = FlickUI;
+		};
+		000000000000000000000142 /* FlickPlayer */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 000000000000000000000140 /* XCLocalSwiftPackageReference "Packages/FlickKit" */;
+			productName = FlickPlayer;
 		};
 /* End XCSwiftPackageProductDependency section */
 
