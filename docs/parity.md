@@ -271,8 +271,8 @@ Une ligne par ligne de réglage visible dans `Settings` (y compris les lignes d�
 | `DESK/ui/src/features/settings/Settings.tsx` | Playback › Allow Direct Stream | 2 | todo |  |
 | `DESK/ui/src/features/settings/Settings.tsx` | Playback › Allow server transcoding | 2 | todo |  |
 | `DESK/ui/src/features/settings/Settings.tsx` | Playback › Without a graphics decoder | 2 | todo |  |
-| `DESK/ui/src/features/settings/Settings.tsx` | Playback › Resume | 2 | todo |  |
-| `DESK/ui/src/features/settings/Settings.tsx` | Playback › Fullscreen on play | 2 | todo |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Playback › Resume | 2 | adapted (D11 : le desktop stocke le réglage mais ne s'en sert nulle part ; ici *Ask* = les deux boutons Resume et Start Over, *Always resume* = le seul bouton Resume, *Always start over* = Play depuis 0, Resume restant dans le menu de l'élément ; à confirmer par l'auteur) |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Playback › Fullscreen on play | 2 | adapted (D13 : macOS seulement ; sur iPhone, iPad et tvOS le lecteur est toujours plein écran, et sur iPhone il force le paysage) |  |
 | `DESK/ui/src/features/settings/Settings.tsx` | Playback › Play next episode automatically | 2 | todo |  |
 | `DESK/ui/src/features/settings/Settings.tsx` | Playback › Countdown | 2 | todo |  |
 | `DESK/ui/src/features/settings/Settings.tsx` | Playback › Intros and recaps | 2 | todo |  |
@@ -280,6 +280,7 @@ Une ligne par ligne de réglage visible dans `Settings` (y compris les lignes d�
 | `DESK/ui/src/features/settings/Settings.tsx` | Playback › Default audio | 2 | todo |  |
 | `DESK/ui/src/features/settings/Settings.tsx` | Playback › Default subtitles | 2 | todo |  |
 | `DESK/ui/src/features/settings/Settings.tsx` | Playback › Only when audio differs | 2 | todo |  |
+| `Packages/FlickKit` (nouveau) | Playback › Player engine (*Automatic* / *Always mpv* ; D4) | 2 | todo (réglage propre à Apple, sans équivalent desktop) |  |
 | `DESK/ui/src/features/settings/Settings.tsx` | Audio › Device | 2 | adapted (macOS seulement ; iOS / tvOS : route audio système ; spec §5) |  |
 | `DESK/ui/src/features/settings/Settings.tsx` | Audio › Channels | 2 | todo |  |
 | `DESK/ui/src/features/settings/Settings.tsx` | Audio › Volume | 2 | todo |  |
@@ -296,9 +297,10 @@ Une ligne par ligne de réglage visible dans `Settings` (y compris les lignes d�
 | `DESK/ui/src/features/settings/Settings.tsx` | Audio › Re-encode surround to Dolby Digital | 2 | todo |  |
 | `DESK/ui/src/features/settings/Settings.tsx` | Video & HDR › Hardware decoding | 2 | todo |  |
 | `DESK/ui/src/features/settings/Settings.tsx` | Video & HDR › Deinterlacing | 2 | todo |  |
-| `DESK/ui/src/features/settings/Settings.tsx` | Video & HDR › Display resolution | 2 | adapted (AVDisplayCriteria sur tvOS, option désactivée par défaut, réglage « Match frame rate and dynamic range » ; options mpv sur macOS ; spec §4.2 et §5) |  |
-| `DESK/ui/src/features/settings/Settings.tsx` | Video & HDR › Frame synchronisation | 2 | adapted (AVDisplayCriteria sur tvOS, option désactivée par défaut, réglage « Match frame rate and dynamic range » ; options mpv sur macOS ; spec §4.2 et §5) |  |
-| `DESK/ui/src/features/settings/Settings.tsx` | Video & HDR › Motion smoothing | 2 | todo |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Video & HDR › Display resolution | 2 | todo (D12 : reste sur toutes les plateformes et dans le menu du lecteur ; c'est la limite d'image côté client, `vf scale`, `lib/quality.ts`, pas un mode d'affichage : rien à remplacer sur tvOS) |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Video & HDR › Frame synchronisation | 2 | adapted (D12 : conservé sur macOS, iPadOS et iOS, où mpv l'applique ; remplacé sur tvOS par « Match frame rate and dynamic range » ; spec §4.2 et §5) |  |
+| `DESK/ui/src/features/settings/Settings.tsx` | Video & HDR › Motion smoothing | 2 | adapted (D12 : conservé sur macOS, iPadOS et iOS, où mpv l'applique ; remplacé sur tvOS par « Match frame rate and dynamic range » ; spec §4.2 et §5) |  |
+| `Packages/FlickKit` (nouveau) | Video & HDR › Match frame rate and dynamic range (`video.matchDisplay`, désactivé par défaut) | 2 | todo (tvOS seulement : D12, `AVDisplayCriteria` pour les deux engins, `CMVideoFormatDescription` bâtie depuis le flux décidé pour mpv ; spec §4.2) |  |
 | `DESK/ui/src/features/settings/Settings.tsx` | Video & HDR › Displays | 2 | todo |  |
 | `DESK/ui/src/features/settings/Settings.tsx` | Video & HDR › HDR output | 2 | todo |  |
 | `DESK/ui/src/features/settings/Settings.tsx` | Video & HDR › Tone mapping | 2 | todo |  |
@@ -524,6 +526,161 @@ Un fichier de tests = une ligne. Les tests sont portés en Swift Testing par le 
 | `DESK/ui/src/features/watch/ChatBanner.test.ts` | ui/src/features/watch/ChatBanner.test.ts (6 tests) | 5 | todo |  |
 | `DESK/ui/src/features/downloads/format.test.ts` | ui/src/features/downloads/format.test.ts (6 tests) | 5 | todo |  |
 
+## Lecteur : comportements de `PlayerView`
+
+Chantier 2, tâche 2. Un comportement observable de `features/player/PlayerView.tsx` par ligne, avec les nombres du desktop (global constraints : 3,5 s, ±10 s, 30 s, 12 s, 3 s). Les boutons Watch room / Chat (Watch Together), le LocalBadge et le mode Flick Frame relèvent des chantiers 4 et 5 et n'ont pas de ligne ici.
+
+| Desktop | Élément | Chantier | Statut | Swift |
+|---|---|---|---|---|
+| `DESK/ui/src/features/player/PlayerView.tsx` | Masquage des commandes après 3,5 s (`HIDE_AFTER`) de lecture ; toute touche ou mouvement les rappelle ; elles restent en pause, au chargement et quand un panneau est ouvert ; curseur masqué avec elles | 2 | todo |  |
+| `DESK/ui/src/features/player/PlayerView.tsx` | Back 10 seconds / Forward 10 seconds (±10 s, `SEEK_STEP`, saut optimiste de la barre) | 2 | todo |  |
+| `DESK/ui/src/features/player/PlayerView.tsx` | Poster avant la première image (fond d'écran de l'élément, flou, 40 % d'opacité, fondu de 0,6 s dès que `started`) | 2 | todo |  |
+| `DESK/ui/src/features/player/PlayerView.tsx` | Spinner (phases loading et buffering, sans erreur) | 2 | todo |  |
+| `DESK/ui/src/features/player/PlayerView.tsx` | Skip Intro / Skip Recap / Skip Credits (repères du serveur, bouton ou saut automatique selon *Intros and recaps* et *Credits*, actif jusqu'à 1 s avant la fin du repère ; les crédits laissent la place à Up Next quand il y a un épisode suivant) | 2 | todo |  |
+| `DESK/ui/src/features/player/PlayerView.tsx` | Le bouton Skip reste affiché 12 s (`SKIP_SHOWN`), puis revient avec les commandes | 2 | todo |  |
+| `DESK/ui/src/features/player/PlayerView.tsx` | Skip de preroll (prerolls du serveur cherchés 3 s au plus, `PREROLL_LOOKUP_MS`, avant un début de titre ; bouton Skip et bouton de transport Skip ; un preroll qui échoue ne bloque pas le titre ; jamais rapporté au serveur) | 2 | todo |  |
+| `DESK/ui/src/features/player/PlayerView.tsx` | Up Next (carte « Up next » : vignette, `S1 E2 · titre`, Next Episode, View Credits ; fenêtre de 30 s avant la fin, `NEXT_UP_WINDOW`, ou dès le début des crédits ; masquée par *Next episode* des notifications) | 2 | todo |  |
+| `DESK/ui/src/features/player/PlayerView.tsx` | Compte à rebours d'Up Next (*Play next episode automatically* + *Countdown* : le bouton Next Episode se remplit sur la durée, puis l'épisode suivant démarre ; jamais dans une salle Watch Together) | 2 | todo |  |
+| `DESK/ui/src/features/player/PlayerView.tsx` | Fin de lecture (`ended` : preroll suivant, épisode suivant si lecture automatique, sinon retour) | 2 | todo |  |
+| `DESK/ui/src/features/player/PlayerView.tsx` | Previous episode / Next episode (boutons de transport, lus dans `adjacent`) | 2 | todo |  |
+| `DESK/ui/src/features/player/PlayerView.tsx` | Épisode suivant sans quitter la fenêtre (le plein écran et le PiP passent d'un épisode au suivant, `handoff`) | 2 | todo |  |
+| `DESK/ui/src/features/player/PlayerView.tsx` | EndsAt (« Ends at 21:42 » à droite du titre, recalculé chaque seconde ; ignore la vitesse de lecture) | 2 | todo |  |
+| `DESK/ui/src/features/player/PlayerView.tsx` | Info-bulle de chapitre (au survol de la barre : titre ou « Chapter N », heure de début) | 2 | todo |  |
+| `DESK/ui/src/features/player/PlayerView.tsx` | Repères sur la barre (zones des repères du serveur à 20 % de blanc, traits de chapitre à 50 % de noir, tampon à 30 %) | 2 | todo |  |
+| `DESK/ui/src/features/player/PlayerView.tsx` | Ressort de la barre de lecture (raideur 380, amortissement 42) ; barre de 4 pt, 6 pt au focus ou au survol | 2 | todo |  |
+| `DESK/ui/src/features/player/PlayerView.tsx` | Ressort de la barre du bas (raideur 300, amortissement 34) ; carte Up Next à 260 / 30 | 2 | todo |  |
+| `DESK/ui/src/features/player/PlayerView.tsx` | Volume (Mute / Unmute, barre à ressort 520 / 44 qui suit la main puis le moteur, pas de ±5 à la manette, brouillon abandonné après 700 ms) | 2 | todo |  |
+| `DESK/ui/src/features/player/PlayerView.tsx` | Position et durée (horloge écoulée, durée restante `−`, valeur de la barre pendant le glissement) | 2 | todo |  |
+| `DESK/ui/src/features/player/PlayerView.tsx` | Titre et sous-titre du lecteur (série, `S1 E2 · titre` ou année) et ServerBadge | 2 | todo |  |
+| `DESK/ui/src/features/player/PlayerView.tsx` | Écran d'erreur (« Playback stopped », message, bouton Back, focus automatique) | 2 | todo |  |
+| `DESK/ui/src/features/player/PlayerView.tsx` | Double-clic plein écran (double-clic sur le fond de la vidéo, pas sur un bouton) | 2 | todo |  |
+| `DESK/ui/src/features/player/PlayerView.tsx` | Full screen / Exit full screen (bouton ; suit la sortie du plein écran par Échap ou le bouton vert) | 2 | todo |  |
+| `DESK/ui/src/features/player/PlayerView.tsx` | Bouton Back (en haut à gauche) et touche Retour | 2 | todo |  |
+| `DESK/ui/src/features/player/PlayerView.tsx` | Modèle télécommande (focus sur la barre ; gauche / droite ±10 s ; Entrée pause ; Haut ouvre le menu ; Bas atteint les boutons ; commandes masquées : toute touche les montre, gauche / droite sautent aussitôt) | 2 | todo |  |
+| `DESK/ui/src/features/player/PlayerView.tsx` | Touches multimédia (Play / pause, saut de N secondes) | 2 | todo |  |
+| `DESK/ui/src/features/player/PlayerView.tsx` | Bouton « Audio, subtitles and playback info » (ouvre le menu unique ; l'icône tourne de 90°) | 2 | todo |  |
+| `DESK/ui/src/features/player/PlayerView.tsx` | Bouton Episodes (ouvre EpisodesPanel ; seulement pour un épisode, caché aux invités d'une salle) | 2 | todo |  |
+| `DESK/ui/src/features/player/PlayerView.tsx` | Bouton Cast (ouvre le choix du récepteur ; absent d'un preroll) | 2 | adapted (bouton AirPlay natif `AVRoutePickerView` ; aucun sélecteur sur tvOS, l'Apple TV est un récepteur : D16 ; spec §4.3) |  |
+| `DESK/ui/src/features/player/PlayerView.tsx` | Bouton Picture in Picture (fenêtre entière réduite, `window_pip`) | 2 | adapted (PiP système sur iOS / iPadOS / tvOS quand l'engin le permet, sinon bouton désactivé « Picture in Picture is not available for this file » : D15 ; mini-lecteur fenêtré sur macOS) |  |
+| `DESK/ui/src/features/player/PlayerView.tsx` | Surcouche du PiP (titre, Back to the full player, Stop, ±10 s, Play / Pause, barre ; au survol seulement ; double-clic ou Retour revient au lecteur) | 2 | todo |  |
+| `DESK/ui/src/features/player/PlayerView.tsx` | Dégradés de lisibilité (haut 45 %, bas 72 %) et fondu des commandes | 2 | todo |  |
+| `DESK/ui/src/features/player/PlayerView.tsx` | Cycle de session (`play` à l'ouverture avec la position de départ, `stop` à la fermeture, plein écran rendu en quittant) | 2 | todo |  |
+
+## Lecteur : pages du `PlayerMenu`
+
+| Desktop | Élément | Chantier | Statut | Swift |
+|---|---|---|---|---|
+| `DESK/ui/src/features/player/PlayerMenu.tsx` | Page racine (Audio, Subtitles, Video si plusieurs pistes vidéo, Display resolution, Network limit, Playback Info, avec la valeur courante ; les pages glissent, la carte change de hauteur ; Retour ou Gauche revient à la ligne d'origine) | 2 | todo |  |
+| `DESK/ui/src/features/player/PlayerMenu.tsx` | Audio (liste des pistes : langue — titre, codec · canaux · Forced / External ; « No tracks. ») | 2 | todo |  |
+| `DESK/ui/src/features/player/PlayerMenu.tsx` | Audio › Volume Boost / Boost (interrupteur + curseur 110–300 %, pas de 10 ; désactivé sur un bitstream) | 2 | todo |  |
+| `DESK/ui/src/features/player/PlayerMenu.tsx` | Subtitles (Off + pistes, texte et image) | 2 | todo |  |
+| `DESK/ui/src/features/player/PlayerMenu.tsx` | Video (choix de la piste vidéo, seulement si plusieurs) | 2 | todo |  |
+| `DESK/ui/src/features/player/PlayerMenu.tsx` | Display resolution (limite d'image côté client, appliquée à chaud, sans nouvelle demande au serveur ; seules les tailles atteignables) | 2 | todo (réglage conservé sur toutes les plateformes : D12) |  |
+| `DESK/ui/src/features/player/PlayerMenu.tsx` | Network limit (paliers de débit avec la résolution entre parenthèses ; relance la lecture à la même position, mêmes pistes) | 2 | todo |  |
+| `DESK/ui/src/features/player/PlayerMenu.tsx` | Playback Info (étiquette de stratégie, Picture, Sound, Decoding, Server, remarques `degraded` / `blocking` ; « Negotiating with the server… » en attendant la décision) | 2 | todo |  |
+| `DESK/ui/src/features/player/PlayerMenu.tsx` | Playback Info › Technical Details (Measured now, Decision steps, Applied engine options, Presenter ; mesures relues chaque seconde ; en-têtes d'auth `<redacted>`) | 2 | todo (page « debug overlay Advanced » : D21) |  |
+| `DESK/ui/src/features/player/PlayerMenu.tsx` | Carte du menu (noir à 75 %, rayon 2xl) | 2 | adapted (verre `.flickGlass` teinté sombre ; noir 75 % si *Frosted glass* est désactivé : D10) |  |
+| `DESK/ui/src/features/player/EpisodesPanel.tsx` | EpisodesPanel (saisons en puces, épisodes avec vignette, progression, épisode courant ; choisir un épisode change la lecture) | 2 | todo |  |
+| `DESK/ui/src/features/player/CastPanel.tsx` | CastMenu / CastPairing / CastFailure / CastOverlay (liste, saisie de PIN HAP, échec avec Retry / Resume here, surcouche de contrôle) | 2 | adapted (système AirPlay : routes du système, plus d'appairage ni de panneau maison ; spec §4.3) |  |
+
+## Lecteur : store et session
+
+| Desktop | Élément | Chantier | Statut | Swift |
+|---|---|---|---|---|
+| `DESK/ui/src/features/player/store.ts` | Position interpolée entre les rapports à 4 Hz (une valeur animée, jamais plus d'1 s d'avance, `MAX_AHEAD_MS`) ; horloge arrêtée hors de la phase playing | 2 | todo |  |
+| `DESK/ui/src/features/player/store.ts` | Recul périmé ignoré (un événement d'état de moins de 500 ms de retard, `STALE_MS`, ne fait jamais reculer la position pendant la lecture) | 2 | todo |  |
+| `DESK/ui/src/features/player/store.ts` | Saut optimiste (`seekTo` : la barre saute avant la réponse du moteur, bornée à la durée) | 2 | todo |  |
+| `DESK/ui/src/features/player/store.ts` | État du lecteur (phase, `started`, durée, tampon, volume, muet, pistes, chapitres, décision, erreur, fin) | 2 | todo |  |
+| `DESK/ui/src/features/player/route.ts` | `playPath` / `isPlayable` (les conteneurs ouvrent leur fiche, tout le reste se lit) | 2 | todo |  |
+| `DESK/ui/src/features/player/explain.ts` | Textes de la décision (Direct Play, Direct Stream, Local Decode, Server Transcode ; vidéo, audio) | 2 | todo |  |
+| `DESK/crates/player/src/session.rs` | Rapports de progression : Start, Progress toutes les `report_interval_secs` avec un plancher de 5 s, Pause / Resume, Stop avec la dernière position ; jamais si *Report progress to servers* est désactivé ni pour un preroll | 2 | todo |  |
+| `DESK/crates/player/src/session.rs` | Un rapport qui échoue n'interrompt jamais la lecture (journal d'avertissement seulement) | 2 | todo |  |
+| `DESK/crates/player/src/session.rs` | Position envoyée à mpv à part (`start=` du fichier ; le décalage envoyé au serveur ne fait que l'échauffer) | 2 | todo |  |
+| `DESK/crates/player/src/session.rs` | Sous-titre externe ajouté après `file-loaded` (`sub-add`) et retrouvé par son URL | 2 | todo |  |
+| `DESK/crates/player/src/session.rs` | Langue d'origine (`original_language`) pour le choix de piste audio | 2 | todo |  |
+| `DESK/crates/player/src/engine.rs` | Position rapportée toutes les 250 ms (`POSITION_INTERVAL`) ; propriétés observées limitées à ce que la session suit | 2 | todo |  |
+| `DESK/crates/player/src/state.rs` | État et événements exposés à l'interface (Phase, LiveStats, Chapter, PlayerSnapshot, PlayerEvent : state, tracks, chapters, decision, ended, error) | 2 | todo |  |
+
+## Lecteur : décision de lecture, HDR et audio
+
+Tirées d'`ARCHITECTURE.md` §5 (HDR), §6.3 (Atmos / DTS:X) et §9.4 (réconciliation à l'exécution). Le tableau §5 est repris ligne par ligne ; les colonnes écran SDR / HDR éteint / HDR actif y sont l'état de `HdrState` de l'écran.
+
+| Desktop | Élément | Chantier | Statut | Swift |
+|---|---|---|---|---|
+| `DESK/ARCHITECTURE.md` | §5 › SDR : SDR sur tout écran (composé par l'OS au niveau de blanc SDR) | 2 | todo |  |
+| `DESK/ARCHITECTURE.md` | §5 › HDR10 / HDR10+ : tone mapping sur écran SDR, tone mapping et suggestion d'activer le HDR sur un écran HDR éteint, PQ BT.2020 signalé au compositeur sur un écran HDR actif | 2 | todo |  |
+| `DESK/ARCHITECTURE.md` | §5 › HLG : tone mapping ; HLG vers PQ sur un écran HDR actif | 2 | todo |  |
+| `DESK/ARCHITECTURE.md` | §5 › Dolby Vision P5 / P8.x : reshaping RPU vers SDR, ou vers HDR10 / PQ sur un écran HDR actif (jamais « Dolby Vision » seul) | 2 | adapted (sur Apple, AVPlayer sort le vrai Dolby Vision d'un fichier éligible, choisi par le moteur de décision ; reshaping mpv sinon : D4 ; spec §4.2) |  |
+| `DESK/ARCHITECTURE.md` | §5 › Dolby Vision P7 (FEL) : couche de base + RPU, FEL ignorée (`dv-fel-ignored`) | 2 | todo |  |
+| `DESK/ARCHITECTURE.md` | §5 › Suggestion d'activer le HDR (écran capable mais éteint) | 2 | todo |  |
+| `DESK/ARCHITECTURE.md` | §5 › HDR10+ : métadonnées dynamiques exploitées pour le tone mapping, passthrough statique, affiché comme tel | 2 | todo |  |
+| `DESK/ARCHITECTURE.md` | §5 › Aucun signal Dolby Vision (tunneling) depuis un PC | 2 | adapted (Apple TV et Mac peuvent sortir le vrai Dolby Vision par AVPlayer ; le plan l'affiche comme tel) |  |
+| `DESK/ARCHITECTURE.md` | §6.3 › TrueHD Atmos vers un AVR Atmos par HDMI avec MLP / HBR : Atmos (bitstream) | 2 | dropped (impossible : même limite que le desktop macOS, pas de bitstream HBR sous CoreAudio ; spec §5) | — |
+| `DESK/ARCHITECTURE.md` | §6.3 › E-AC3 JOC vers HDMI / ARC E-AC3 : Atmos (bitstream E-AC3) | 2 | todo |  |
+| `DESK/ARCHITECTURE.md` | §6.3 › Tout autre cas : « TrueHD 7.1 (Atmos non reproduit) », lit 7.1 décodé | 2 | todo |  |
+| `DESK/ARCHITECTURE.md` | §9.4 › `gamma=pq/hlg` alors que le plan est SDR : tone mapping, ou passthrough si l'écran est HDR (`metadata-mismatch`) | 2 | todo |  |
+| `DESK/ARCHITECTURE.md` | §9.4 › Plan HDR mais flux SDR : SDR (`metadata-mismatch`) | 2 | todo |  |
+| `DESK/ARCHITECTURE.md` | §9.4 › GPU prévu, `hwdec-current=no` : signalé, décodage CPU (`hwdec-fallback`) | 2 | todo |  |
+| `DESK/ARCHITECTURE.md` | §9.4 › L'AO refuse le bitstream malgré la sonde : retour en PCM (`bitstream-runtime-failure`) | 2 | todo |  |
+| `DESK/ARCHITECTURE.md` | §9.4 › Pistes associées par index de flux du conteneur (`ff-index`), sous-titres externes par leur URL | 2 | todo |  |
+
+## Lecteur : fichiers sans tests
+
+Les fichiers de code du desktop qui n'ont pas de ligne dans la section Tests, un par ligne. Les fichiers propres à Windows sont `dropped (Windows)`.
+
+| Desktop | Élément | Chantier | Statut | Swift |
+|---|---|---|---|---|
+| `DESK/crates/playback/src/lib.rs` | playback/lib (`decide`, moteur de décision déterministe, une raison par étape) | 2 | todo |  |
+| `DESK/crates/playback/src/profile.rs` | playback/profile (profil client envoyé aux serveurs : ce que le moteur décode) | 2 | todo |  |
+| `DESK/crates/playback/src/reasons.rs` | playback/reasons (codes de raison stables) | 2 | todo |  |
+| `DESK/crates/playback/src/tracks.rs` | playback/tracks (choix des pistes par défaut : audio, sous-titres, `same_language`, sous-titres partiels) | 2 | todo |  |
+| `DESK/crates/player/src/lib.rs` | player/lib (`Player`, `PlayRequest`, `PlayerCommand`, `LiveTiming`) | 2 | todo |  |
+| `DESK/crates/player/src/engine.rs` | player/engine (cycle de vie du cœur mpv et fil d'événements) | 2 | todo |  |
+| `DESK/crates/player/src/session.rs` | player/session (négociation, chargement, événements, rapports) | 2 | todo |  |
+| `DESK/crates/player/src/state.rs` | player/state (phases, statistiques mesurées, instantané) | 2 | todo |  |
+| `DESK/crates/player/src/presenter/macos.rs` | player/presenter/macos (`CAOpenGLLayer` sous la WebView) | 2 | dropped (présentation gérée par l'app ; spec §5) | — |
+| `DESK/crates/player/src/presenter/mod.rs` | player/presenter/mod (choix de la stratégie de présentation) | 2 | dropped (présentation gérée par l'app ; spec §5) | — |
+| `DESK/crates/player/src/presenter/windows.rs` | player/presenter/windows (présentation par composition DirectComposition) | 2 | dropped (Windows) | — |
+| `DESK/crates/mpv/src/lib.rs` | mpv/lib (chargement de libmpv à l'exécution) | 2 | todo |  |
+| `DESK/crates/mpv/src/handle.rs` | mpv/handle (`Mpv`, `Events`) | 2 | todo |  |
+| `DESK/crates/mpv/src/event.rs` | mpv/event (`Event`, `EndReason`) | 2 | todo |  |
+| `DESK/crates/mpv/src/sys.rs` | mpv/sys (ABI brute de libmpv) | 2 | todo |  |
+| `DESK/crates/mpv/src/error.rs` | mpv/error (erreurs du moteur) | 2 | todo |  |
+| `DESK/crates/core/src/playback.rs` | core/playback (contrats : ClientProfile, ServerPolicy, PlaybackInfo, StreamRequest, StreamTarget, PlaybackReport, StrategyLabel, plans vidéo et audio) | 2 | todo |  |
+| `DESK/crates/core/src/capabilities.rs` | core/capabilities (CapabilityReport, HdrState, DisplayCapabilities, AudioCapabilities, VideoCapabilities ; règle d'honnêteté : jamais de capacité non détectée) | 2 | todo |  |
+| `DESK/crates/capabilities/src/lib.rs` | capabilities/lib (`CapabilityManager`, sondes hors fil principal, cache invalidé) | 2 | todo |  |
+| `DESK/crates/capabilities/src/macos/mod.rs` | capabilities/macos/mod (écrans et marge EDR) | 2 | todo |  |
+| `DESK/crates/capabilities/src/macos/audio.rs` | capabilities/macos/audio (sorties CoreAudio, passthrough AC3 / DTS / E-AC3) | 2 | todo |  |
+| `DESK/crates/capabilities/src/macos/video.rs` | capabilities/macos/video (décodeurs VideoToolbox) | 2 | todo |  |
+| `DESK/crates/capabilities/src/windows/mod.rs` | capabilities/windows/mod | 2 | dropped (Windows) | — |
+| `DESK/crates/capabilities/src/windows/audio.rs` | capabilities/windows/audio | 2 | dropped (Windows) | — |
+| `DESK/crates/capabilities/src/windows/display.rs` | capabilities/windows/display | 2 | dropped (Windows) | — |
+| `DESK/crates/capabilities/src/windows/video.rs` | capabilities/windows/video | 2 | dropped (Windows) | — |
+| `DESK/crates/providers/jellyfin/src/playback.rs` | jellyfin/playback (`playback_info`, `stream`, `report`) | 2 | todo |  |
+| `DESK/crates/providers/plex/src/playback.rs` | plex/playback (`profile_extra`, `playback_info`, `stream`, `report`) | 2 | todo |  |
+
+## Lecteur : design system (`DESIGN_SYSTEM.md › Lecteur`)
+
+| Desktop | Élément | Chantier | Statut | Swift |
+|---|---|---|---|---|
+| `DESK/docs/DESIGN_SYSTEM.md › Lecteur` | Barre du bas (titre, barre de lecture, volume à gauche, transport au centre, réglages et plein écran à droite ; commandes masquées après 3,5 s, toute touche les rappelle) | 2 | todo |  |
+| `DESK/docs/DESIGN_SYSTEM.md › Lecteur` | Un seul menu de réglages (`PlayerMenu`, comme le lecteur Apple : pages qui glissent, `AutoHeight`, Retour ou Gauche revient à la racine) | 2 | todo |  |
+| `DESK/docs/DESIGN_SYSTEM.md › Lecteur` | Mouvement (barre et volume par ressorts : un saut de ±10 s glisse, le volume suit la main puis mpv rattrape) | 2 | todo |  |
+| `DESK/docs/DESIGN_SYSTEM.md › Lecteur` | Qualité (plafond de débit avec la résolution entre parenthèses ; la relance garde position et pistes) | 2 | todo |  |
+| `DESK/docs/DESIGN_SYSTEM.md › Lecteur` | Amplification du volume (interrupteur + curseur 110–300 %, jamais sur un bitstream) | 2 | adapted (gain `volume` seul, sans limiteur : `alimiter` absent de MPVKit ; indisponible sur AVPlayer : D14 ; voir « Spike MPVKit ») |  |
+| `DESK/docs/DESIGN_SYSTEM.md › Lecteur` | Image dans l'image (fenêtre réduite toujours au premier plan, déplaçable, redimensionnable ; surcouche au survol ; double-clic ou Retour revient) | 2 | adapted (PiP système sur iOS / iPadOS / tvOS ; fenêtre réduite sur macOS : D15 ; spec §5) |  |
+| `DESK/docs/DESIGN_SYSTEM.md › Lecteur` | Sous-titres (gras sans empattement, contour noir fin adouci, ombre légère ; police au choix parmi les installées ; aperçu en direct dans Subtitles ; échelle `PIP_SUBTITLE_SCALE` = 2,2 en PiP) | 2 | todo |  |
+| `DESK/docs/DESIGN_SYSTEM.md › Lecteur` | Plein écran (la fenêtre seulement, le temps de la lecture ; double-clic sur la vidéo ; la fenêtre revient comme avant) | 2 | adapted (macOS seulement ; iPhone, iPad et tvOS toujours en plein écran, iPhone forcé en paysage : D13) |  |
+
+## Lecteur : lignes nées de la spec (sans équivalent desktop)
+
+| Desktop | Élément | Chantier | Statut | Swift |
+|---|---|---|---|---|
+| `Packages/FlickKit` (nouveau) | Choix d'engin (§4.2 : mpv par défaut ; AVPlayer s'il est éligible et apporte Dolby Vision, HDR, Atmos, PiP ou AirPlay ; raisons `engine-*`) | 2 | todo |  |
+| `Packages/FlickKit` (nouveau) | Mini-lecteur fenêtré macOS (le PiP du desktop, `window_pip`, marche quel que soit l'engin) | 2 | todo |  |
+| `Packages/FlickKit` (nouveau) | Secours AVPlayer : un échec à l'exécution relance sur mpv à la même position | 2 | todo |  |
+| `Packages/FlickKit` (nouveau) | Direct Play AirPlay : flux HLS demandé au serveur, raison `airplay-server-hls` (D7) | 2 | todo |  |
+
 ## Contraintes des plateformes Apple (sans équivalent desktop)
 
 Ce que le desktop n'a jamais eu à traiter : chaque ligne dit ce que l'app Apple fait pour garder le comportement du desktop.
@@ -591,3 +748,4 @@ Depuis Xcode, avec **sa** signature et hors de ce dépôt (rien n'est commité),
 3. `-FlickSpike Documents/hdr10-hevc.mp4 -FlickSpikeOpt target-colorspace-hint=yes` sur un écran HDR (iPhone ; Apple TV avec « Match Content » / HDR) : `video-target-params/gamma = pq`, `potentialEDRHeadroom` > 1 (iPhone), image visiblement HDR. Si oui : `hdrOutput = true` pour la plateforme (une ligne dans `MPVAbilities.current`, une ligne ici).
 4. Ajouter `-FlickSpikeToggleHint` : la cible bascule et la lecture continue → `colorspaceHintAtRuntime = true`.
 5. `-FlickSpike Documents/sdr-h264.mp4 -FlickSpikePiP` : `isPictureInPictureSupported`, `isPictureInPicturePossible`, `isPictureInPictureActive` et le coût par image du rendu logiciel. Même si le PiP démarre, `pictureInPicture` reste false tant que la voie n'est pas mise en production (rendu logiciel, trop lent en 4K).
+6. **macOS, écran HDR / XDR.** Lancer `-FlickSpike <chemin>/hdr10-hevc.mp4 -FlickSpikeOpt target-colorspace-hint=yes` (comme l'étape 3) sur un écran HDR / XDR et vérifier à l'œil que le HDR10 passé par mpv a bon aspect (hautes lumières, pas de teintes délavées ni écrêtées). Le spike a mis `MPVAbilities.hdrOutput = true` sur macOS à partir de la cible PQ de mpv et de l'état du calque EDR sur un écran dont la marge EDR courante valait 1,0 (`maximumEDR` = 1,0 pour `maximumPotentialEDR` = 2,0) : la sortie n'a donc pas été vue sur un écran qui montait réellement. Si l'image est fausse, `hdrOutput = false` pour macOS (une ligne dans `MPVAbilities.current`, une ligne ici).
