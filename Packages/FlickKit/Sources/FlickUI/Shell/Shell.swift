@@ -251,20 +251,47 @@ private struct LibrariesRoute: View {
     }
 }
 
-/// A library opened from its tile: its name and kind come from the known libraries.
+/// A library opened from its tile: its name and kind come from the known
+/// libraries, or from the servers when they are not loaded yet (restore,
+/// deep link). The kind is never guessed.
 private struct LibraryByID: View {
     var id: ItemRef
     @Environment(AppModel.self) private var app
+    @Environment(Router.self) private var router
+    @Environment(\.metrics) private var metrics
+    @State private var resolved: Library?
+    @State private var missing = false
+
+    private var demo: Bool {
+        #if DEBUG
+        ProcessInfo.processInfo.arguments.contains("-FlickDemo")
+        #else
+        false
+        #endif
+    }
 
     var body: some View {
-        #if DEBUG
-        let demo = ProcessInfo.processInfo.arguments.contains("-FlickDemo")
-        #else
-        let demo = false
-        #endif
-        let known = (demo ? LibraryDemo.libraries.flatMap(\.libraries) : app.libraries.flatMap(\.libraries)).first { $0.id == id }
-        LibraryRoute(library: known ?? Library(id: id, name: "Library", kind: .other), demo: demo)
-            .id(id)
+        Group {
+            if let library = resolved ?? LibraryResolver.find(id, in: demo ? LibraryDemo.libraries : app.libraries) {
+                LibraryRoute(library: library, demo: demo).id(id)
+            } else if missing {
+                ScreenScroll {
+                    VStack(alignment: .leading, spacing: 32) {
+                        BackButton()
+                        EmptyState("Library not found", message: { Text("No connected server has this library. It may have been removed, or its server is offline.") })
+                    }
+                    .padding(.top, metrics.pageTop).padding(.leading, metrics.gutter)
+                }
+            } else {
+                ScreenScroll { CenteredSpinner().padding(.top, metrics.pageTop) }
+            }
+        }
+        .task(id: id) {
+            guard !demo, resolved == nil, LibraryResolver.find(id, in: app.libraries) == nil else { return }
+            missing = false
+            let found = await LibraryResolver.resolve(id, known: app.libraries, catalog: app.catalog)
+            if !Task.isCancelled { resolved = found; missing = found == nil }
+        }
     }
 }
 

@@ -11,7 +11,7 @@ enum LibraryFilter: Hashable, Sendable { case all, unplayed }
 /// the server's total is reached. Changing the sort or the filter starts over.
 @MainActor @Observable
 final class LibraryGridModel {
-    static let limit = 60
+    static let limit = 120
 
     private(set) var items: [MediaItem] = []
     /// Unknown until the first page answers.
@@ -69,7 +69,9 @@ final class LibraryGridModel {
         do {
             let page = try await catalog.items(query)
             guard generation == self.generation else { return }
-            items.append(contentsOf: page.items)
+            // A server whose list shifts between pages may repeat a title: keep the first.
+            var seen = Set(items.map(\.id))
+            items.append(contentsOf: page.items.filter { seen.insert($0.id).inserted })
             // A short answer without a total, or an empty one, is the end.
             total = page.items.isEmpty ? items.count : (page.total ?? (page.start + page.items.count))
         } catch {

@@ -154,6 +154,19 @@ private struct LibraryTile: View {
     }
 }
 
+/// Finds a library by id: among those already known, else by asking the
+/// servers. `nil` only when no server has it.
+enum LibraryResolver {
+    static func resolve(_ id: ItemRef, known: [ServerLibraries], catalog: Catalog) async -> Library? {
+        if let found = find(id, in: known) { return found }
+        return find(id, in: await catalog.libraries().data)
+    }
+
+    static func find(_ id: ItemRef, in all: [ServerLibraries]) -> Library? {
+        all.lazy.flatMap(\.libraries).first { $0.id == id }
+    }
+}
+
 /// The grid of the library a route (or a lone Movies / TV Shows library) opens.
 struct LibraryRoute: View {
     var library: Library
