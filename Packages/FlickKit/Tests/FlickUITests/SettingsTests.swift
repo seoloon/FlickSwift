@@ -1,5 +1,6 @@
 import Testing
 import Foundation
+import FlickCore
 import FlickStorage
 @testable import FlickUI
 
@@ -52,5 +53,27 @@ import FlickStorage
         await app.settingsApplied?.value
         #expect(app.registry.httpConfiguration.timeoutIntervalForRequest == 33)
         #expect(app.registry.httpConfiguration.httpMaximumConnectionsPerHost == 3)
+    }
+
+    @Test func rejectedNetworkSettingsRevertToTheAppliedPolicy() async throws {
+        let paths = paths()
+        let app = try AppModel(paths: paths, secrets: MemoryBackend())
+        app.settings.network.allowInvalidCertificates = true
+        await app.settingsApplied?.value
+        let before = app.registry.httpConfiguration.timeoutIntervalForRequest
+
+        // A bad proxy together with certificates turned off: the old client still trusts them.
+        var bad = app.settings.network
+        bad.proxy = "ftp://nowhere"
+        bad.allowInvalidCertificates = false
+        bad.timeoutSecs = 44
+        app.settings.network = bad
+        await app.settingsApplied?.value
+
+        #expect(app.settings.network.allowInvalidCertificates == true, "the UI shows the policy the client really has")
+        #expect(app.settings.network.proxy == nil)
+        #expect(app.settings.network.timeoutSecs == NetworkSettings().timeoutSecs)
+        #expect(app.registry.httpConfiguration.timeoutIntervalForRequest == before, "client unchanged")
+        #expect(try Store(paths: paths).loadSettings().network.allowInvalidCertificates == true, "the reverted value is what is saved")
     }
 }

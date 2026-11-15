@@ -41,7 +41,7 @@ public final class AppModel {
         didSet {
             guard settings != oldValue else { return }
             save()
-            apply(from: oldValue)
+            if !reverting { apply(from: oldValue) }
         }
     }
     public let registry: ServerRegistry
@@ -61,19 +61,24 @@ public final class AppModel {
     @ObservationIgnored private var started = false
     @ObservationIgnored private var toastTask: Task<Void, Never>?
     @ObservationIgnored private var applying: Task<Void, Never>?
+    /// The network policy the live `HTTPClient` was built from: what the UI must show.
+    @ObservationIgnored private var appliedNetwork: NetworkSettings
+    @ObservationIgnored private var reverting = false
     @ObservationIgnored private let log = Logger(subsystem: "com.seoloon.flick", category: "app")
 
     /// Builds everything under `paths`. A broken cache database or image
     /// folder degrades to memory / temporary storage instead of failing.
     public init(paths: Paths, secrets: any SecretsBackend = KeychainBackend()) throws {
         let store = try Store(paths: paths)
-        let settings = store.loadSettings()
+        var settings = store.loadSettings()
         let log = Logger(subsystem: "com.seoloon.flick", category: "app")
 
         let http: HTTPClient
         do { http = try HTTPClient(settings: settings.network) } catch {
             log.error("network settings rejected, using defaults: \(error.message, privacy: .public)")
             http = try HTTPClient(settings: NetworkSettings())
+            // The settings show the policy that is really in force.
+            settings.network = NetworkSettings()
         }
         let metadata: MetadataCache
         do { metadata = try MetadataCache(path: paths.cacheDatabase) } catch {
@@ -90,6 +95,7 @@ public final class AppModel {
         let images = ImageLoader(cache: imageCache, catalog: catalog, http: http)
 
         self.store = store
+        self.appliedNetwork = settings.network
         self.settings = settings
         self.imageCache = imageCache
         self.catalog = catalog
@@ -110,7 +116,8 @@ public final class AppModel {
         // settings, servers or Keychain.
         if ProcessInfo.processInfo.arguments.contains(where: { $0.hasPrefix("-FlickDemo") }) {
             let tmp = Paths(root: FileManager.default.temporaryDirectory.appendingPathComponent("Flick-Demo-\(UUID().uuidString)"))
-            if let demo = try? AppModel(paths: tmp, secrets: MemoryBackend()) { return demo }
+            // Never fall through to the real files.
+            do { return try AppModel(paths: tmp, secrets: MemoryBackend()) } catch { fatalError("Demo store unusable: \(error)") }
         }
         #endif
         do { return try AppModel(paths: .applicationSupport()) } catch {
@@ -153,11 +160,19 @@ public final class AppModel {
     /// for the previous one, so the last value always wins.
     private func apply(from old: Settings) {
         let cache = settings.cache
-        // A rejected policy (an unusable proxy) keeps the client in use and says why.
+        // A rejected policy (an unusable proxy) is reverted and the person is told why.
         var client: HTTPClient?
         if settings.network != old.network {
-            do { client = try HTTPClient(settings: settings.network) } catch {
+            do {
+                client = try HTTPClient(settings: settings.network)
+                appliedNetwork = settings.network
+            } catch {
+                // Fail closed: the settings go back to the policy in force, so the
+                // UI never shows a stricter policy than the client really has.
                 log.error("network settings rejected: \(error.message, privacy: .public)")
+                reverting = true
+                settings.network = appliedNetwork
+                reverting = false
                 show("Network settings not applied: \(error.message)")
             }
         }
