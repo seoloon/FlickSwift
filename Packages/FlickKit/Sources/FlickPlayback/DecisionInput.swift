@@ -1,0 +1,87 @@
+import FlickCore
+
+/// What the MPVKit build can do on a platform, as measured by the Task 1
+/// spike (D1). The decision engine takes it as input, so a later confirmation
+/// on a device is a one-line change here plus one registry line. Until the
+/// author confirms on his devices, iOS and tvOS stay `false` (D2).
+public struct MPVAbilities: Hashable, Sendable {
+    /// mpv drives an HDR (PQ/HLG) output on this platform.
+    public var hdrOutput: Bool
+    /// mpv's picture can go into system Picture in Picture.
+    public var pictureInPicture: Bool
+    /// The colourspace hint can change while playing (no reload needed).
+    public var colorspaceHintAtRuntime: Bool
+
+    public init(hdrOutput: Bool, pictureInPicture: Bool, colorspaceHintAtRuntime: Bool) {
+        self.hdrOutput = hdrOutput
+        self.pictureInPicture = pictureInPicture
+        self.colorspaceHintAtRuntime = colorspaceHintAtRuntime
+    }
+
+    public static func current(_ os: OSKind) -> MPVAbilities {
+        switch os {
+        case .macOS: MPVAbilities(hdrOutput: true, pictureInPicture: false, colorspaceHintAtRuntime: true)
+        case .iOS, .tvOS, .other: MPVAbilities(hdrOutput: false, pictureInPicture: false, colorspaceHintAtRuntime: false)
+        }
+    }
+}
+
+/// Why this playback is being decided.
+public enum PlaybackPurpose: Hashable, Sendable {
+    /// Plays in the app's own window.
+    case local
+    /// The user asked for system Picture in Picture.
+    case pictureInPicture
+    /// The video goes to an AirPlay receiver.
+    case airPlay
+}
+
+/// Inputs of the engine choice step (Apple addition).
+public struct EngineContext: Hashable, Sendable {
+    public var choice: PlayerEngineChoice
+    public var mpv: MPVAbilities
+    public var purpose: PlaybackPurpose
+
+    public init(choice: PlayerEngineChoice, mpv: MPVAbilities, purpose: PlaybackPurpose) {
+        self.choice = choice
+        self.mpv = mpv
+        self.purpose = purpose
+    }
+
+    /// The desktop's world: mpv only, able to do everything the desktop's mpv
+    /// does, playing locally. `hdrOutput` is `true`, so D5 never fires;
+    /// `alwaysMPV` with a `local` purpose leaves nothing for the engine step to
+    /// choose, and that step (Task 5) skips this context, so it adds no reason
+    /// and the engine stays `.mpv`. All three abilities `true` matches no
+    /// `MPVAbilities.current(_:)` value, so no real context equals this one.
+    public static let desktopParity = EngineContext(
+        choice: .alwaysMPV,
+        mpv: MPVAbilities(hdrOutput: true, pictureInPicture: true, colorspaceHintAtRuntime: true),
+        purpose: .local
+    )
+}
+
+/// Everything the engine looks at.
+public struct DecisionInput: Hashable, Sendable {
+    public var offer: SourceOffer
+    public var caps: CapabilityReport
+    /// OS id of the display the player window is on; `nil` = primary.
+    public var displayID: String?
+    public var settings: Settings
+    public var audio: TrackRequest
+    public var subtitle: TrackRequest
+    /// Language the title was made in (ISO 639-1), if known.
+    public var originalLanguage: String?
+    public var engine: EngineContext
+
+    public init(offer: SourceOffer, caps: CapabilityReport, displayID: String? = nil, settings: Settings, audio: TrackRequest = .auto, subtitle: TrackRequest = .auto, originalLanguage: String? = nil, engine: EngineContext) {
+        self.offer = offer
+        self.caps = caps
+        self.displayID = displayID
+        self.settings = settings
+        self.audio = audio
+        self.subtitle = subtitle
+        self.originalLanguage = originalLanguage
+        self.engine = engine
+    }
+}
