@@ -46,7 +46,7 @@ Une ligne par commande enregistrée dans `generate_handler!`. Le client Swift n'
 | `DESK/app/src/commands/catalog.rs` | `item_cached` | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Detail/DetailView.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Detail/DetailModel.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Detail/EpisodeList.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Detail/CastRow.swift`, `Packages/FlickKit/Tests/FlickUITests/DetailModelTests.swift` (UI side: cached copy first) |
 | `DESK/app/src/commands/catalog.rs` | `children` | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Detail/DetailView.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Detail/DetailModel.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Detail/EpisodeList.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Detail/CastRow.swift`, `Packages/FlickKit/Tests/FlickUITests/DetailModelTests.swift` (UI side) |
 | `DESK/app/src/commands/catalog.rs` | `similar` | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Detail/DetailView.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Detail/DetailModel.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Detail/EpisodeList.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Detail/CastRow.swift`, `Packages/FlickKit/Tests/FlickUITests/DetailModelTests.swift` (UI side) |
-| `DESK/app/src/commands/catalog.rs` | `adjacent` | 1 | todo |  |
+| `DESK/app/src/commands/catalog.rs` | `adjacent` | 1 | ported | `Packages/FlickKit/Sources/FlickCatalog/Catalog.swift` (`adjacent`) |
 | `DESK/app/src/commands/catalog.rs` | `search` | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Search/SearchModel.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Search/SearchView.swift`, `Packages/FlickKit/Tests/FlickUITests/SearchModelTests.swift` (UI side; 40 titles per server, debounce 280 ms, from 2 letters, as the desktop) |
 | `DESK/app/src/commands/catalog.rs` | `genres` | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Search/SearchModel.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Search/SearchView.swift`, `Packages/FlickKit/Tests/FlickUITests/SearchModelTests.swift` (UI side) |
 | `DESK/app/src/commands/catalog.rs` | `by_genre` | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Search/GenreGridModel.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Search/GenreTile.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Search/SearchModel.swift`, `Packages/FlickKit/Tests/FlickUITests/SearchModelTests.swift` (UI side: page of 60 per server; random cover of 8 candidates) |
@@ -100,16 +100,16 @@ Une ligne par commande enregistrée dans `generate_handler!`. Le client Swift n'
 | `DESK/app/src/commands/playback.rs` | `player_snapshot` | 2 | todo |  |
 | `DESK/app/src/commands/playback.rs` | `player_stats` | 2 | todo |  |
 | `DESK/app/src/commands/playback.rs` | `player_viewport` | 2 | adapted (la vidéo est placée par l'app, plus de rectangle CSS ; « présentation gérée par l'app », spec §5) |  |
-| `DESK/app/src/commands/system.rs` | `settings_get` | 1 | todo |  |
-| `DESK/app/src/commands/system.rs` | `settings_set` | 1 | todo |  |
+| `DESK/app/src/commands/system.rs` | `settings_get` | 1 | ported | `Packages/FlickKit/Sources/FlickStorage/Store.swift` (`loadSettings`), `Packages/FlickKit/Sources/FlickUI/Shell/AppModel.swift` (`settings`) |
+| `DESK/app/src/commands/system.rs` | `settings_set` | 1 | ported | `Packages/FlickKit/Sources/FlickStorage/Store.swift` (`saveSettings`), `Packages/FlickKit/Sources/FlickUI/Shell/AppModel.swift` (`settings` didSet) |
 | `DESK/app/src/commands/system.rs` | `capabilities` | 2 | todo |  |
-| `DESK/app/src/commands/system.rs` | `about` | 1 | todo |  |
+| `DESK/app/src/commands/system.rs` | `about` | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Settings/SettingsSections.swift` (`AboutRows`) |
 | `DESK/app/src/commands/system.rs` | `diagnostics` | 5 | todo |  |
 | `DESK/app/src/commands/system.rs` | `set_fullscreen` | 4 | todo |  |
 | `DESK/app/src/commands/system.rs` | `window_pip` | 2 | adapted (PiP système sur iOS / iPadOS / tvOS ; fenêtre réduite + PiP système sur macOS ; spec §5) |  |
 | `DESK/app/src/commands/system.rs` | `palette` | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Images/ImageLoader.swift` (`palette`; the app command is wired in task 12) |
 | `DESK/app/src/commands/system.rs` | `tmdb_palette` | 3 | todo |  |
-| `DESK/app/src/commands/system.rs` | `cache_clear` | 1 | todo |  |
+| `DESK/app/src/commands/system.rs` | `cache_clear` | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Shell/AppModel.swift` (`clearArtworkCache`), `Packages/FlickKit/Sources/FlickUI/Features/Settings/SettingsSections.swift` |
 | `DESK/app/src/commands/updates.rs` | `update_check` | 1 | dropped (mise à jour intégrée supprimée : App Store ; spec §5) | — |
 | `DESK/app/src/commands/updates.rs` | `update_install` | 1 | dropped (mise à jour intégrée supprimée : App Store ; spec §5) | — |
 | `DESK/app/src/commands/admin.rs` | `admin_overview` | 5 | todo |  |
@@ -197,7 +197,7 @@ Une ligne par commande enregistrée dans `generate_handler!`. Le client Swift n'
 | `DESK/ui/src/shell/navItems.ts` | entrée de navigation Watch Together | 5 | todo |  |
 | `DESK/ui/src/shell/navItems.ts` | entrée de navigation Admin | 5 | todo |  |
 | `DESK/ui/src/shell/Sidebar.tsx` | bouton Flick Frame de la barre latérale | 4 | todo |  |
-| `DESK/ui/src/components/ErrorBoundary.tsx` | ErrorBoundary | 1 | todo |  |
+| `DESK/ui/src/components/ErrorBoundary.tsx` | ErrorBoundary | 1 | adapted (pas de rendu web à rattraper : erreurs typées `FlickError` affichées par `Notice` / `EmptyState`) | `Packages/FlickKit/Sources/FlickUI/Components/Feedback.swift` |
 
 ## Composants (`components/tv`, navigation, bibliothèque UI)
 
@@ -224,16 +224,16 @@ Les 21 premières lignes sont les fichiers de `ui/src/components/tv` (le design 
 | `DESK/ui/src/components/tv/Shelf.tsx` | Shelf | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Components/Shelf.swift` |
 | `DESK/ui/src/components/tv/Switch.tsx` | Switch | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Components/FlickSwitch.swift` |
 | `DESK/ui/src/components/tv/TextField.tsx` | TextField | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Components/FlickTextField.swift` |
-| `DESK/ui/src/components/tv/TmdbLogo.tsx` | TmdbLogo | 1 | todo |  |
+| `DESK/ui/src/components/tv/TmdbLogo.tsx` | TmdbLogo | 3 | todo |  |
 | `DESK/ui/src/components/tv/TvDialog.tsx` | TvDialog | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Components/FlickDialog.swift` (FlickDialog, `.flickDialog`, hôte au niveau du Shell) |
 | `DESK/ui/src/nav/Focusable.tsx` | nav/Focusable | 4 | todo |  |
 | `DESK/ui/src/nav/input.ts` | nav/input | 4 | todo |  |
 | `DESK/ui/src/nav/spatial.ts` | nav/spatial | 4 | todo |  |
-| `DESK/ui/src/nav/dragScroll.ts` | nav/dragScroll | 1 | todo |  |
-| `DESK/ui/src/nav/smoothWheel.ts` | nav/smoothWheel | 1 | todo |  |
+| `DESK/ui/src/nav/dragScroll.ts` | nav/dragScroll | 1 | dropped (défilement natif tactile / souris / trackpad) | — |
+| `DESK/ui/src/nav/smoothWheel.ts` | nav/smoothWheel | 1 | dropped (défilement natif, inertie du système) | — |
 | `DESK/ui/src/nav/useScrollFade.ts` | nav/useScrollFade | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Components/Shelf.swift` (`scrollEdgeFade`), `Packages/FlickKit/Sources/FlickUI/Components/Page.swift` (`ScreenScroll`) |
 | `DESK/ui/src/lib/ambient.ts` | lib/ambient | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Shell/AmbientBackdrop.swift` (AmbientState) |
-| `DESK/ui/src/lib/errors.ts` | lib/errors | 1 | todo |  |
+| `DESK/ui/src/lib/errors.ts` | lib/errors | 1 | ported | `Packages/FlickKit/Sources/FlickCore/FlickError.swift`, `Packages/FlickKit/Sources/FlickCore/Codes.swift` |
 | `DESK/ui/src/lib/favorites.ts` | lib/favorites | 3 | todo |  |
 | `DESK/ui/src/lib/fonts.ts` | lib/fonts | 2 | todo |  |
 | `DESK/ui/src/lib/format.ts` | lib/format | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Components/Format.swift` |
@@ -245,11 +245,11 @@ Les 21 premières lignes sont les fichiers de `ui/src/components/tv` (le design 
 | `DESK/ui/src/lib/person.ts` | lib/person | 3 | todo |  |
 | `DESK/ui/src/lib/profiles.ts` | lib/profiles | 3 | todo |  |
 | `DESK/ui/src/lib/quality.ts` | lib/quality | 2 | todo |  |
-| `DESK/ui/src/lib/queryClient.ts` | lib/queryClient | 1 | todo |  |
+| `DESK/ui/src/lib/queryClient.ts` | lib/queryClient | 1 | adapted (cache de requêtes React Query remplacé par `MetadataCache` + modèles observables) | `Packages/FlickKit/Sources/FlickStorage/MetadataCache.swift` |
 | `DESK/ui/src/lib/servers.ts` | lib/servers | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Components/ServerBadge.swift` (`ServerSources.resolve`), `Packages/FlickKit/Tests/FlickUITests/NavItemsTests.swift` (useIsLocal : chantier 5) |
-| `DESK/ui/src/lib/settings.ts` | lib/settings | 1 | todo |  |
+| `DESK/ui/src/lib/settings.ts` | lib/settings | 1 | ported | `Packages/FlickKit/Sources/FlickCore/Settings.swift` |
 | `DESK/ui/src/lib/sidebar.ts` | lib/sidebar | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Shell/Shell.swift` (`@AppStorage("sidebar.collapsed")`, FLIP), `Packages/FlickKit/Sources/FlickUI/Shell/Sidebar.swift` |
-| `DESK/ui/src/lib/utils.ts` | lib/utils | 1 | todo |  |
+| `DESK/ui/src/lib/utils.ts` | lib/utils | 1 | dropped (helper CSS `cn`, sans objet en SwiftUI) | — |
 | `DESK/ui/src/lib/updates.ts` | lib/updates | 1 | dropped (mise à jour intégrée supprimée : App Store ; spec §5) | — |
 
 ## Réglages
