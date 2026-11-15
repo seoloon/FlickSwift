@@ -91,6 +91,46 @@ private func expectImgDecode(_ body: () throws -> Void) {
     #expect(ArtworkDecoder.decode(wide, maxPixels: nil) == nil)
 }
 
+/// A black greyscale PNG of any size, built without drawing it (a few
+/// hundred KB however large): what a decompression bomb looks like.
+private func blackPNG(width: Int, height: Int) throws -> Data {
+    func crc32(_ bytes: [UInt8]) -> UInt32 {
+        var c: UInt32 = 0xffff_ffff
+        for b in bytes {
+            c ^= UInt32(b)
+            for _ in 0..<8 { c = c & 1 == 1 ? 0xedb8_8320 ^ (c >> 1) : c >> 1 }
+        }
+        return ~c
+    }
+    func be(_ v: UInt32) -> [UInt8] { [UInt8(v >> 24), UInt8(v >> 16 & 0xff), UInt8(v >> 8 & 0xff), UInt8(v & 0xff)] }
+    func chunk(_ type: String, _ body: [UInt8]) -> [UInt8] {
+        let typed = Array(type.utf8) + body
+        return be(UInt32(body.count)) + typed + be(crc32(typed))
+    }
+    // Every row: filter byte 0 then zeros. zlib = header, raw deflate, Adler-32
+    // (for n zero bytes: a = 1, b = n mod 65521).
+    let raw = height * (width + 1)
+    let deflated = try (Data(count: raw) as NSData).compressed(using: .zlib) as Data
+    let zlib = [0x78, 0x9c] + [UInt8](deflated) + be(UInt32(raw % 65521) << 16 | 1)
+    let ihdr = be(UInt32(width)) + be(UInt32(height)) + [8, 0, 0, 0, 0]
+    return Data([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a] + chunk("IHDR", ihdr) + chunk("IDAT", zlib) + chunk("IEND", []))
+}
+
+/// A square under the side limit can still be a gigabyte once decoded: the pixel count is capped too.
+@Test func tooManyPixelsAreRejectedBeforeDecoding() throws {
+    #expect(PaletteExtractor.acceptsSize(width: 7000, height: 7000))
+    #expect(!PaletteExtractor.acceptsSize(width: 8000, height: 8000), "64 MP")
+    #expect(!PaletteExtractor.acceptsSize(width: 16384, height: 16384))
+    #expect(!PaletteExtractor.acceptsSize(width: 20000, height: 1))
+    #expect(!PaletteExtractor.acceptsSize(width: 0, height: 10))
+    let huge = try blackPNG(width: 8000, height: 8000)
+    let source = CGImageSourceCreateWithData(huge as CFData, nil)
+    let properties = source.flatMap { CGImageSourceCopyPropertiesAtIndex($0, 0, nil) } as? [CFString: Any]
+    #expect(properties?[kCGImagePropertyPixelWidth] as? Int == 8000, "the size reads without decoding anything")
+    expectImgDecode { _ = try PaletteExtractor.palette(from: huge) }
+    #expect(ArtworkDecoder.decode(huge, maxPixels: 360) == nil)
+}
+
 @Test func artworkIsDecodedBoundedByTheSizeBucket() {
     let big = solidPNG(red: 1, green: 1, blue: 1, width: 1000, height: 500)
     let image = ArtworkDecoder.decode(big, maxPixels: 360)

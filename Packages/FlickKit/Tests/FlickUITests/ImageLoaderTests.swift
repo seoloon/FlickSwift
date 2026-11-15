@@ -51,6 +51,31 @@ private func setup(url: String, headers: [String: String] = [:]) async throws ->
     #expect(session.requests[0].value(forHTTPHeaderField: "X-Token") == nil)
 }
 
+/// Same host is not enough: plain HTTP or another port is another origin.
+@Test func loaderWithholdsAuthHeadersFromAnotherSchemeOrPort() async throws {
+    for url in ["https://fake.local/img", "http://fake.local:8096/img"] {
+        let (catalog, _, ref) = try await setup(url: url, headers: ["X-Token": "abc"])
+        let (client, session) = HTTPClient.recordingStub { _ in (200, [:], Data([1])) }
+        let loader = ImageLoader(cache: try tempCache(), catalog: catalog, http: client)
+        _ = try await loader.data(ref, size: .card)
+        #expect(session.requests[0].value(forHTTPHeaderField: "X-Token") == nil, "\(url)")
+    }
+}
+
+@Test func loaderRefusesAPictureLargerThanTheCap() async throws {
+    let cache = try tempCache()
+    let (catalog, _, ref) = try await setup(url: "http://fake.local/img")
+    let big = Data(count: ImageLoader.maxBytes + 1)
+    let (client, _) = HTTPClient.recordingStub { _ in (200, [:], big) }
+    let loader = ImageLoader(cache: cache, catalog: catalog, http: client)
+    await #expect(throws: FlickError.self) { _ = try await loader.data(ref, size: .card) }
+    #expect(await cache.get(cacheKey(ref, size: .card)) == nil, "never cached")
+
+    let (declared, _) = HTTPClient.recordingStub { _ in (200, ["Content-Length": String(ImageLoader.maxBytes + 1)], Data([1])) }
+    let early = ImageLoader(cache: cache, catalog: catalog, http: declared)
+    await #expect(throws: FlickError.self) { _ = try await early.data(ref, size: .card) }
+}
+
 @Test func loaderPaletteIsMemoised() async throws {
     let cache = try tempCache()
     let (catalog, _, ref) = try await setup(url: "http://fake.local/img")

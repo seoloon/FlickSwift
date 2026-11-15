@@ -21,6 +21,14 @@ public enum PaletteExtractor {
     private static let side = 48
     /// Longest side accepted from a server.
     static let maxDimension = 16384
+    /// Most pixels accepted (50 MP): a picture under the side limit can still
+    /// need about a gigabyte once decoded.
+    static let maxPixelCount = 50_000_000
+
+    /// Whether a picture of this size may be decoded at all (decompression bombs).
+    static func acceptsSize(width: Int, height: Int) -> Bool {
+        (1...maxDimension).contains(width) && (1...maxDimension).contains(height) && width * height <= maxPixelCount
+    }
 
     public static func palette(from data: Data) throws -> Palette {
         let pixels = try thumbnailPixels(data)
@@ -59,7 +67,7 @@ public enum PaletteExtractor {
         let sourceWidth = (properties?[kCGImagePropertyPixelWidth] as? Int) ?? 0
         let sourceHeight = (properties?[kCGImagePropertyPixelHeight] as? Int) ?? 0
         // Missing or absurd sizes are refused before anything is decoded (decompression bombs).
-        guard (1...maxDimension).contains(sourceWidth), (1...maxDimension).contains(sourceHeight) else { throw undecodable("unsupported picture size") }
+        guard acceptsSize(width: sourceWidth, height: sourceHeight) else { throw undecodable("unsupported picture size") }
         let image: CGImage?
         if max(sourceWidth, sourceHeight) > side {
             image = CGImageSourceCreateThumbnailAtIndex(source, 0, [

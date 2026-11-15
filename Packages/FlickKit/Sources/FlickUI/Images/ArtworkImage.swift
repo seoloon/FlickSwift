@@ -72,7 +72,7 @@ enum ArtworkDecoder {
               let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
               let width = properties[kCGImagePropertyPixelWidth] as? Int,
               let height = properties[kCGImagePropertyPixelHeight] as? Int,
-              (1...PaletteExtractor.maxDimension).contains(width), (1...PaletteExtractor.maxDimension).contains(height)
+              PaletteExtractor.acceptsSize(width: width, height: height)
         else { return nil }
         return CGImageSourceCreateThumbnailAtIndex(source, 0, [
             kCGImageSourceCreateThumbnailFromImageAlways: true,

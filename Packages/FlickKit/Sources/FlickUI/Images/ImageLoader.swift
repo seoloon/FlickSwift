@@ -9,6 +9,9 @@ import FlickCatalog
 /// replaced by direct calls). Downloaded titles' local artwork (`LOCAL_SERVER`)
 /// belongs to the downloads chantier.
 public actor ImageLoader {
+    /// The largest picture accepted from a server (a 4K PNG backdrop fits).
+    static let maxBytes = 32 << 20
+
     private let cache: ImageCache
     private let catalog: Catalog
     private var http: HTTPClient
@@ -35,11 +38,12 @@ public actor ImageLoader {
             let provider = try await catalog.provider(image.item.server)
             let url = try provider.imageURL(image, size: size)
             var request = URLRequest(url: url)
-            // Defence in depth: credentials only go to the server's own host.
-            if let host = url.host?.lowercased(), host == provider.descriptor.baseURL.host?.lowercased() {
+            // Defence in depth: credentials only go to the server's own origin
+            // (scheme, host and port: never in clear over plain HTTP).
+            if url.sameOrigin(as: provider.descriptor.baseURL) {
                 for (name, value) in provider.authHeaders() { request.setValue(value, forHTTPHeaderField: name) }
             }
-            let (bytes, _) = try await http.data(for: request)
+            let (bytes, _) = try await http.data(for: request, limit: ImageLoader.maxBytes)
             // A failed cache write must not lose the picture.
             try? await cache.put(key, data: bytes)
             return bytes
