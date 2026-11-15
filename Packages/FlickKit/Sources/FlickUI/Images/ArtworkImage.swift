@@ -44,10 +44,15 @@ public struct ArtworkImage: View {
         loaded = nil
         blur = nil
         if let hash = ref?.blurhash { blur = await Self.blur(hash) }
-        guard let ref, let loader else { return }
-        guard let data = try? await loader.data(ref, size: size), !Task.isCancelled,
-              let image = await Self.decode(data, maxPixels: size.maxWidth), !Task.isCancelled else { return }
+        guard let ref, let loader, let image = await Self.fetch(ref, size: size, loader: loader), !Task.isCancelled else { return }
         withAnimation(.easeIn(duration: 0.25)) { loaded = image }
+    }
+
+    /// The decoded picture, or `nil` when it cannot be had (no server, network
+    /// error, undecodable bytes, cancelled). Decoding runs off the main actor.
+    static func fetch(_ ref: ImageRef, size: ImageSize, loader: ImageLoader) async -> CGImage? {
+        guard let data = try? await loader.data(ref, size: size), !Task.isCancelled else { return nil }
+        return await decode(data, maxPixels: size.maxWidth)
     }
 
     @concurrent private static func blur(_ hash: String) async -> CGImage? { BlurHash.cachedImage(hash) }

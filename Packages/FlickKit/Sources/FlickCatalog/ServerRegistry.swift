@@ -14,6 +14,12 @@ public struct ServerEntry: Hashable, Sendable {
     public var connected: Bool
     /// The last health check, `nil` until `refreshStatus` ran.
     public var status: ServerStatus?
+
+    public init(server: ServerDescriptor, connected: Bool, status: ServerStatus? = nil) {
+        self.server = server
+        self.connected = connected
+        self.status = status
+    }
 }
 
 /// What the person picks from after signing in to plex.tv.

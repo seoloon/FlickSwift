@@ -1,0 +1,159 @@
+import SwiftUI
+
+/// A screen's vertical scroller. Its edges cannot be masked (that would cut
+/// the glass panels inside off from the ambient artwork), so a light veil
+/// sits at the top once scrolled and at the bottom while content remains;
+/// the system's soft scroll edge adds its blur where it applies.
+struct ScreenScroll<Content: View>: View {
+    @ViewBuilder var content: Content
+    @State private var edges = Edges()
+
+    private struct Edges: Equatable {
+        var top = false
+        var bottom = false
+    }
+
+    var body: some View {
+        ScrollView(.vertical) {
+            content.frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .scrollIndicators(.hidden)
+        .scrollEdgeEffectStyle(.soft, for: .all)
+        .onScrollGeometryChange(for: Edges.self) { geo in
+            let offset = geo.contentOffset.y + geo.contentInsets.top
+            let visible = geo.containerSize.height - geo.contentInsets.top - geo.contentInsets.bottom
+            return Edges(top: offset > 2, bottom: offset + visible < geo.contentSize.height - 2)
+        } action: { _, new in
+            edges = new
+        }
+        .overlay(alignment: .top) {
+            LinearGradient(colors: [.black.opacity(0.4), .clear], startPoint: .top, endPoint: .bottom)
+                .frame(height: 80)
+                .opacity(edges.top ? 1 : 0)
+                .ignoresSafeArea(edges: .top)
+                .allowsHitTesting(false)
+        }
+        .overlay(alignment: .bottom) {
+            LinearGradient(colors: [.clear, .black.opacity(0.35)], startPoint: .top, endPoint: .bottom)
+                .frame(height: 64)
+                .opacity(edges.bottom ? 1 : 0)
+                .ignoresSafeArea(edges: .bottom)
+                .allowsHitTesting(false)
+        }
+        .animation(.timingCurve(0.32, 0.72, 0, 1, duration: 0.5), value: edges)
+    }
+}
+
+/// Page scaffolding shared by the non-media screens.
+struct Page<Content: View>: View {
+    @ViewBuilder var content: Content
+    @Environment(\.metrics) private var metrics
+
+    var body: some View {
+        ScreenScroll {
+            VStack(alignment: .leading, spacing: 32) { content }
+                .padding(.horizontal, metrics.gutter)
+                .padding(.top, metrics.pageTop)
+                .padding(.bottom, 96)
+        }
+    }
+}
+
+struct PageHeader<Actions: View>: View {
+    var title: String
+    var lead: String?
+    var actions: Actions
+    @Environment(\.animationIntensity) private var intensity
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var shown = false
+
+    init(_ title: String, lead: String? = nil, @ViewBuilder actions: () -> Actions = { EmptyView() }) {
+        self.title = title
+        self.lead = lead
+        self.actions = actions()
+    }
+
+    var body: some View {
+        FlowLayout(spacing: 32, lineSpacing: 16) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(title)
+                    .font(.system(size: 44, weight: .bold))
+                    .tracking(-1)
+                    .accessibilityAddTraits(.isHeader)
+                if let lead {
+                    Text(lead).font(.system(size: 17)).lineSpacing(5).foregroundStyle(Theme.mutedForeground)
+                }
+            }
+            .frame(maxWidth: 768, alignment: .leading)
+            .opacity(shown ? 1 : 0)
+            // Glass controls slide only, as on the desktop.
+            HStack(spacing: 12) { actions }
+        }
+        .offset(y: shown ? 0 : 12)
+        .foregroundStyle(.white)
+        .task { withAnimation(Motion.reduced(Motion.enter, intensity: intensity, reduceMotion: reduceMotion)) { shown = true } }
+    }
+}
+
+/// A frosted card grouping related content.
+struct Panel<Content: View, Actions: View>: View {
+    var title: String?
+    var content: Content
+    var actions: Actions
+    @Environment(\.metrics) private var metrics
+
+    init(_ title: String? = nil, @ViewBuilder actions: () -> Actions = { EmptyView() }, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.actions = actions()
+        self.content = content()
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            if title != nil || Actions.self != EmptyView.self {
+                HStack(spacing: 16) {
+                    if let title { Text(title).font(.system(size: 18, weight: .semibold)) }
+                    Spacer(minLength: 0)
+                    actions
+                }
+            }
+            content
+        }
+        .padding(24)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .flickGlass(in: RoundedRectangle(cornerRadius: metrics.radius3XL, style: .continuous))
+    }
+}
+
+/// Label / value facts, e.g. technical details.
+struct Facts: View {
+    var rows: [(String, String)]
+    var mono = false
+
+    var body: some View {
+        Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 24, verticalSpacing: 8) {
+            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                GridRow {
+                    Text(row.0).foregroundStyle(Theme.mutedForeground).frame(minWidth: 128, alignment: .leading)
+                    Text(row.1).foregroundStyle(.white.opacity(0.9))
+                        #if !os(tvOS)
+                        .textSelection(.enabled)
+                        #endif
+                }
+            }
+        }
+        .font(mono ? .system(size: 12, design: .monospaced) : .system(size: 14))
+    }
+}
+
+#Preview {
+    Page {
+        PageHeader("Settings", lead: "Servers, playback and how Flick looks.") {
+            FlickButton("Add a server", icon: "plus", variant: .primary) {}
+        }
+        Panel("Playback info") {
+            Facts(rows: [("Container", "MKV"), ("Video", "HEVC Main 10 · 4K · HDR10"), ("Audio", "E-AC3 5.1 · English")])
+        }
+    }
+    .background(Theme.background)
+}

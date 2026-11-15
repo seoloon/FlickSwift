@@ -1,0 +1,395 @@
+import SwiftUI
+
+extension EnvironmentValues {
+    /// `CompactRows`: the same rows, smaller (the player menu).
+    @Entry var compactRows = false
+}
+
+/// Settings rows in the tvOS style: an inset grouped list on glass; the
+/// focused row turns white. Every row is one focus target: pickers and
+/// sliders change with left / right while focused, so a remote never needs
+/// a popup.
+///
+/// Shape: the group is a 25 pt panel with 6 pt padding, so rows use 19.6 pt
+/// (the panel radius minus the padding) and sit concentric with its corners.
+struct SettingsGroup<Content: View, Note: View>: View {
+    var title: String?
+    var note: Note
+    var content: Content
+    @Environment(\.metrics) private var metrics
+    @State private var shown = false
+
+    init(_ title: String? = nil, @ViewBuilder content: () -> Content, @ViewBuilder note: () -> Note = { EmptyView() }) {
+        self.title = title
+        self.content = content()
+        self.note = note()
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if let title {
+                Text(title.uppercased())
+                    .font(.system(size: 13, weight: .semibold))
+                    .tracking(0.4)
+                    .foregroundStyle(Theme.mutedForeground)
+                    .padding(.horizontal, 20)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            VStack(spacing: 0) { content }
+                .padding(6)
+                .flickGlass(in: RoundedRectangle(cornerRadius: metrics.radius2XL, style: .continuous))
+                .opacity(shown ? 1 : 0)
+                .task { withAnimation(.easeOut(duration: 0.4)) { shown = true } }
+            VStack(alignment: .leading, spacing: 8) { note }
+                .font(.system(size: 13))
+                .lineSpacing(4)
+                .foregroundStyle(Theme.mutedForeground)
+                .padding(.horizontal, 20)
+        }
+    }
+}
+
+/// Renders its rows smaller.
+struct CompactRows<Content: View>: View {
+    @ViewBuilder var content: Content
+    var body: some View { content.environment(\.compactRows, true) }
+}
+
+/// One focus target: white under focus, a faint fill under the pointer.
+private struct RowShell<Trailing: View>: View {
+    var label: String
+    var hint: String?
+    var action: (() -> Void)?
+    /// Left / right while focused.
+    var onArrow: ((Int) -> Void)?
+    @ViewBuilder var trailing: (_ focused: Bool) -> Trailing
+
+    var body: some View {
+        Button { action?() } label: { EmptyView() }
+            .buttonStyle(RowStyle(label: label, hint: hint, trailing: trailing))
+            .flickFocusable()
+            .modifier(ArrowKeys(onArrow: onArrow))
+            .accessibilityLabel(label)
+            .accessibilityHint(hint ?? "")
+    }
+}
+
+private struct RowStyle<Trailing: View>: ButtonStyle {
+    var label: String
+    var hint: String?
+    var trailing: (_ focused: Bool) -> Trailing
+
+    func makeBody(configuration: Configuration) -> some View {
+        FlickFocusHover { focused, hovering in
+            RowFace(label: label, hint: hint, focused: focused, hovering: hovering, pressed: configuration.isPressed) {
+                trailing(focused)
+            }
+        }
+    }
+}
+
+private struct RowFace<Trailing: View>: View {
+    var label: String
+    var hint: String?
+    var focused: Bool
+    var hovering: Bool
+    var pressed: Bool
+    @ViewBuilder var trailing: Trailing
+    @Environment(\.compactRows) private var compact
+    @Environment(\.metrics) private var metrics
+    @Environment(\.isEnabled) private var enabled
+
+    var body: some View {
+        HStack(spacing: compact ? 16 : 24) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(label).font(.system(size: compact ? 13 : 15, weight: .medium))
+                if let hint {
+                    Text(hint)
+                        .font(.system(size: compact ? 11 : 13))
+                        .lineSpacing(2)
+                        .foregroundStyle(focused ? Color.black.opacity(0.6) : Theme.mutedForeground)
+                }
+            }
+            .multilineTextAlignment(.leading)
+            Spacer(minLength: 0)
+            HStack(spacing: 8) { trailing }
+                .font(.system(size: compact ? 13 : 15))
+                .foregroundStyle(focused ? Color.black.opacity(0.7) : .white.opacity(0.6))
+        }
+        .foregroundStyle(focused ? Color.black : .white)
+        .padding(.horizontal, compact ? 12 : 16)
+        .padding(.vertical, compact ? 8 : 12)
+        .frame(minHeight: compact ? 40 : 56)
+        .background {
+            let shape = RoundedRectangle(cornerRadius: metrics.radiusXL, style: .continuous)
+            shape.fill(.white.opacity(focused ? 1 : hovering ? 0.07 : 0))
+                .shadow(color: .black.opacity(focused ? 0.55 : 0), radius: 18, y: 16)
+        }
+        .contentShape(Rectangle())
+        .scaleEffect(pressed ? 0.99 : focused ? (compact ? 1.02 : 1.025) : 1)
+        .zIndex(focused ? 1 : 0)
+        .opacity(enabled ? 1 : 0.4)
+        .flickAnimation(Motion.focus, value: focused)
+        .flickAnimation(.easeOut(duration: 0.2), value: hovering)
+    }
+}
+
+/// Left / right change the focused row's value (keyboard and Siri Remote).
+private struct ArrowKeys: ViewModifier {
+    var onArrow: ((Int) -> Void)?
+
+    func body(content: Content) -> some View {
+        if let onArrow {
+            #if os(tvOS)
+            content.onMoveCommand { direction in
+                if direction == .left { onArrow(-1) } else if direction == .right { onArrow(1) }
+            }
+            #else
+            content.onKeyPress(keys: [.leftArrow, .rightArrow]) { press in
+                onArrow(press.key == .leftArrow ? -1 : 1)
+                return .handled
+            }
+            #endif
+        } else {
+            content
+        }
+    }
+}
+
+struct ToggleRow: View {
+    var label: String
+    var hint: String?
+    @Binding var isOn: Bool
+    @Environment(\.compactRows) private var compact
+
+    init(_ label: String, hint: String? = nil, isOn: Binding<Bool>) {
+        self.label = label
+        self.hint = hint
+        _isOn = isOn
+    }
+
+    var body: some View {
+        RowShell(label: label, hint: hint, action: { isOn.toggle() }) { focused in
+            let thumb: Color = isOn ? (focused ? .white : .black) : .white
+            let track: Color = isOn ? (focused ? .black : .white) : (focused ? .black.opacity(0.15) : .white.opacity(0.2))
+            Capsule().fill(track)
+                .frame(width: compact ? 40 : 48, height: compact ? 24 : 28)
+                .overlay(alignment: isOn ? .trailing : .leading) {
+                    Circle().fill(thumb).frame(width: compact ? 20 : 24, height: compact ? 20 : 24)
+                        .shadow(color: .black.opacity(0.15), radius: 1.5, y: 1)
+                        .padding(2)
+                }
+                .flickAnimation(Motion.focus, value: isOn)
+        }
+        .accessibilityValue(isOn ? "On" : "Off")
+        .accessibilityAddTraits(.isToggle)
+    }
+}
+
+/// A value picked by cycling: click / Return steps forward, left / right
+/// step either way. Never a popup.
+struct SelectRow<T: Hashable>: View {
+    var label: String
+    var hint: String?
+    @Binding var selection: T
+    var options: [Choice<T>]
+
+    init(_ label: String, hint: String? = nil, selection: Binding<T>, options: [Choice<T>]) {
+        self.label = label
+        self.hint = hint
+        _selection = selection
+        self.options = options
+    }
+
+    private var current: String { options.first { $0.value == selection }?.label ?? String(describing: selection) }
+
+    private func cycle(_ step: Int) {
+        guard !options.isEmpty else { return }
+        let i = options.firstIndex { $0.value == selection } ?? 0
+        selection = options[(i + step + options.count) % options.count].value
+    }
+
+    var body: some View {
+        RowShell(label: label, hint: hint, action: { cycle(1) }, onArrow: cycle) { focused in
+            SelectValue(current: current, focused: focused) { cycle(-1) }
+        }
+        .accessibilityValue(current)
+        .accessibilityAdjustableAction { direction in
+            cycle(direction == .increment ? 1 : -1)
+        }
+    }
+
+    private struct SelectValue: View {
+        var current: String
+        var focused: Bool
+        var back: () -> Void
+        @State private var hovering = false
+
+        var body: some View {
+            HStack(spacing: 8) {
+                Image(systemName: "chevron.left")
+                    .font(.system(size: 12, weight: .semibold))
+                    .frame(width: 24, height: 24)
+                    .contentShape(Circle())
+                    .onTapGesture(perform: back)
+                    .opacity(focused || hovering ? 1 : 0)
+                Text(current)
+                    .frame(minWidth: 64, alignment: .trailing)
+                    .id(current)
+                    .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 4)), removal: .identity))
+                Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).opacity(0.6)
+            }
+            .animation(.easeOut(duration: 0.18), value: current)
+            #if !os(tvOS)
+            .onHover { hovering = $0 }
+            #endif
+        }
+    }
+}
+
+struct SliderRow: View {
+    var label: String
+    var hint: String?
+    @Binding var value: Double
+    var range: ClosedRange<Double>
+    var step: Double
+    var format: (Double) -> String
+
+    init(_ label: String, hint: String? = nil, value: Binding<Double>, in range: ClosedRange<Double>, step: Double,
+         format: @escaping (Double) -> String = { String(format: "%g", $0) }) {
+        self.label = label
+        self.hint = hint
+        _value = value
+        self.range = range
+        self.step = step
+        self.format = format
+    }
+
+    /// Snapped to `step` from the bottom of the range, clamped.
+    static func clamp(_ v: Double, range: ClosedRange<Double>, step: Double) -> Double {
+        let snapped = ((v - range.lowerBound) / step).rounded() * step + range.lowerBound
+        return (min(range.upperBound, max(range.lowerBound, snapped)) * 10_000).rounded() / 10_000
+    }
+
+    var body: some View {
+        RowShell(label: label, hint: hint, onArrow: { value = Self.clamp(value + Double($0) * step, range: range, step: step) }) { focused in
+            Track(value: $value, range: range, step: step, focused: focused)
+            Text(format(value)).monospacedDigit().frame(width: 80, alignment: .trailing)
+        }
+        .accessibilityValue(format(value))
+        .accessibilityAdjustableAction { direction in
+            value = Self.clamp(value + (direction == .increment ? step : -step), range: range, step: step)
+        }
+    }
+
+    private struct Track: View {
+        @Binding var value: Double
+        var range: ClosedRange<Double>
+        var step: Double
+        var focused: Bool
+        @Environment(\.compactRows) private var compact
+
+        var body: some View {
+            let fraction = (value - range.lowerBound) / (range.upperBound - range.lowerBound)
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(focused ? Color.black.opacity(0.15) : .white.opacity(0.2)).frame(height: 6)
+                    Capsule().fill(focused ? Color.black : .white).frame(width: geo.size.width * fraction, height: 6)
+                    Circle().fill(.white)
+                        .frame(width: 16, height: 16)
+                        .shadow(color: .black.opacity(0.25), radius: 2, y: 1)
+                        .overlay { Circle().strokeBorder(.black.opacity(0.1), lineWidth: 1) }
+                        .offset(x: geo.size.width * fraction - 8)
+                }
+                .frame(maxHeight: .infinity)
+                .contentShape(Rectangle())
+                #if !os(tvOS)
+                .highPriorityGesture(DragGesture(minimumDistance: 0).onChanged { drag in
+                    let raw = range.lowerBound + Double(drag.location.x / geo.size.width) * (range.upperBound - range.lowerBound)
+                    value = SliderRow.clamp(raw, range: range, step: step)
+                })
+                #endif
+            }
+            .frame(width: compact ? 112 : 176, height: 24)
+        }
+    }
+}
+
+struct LinkRow: View {
+    var label: String
+    var hint: String?
+    var value: String?
+    var action: () -> Void
+
+    init(_ label: String, hint: String? = nil, value: String? = nil, action: @escaping () -> Void) {
+        self.label = label
+        self.hint = hint
+        self.value = value
+        self.action = action
+    }
+
+    var body: some View {
+        RowShell(label: label, hint: hint, action: action) { _ in
+            if let value { Text(value).lineLimit(1) }
+            Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).opacity(0.6)
+        }
+    }
+}
+
+/// A read-only fact inside a group.
+struct InfoRow<Value: View>: View {
+    var label: String
+    var value: Value
+
+    init(_ label: String, @ViewBuilder value: () -> Value) {
+        self.label = label
+        self.value = value()
+    }
+
+    var body: some View {
+        HStack(spacing: 24) {
+            Text(label).foregroundStyle(.white.opacity(0.9))
+            Spacer(minLength: 0)
+            value
+                .multilineTextAlignment(.trailing)
+                .foregroundStyle(Theme.mutedForeground)
+                #if !os(tvOS)
+                .textSelection(.enabled)
+                #endif
+        }
+        .font(.system(size: 15))
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .frame(minHeight: 48)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+extension InfoRow where Value == Text {
+    init(_ label: String, value: String) {
+        self.init(label) { Text(value) }
+    }
+}
+
+#Preview {
+    @Previewable @State var blur = true
+    @Previewable @State var density = "comfortable"
+    @Previewable @State var strength = 0.6
+    VStack(spacing: 32) {
+        SettingsGroup("Appearance") {
+            ToggleRow("Frosted glass", hint: "Turn off on slow graphics or very large screens.", isOn: $blur)
+            SelectRow("Density", selection: $density, options: [Choice("comfortable", "Comfortable"), Choice("compact", "Compact")])
+            SliderRow("Artwork colour in background", value: $strength, in: 0...1, step: 0.05) { "\(Int($0 * 100)) %" }
+            LinkRow("Servers", value: "2") {}
+            InfoRow("Version", value: "0.1.0")
+        } note: {
+            Text("Changes apply at once.")
+        }
+        CompactRows {
+            SettingsGroup { ToggleRow("Volume boost", isOn: $blur) }
+        }
+    }
+    .padding(56)
+    .frame(width: 720)
+    .background(Theme.background)
+}

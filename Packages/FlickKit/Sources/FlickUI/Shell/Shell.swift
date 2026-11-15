@@ -1,0 +1,340 @@
+import SwiftUI
+import FlickCore
+
+/// Application frame: ambient backdrop, navigation and the screens. It picks
+/// the layout for the device:
+/// - macOS, iPad in regular width: floating glass sidebar (desktop);
+/// - iPhone, iPad in compact width: glass tab bar at the bottom;
+/// - tvOS (interim until chantier 4): the system tab bar at the top.
+struct Shell: View {
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    #endif
+
+    var body: some View {
+        Group {
+            #if os(tvOS)
+            TVShell()
+            #elseif os(macOS)
+            DesktopShell()
+            #else
+            if sizeClass == .regular && UIDevice.current.userInterfaceIdiom == .pad { DesktopShell() } else { PhoneShell() }
+            #endif
+        }
+        .modifier(BackCommands())
+        .modifier(ToastHost())
+        .flickDialogHost()
+    }
+}
+
+// MARK: Layouts
+
+private struct DesktopShell: View {
+    @Environment(AppModel.self) private var app
+    @Environment(\.animationIntensity) private var intensity
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Per device, like the desktop's localStorage.
+    @AppStorage("sidebar.collapsed") private var collapsed = false
+
+    var body: some View {
+        let base = Metrics.desktop(app.settings.appearance.density)
+        var metrics = base
+        metrics.contentLeft = collapsed ? base.sidebarCollapsedWidth : base.sidebarWidth
+        return ZStack(alignment: .topLeading) {
+            AmbientBackdrop(strength: app.settings.appearance.backgroundIntensity)
+            // The screen takes its new margin at once while the sidebar,
+            // which floats over it, glides; the screen then slides into place
+            // by a transform (FLIP), never by re-layout per frame.
+            RouteStack()
+                .padding(.leading, metrics.contentLeft)
+                .animation(nil, value: collapsed)
+                .modifier(FlipShift(left: metrics.contentLeft, final: metrics.contentLeft))
+            #if os(macOS)
+            WindowDragStrip()
+            #endif
+            Sidebar(items: app.navItems, section: app.router.section, collapsed: collapsed,
+                    go: { app.router.go($0.route) },
+                    toggle: { withAnimation(Motion.reduced(sidebarCurve, intensity: intensity, reduceMotion: reduceMotion)) { collapsed.toggle() } })
+                #if os(macOS)
+                .ignoresSafeArea()
+                #endif
+        }
+        #if os(macOS)
+        .ignoresSafeArea(edges: .top)
+        #endif
+        .environment(\.metrics, metrics)
+    }
+}
+
+/// Offsets the content by how far its (already applied) margin still is
+/// from where the animation stands: the FLIP of `lib/sidebar.ts`.
+private struct FlipShift: ViewModifier, @MainActor Animatable {
+    var left: CGFloat
+    var final: CGFloat
+    var animatableData: CGFloat {
+        get { left }
+        set { left = newValue }
+    }
+    func body(content: Content) -> some View { content.offset(x: left - final) }
+}
+
+#if os(iOS)
+private struct PhoneShell: View {
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        ZStack {
+            AmbientBackdrop(strength: app.settings.appearance.backgroundIntensity)
+            RouteStack()
+                .safeAreaBar(edge: .bottom) {
+                    PhoneTabBar(items: app.navItems, section: app.router.section) { app.router.go($0.route) }
+                        .padding(.horizontal, 16)
+                        .padding(.bottom, 4)
+                }
+                .overlay(alignment: .leading) { EdgeSwipeBack() }
+        }
+        .environment(\.metrics, .phone)
+    }
+}
+
+/// A swipe from the left edge goes back, as in a navigation stack.
+private struct EdgeSwipeBack: View {
+    @Environment(Router.self) private var router
+
+    var body: some View {
+        if router.hasAppHistory {
+            Color.clear
+                .frame(width: 20)
+                .contentShape(Rectangle())
+                .gesture(DragGesture(minimumDistance: 12).onEnded { drag in
+                    if drag.translation.width > 80, abs(drag.translation.height) < drag.translation.width { router.back() }
+                })
+                .accessibilityHidden(true)
+        }
+    }
+}
+#endif
+
+#if os(tvOS)
+/// Interim tvOS frame: the system tab bar with the same entries. Flick
+/// Frame replaces it in chantier 4.
+private struct TVShell: View {
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        let items = app.navItems
+        let selection = Binding<String>(
+            get: { app.router.section },
+            set: { id in if let item = items.first(where: { $0.id == id }) { app.router.go(item.route) } })
+        ZStack {
+            AmbientBackdrop(strength: app.settings.appearance.backgroundIntensity)
+            TabView(selection: selection) {
+                ForEach(items) { item in
+                    Tab(item.label, systemImage: item.icon, value: item.id) { RouteStack() }
+                }
+            }
+        }
+        .environment(\.metrics, .frame)
+    }
+}
+#endif
+
+#if os(macOS)
+/// The hidden title bar's band: drags the window like the desktop's strip.
+private struct WindowDragStrip: View {
+    var body: some View {
+        Color.clear
+            .frame(maxWidth: .infinity)
+            .frame(height: 44)
+            .contentShape(Rectangle())
+            .gesture(WindowDragGesture())
+            .allowsWindowActivationEvents(true)
+            .accessibilityHidden(true)
+    }
+}
+#endif
+
+// MARK: Screens
+
+/// The history, drawn as a stack: every entry stays alive (scroll position
+/// and loaded content survive Back), only the top one shows. A new screen
+/// rises 10 pt into place (`enter`), without fading, as on the desktop.
+struct RouteStack: View {
+    @Environment(Router.self) private var router
+    @Environment(\.animationIntensity) private var intensity
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private struct Entry: Hashable, Identifiable {
+        var index: Int
+        var route: Route
+        var id: Self { self }
+    }
+
+    var body: some View {
+        let entries = ([router.root] + router.path).enumerated().map { Entry(index: $0.offset, route: $0.element) }
+        let top = entries.count - 1
+        ZStack {
+            ForEach(entries) { entry in
+                let isTop = entry.index == top
+                RouteScreen(route: entry.route)
+                    .opacity(isTop ? 1 : 0)
+                    .animation(nil, value: isTop)
+                    .allowsHitTesting(isTop)
+                    .disabled(!isTop)
+                    .accessibilityHidden(!isTop)
+                    .zIndex(Double(entry.index))
+                    .transition(.asymmetric(insertion: .offset(y: 10), removal: .identity))
+            }
+        }
+        .animation(Motion.reduced(Motion.enter, intensity: intensity, reduceMotion: reduceMotion), value: entries)
+    }
+}
+
+/// One route's screen. Home, Libraries, Detail, Search and Settings arrive
+/// in the next tasks; until then each shows its title so navigation works.
+private struct RouteScreen: View {
+    var route: Route
+
+    var body: some View {
+        switch route {
+        case .home:
+            #if DEBUG
+            if ProcessInfo.processInfo.arguments.contains("-FlickDemo") { DemoHome() } else { PlaceholderScreen(title: "Home", drillDown: false) }
+            #else
+            PlaceholderScreen(title: "Home", drillDown: false)
+            #endif
+        case .libraries(let kind):
+            PlaceholderScreen(title: kind == .movies ? "Movies" : kind == .shows ? "TV Shows" : "Libraries", drillDown: false)
+        case .library: PlaceholderScreen(title: "Library", drillDown: true)
+        case .item: PlaceholderScreen(title: "Details", drillDown: true)
+        case .search: PlaceholderScreen(title: "Search", drillDown: false)
+        case .genre(_, let name): PlaceholderScreen(title: name, drillDown: true)
+        case .settings: PlaceholderScreen(title: "Settings", drillDown: false)
+        }
+    }
+}
+
+private struct PlaceholderScreen: View {
+    var title: String
+    var drillDown: Bool
+
+    var body: some View {
+        Page {
+            if drillDown { BackButton() }
+            PageHeader(title)
+        }
+    }
+}
+
+// MARK: Back and toasts
+
+/// Back from the keyboard (Escape, ⌘[) and the Siri Remote (Menu). On tvOS
+/// Menu at the top level is left to the system, which leaves the app.
+private struct BackCommands: ViewModifier {
+    @Environment(Router.self) private var router
+
+    func body(content: Content) -> some View {
+        #if os(tvOS)
+        content.onExitCommand(perform: router.hasAppHistory || router.dialog != nil ? { router.back() } : nil)
+        #else
+        content.background {
+            Group {
+                Button("Back") { router.back() }.keyboardShortcut(.cancelAction)
+                Button("Back") { router.back() }.keyboardShortcut("[", modifiers: .command)
+            }
+            .focusable(false)
+            .opacity(0)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
+        #endif
+    }
+}
+
+/// The app's short messages, on glass at the bottom.
+private struct ToastHost: ViewModifier {
+    @Environment(AppModel.self) private var app
+
+    func body(content: Content) -> some View {
+        content.overlay(alignment: .bottom) {
+            ZStack {
+                if let toast = app.toast {
+                    Text(toast.message)
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 20)
+                        .padding(.vertical, 12)
+                        .flickGlass(.strong, in: Capsule())
+                        .padding(.bottom, 96)
+                        .padding(.horizontal, 16)
+                        .id(toast.id)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                        .accessibilityAddTraits(.updatesFrequently)
+                }
+            }
+            .animation(Motion.panel, value: app.toast)
+        }
+    }
+}
+
+// MARK: Demo (debug builds, `-FlickDemo`)
+
+#if DEBUG
+/// Sample content to look at the components in a running app before the
+/// real screens exist.
+private struct DemoHome: View {
+    @Environment(\.metrics) private var metrics
+    @State private var dialog = ProcessInfo.processInfo.arguments.contains("-FlickDemoDialog")
+    @State private var blur = true
+    @State private var strength = 0.6
+    @State private var density = "comfortable"
+
+    private static let server = ServerID()
+    private static func item(_ i: Int, _ title: String, kind: ItemKind = .movie, played: Bool = false, position: Int = 0) -> MediaItem {
+        MediaItem(id: ItemRef(server: server, key: "\(i)"), kind: kind, title: title, year: 2000 + i, runtimeMs: 7_200_000,
+                  officialRating: "PG-13", genres: ["Drama", "Science Fiction"], user: UserState(played: played, positionMs: position),
+                  episode: kind == .episode ? EpisodeInfo(seriesTitle: "Severance", seasonNumber: 2, episodeNumber: i % 100) : nil)
+    }
+    private static let posters = ["Arrival", "Dune", "Her", "Moon", "Sicario", "Prisoners", "Enemy", "Annihilation", "Ex Machina", "Gravity"]
+        .enumerated().map { item($0.offset, $0.element, played: $0.offset == 2) }
+    private static let episodes = (1...6).map { item(100 + $0, "Episode \($0)", kind: .episode, position: $0 * 600_000) }
+
+    var body: some View {
+        ScreenScroll {
+            VStack(alignment: .leading, spacing: 8) {
+                ZStack(alignment: .bottomLeading) {
+                    HeroBackdrop(image: nil)
+                    VStack(alignment: .leading, spacing: 16) {
+                        TitleArt(item: Self.posters[1])
+                        MetaLine(item: Self.posters[1]) { Pill("4K", tone: .strong) }
+                        HStack(spacing: 12) {
+                            FlickButton("Play", icon: "play", iconFilled: true, variant: .primary, size: .lg) {}
+                            FlickButton("Open dialog", icon: "rectangle.on.rectangle") { dialog = true }
+                        }
+                    }
+                    .padding(.horizontal, metrics.gutter)
+                    .padding(.bottom, 32)
+                }
+                .frame(height: 520)
+                Shelf(title: "Continue Watching", items: Self.episodes, shape: .thumb)
+                Shelf(title: "Recently Added", items: Self.posters, shape: .poster, index: 1)
+                SettingsGroup("Appearance") {
+                    ToggleRow("Frosted glass", hint: "Turn off on slow graphics.", isOn: $blur)
+                    SelectRow("Density", selection: $density, options: [Choice("comfortable", "Comfortable"), Choice("compact", "Compact")])
+                    SliderRow("Artwork colour in background", value: $strength, in: 0...1, step: 0.05) { "\(Int(($0 * 100).rounded())) %" }
+                    LinkRow("Servers", value: "1") {}
+                    InfoRow("Version", value: "0.1.0")
+                }
+                .frame(maxWidth: 720)
+                .padding(.horizontal, metrics.gutter)
+                .padding(.bottom, 96)
+            }
+        }
+        .flickDialog(isPresented: $dialog, title: "Add a Jellyfin server",
+                     description: "Enter the address you use to reach it in a browser.") {
+            FlickTextField("Server address", text: .constant("watch.example.com"))
+            HStack { Spacer(); FlickButton("Continue", variant: .primary) { dialog = false } }
+        }
+    }
+}
+#endif

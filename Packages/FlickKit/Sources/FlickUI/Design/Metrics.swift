@@ -31,6 +31,11 @@ struct Metrics: Hashable, Sendable {
     static let phone = Metrics(gutter: 20, pageTop: 16, posterWidth: 116, thumbWidth: 248, cardGap: 12,
                                sidebarWidth: 0, sidebarCollapsedWidth: 0, contentLeft: 0)
 
+    /// Flick Frame (`:root.frame`), in 16 pt rems. The tvOS interim shell
+    /// uses it until chantier 4 scales the whole frame for the sofa.
+    static let frame = Metrics(gutter: 72, pageTop: 112, posterWidth: 184, thumbWidth: 336, cardGap: 32,
+                               sidebarWidth: 0, sidebarCollapsedWidth: 0, contentLeft: 0)
+
     static func desktop(_ density: Density) -> Metrics {
         density == .compact ? .desktopCompact : .desktop
     }

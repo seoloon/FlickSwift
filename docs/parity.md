@@ -122,7 +122,7 @@ Une ligne par commande enregistrée dans `generate_handler!`. Le client Swift n'
 |---|---|---|---|---|
 | `DESK/ui/src/App.tsx` | `/play` (PlayerRoute) | 2 | todo |  |
 | `DESK/ui/src/App.tsx` | `/profiles` (ProfilePicker) | 3 | todo |  |
-| `DESK/ui/src/App.tsx` | Cadre `Shell` (route de mise en page) | 1 | todo |  |
+| `DESK/ui/src/App.tsx` | Cadre `Shell` (route de mise en page) | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Shell/Shell.swift` (`RouteStack`, routes dans `Navigation.swift`) |
 | `DESK/ui/src/App.tsx` | `/` (Home) | 1 | todo |  |
 | `DESK/ui/src/App.tsx` | `/libraries` (Libraries) | 1 | todo |  |
 | `DESK/ui/src/App.tsx` | `/library/:id` (LibraryGrid) | 1 | todo |  |
@@ -187,12 +187,16 @@ Une ligne par commande enregistrée dans `generate_handler!`. Le client Swift n'
 | `DESK/ui/src/features/settings/TmdbSettings.tsx` | TmdbSettings (section Metadata) | 3 | todo |  |
 | `DESK/ui/src/features/settings/UpdateSettings.tsx` | UpdateSettings (Settings › Updates) | 1 | dropped (App Store ; spec §5) | — |
 | `DESK/ui/src/features/updates/UpdatePrompt.tsx` | UpdatePrompt (invite de mise à jour) | 1 | dropped (App Store ; spec §5) | — |
-| `DESK/ui/src/shell/Shell.tsx` | Shell (cadre bureau) | 1 | todo |  |
-| `DESK/ui/src/shell/Sidebar.tsx` | Sidebar (barre latérale flottante en verre, repliable) | 1 | todo |  |
-| `DESK/ui/src/shell/TabBar.tsx` | TabBar (barre d'onglets iPhone ; tvOS au chantier 4) | 1 | todo |  |
-| `DESK/ui/src/shell/TitleBar.tsx` | TitleBar | 1 | adapted (style overlay macOS conservé, feux tricolores dans l'en-tête de la barre latérale ; barre Windows n/a ; spec §5) |  |
-| `DESK/ui/src/shell/AmbientBackdrop.tsx` | AmbientBackdrop (fond de palette) | 1 | todo |  |
-| `DESK/ui/src/shell/navItems.ts` | navItems | 1 | todo |  |
+| `DESK/ui/src/shell/Shell.tsx` | Shell (cadre bureau) | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Shell/Shell.swift` (bureau, iPhone, tvOS intérim), `Packages/FlickKit/Sources/FlickUI/Shell/RootView.swift`, `Packages/FlickKit/Sources/FlickUI/Shell/AppModel.swift` |
+| `DESK/ui/src/shell/Sidebar.tsx` | Sidebar (barre latérale flottante en verre, repliable) | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Shell/Sidebar.swift` (bouton Flick Frame : chantier 4 ; profil : chantier 3) |
+| `DESK/ui/src/shell/TabBar.tsx` | TabBar (barre d'onglets iPhone ; tvOS au chantier 4) | 1 | adapted (iPhone : barre en verre en bas avec icône et libellé ; tvOS : TabView système en intérim, Flick Frame au chantier 4) | `Packages/FlickKit/Sources/FlickUI/Shell/PhoneTabBar.swift`, `Packages/FlickKit/Sources/FlickUI/Shell/Shell.swift` (TVShell) |
+| `DESK/ui/src/shell/TitleBar.tsx` | TitleBar | 1 | adapted (style overlay macOS conservé, feux tricolores dans l'en-tête de la barre latérale ; barre Windows n/a ; spec §5) | `FlickSwift/FlickApp.swift` (`.hiddenTitleBar`), `Packages/FlickKit/Sources/FlickUI/Shell/Shell.swift` (WindowDragStrip), `Packages/FlickKit/Sources/FlickUI/Shell/Sidebar.swift` (bande des feux tricolores) |
+| `DESK/ui/src/shell/AmbientBackdrop.tsx` | AmbientBackdrop (fond de palette) | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Shell/AmbientBackdrop.swift` (flou fait une fois sur la petite image ; lumières en MeshGradient) |
+| `DESK/ui/src/shell/navItems.ts` | navItems | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Shell/NavItems.swift`, `Packages/FlickKit/Tests/FlickUITests/NavItemsTests.swift` (entrées Favourites, Watch Together, Admin masquées : voir lignes dédiées) |
+| `DESK/ui/src/shell/navItems.ts` | entrée de navigation Favourites | 3 | todo |  |
+| `DESK/ui/src/shell/navItems.ts` | entrée de navigation Watch Together | 5 | todo |  |
+| `DESK/ui/src/shell/navItems.ts` | entrée de navigation Admin | 5 | todo |  |
+| `DESK/ui/src/shell/Sidebar.tsx` | bouton Flick Frame de la barre latérale | 4 | todo |  |
 | `DESK/ui/src/components/ErrorBoundary.tsx` | ErrorBoundary | 1 | todo |  |
 
 ## Composants (`components/tv`, navigation, bibliothèque UI)
@@ -202,49 +206,49 @@ Les 21 premières lignes sont les fichiers de `ui/src/components/tv` (le design 
 | Desktop | Élément | Chantier | Statut | Swift |
 |---|---|---|---|---|
 | `DESK/ui/src/components/tv/AccountPills.tsx` | AccountPills | 3 | todo |  |
-| `DESK/ui/src/components/tv/BackButton.tsx` | BackButton | 1 | todo |  |
+| `DESK/ui/src/components/tv/BackButton.tsx` | BackButton | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Components/BackButton.swift` |
 | `DESK/ui/src/components/tv/Button.tsx` | Button | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Components/FlickButton.swift` |
-| `DESK/ui/src/components/tv/Card.tsx` | Card | 1 | todo |  |
+| `DESK/ui/src/components/tv/Card.tsx` | Card | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Components/MediaCard.swift` (MediaCard, CardPlaceholder; LocalBadge: chantier 5) |
 | `DESK/ui/src/components/tv/ClampedText.tsx` | ClampedText | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Components/ClampedText.swift` |
 | `DESK/ui/src/components/tv/Feedback.tsx` | Feedback | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Components/Feedback.swift` (also Pill from Page.tsx) |
 | `DESK/ui/src/components/tv/FlickMark.tsx` | FlickMark | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Components/FlickMark.swift` |
 | `DESK/ui/src/components/tv/FlickWordmark.tsx` | FlickWordmark | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Components/FlickWordmark.swift` |
-| `DESK/ui/src/components/tv/Hero.tsx` | Hero | 1 | todo |  |
-| `DESK/ui/src/components/tv/ItemMenu.tsx` | ItemMenu | 1 | todo |  |
-| `DESK/ui/src/components/tv/Page.tsx` | Page | 1 | todo |  |
+| `DESK/ui/src/components/tv/Hero.tsx` | Hero | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Components/Hero.swift` (HeroBackdrop, TitleArt, MetaLine) |
+| `DESK/ui/src/components/tv/ItemMenu.tsx` | ItemMenu | 1 | adapted (menu contextuel système : verre natif, placement, clavier et Retour gérés par l'OS ; Play / Resume / Start over : chantier 2) | `Packages/FlickKit/Sources/FlickUI/Components/ItemMenu.swift` |
+| `DESK/ui/src/components/tv/Page.tsx` | Page | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Components/Page.swift` (Page, PageHeader, Panel, Facts, ScreenScroll ; Pill dans Feedback.swift) |
 | `DESK/ui/src/components/tv/PinPad.tsx` | PinPad | 3 | todo |  |
 | `DESK/ui/src/components/tv/ProfileAvatar.tsx` | ProfileAvatar | 3 | todo |  |
 | `DESK/ui/src/components/tv/Segmented.tsx` | Segmented | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Components/Segmented.swift` |
-| `DESK/ui/src/components/tv/ServerBadge.tsx` | ServerBadge | 1 | todo |  |
-| `DESK/ui/src/components/tv/SettingsList.tsx` | SettingsList | 1 | todo |  |
-| `DESK/ui/src/components/tv/Shelf.tsx` | Shelf | 1 | todo |  |
+| `DESK/ui/src/components/tv/ServerBadge.tsx` | ServerBadge | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Components/ServerBadge.swift` (ProviderLogo dans ProviderLogo.swift ; LocalBadge : chantier 5) |
+| `DESK/ui/src/components/tv/SettingsList.tsx` | SettingsList | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Components/SettingsList.swift` |
+| `DESK/ui/src/components/tv/Shelf.tsx` | Shelf | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Components/Shelf.swift` |
 | `DESK/ui/src/components/tv/Switch.tsx` | Switch | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Components/FlickSwitch.swift` |
 | `DESK/ui/src/components/tv/TextField.tsx` | TextField | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Components/FlickTextField.swift` |
 | `DESK/ui/src/components/tv/TmdbLogo.tsx` | TmdbLogo | 1 | todo |  |
-| `DESK/ui/src/components/tv/TvDialog.tsx` | TvDialog | 1 | todo |  |
+| `DESK/ui/src/components/tv/TvDialog.tsx` | TvDialog | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Components/FlickDialog.swift` (FlickDialog, `.flickDialog`, hôte au niveau du Shell) |
 | `DESK/ui/src/nav/Focusable.tsx` | nav/Focusable | 4 | todo |  |
 | `DESK/ui/src/nav/input.ts` | nav/input | 4 | todo |  |
 | `DESK/ui/src/nav/spatial.ts` | nav/spatial | 4 | todo |  |
 | `DESK/ui/src/nav/dragScroll.ts` | nav/dragScroll | 1 | todo |  |
 | `DESK/ui/src/nav/smoothWheel.ts` | nav/smoothWheel | 1 | todo |  |
-| `DESK/ui/src/nav/useScrollFade.ts` | nav/useScrollFade | 1 | todo |  |
-| `DESK/ui/src/lib/ambient.ts` | lib/ambient | 1 | todo |  |
+| `DESK/ui/src/nav/useScrollFade.ts` | nav/useScrollFade | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Components/Shelf.swift` (`scrollEdgeFade`), `Packages/FlickKit/Sources/FlickUI/Components/Page.swift` (`ScreenScroll`) |
+| `DESK/ui/src/lib/ambient.ts` | lib/ambient | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Shell/AmbientBackdrop.swift` (AmbientState) |
 | `DESK/ui/src/lib/errors.ts` | lib/errors | 1 | todo |  |
 | `DESK/ui/src/lib/favorites.ts` | lib/favorites | 3 | todo |  |
 | `DESK/ui/src/lib/fonts.ts` | lib/fonts | 2 | todo |  |
 | `DESK/ui/src/lib/format.ts` | lib/format | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Components/Format.swift` |
-| `DESK/ui/src/lib/history.ts` | lib/history | 1 | todo |  |
+| `DESK/ui/src/lib/history.ts` | lib/history | 1 | adapted (pile de routes de l'app au lieu de l'historique du navigateur : `hasAppHistory` = pile non vide) | `Packages/FlickKit/Sources/FlickUI/Shell/Navigation.swift` (Router), `Packages/FlickKit/Tests/FlickUITests/NavigationTests.swift` |
 | `DESK/ui/src/lib/intro.ts` | lib/intro | 4 | todo |  |
-| `DESK/ui/src/lib/itemMenu.ts` | lib/itemMenu | 1 | todo |  |
+| `DESK/ui/src/lib/itemMenu.ts` | lib/itemMenu | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Shell/AppModel.swift` (`overrides`, `overridden`, `toggle`) |
 | `DESK/ui/src/lib/mode.ts` | lib/mode | 4 | todo |  |
 | `DESK/ui/src/lib/motion.ts` | lib/motion | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Design/Motion.swift` |
 | `DESK/ui/src/lib/person.ts` | lib/person | 3 | todo |  |
 | `DESK/ui/src/lib/profiles.ts` | lib/profiles | 3 | todo |  |
 | `DESK/ui/src/lib/quality.ts` | lib/quality | 2 | todo |  |
 | `DESK/ui/src/lib/queryClient.ts` | lib/queryClient | 1 | todo |  |
-| `DESK/ui/src/lib/servers.ts` | lib/servers | 1 | todo |  |
+| `DESK/ui/src/lib/servers.ts` | lib/servers | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Components/ServerBadge.swift` (`ServerSources.resolve`), `Packages/FlickKit/Tests/FlickUITests/NavItemsTests.swift` (useIsLocal : chantier 5) |
 | `DESK/ui/src/lib/settings.ts` | lib/settings | 1 | todo |  |
-| `DESK/ui/src/lib/sidebar.ts` | lib/sidebar | 1 | todo |  |
+| `DESK/ui/src/lib/sidebar.ts` | lib/sidebar | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Shell/Shell.swift` (`@AppStorage("sidebar.collapsed")`, FLIP), `Packages/FlickKit/Sources/FlickUI/Shell/Sidebar.swift` |
 | `DESK/ui/src/lib/utils.ts` | lib/utils | 1 | todo |  |
 | `DESK/ui/src/lib/updates.ts` | lib/updates | 1 | dropped (mise à jour intégrée supprimée : App Store ; spec §5) | — |
 
@@ -509,7 +513,7 @@ Un fichier de tests = une ligne. Les tests sont portés en Swift Testing par le 
 | `DESK/crates/storage/src/profiles.rs` | crates/storage/src/profiles.rs (17 tests) | 3 | todo |  |
 | `DESK/crates/storage/src/secrets.rs` | crates/storage/src/secrets.rs (2 tests) | 1 | adapted (Keychain, one item per key, no vault) | `Packages/FlickKit/Sources/FlickStorage/Secrets.swift` |
 | `DESK/ui/src/lib/intro.test.ts` | ui/src/lib/intro.test.ts (3 tests) | 4 | todo |  |
-| `DESK/ui/src/lib/history.test.ts` | ui/src/lib/history.test.ts (1 test) | 1 | todo |  |
+| `DESK/ui/src/lib/history.test.ts` | ui/src/lib/history.test.ts (1 test) | 1 | ported | `Packages/FlickKit/Tests/FlickUITests/NavigationTests.swift` (`hasAppHistoryIsTrueOnlyPastTheFirstInAppEntry`) |
 | `DESK/ui/src/lib/format.test.ts` | ui/src/lib/format.test.ts (5 tests) | 1 | ported | `Packages/FlickKit/Tests/FlickUITests/FormatTests.swift` |
 | `DESK/ui/src/lib/profiles.test.ts` | ui/src/lib/profiles.test.ts (9 tests) | 3 | todo |  |
 | `DESK/ui/src/lib/updates.test.ts` | ui/src/lib/updates.test.ts (5 tests) | 1 | dropped (mise à jour intégrée supprimée : App Store ; spec §5) | — |

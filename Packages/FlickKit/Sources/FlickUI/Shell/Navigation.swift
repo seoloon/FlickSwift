@@ -1,0 +1,104 @@
+import Observation
+import FlickCore
+
+/// Every screen of the app. Top-level destinations (the navigation entries)
+/// replace the stack; the others are drill-downs pushed on top of it.
+public enum Route: Hashable, Sendable {
+    case home
+    /// Movies, TV Shows (filtered by kind) or every library (`nil`).
+    case libraries(kind: LibraryKind?)
+    case library(ItemRef)
+    /// A title, with the navigation section it was opened from (desktop
+    /// `navSection` in the history state); empty when opened directly.
+    case item(ItemRef, section: String)
+    case search
+    case genre(ItemKind, String)
+    case settings(section: String?)
+
+    /// The navigation entries: Back from their content does not leave them.
+    var isTopLevel: Bool {
+        switch self {
+        case .home, .libraries, .search, .settings: true
+        case .library, .item, .genre: false
+        }
+    }
+}
+
+/// A dialog on screen, closed by Back unless it says otherwise.
+struct PresentedDialog: Hashable, Sendable {
+    var id: String
+    var dismissible: Bool
+}
+
+/// The app's history. Port of the react-router history plus `lib/history.ts`:
+/// a top-level destination (root) and the drill-downs above it.
+///
+/// Back closes the open dialog first, otherwise goes one step down the
+/// stack; at the top level it does nothing (the tvOS Menu convention: the
+/// system leaves the app).
+@MainActor @Observable
+public final class Router {
+    public private(set) var root: Route = .home
+    /// Drill-downs above `root`, most recent last.
+    public private(set) var path: [Route] = []
+    /// The navigation entry that is highlighted (`NavItems` ids).
+    public private(set) var section: String = "home"
+    private(set) var dialog: PresentedDialog?
+
+    /// Section of each `path` entry, so Back restores the highlight.
+    @ObservationIgnored private var sections: [String] = []
+
+    public init() {}
+
+    /// The route on screen.
+    public var current: Route { path.last ?? root }
+
+    /// Port of `hasAppHistory`: true only past the first in-app entry, i.e.
+    /// when there is something of ours to go back to.
+    public var hasAppHistory: Bool { !path.isEmpty }
+
+    /// Opens `route`. A top-level destination replaces the stack (choosing
+    /// the current entry again goes back to its top); a drill-down is pushed
+    /// and keeps the section it was opened from.
+    public func go(_ route: Route) {
+        dialog = nil
+        if route.isTopLevel {
+            root = route
+            path = []
+            sections = []
+            section = NavItems.section(for: route)
+            return
+        }
+        let next: String = if case .item = route { NavItems.section(for: route) } else { section }
+        path.append(route)
+        sections.append(next)
+        section = next
+    }
+
+    /// Back: the dialog, else the stack; nothing at the top level.
+    public func back() {
+        if let dialog {
+            if dialog.dismissible { self.dialog = nil }
+            return
+        }
+        guard !path.isEmpty else { return }
+        path.removeLast()
+        sections.removeLast()
+        section = sections.last ?? NavItems.section(for: root)
+    }
+
+    /// The Back button (`goBack`): one step back, or Home when there is no
+    /// history of ours behind (a page opened directly).
+    public func goBack() {
+        if hasAppHistory { back() } else { go(.home) }
+    }
+
+    func present(dialog id: String, dismissible: Bool = true) {
+        dialog = PresentedDialog(id: id, dismissible: dismissible)
+    }
+
+    /// Closes `id` if it is the dialog on screen.
+    func dismissDialog(_ id: String) {
+        if dialog?.id == id { dialog = nil }
+    }
+}
