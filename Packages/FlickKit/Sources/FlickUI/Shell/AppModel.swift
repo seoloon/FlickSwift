@@ -131,7 +131,8 @@ public final class AppModel {
     /// the same servers and caches).
     public static let shared: AppModel = launch()
 
-    /// Application Support, else a temporary folder (never a crash at launch).
+    /// The platform's folders (`Paths.standard`), else a temporary folder,
+    /// said on screen (never a crash at launch).
     static func launch() -> AppModel {
         #if DEBUG
         // Demo launches (`-FlickDemo…`) run over a throwaway folder and an
@@ -143,11 +144,18 @@ public final class AppModel {
             do { return try AppModel(paths: tmp, secrets: MemoryBackend()) } catch { fatalError("Demo store unusable: \(error)") }
         }
         #endif
-        do { return try AppModel(paths: .applicationSupport()) } catch {
+        do {
+            let paths = try Paths.standard()
+            paths.removeLegacyCaches()
+            return try AppModel(paths: paths)
+        } catch {
             Logger(subsystem: "com.seoloon.flick", category: "app")
-                .fault("Application Support unusable, running from a temporary folder: \(String(describing: error), privacy: .public)")
+                .fault("storage unusable, running from a temporary folder: \(String(describing: error), privacy: .public)")
             let tmp = Paths(root: FileManager.default.temporaryDirectory.appendingPathComponent("Flick-\(UUID().uuidString)"))
-            do { return try AppModel(paths: tmp) } catch { fatalError("Flick cannot create its files: \(error)") }
+            let model: AppModel
+            do { model = try AppModel(paths: tmp) } catch { fatalError("Flick cannot create its files: \(error)") }
+            model.show("Flick cannot save to this device: your settings and servers last until it closes.")
+            return model
         }
     }
 

@@ -143,7 +143,7 @@ private struct AboutRows: View {
             InfoRow("Version", value: version)
             InfoRow("Display", value: Self.display)
             #if os(macOS)
-            InfoRow("Settings", value: app.store.paths.root.path)
+            InfoRow("Settings", value: app.store.paths.documentsLocation)
             InfoRow("Cache", value: app.store.paths.images.path)
             #endif
             LinkRow("Licences", action: showLicences)
