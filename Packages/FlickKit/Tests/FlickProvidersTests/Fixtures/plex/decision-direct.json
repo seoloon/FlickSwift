@@ -1,0 +1,14 @@
+{
+  "MediaContainer": {
+    "size": 1,
+    "generalDecisionCode": 1000,
+    "generalDecisionText": "Direct play OK.",
+    "directPlayDecisionCode": 1000,
+    "directPlayDecisionText": "Direct play OK.",
+    "mdeDecisionCode": 1000,
+    "mdeDecisionText": "Direct play OK.",
+    "Metadata": [
+      { "ratingKey": "300", "Media": [ { "id": "4000", "Part": [ { "id": "5000", "decision": "directplay" } ] } ] }
+    ]
+  }
+}

@@ -272,6 +272,50 @@ struct PlexStream: Decodable, Sendable {
     }
 }
 
+// MARK: Playback decision
+
+/// `video/:/transcode/universal/decision` payload. PMS 1.40 and later answer
+/// through the media decision engine (`mdeDecisionCode` and the per-part
+/// `decision`), older servers through `directPlayDecisionCode`; both are read.
+struct PlexDecision: Decodable, Sendable {
+    var generalDecisionCode: Int?
+    var generalDecisionText: String?
+    var directPlayDecisionCode: Int?
+    var directPlayDecisionText: String?
+    var transcodeDecisionText: String?
+    var mdeDecisionCode: Int?
+    var mdeDecisionText: String?
+    @PlexList var metadata: [PlexDecisionMetadata]
+
+    enum CodingKeys: String, CodingKey {
+        case generalDecisionCode, generalDecisionText, directPlayDecisionCode, directPlayDecisionText
+        case transcodeDecisionText, mdeDecisionCode, mdeDecisionText
+        case metadata = "Metadata"
+    }
+
+    var partDecision: String? { metadata.first?.media.first?.parts.first?.decision }
+
+    var directPlay: Bool {
+        partDecision == "directplay" || directPlayDecisionCode == 1000 || (partDecision == nil && mdeDecisionCode == 1000)
+    }
+}
+
+struct PlexDecisionMetadata: Decodable, Sendable {
+    @PlexList var media: [PlexDecisionMedia]
+
+    enum CodingKeys: String, CodingKey { case media = "Media" }
+}
+
+struct PlexDecisionMedia: Decodable, Sendable {
+    @PlexList var parts: [PlexDecisionPart]
+
+    enum CodingKeys: String, CodingKey { case parts = "Part" }
+}
+
+struct PlexDecisionPart: Decodable, Sendable {
+    var decision: String?
+}
+
 // MARK: plex.tv
 
 struct PlexPin: Decodable, Sendable {

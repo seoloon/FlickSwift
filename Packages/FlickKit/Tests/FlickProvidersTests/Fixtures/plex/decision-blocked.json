@@ -1,0 +1,10 @@
+{
+  "MediaContainer": {
+    "size": 1,
+    "generalDecisionCode": 2000,
+    "generalDecisionText": "Conversion not allowed: the remote bitrate limit is lower than the file bitrate.",
+    "directPlayDecisionCode": 2000,
+    "directPlayDecisionText": "Direct play not allowed.",
+    "transcodeDecisionText": "Transcoding is not allowed for this connection."
+  }
+}

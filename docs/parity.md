@@ -501,7 +501,7 @@ Un fichier de tests = une ligne. Les tests sont portés en Swift Testing par le 
 | `DESK/crates/providers/jellyfin/tests/people.rs` | crates/providers/jellyfin/tests/people.rs (4 tests) | 3 | ported | `Packages/FlickKit/Tests/FlickProvidersTests/JellyfinPeopleTests.swift` |
 | `DESK/crates/providers/jellyfin/tests/public_users.rs` | crates/providers/jellyfin/tests/public_users.rs (1 test) | 3 | ported | `Packages/FlickKit/Tests/FlickProvidersTests/JellyfinPublicUsersTests.swift` |
 | `DESK/crates/providers/plex/src/map.rs` | crates/providers/plex/src/map.rs (1 test) | 1 | ported | `Packages/FlickKit/Sources/FlickProviders/Plex/PlexMap.swift`; `Packages/FlickKit/Sources/FlickProviders/Plex/PlexDTO.swift`; `Packages/FlickKit/Tests/FlickProvidersTests/PlexMapTests.swift` |
-| `DESK/crates/providers/plex/src/playback.rs` | crates/providers/plex/src/playback.rs (1 test) | 2 | todo |  |
+| `DESK/crates/providers/plex/src/playback.rs` | crates/providers/plex/src/playback.rs (1 test) | 2 | ported | `Packages/FlickKit/Sources/FlickProviders/Plex/PlexPlayback.swift`; `Packages/FlickKit/Sources/FlickProviders/Plex/PlexDTO.swift`; `Packages/FlickKit/Tests/FlickProvidersTests/PlexPlaybackTests.swift` |
 | `DESK/crates/providers/plex/src/watchlist.rs` | crates/providers/plex/src/watchlist.rs (1 test) | 3 | ported | `Packages/FlickKit/Sources/FlickProviders/Plex/PlexWatchlist.swift`; `Packages/FlickKit/Tests/FlickProvidersTests/PlexWatchlistTests.swift` |
 | `DESK/crates/providers/plex/tests/genres.rs` | crates/providers/plex/tests/genres.rs (3 tests) | 1 | ported | `Packages/FlickKit/Tests/FlickProvidersTests/PlexGenresTests.swift` |
 | `DESK/crates/providers/plex/tests/home.rs` | crates/providers/plex/tests/home.rs (3 tests) | 1 | adapted (n'envoie plus le jeton du compte aux serveurs partagés; sondes `/identity` sans jeton; adresses http/https seulement) | `Packages/FlickKit/Sources/FlickProviders/Plex/PlexAuth.swift`; `Packages/FlickKit/Sources/FlickProviders/Plex/PlexIdentity.swift`; `Packages/FlickKit/Tests/FlickProvidersTests/PlexHomeTests.swift` (+ `PlexAuthTests.swift`: PIN, discovery, token hygiene) |
@@ -657,7 +657,7 @@ Les fichiers de code du desktop qui n'ont pas de ligne dans la section Tests, un
 | `DESK/crates/capabilities/src/windows/display.rs` | capabilities/windows/display | 2 | dropped (Windows) | — |
 | `DESK/crates/capabilities/src/windows/video.rs` | capabilities/windows/video | 2 | dropped (Windows) | — |
 | `DESK/crates/providers/jellyfin/src/playback.rs` | jellyfin/playback (`playback_info`, `stream`, `report`) | 2 | ported | `Packages/FlickKit/Sources/FlickProviders/Jellyfin/JellyfinPlayback.swift`, `Packages/FlickKit/Tests/FlickProvidersTests/JellyfinPlaybackTests.swift` |
-| `DESK/crates/providers/plex/src/playback.rs` | plex/playback (`profile_extra`, `playback_info`, `stream`, `report`) | 2 | todo |  |
+| `DESK/crates/providers/plex/src/playback.rs` | plex/playback (`profile_extra`, `playback_info`, `stream`, `report`) | 2 | ported | `Packages/FlickKit/Sources/FlickProviders/Plex/PlexPlayback.swift`, `Packages/FlickKit/Tests/FlickProvidersTests/PlexPlaybackTests.swift` |
 
 ## Lecteur : design system (`DESIGN_SYSTEM.md › Lecteur`)
 

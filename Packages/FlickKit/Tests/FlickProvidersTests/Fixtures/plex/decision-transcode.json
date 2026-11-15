@@ -1,0 +1,12 @@
+{
+  "MediaContainer": {
+    "size": 1,
+    "generalDecisionCode": 1001,
+    "generalDecisionText": "Direct play not available; Conversion OK.",
+    "mdeDecisionCode": 1001,
+    "mdeDecisionText": "Direct play not available; Conversion OK.",
+    "Metadata": [
+      { "ratingKey": "300", "Media": [ { "id": "4000", "Part": [ { "id": "5000", "decision": "transcode" } ] } ] }
+    ]
+  }
+}

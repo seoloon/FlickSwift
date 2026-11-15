@@ -43,11 +43,11 @@ public final class PlexProvider: MediaProvider {
 
     public var kind: ProviderKind { .plex }
 
-    private var server: ServerID { descriptor.id }
+    var server: ServerID { descriptor.id }
 
     // MARK: Transport
 
-    private func url(_ path: String, _ query: Query = []) -> URL {
+    func url(_ path: String, _ query: Query = []) -> URL {
         return descriptor.baseURL.joining(path).appendingQuery(query)
     }
 
@@ -58,7 +58,7 @@ public final class PlexProvider: MediaProvider {
         return request
     }
 
-    private func get<T: Decodable>(_ path: String, _ query: Query = []) async throws(FlickError) -> T {
+    func get<T: Decodable>(_ path: String, _ query: Query = []) async throws(FlickError) -> T {
         try await http.json(for: request("GET", path, query))
     }
 
@@ -67,7 +67,7 @@ public final class PlexProvider: MediaProvider {
         return envelope.container
     }
 
-    private func sendEmpty(_ method: String, _ path: String, _ query: Query = []) async throws(FlickError) {
+    func sendEmpty(_ method: String, _ path: String, _ query: Query = []) async throws(FlickError) {
         _ = try await http.data(for: request(method, path, query))
     }
 
@@ -75,13 +75,13 @@ public final class PlexProvider: MediaProvider {
         m.map { PlexMap.item(server: server, $0) }
     }
 
-    private func checkServer(_ id: ItemRef) throws(FlickError) {
+    func checkServer(_ id: ItemRef) throws(FlickError) {
         guard id.server == server else {
             throw .invalid(FlickCode.srvForeignItem.tag("This title does not belong to \(descriptor.name). Reopen it from its own library."))
         }
     }
 
-    private func metadata(_ key: String) async throws(FlickError) -> PlexMetadata {
+    func metadata(_ key: String) async throws(FlickError) -> PlexMetadata {
         let c = try await container("library/metadata/\(key)", [("includeMarkers", "1"), ("includeGuids", "1")])
         guard let first = c.metadata.first else {
             throw .notFound(FlickCode.srvPlexItem.tag("The Plex server no longer has this title. Refresh the library."))
@@ -392,6 +392,14 @@ public final class PlexProvider: MediaProvider {
 
     public func authHeaders() -> [String: String] {
         identity.headers(token: token)
+    }
+
+    /// The same URL with `X-Plex-Token=`, for players that cannot send headers
+    /// (AVPlayer, AirPlay receivers). `Redact.tokens` masks the key. A URL that
+    /// already carries one is left alone.
+    func tokenized(_ url: URL) -> URL {
+        let present = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.contains { $0.name == "X-Plex-Token" } ?? false
+        return present ? url : url.appendingQuery([("X-Plex-Token", token)])
     }
 }
 
