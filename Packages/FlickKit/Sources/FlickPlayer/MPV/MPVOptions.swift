@@ -32,6 +32,12 @@ public enum MPVOptions {
     /// (last, so they win; the bundled fonts directory comes before them so an
     /// explicit `sub-fonts-dir` wins too).
     ///
+    /// Except the safety set (`isProtected`): an extra option named `osc`,
+    /// `ytdl`, `script`, `scripts`, `include`, `config`, `config-dir`, or
+    /// starting with `load-`, is dropped. Each of them can bring Lua or a
+    /// user config (which can load scripts) back, and on macOS a script means
+    /// LuaJIT and a SIGKILLed app on every playback.
+    ///
     /// Every `load-*=no` is mandatory on macOS: each built-in Lua script runs
     /// through LuaJIT, whose JIT pages the hardened runtime refuses, and the
     /// sandboxed app is SIGKILLed (spike: `load-scripts=no` alone still loads
@@ -77,8 +83,14 @@ public enum MPVOptions {
             // Fonts shipped with the app (D17), faces CoreText may not have.
             options.append(("sub-fonts-dir", fontsDir.path(percentEncoded: false)))
         }
-        options.append(contentsOf: extra.map { ($0.name, $0.value) })
+        options.append(contentsOf: extra.filter { !isProtected($0.name) }.map { ($0.name, $0.value) })
         return options
+    }
+
+    /// Init options the user's extra options cannot set (see `initOptions`).
+    static func isProtected(_ name: String) -> Bool {
+        let name = name.trimmingCharacters(in: .whitespaces).lowercased()
+        return ["osc", "ytdl", "script", "scripts", "include", "config", "config-dir"].contains(name) || name.hasPrefix("load-")
     }
 
     // MARK: - Settings
@@ -161,7 +173,16 @@ public enum MPVOptions {
         // Audio device and passthrough.
         p.append(("audio-device", .string(device?.mpvName ?? "auto")))
         switch decision.audio {
-        case .bitstream(let format, _, _):
+        case .bitstream(_, _, reencoded: true):
+            // Defensive: this build has no `ac3` encoder, so a re-encoded plan
+            // (which the decision engine no longer makes, `MPVAbilities.ac3Encoder`)
+            // plays as decoded PCM, set up like a PCM plan on this device.
+            p.append(("audio-spdif", .string("")))
+            p.append(("audio-exclusive", .flag(settings.audio.exclusive)))
+            let channels = settings.audio.channels.channels ?? device?.channels
+            p.append(("audio-channels", .string(channels.map { channelLayout(max($0, 1)) } ?? "auto-safe")))
+            p.append(("af", .string(audioFilter(for: decision.audio, settings: settings))))
+        case .bitstream(let format, _, reencoded: false):
             // Only the chosen format: never let mpv try a format the probe
             // did not validate (mpv does not fall back to PCM on refusal).
             p.append(("audio-spdif", .string(format.mpvName)))
@@ -222,8 +243,9 @@ public enum MPVOptions {
     /// The `af` chain for an audio plan. An untouched bitstream cannot be
     /// filtered (no boost). The desktop ends a re-encoded bitstream with the
     /// AC3 encoder (`lavcac3enc`); this build has no `ac3` encoder, so the
-    /// encoder is never emitted and a re-encoded plan gets the PCM chain (the
-    /// setting is disabled in the UI).
+    /// encoder is never emitted and a re-encoded plan gets the PCM chain. The
+    /// decision engine does not plan the re-encode without the encoder
+    /// (`MPVAbilities.ac3Encoder`), so such a plan only comes from elsewhere.
     public static func audioFilter(for plan: AudioOutputPlan, settings: Settings) -> String {
         switch plan {
         case .bitstream(_, _, reencoded: false): ""

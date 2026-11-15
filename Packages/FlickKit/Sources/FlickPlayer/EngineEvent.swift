@@ -24,7 +24,9 @@ public enum EngineEvent: Sendable {
     case hwdec(String)
     /// The audio output could not open (typically a refused bitstream).
     case audioOutputFailed(String)
-    /// The file ended on an error (`nil`: a normal end or a stop).
+    /// The file ended on an error; emitted only then. `nil`: mpv gave no
+    /// error text (the session shows its generic message). A normal end is
+    /// `endReached`; a stop comes from `PlayerEngine.stop()`, not from here.
     case endFileError(String?)
     case shutdown
 }

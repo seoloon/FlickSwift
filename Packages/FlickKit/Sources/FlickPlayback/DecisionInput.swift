@@ -11,17 +11,22 @@ public struct MPVAbilities: Hashable, Sendable {
     public var pictureInPicture: Bool
     /// The colourspace hint can change while playing (no reload needed).
     public var colorspaceHintAtRuntime: Bool
+    /// FFmpeg has the `ac3` encoder (mpv's `lavcac3enc`), so multichannel PCM
+    /// can be re-encoded to Dolby Digital for S/PDIF. MPVKit 1.1.0-n9.0.2 has
+    /// none (spike, R-T1-1): without it the re-encode is never planned.
+    public var ac3Encoder: Bool
 
-    public init(hdrOutput: Bool, pictureInPicture: Bool, colorspaceHintAtRuntime: Bool) {
+    public init(hdrOutput: Bool, pictureInPicture: Bool, colorspaceHintAtRuntime: Bool, ac3Encoder: Bool = false) {
         self.hdrOutput = hdrOutput
         self.pictureInPicture = pictureInPicture
         self.colorspaceHintAtRuntime = colorspaceHintAtRuntime
+        self.ac3Encoder = ac3Encoder
     }
 
     public static func current(_ os: OSKind) -> MPVAbilities {
         switch os {
-        case .macOS: MPVAbilities(hdrOutput: true, pictureInPicture: false, colorspaceHintAtRuntime: true)
-        case .iOS, .tvOS, .other: MPVAbilities(hdrOutput: false, pictureInPicture: false, colorspaceHintAtRuntime: false)
+        case .macOS: MPVAbilities(hdrOutput: true, pictureInPicture: false, colorspaceHintAtRuntime: true, ac3Encoder: false)
+        case .iOS, .tvOS, .other: MPVAbilities(hdrOutput: false, pictureInPicture: false, colorspaceHintAtRuntime: false, ac3Encoder: false)
         }
     }
 }
@@ -53,13 +58,14 @@ public struct EngineContext: Hashable, Sendable {
     }
 
     /// The desktop's world: mpv only, able to do everything the desktop's mpv
-    /// does, playing locally. `hdrOutput` is `true`, so D5 never fires, and
+    /// does, playing locally. `hdrOutput` is `true`, so D5 never fires;
+    /// `ac3Encoder` is `true`, as in the desktop's FFmpeg; and
     /// `skipsEngineStep` keeps the engine step out: the decision is the
     /// desktop's, engine `.mpv`, with no engine reason.
     public static let desktopParity: EngineContext = {
         var c = EngineContext(
             choice: .alwaysMPV,
-            mpv: MPVAbilities(hdrOutput: true, pictureInPicture: true, colorspaceHintAtRuntime: true),
+            mpv: MPVAbilities(hdrOutput: true, pictureInPicture: true, colorspaceHintAtRuntime: true, ac3Encoder: true),
             purpose: .local
         )
         c.skipsEngineStep = true

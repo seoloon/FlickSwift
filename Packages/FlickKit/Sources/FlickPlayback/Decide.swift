@@ -126,9 +126,9 @@ public enum DecisionEngine {
                     } else if engine == .native, let route = EngineChoice.nativeAtmosRoute(a, device: device, os: caps.system.os, settings: settings) {
                         nativeAtmos(route, log: &log)
                     } else if engine == .native {
-                        nativeAudio(a, device: device, settings: settings, log: &log)
+                        nativeAudio(a, device: device, settings: settings, ac3Encoder: input.engine.mpv.ac3Encoder, log: &log)
                     } else {
-                        audioOutput(a, device: device, settings: settings, log: &log)
+                        audioOutput(a, device: device, settings: settings, ac3Encoder: input.engine.mpv.ac3Encoder, log: &log)
                     }
                 } else {
                     .none
@@ -325,9 +325,9 @@ public enum DecisionEngine {
     /// that the system player does not bitstream (D14) and, on AirPlay, the
     /// local receiver is not the output. A bitstream plan is recomputed as
     /// if passthrough were off, and said once.
-    private static func nativeAudio(_ a: AudioStream, device: AudioDevice?, settings: Settings, log: inout Log) -> AudioOutputPlan {
+    private static func nativeAudio(_ a: AudioStream, device: AudioDevice?, settings: Settings, ac3Encoder: Bool, log: inout Log) -> AudioOutputPlan {
         var attempt = Log()
-        let plan = audioOutput(a, device: device, settings: settings, log: &attempt)
+        let plan = audioOutput(a, device: device, settings: settings, ac3Encoder: ac3Encoder, log: &attempt)
         guard case .bitstream = plan else {
             log.reasons += attempt.reasons
             return plan
@@ -336,7 +336,7 @@ public enum DecisionEngine {
         noPassthrough.audio.passthrough = false
         noPassthrough.audio.ac3Reencode = false
         var pcm = Log()
-        let decoded = audioOutput(a, device: device, settings: noPassthrough, log: &pcm)
+        let decoded = audioOutput(a, device: device, settings: noPassthrough, ac3Encoder: ac3Encoder, log: &pcm)
         // "needs passthrough, which is disabled" would blame a setting the user left on.
         log.reasons += pcm.reasons.filter { $0.code != ReasonCode.spatialNeedsBitstream }
         log.info(ReasonCode.nativeAudioSystem, "The system player handles the audio output; passthrough settings apply to mpv only.")
@@ -349,7 +349,9 @@ public enum DecisionEngine {
         return .bitstream(format: .eac3, device: route.name, reencoded: false)
     }
 
-    private static func audioOutput(_ a: AudioStream, device: AudioDevice?, settings: Settings, log: inout Log) -> AudioOutputPlan {
+    /// `ac3Encoder`: mpv's FFmpeg can re-encode to AC3. Without it the
+    /// re-encode is not planned, as if `ac3Reencode` were off.
+    private static func audioOutput(_ a: AudioStream, device: AudioDevice?, settings: Settings, ac3Encoder: Bool, log: inout Log) -> AudioOutputPlan {
         let prefs = settings.audio
         guard let device else {
             log.degraded(ReasonCode.audioDeviceUnknown, "No audio device information: decoding to PCM with OS defaults")
@@ -377,7 +379,7 @@ public enum DecisionEngine {
             }
         }
 
-        if prefs.ac3Reencode && a.channels > 2 && device.passthrough.supports(.ac3) {
+        if prefs.ac3Reencode && ac3Encoder && a.channels > 2 && device.passthrough.supports(.ac3) {
             log.degraded(ReasonCode.ac3Reencode, "\(a.codec.label) decoded and re-encoded to Dolby Digital 5.1 for \(device.name) (lossy)")
             return .bitstream(format: .ac3, device: device.name, reencoded: true)
         }

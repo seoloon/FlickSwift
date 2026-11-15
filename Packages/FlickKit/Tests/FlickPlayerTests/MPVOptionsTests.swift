@@ -193,6 +193,23 @@ private let stereo = AudioOutputPlan.pcm(sourceChannels: 2, outputChannels: 2, d
         #expect(live == .string("lavfi=[volume=6.02dB]"))
     }
 
+    /// R-T9-2, defensive: a re-encoded plan reaching the options plays as PCM,
+    /// set up like a PCM plan (no stale S/PDIF format, no forced exclusive mode).
+    @Test func reencodedPlanIsSetUpAsPCM() {
+        let reencoded = decision(.sdr, .bitstream(format: .ac3, device: "AVR", reencoded: true))
+        let p = MPVOptions.decision(reencoded, settings: Settings(), display: nil, device: device())
+        #expect(get(p, "audio-spdif") == .string(""))
+        #expect(get(p, "audio-exclusive") == .flag(false))
+        #expect(get(p, "audio-channels") == .string("7.1"))
+        var stereoOnly = Settings()
+        stereoOnly.audio.channels = .stereo
+        stereoOnly.audio.exclusive = true
+        let q = MPVOptions.decision(reencoded, settings: stereoOnly, display: nil, device: device())
+        #expect(get(q, "audio-channels") == .string("stereo"))
+        #expect(get(q, "audio-exclusive") == .flag(true))
+        #expect(get(MPVOptions.decision(reencoded, settings: Settings(), display: nil, device: nil), "audio-channels") == .string("auto-safe"))
+    }
+
     // MARK: - Init options
 
     @Test func initOptionsNeverLoadScriptsOrUserConfig() {
@@ -218,6 +235,31 @@ private let stereo = AudioOutputPlan.pcm(sourceChannels: 2, outputChannels: 2, d
         #expect(o.suffix(2).map { "\($0.0)=\($0.1)" } == ["vo=libmpv", "cache=no"])
         #expect(get(o, "vo") == "libmpv")
         #expect(get(o, "cache") == "no")
+    }
+
+    /// R-T9-1: extras win, except the safety set, which could bring Lua (or a
+    /// config that loads it) back and get the sandboxed app killed.
+    @Test func extrasCannotReenableLua() {
+        let safe = MPVOptions.initOptions(extra: [], fontsDir: nil)
+        let unsafe = [
+            "osc=yes", "ytdl=yes", "script=/tmp/x.lua", "scripts=/tmp/a.lua", "include=/tmp/mpv.conf",
+            "config=yes", "config-dir=/tmp", "load-scripts=yes", "load-stats-overlay=yes", "load-console=yes",
+            "load-auto-profiles=yes", "load-select=yes", "load-commands=yes", "load-positioning=yes",
+            "load-context-menu=yes", "load-osd-console=yes", "Load-Scripts=yes",
+        ].map { pair in
+            let parts = pair.split(separator: "=", maxSplits: 1).map(String.init)
+            return MPVOption(name: parts[0], value: parts[1])
+        }
+        let o = MPVOptions.initOptions(extra: unsafe + [MPVOption(name: "cache", value: "no")], fontsDir: nil)
+        #expect(o.count == safe.count + 1)
+        #expect(o.last.map { "\($0.0)=\($0.1)" } == "cache=no")
+        for option in unsafe {
+            #expect(!o.contains { $0 == (option.name, option.value) }, "\(option.name)")
+        }
+        for name in ["osc", "ytdl", "config", "load-scripts", "load-stats-overlay", "load-console", "load-auto-profiles", "load-select", "load-commands", "load-positioning", "load-context-menu"] {
+            #expect(get(o, name) == "no", "\(name)")
+        }
+        #expect(!o.contains { ["script", "scripts", "include", "config-dir"].contains($0.0) })
     }
 
     @Test func fontsDirComesBeforeTheUsersOptions() throws {

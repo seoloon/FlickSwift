@@ -13,5 +13,6 @@ public enum PlayerCommand: Hashable, Sendable {
     case setSpeed(Double)
     case setSubtitleDelay(ms: Int)
     case setAudioDelay(ms: Int)
+    /// Engines route `send(.stop)` to `PlayerEngine.stop()`.
     case stop
 }

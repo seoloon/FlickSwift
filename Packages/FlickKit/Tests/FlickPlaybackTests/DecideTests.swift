@@ -136,6 +136,22 @@ import FlickCore
     #expect(has(d, ReasonCode.ac3Reencode))
 }
 
+/// R-T9-2: MPVKit has no `ac3` encoder, so the re-encode is not planned on
+/// any Apple platform: the plan is PCM, as if the setting were off.
+@Test func ac3ReencodeIsNotPlannedWithoutTheEncoder() throws {
+    let c = caps(.unsupported, [device("spdif", 2, [.ac3])])
+    var s = passthroughOn()
+    s.audio.ac3Reencode = true
+    let o = offer(video(.h264, 1920, 1080, 8, .sdr), [audio(1, .flac, 6, "en", nil)], [])
+    let macOS = EngineContext(choice: .alwaysMPV, mpv: MPVAbilities.current(.macOS), purpose: .local)
+    #expect(!MPVAbilities.current(.macOS).ac3Encoder && !MPVAbilities.current(.iOS).ac3Encoder && !MPVAbilities.current(.tvOS).ac3Encoder)
+    let d = try DecisionEngine.decide(input(o, c, s, engine: macOS))
+    #expect(d.audio == .pcm(sourceChannels: 6, outputChannels: 2, downmix: true, spatialLost: false))
+    #expect(!has(d, ReasonCode.ac3Reencode))
+    s.audio.ac3Reencode = false
+    #expect(try DecisionEngine.decide(input(o, c, s, engine: macOS)).audio == d.audio)
+}
+
 @Test func passthroughRespectsUserFormatSelection() throws {
     let c = caps(.unsupported, [device("avr", 8, BitstreamFormat.all)])
     var s = passthroughOn()

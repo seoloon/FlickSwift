@@ -2,12 +2,18 @@ import Foundation
 import QuartzCore
 import FlickCore
 
-/// One playback engine (mpv or AVPlayer) behind the session. Everything runs
-/// on the main actor; an engine keeps its blocking work (mpv calls) off it.
+/// One playback engine (mpv or AVPlayer) behind the session, on the main
+/// actor. `stats()` and `liveTiming()` are synchronous property reads made on
+/// the main actor. Only work that can block (opening a title, commands that
+/// wait on the core, shutting it down) stays off main: `MPVMetalLayer` makes
+/// mpv's vo thread wait on the main thread, so the main thread must never
+/// wait on mpv's vo thread, or both deadlock.
 @MainActor
 public protocol PlayerEngine: AnyObject {
     var kind: EngineKind { get }
-    /// Events in order, until `shutdown`.
+    /// Events in order, until `shutdown`. Single consumer: the session
+    /// iterates it once; a fallback creates a new engine and iterates that
+    /// engine's stream, never this one again.
     var events: AsyncStream<EngineEvent> { get }
     /// The layer the picture is drawn into, placed by `PlayerSurface`.
     var videoLayer: CALayer { get }
@@ -15,6 +21,7 @@ public protocol PlayerEngine: AnyObject {
     var pictureInPicture: PictureInPictureSource? { get }
     /// Opens a title with the decision's per-file options.
     func load(_ load: EngineLoad) throws(FlickError)
+    /// `.stop` is routed to `stop()`.
     func send(_ command: PlayerCommand) throws(FlickError)
     /// Applies settings that can change at runtime (styles, hwdec…). While a
     /// title plays (`playing` is its audio plan), the volume and the audio
