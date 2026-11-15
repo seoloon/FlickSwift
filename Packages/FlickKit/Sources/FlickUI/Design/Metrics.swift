@@ -12,6 +12,9 @@ struct Metrics: Hashable, Sendable {
     var sidebarCollapsedWidth: Double
     /// Where screens start: right of the sidebar (heroes bleed under it).
     var contentLeft: Double
+    /// Featured carousel height: `max(heroMinHeight, heroFraction x the screen)`.
+    var heroFraction: Double = 0.74
+    var heroMinHeight: Double = 544
 
     /// `--radius: 0.875rem`; the others derive from it as in index.css.
     static let baseRadius: Double = 14
@@ -29,7 +32,8 @@ struct Metrics: Hashable, Sendable {
                                         sidebarWidth: 248, sidebarCollapsedWidth: 90.4, contentLeft: 248)
     /// Phone layout (this plan's choice); no sidebar.
     static let phone = Metrics(gutter: 20, pageTop: 16, posterWidth: 116, thumbWidth: 248, cardGap: 12,
-                               sidebarWidth: 0, sidebarCollapsedWidth: 0, contentLeft: 0)
+                               sidebarWidth: 0, sidebarCollapsedWidth: 0, contentLeft: 0,
+                               heroFraction: 0.64, heroMinHeight: 480)
 
     /// Flick Frame (`:root.frame`), in 16 pt rems. The tvOS interim shell
     /// uses it until chantier 4 scales the whole frame for the sofa.

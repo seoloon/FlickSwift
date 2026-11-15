@@ -201,11 +201,7 @@ private struct RouteScreen: View {
     var body: some View {
         switch route {
         case .home:
-            #if DEBUG
-            if ProcessInfo.processInfo.arguments.contains("-FlickDemo") { DemoHome() } else { PlaceholderScreen(title: "Home", drillDown: false) }
-            #else
-            PlaceholderScreen(title: "Home", drillDown: false)
-            #endif
+            HomeRoute()
         case .libraries(let kind):
             PlaceholderScreen(title: kind == .movies ? "Movies" : kind == .shows ? "TV Shows" : "Libraries", drillDown: false)
         case .library: PlaceholderScreen(title: "Library", drillDown: true)
@@ -215,6 +211,27 @@ private struct RouteScreen: View {
         case .settings(let section):
             if section == "servers" { ServersView() } else { PlaceholderScreen(title: "Settings", drillDown: false) }
         }
+    }
+}
+
+/// Home over the real catalogue; in debug builds `-FlickDemo` shows a
+/// sample instead (`-FlickDemoComponents` the component gallery).
+private struct HomeRoute: View {
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        #if DEBUG
+        let args = ProcessInfo.processInfo.arguments
+        if args.contains("-FlickDemoComponents") || args.contains("-FlickDemoDialog") {
+            DemoHome()
+        } else if args.contains("-FlickDemo") {
+            HomeDemoScreen()
+        } else {
+            HomeView(model: HomeModel(catalog: app.catalog))
+        }
+        #else
+        HomeView(model: HomeModel(catalog: app.catalog))
+        #endif
     }
 }
 

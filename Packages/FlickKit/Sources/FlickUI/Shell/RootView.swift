@@ -1,4 +1,7 @@
 import SwiftUI
+#if os(macOS)
+import AppKit
+#endif
 
 /// The app's only view: the shell, with the shared app model, this
 /// window's router and the appearance settings in the environment.
@@ -27,6 +30,18 @@ public struct RootView: View {
             .task {
                 if ProcessInfo.processInfo.arguments.contains("-FlickDemoServers") { router.go(.settings(section: "servers")) }
             }
+            #if os(macOS)
+            // `-FlickSnapshot <file.png>`: the window as a picture after a while (no screen-recording permission needed).
+            .task {
+                let args = ProcessInfo.processInfo.arguments
+                guard let at = args.firstIndex(of: "-FlickSnapshot"), at + 1 < args.count else { return }
+                try? await Task.sleep(for: .seconds(14))
+                guard let view = NSApp.windows.first(where: { $0.isVisible })?.contentView,
+                      let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
+                view.cacheDisplay(in: view.bounds, to: rep)
+                try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: args[at + 1]))
+            }
+            #endif
             #endif
     }
 }

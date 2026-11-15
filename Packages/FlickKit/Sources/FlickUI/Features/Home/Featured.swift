@@ -1,0 +1,224 @@
+import SwiftUI
+import Observation
+import FlickCore
+
+/// The carousel's clock: 9 s per slide, held while the slide is looked at.
+/// Kept apart from the view so only the dots redraw on every tick.
+@MainActor @Observable
+final class SlideClock {
+    static let slideSeconds = 9.0
+
+    /// Fraction of the current slide that has played, `0...1`.
+    private(set) var progress = 0.0
+    @ObservationIgnored var paused = false
+
+    /// Plays one slide from the start, then calls `advance`. Cancelled with
+    /// its task when the slide changes; time spent paused is not counted.
+    func run(advance: () -> Void) async {
+        progress = 0
+        let clock = ContinuousClock()
+        var last = clock.now
+        while !Task.isCancelled {
+            try? await Task.sleep(for: .milliseconds(33))
+            let now = clock.now
+            defer { last = now }
+            guard !paused, !Task.isCancelled else { continue }
+            let step = min(0.2, (now - last) / .seconds(1))
+            progress = min(1, progress + step / Self.slideSeconds)
+            if progress >= 1 { return advance() }
+        }
+    }
+}
+
+/// Full-bleed featured carousel (`Featured` of `Home.tsx`). It advances on
+/// its own until it is looked at (pointer over it, or keyboard / remote
+/// focus on it); with focus, left / right past the first / last button pages
+/// through it. On touch, swipe sideways.
+struct Featured: View {
+    var items: [MediaItem]
+
+    @Environment(Router.self) private var router: Router?
+    @Environment(AmbientState.self) private var ambient: AmbientState?
+    @Environment(\.metrics) private var metrics
+    @Environment(\.isEnabled) private var enabled
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.animationIntensity) private var intensity
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    @State private var index = 0
+    @State private var hover = false
+    @State private var clock = SlideClock()
+    @FocusState private var focus: Control?
+
+    private enum Control: Hashable { case play, details }
+
+    private var item: MediaItem { items[index % items.count] }
+    private var pausedByViewer: Bool { hover || focus != nil }
+    /// Also held while another screen is on top or the app is in the background.
+    private var paused: Bool { pausedByViewer || !enabled || scenePhase != .active }
+
+    private func go(_ step: Int) {
+        withAnimation(Motion.reduced(Motion.enter, intensity: intensity, reduceMotion: reduceMotion)) {
+            index = (index % items.count + step + items.count) % items.count
+        }
+    }
+
+    var body: some View {
+        let item = item
+        let resuming = item.user.positionMs > 0
+        ZStack(alignment: .bottomLeading) {
+            HeroBackdrop(image: item.images.backdrop).ignoresSafeArea(edges: .top)
+            VStack(alignment: .leading, spacing: 20) {
+                slide(item)
+                controls(item, resuming: resuming)
+            }
+            .padding(.horizontal, metrics.gutter)
+            .padding(.bottom, metrics.gutter > 40 ? 64 : 28)
+        }
+        .containerRelativeFrame(.vertical, alignment: .bottomLeading) { screen, _ in max(metrics.heroMinHeight, screen * metrics.heroFraction) }
+        .background(alignment: .top) { statusBarScrim }
+        #if !os(tvOS)
+        .onHover { hover = $0 }
+        #endif
+        #if os(iOS)
+        .simultaneousGesture(swipe)
+        #endif
+        .task(id: index) { await clock.run { if items.count > 1 { go(1) } } }
+        .onChange(of: paused, initial: true) { _, now in clock.paused = now }
+        // The featured title sets the mood while it is being looked at.
+        .onChange(of: PausedItem(id: item.id, paused: pausedByViewer), initial: true) { _, now in
+            if now.paused { ambient?.show(item) }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Featured")
+    }
+
+    /// Keeps the status bar legible over a bright backdrop.
+    private var statusBarScrim: some View {
+        LinearGradient(colors: [.black.opacity(0.35), .clear], startPoint: .top, endPoint: .bottom)
+            .frame(height: 120)
+            .ignoresSafeArea(edges: .top)
+            .allowsHitTesting(false)
+    }
+
+    private struct PausedItem: Equatable {
+        var id: ItemRef
+        var paused: Bool
+    }
+
+    // MARK: Slide
+
+    private func slide(_ item: MediaItem) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            TitleArt(item: item)
+            MetaLine(item: item)
+            if let overview = item.overview, !overview.isEmpty {
+                Text(overview)
+                    .font(.system(size: 17)).lineSpacing(5)
+                    .lineLimit(3)
+                    .foregroundStyle(.white.opacity(0.8))
+                    .frame(maxWidth: 576, alignment: .leading)
+            }
+        }
+        .frame(maxWidth: 672, alignment: .leading)
+        .id(item.id)
+        .transition(.asymmetric(insertion: .opacity.combined(with: .offset(x: 24)),
+                                removal: .opacity.combined(with: .offset(x: -16))))
+    }
+
+    // MARK: Controls
+
+    private func controls(_ item: MediaItem, resuming: Bool) -> some View {
+        // Wide: buttons left, dots right. Narrow: dots under the buttons.
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 24) {
+                buttons(item, resuming: resuming)
+                Spacer(minLength: 0)
+                dots
+            }
+            VStack(alignment: .leading, spacing: 20) {
+                buttons(item, resuming: resuming)
+                dots
+            }
+        }
+    }
+
+    private func buttons(_ item: MediaItem, resuming: Bool) -> some View {
+        let open: () -> Void = { router?.go(.item(item.id, section: router?.section ?? "")) }
+        return HStack(spacing: 12) {
+            // Playback arrives with chantier 2: until then both open the detail page.
+            if item.kind.isPlayable {
+                FlickButton(Self.playLabel(item, resuming: resuming), icon: "play", iconFilled: true, variant: .primary, size: .lg, action: open)
+                    .focused($focus, equals: .play)
+            } else {
+                FlickButton("View", icon: "plus", variant: .primary, size: .lg, action: open)
+                    .focused($focus, equals: .play)
+            }
+            FlickButton("Details", icon: "info.circle", size: .lg, action: open)
+                .focused($focus, equals: .details)
+        }
+        #if os(macOS) || os(tvOS)
+        .onMoveCommand { direction in
+            guard items.count > 1 else { return }
+            switch direction {
+            case .left: if focus == .play { go(-1) }
+            case .right: if focus == .details { go(1) }
+            default: break
+            }
+        }
+        #endif
+    }
+
+    static func playLabel(_ item: MediaItem, resuming: Bool) -> String {
+        guard resuming else { return "Play" }
+        let left = Format.remaining(item)
+        return left.isEmpty ? "Resume" : "Resume · \(left)"
+    }
+
+    @ViewBuilder private var dots: some View {
+        if items.count > 1 {
+            HStack(spacing: 8) {
+                ForEach(Array(items.enumerated()), id: \.element.id) { i, it in
+                    Dot(active: i == index % items.count, clock: clock)
+                        .contentShape(Rectangle().inset(by: -8))
+                        .onTapGesture { withAnimation(Motion.reduced(Motion.enter, intensity: intensity, reduceMotion: reduceMotion)) { index = i } }
+                        .accessibilityElement()
+                        .accessibilityLabel(it.title)
+                        .accessibilityAddTraits(i == index % items.count ? [.isButton, .isSelected] : .isButton)
+                }
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("Featured titles")
+        }
+    }
+
+    #if os(iOS)
+    private var swipe: some Gesture {
+        DragGesture(minimumDistance: 24).onEnded { drag in
+            guard items.count > 1, abs(drag.translation.width) > 60, abs(drag.translation.width) > abs(drag.translation.height) * 1.5 else { return }
+            go(drag.translation.width < 0 ? 1 : -1)
+        }
+    }
+    #endif
+}
+
+/// One pastille: a dot, or a 32 pt bar that fills while its slide plays.
+private struct Dot: View {
+    var active: Bool
+    var clock: SlideClock
+
+    var body: some View {
+        Capsule()
+            .fill(active ? .white.opacity(0.25) : .white.opacity(0.3))
+            .frame(width: active ? 32 : 8, height: 8)
+            .overlay(alignment: .leading) {
+                if active {
+                    GeometryReader { geo in
+                        Capsule().fill(.white).frame(width: geo.size.width * clock.progress)
+                    }
+                }
+            }
+            .clipShape(Capsule())
+            .animation(.timingCurve(0.32, 0.72, 0, 1, duration: 0.5), value: active)
+    }
+}

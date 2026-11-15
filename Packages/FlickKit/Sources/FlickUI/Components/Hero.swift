@@ -158,10 +158,12 @@ struct MetaLine<Extra: View>: View {
 
     var body: some View {
         FlowLayout(spacing: 10, lineSpacing: 8) {
-            ForEach(Array(Self.parts(item, now: now).enumerated()), id: \.offset) { i, part in
+            // The separator trails its fact, so a line never starts with one.
+            let parts = Self.parts(item, now: now)
+            ForEach(Array(parts.enumerated()), id: \.offset) { i, part in
                 HStack(spacing: 10) {
-                    if i > 0 { Text("·").foregroundStyle(.white.opacity(0.35)) }
                     Text(part)
+                    if i < parts.count - 1 { Text("·").foregroundStyle(.white.opacity(0.35)) }
                 }
             }
             if let rating = item.officialRating { Pill(rating) }

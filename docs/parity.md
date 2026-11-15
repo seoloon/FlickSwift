@@ -39,7 +39,7 @@ Une ligne par commande enregistrée dans `generate_handler!`. Le client Swift n'
 | `DESK/app/src/commands/profiles.rs` | `profile_merge` | 3 | todo |  |
 | `DESK/app/src/commands/profiles.rs` | `profile_unmerge` | 3 | todo |  |
 | `DESK/app/src/commands/profiles.rs` | `profile_delete` | 3 | todo |  |
-| `DESK/app/src/commands/catalog.rs` | `home` | 1 | todo |  |
+| `DESK/app/src/commands/catalog.rs` | `home` | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Home/HomeView.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Home/HomeModel.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Home/Featured.swift`, `Packages/FlickKit/Tests/FlickUITests/HomeModelTests.swift` (côté UI; Play/Resume ouvrent la fiche jusqu'au chantier 2) |
 | `DESK/app/src/commands/catalog.rs` | `libraries` | 1 | todo |  |
 | `DESK/app/src/commands/catalog.rs` | `items` | 1 | todo |  |
 | `DESK/app/src/commands/catalog.rs` | `item` | 1 | todo |  |
@@ -50,7 +50,7 @@ Une ligne par commande enregistrée dans `generate_handler!`. Le client Swift n'
 | `DESK/app/src/commands/catalog.rs` | `search` | 1 | todo |  |
 | `DESK/app/src/commands/catalog.rs` | `genres` | 1 | todo |  |
 | `DESK/app/src/commands/catalog.rs` | `by_genre` | 1 | todo |  |
-| `DESK/app/src/commands/catalog.rs` | `recommendations` | 1 | todo |  |
+| `DESK/app/src/commands/catalog.rs` | `recommendations` | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Home/HomeView.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Home/HomeModel.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Home/Featured.swift`, `Packages/FlickKit/Tests/FlickUITests/HomeModelTests.swift` (côté UI: rangées après celles de l'accueil) |
 | `DESK/app/src/commands/catalog.rs` | `set_played` | 1 | todo |  |
 | `DESK/app/src/commands/catalog.rs` | `markers` | 2 | todo |  |
 | `DESK/app/src/commands/catalog.rs` | `prerolls` | 2 | todo |  |
@@ -123,7 +123,7 @@ Une ligne par commande enregistrée dans `generate_handler!`. Le client Swift n'
 | `DESK/ui/src/App.tsx` | `/play` (PlayerRoute) | 2 | todo |  |
 | `DESK/ui/src/App.tsx` | `/profiles` (ProfilePicker) | 3 | todo |  |
 | `DESK/ui/src/App.tsx` | Cadre `Shell` (route de mise en page) | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Shell/Shell.swift` (`RouteStack`, routes dans `Navigation.swift`) |
-| `DESK/ui/src/App.tsx` | `/` (Home) | 1 | todo |  |
+| `DESK/ui/src/App.tsx` | `/` (Home) | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Shell/Shell.swift` (`HomeRoute`) |
 | `DESK/ui/src/App.tsx` | `/libraries` (Libraries) | 1 | todo |  |
 | `DESK/ui/src/App.tsx` | `/library/:id` (LibraryGrid) | 1 | todo |  |
 | `DESK/ui/src/App.tsx` | `/item/:id` (Detail) | 1 | todo |  |
@@ -137,7 +137,7 @@ Une ligne par commande enregistrée dans `generate_handler!`. Le client Swift n'
 | `DESK/ui/src/App.tsx` | `/admin` (Admin) | 5 | todo |  |
 | `DESK/ui/src/App.tsx` | `/debug` (Debug) | 5 | todo |  |
 | `DESK/ui/src/features/servers/Servers.tsx` | Servers (ServerManager, ajout Jellyfin / Plex) | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Servers/ServersView.swift`, `ServerRow.swift` (Settings route `servers` until task 18) |
-| `DESK/ui/src/features/home/Home.tsx` | Home (Continue Watching, Next Up, rangées, recommandations) | 1 | todo |  |
+| `DESK/ui/src/features/home/Home.tsx` | Home (Continue Watching, Next Up, rangées, recommandations) | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Home/HomeView.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Home/HomeModel.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Home/Featured.swift`, `Packages/FlickKit/Tests/FlickUITests/HomeModelTests.swift` (lecture Play/Resume: ouvre la fiche, todo chantier 2; hauteur du carrousel sur iPhone: 64 % de l'écran, min 480; balayage tactile pour changer de diapositive) |
 | `DESK/ui/src/features/library/Libraries.tsx` | Libraries | 1 | todo |  |
 | `DESK/ui/src/features/library/LibraryGrid.tsx` | LibraryGrid | 1 | todo |  |
 | `DESK/ui/src/features/detail/Detail.tsx` | Detail (versions, saisons, épisodes, Also on, heure de fin) | 1 | todo |  |
