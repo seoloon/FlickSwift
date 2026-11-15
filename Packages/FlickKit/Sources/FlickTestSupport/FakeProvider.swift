@@ -8,7 +8,7 @@ import Synchronization
 /// `error` when one is set. A read left unconfigured (`nil`) throws
 /// `FlickError.unsupported`, like a server without the feature. Configure it
 /// before or while sharing it with `configure { }`: the state is lock-guarded.
-public final class FakeProvider: MediaProvider, Sendable {
+public final class FakeProvider: PlaybackProvider, Sendable {
     public let kind: ProviderKind
     public let descriptor: ServerDescriptor
 
@@ -36,6 +36,13 @@ public final class FakeProvider: MediaProvider, Sendable {
         /// What `imageURL` answers (`nil`: unsupported) and the headers `authHeaders` returns.
         public var imageURL: URL?
         public var authHeaders: [String: String] = [:]
+        /// What the `PlaybackProvider` reads answer; `prerolls` defaults to none.
+        public var playbackInfo: PlaybackInfo?
+        public var stream: StreamTarget?
+        public var markers: [Marker]?
+        public var prerolls: [ItemRef] = []
+        /// Every `PlaybackReport` received, in order.
+        public var reports: [PlaybackReport] = []
     }
 
     private let state: Mutex<Configuration>
@@ -147,6 +154,22 @@ public final class FakeProvider: MediaProvider, Sendable {
     }
 
     public func authHeaders() -> [String: String] { snapshot.authHeaders }
+
+    // MARK: PlaybackProvider
+
+    /// Every `PlaybackReport` received, in order.
+    public var reports: [PlaybackReport] { snapshot.reports }
+
+    public func playbackInfo(_ id: ItemRef, profile: ClientProfile) async throws -> PlaybackInfo { try await answer("playbackInfo", \.playbackInfo) }
+    public func stream(_ request: StreamRequest) async throws -> StreamTarget { try await answer("stream", \.stream) }
+    public func markers(_ id: ItemRef) async throws -> [Marker] { try await answer("markers", \.markers) }
+    public func prerolls(_ id: ItemRef) async throws -> [ItemRef] { try await answer("prerolls") { $0.prerolls } }
+
+    /// Records the report (even when the provider is set to fail), then answers like a write.
+    public func report(_ report: PlaybackReport) async throws {
+        configure { $0.reports.append(report) }
+        _ = try await answer("report") { _ in () }
+    }
 }
 
 private final class CallLog: @unchecked Sendable {

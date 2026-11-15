@@ -32,7 +32,7 @@ import Testing
 /// is not generated here, but every code must stay unique and explained.
 @Test func everyCodeIsUniqueAndDocumented() {
     #expect(Set(FlickCode.all.map(\.id)).count == FlickCode.all.count)
-    #expect(FlickCode.all.count == 138)
+    #expect(FlickCode.all.count == 140)
     for c in FlickCode.all {
         #expect(!c.meaning.isEmpty, "\(c.id) has no meaning")
     }
@@ -40,4 +40,11 @@ import Testing
 
 @Test func suffixPutsTheCodeAfterTheText() {
     #expect(FlickCode.dlDisk.suffix("Paused  ") == "Paused (FLK-DL-004)")
+}
+
+@Test func nativePlayerCodesExist() {
+    #expect(FlickCode.plrNative.id == "FLK-PLR-007")
+    #expect(FlickCode.plrNative.meaning == "The system player could not open the stream.")
+    #expect(FlickCode.plrPiPUnavailable.id == "FLK-PLR-008")
+    #expect(FlickCode.all.contains(FlickCode.plrPiPUnavailable))
 }

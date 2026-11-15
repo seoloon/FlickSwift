@@ -138,6 +138,8 @@ public enum FlickCode {
     public static let plrCommand = Code(id: "FLK-PLR-004", area: "PLR", meaning: "The video engine rejected a command or could not open the file.", fix: "Try again; the message gives the engine's reason (file unreadable, format unsupported…).")
     public static let plrVersion = Code(id: "FLK-PLR-005", area: "PLR", meaning: "The libmpv on this computer is too old or too new for Flick.", fix: "Use the libmpv shipped with Flick.")
     public static let plrMedia = Code(id: "FLK-PLR-006", area: "PLR", meaning: "The video engine could not play the file (unsupported or damaged).", fix: "Try another version of the title; enable server transcoding in Settings › Playback.")
+    public static let plrNative = Code(id: "FLK-PLR-007", area: "PLR", meaning: "The system player could not open the stream.", fix: "Try again; Flick falls back to its own video engine when it can. Try another version of the title if it keeps failing.")
+    public static let plrPiPUnavailable = Code(id: "FLK-PLR-008", area: "PLR", meaning: "Picture in Picture is not available for this playback.", fix: "Use a version of the title the system player can open, or keep watching full screen.")
 
     // MARK: Downloads
     public static let dlNotConfigured = Code(id: "FLK-DL-001", area: "DL", meaning: "Downloads need a Flick Server invitation link and none is saved.", fix: "Add the link in Settings › Flick Server.")
@@ -260,7 +262,7 @@ public enum FlickCode {
         srvPlexNoRoute, srvTMDBKey, srvNoParent, srvBadSection, srvPlexItem, srvWatchlistAccount,
         srvPlexCatalogue, playOther, playNoVersion, playRefused, playNoStream, playNoPart,
         playBlocked, playNothing, playVersionGone, plrNotFound, plrInit, plrNotRunning,
-        plrCommand, plrVersion, plrMedia, dlNotConfigured, dlKind, dlNothing,
+        plrCommand, plrVersion, plrMedia, plrNative, plrPiPUnavailable, dlNotConfigured, dlKind, dlNothing,
         dlDisk, dlKey, dlGone, dlRefused, dlUnstable, dlDevice,
         dlSlow, dlMediaServer, dlServer, dlNoDetails, dlPath, dlRelay,
         dlChanged, dlOpenFolder, dlBadID, dlServerGone, syncOther, syncOnlyHostMedia,
