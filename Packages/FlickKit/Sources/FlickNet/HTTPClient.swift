@@ -87,8 +87,10 @@ public final class HTTPClient: Sendable {
             return .network(FlickCode.netTimeout.tag("The server took too long to answer."))
         case .secureConnectionFailed, .serverCertificateHasBadDate, .serverCertificateUntrusted,
              .serverCertificateHasUnknownRoot, .serverCertificateNotYetValid, .clientCertificateRejected,
-             .clientCertificateRequired, .appTransportSecurityRequiresSecureConnection:
+             .clientCertificateRequired:
             return .network(FlickCode.netTLS.tag("The secure connection to the server could not be trusted (HTTPS certificate)."))
+        case .appTransportSecurityRequiresSecureConnection:
+            return .network(FlickCode.netInsecure.tag("The system refused an unencrypted (http://) connection to the server. Try its https:// address."))
         case .cannotConnectToHost, .cannotFindHost, .dnsLookupFailed, .notConnectedToInternet, .networkConnectionLost:
             return .network(FlickCode.netUnreachable.tag("Flick could not reach the server. Check that it is on and that the address is right."))
         default:

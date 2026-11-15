@@ -94,6 +94,8 @@ public enum FlickCode {
     public static let netProxy = Code(id: "FLK-NET-006", area: "NET", meaning: "The proxy address in the settings is not valid.", fix: "Fix or clear the proxy in Settings › Network.")
     public static let netClient = Code(id: "FLK-NET-007", area: "NET", meaning: "Flick could not set up its network connection with the current settings.", fix: "Review Settings › Network, or reset them.")
     public static let netAddress = Code(id: "FLK-NET-008", area: "NET", meaning: "A server address could not be built from what was given.", fix: "Check the address of the server.")
+    /// Apple only: App Transport Security refused a plain-HTTP connection (no desktop counterpart).
+    public static let netInsecure = Code(id: "FLK-NET-009", area: "NET", meaning: "The system refused a plain-HTTP (unencrypted) connection to the server.", fix: "Use the server's https:// address, or report it: Flick is meant to allow http:// servers.")
 
     // MARK: Sign-in
     public static let authRejected = Code(id: "FLK-AUTH-001", area: "AUTH", meaning: "The server refused the saved credentials (wrong password, revoked or expired session).", fix: "Sign in to the server again from Settings › Servers.")
@@ -252,7 +254,7 @@ public enum FlickCode {
     /// Every code, in the order of the table.
     public static let all: [Code] = [
         genOther, genInvalid, netOther, netUnreachable, netTimeout, netTLS,
-        netServerError, netBadAnswer, netProxy, netClient, netAddress, authRejected,
+        netServerError, netBadAnswer, netProxy, netClient, netAddress, netInsecure, authRejected,
         authForbidden, authQuickConnect, authPlaybackDenied, authPlexAccount, authNotAdmin, authAirPlayPairing,
         authAirPlayWrongPin, srvNotFound, srvUnsupported, srvNotJellyfin, srvNotConnected, srvForeignItem,
         srvPlexNoRoute, srvTMDBKey, srvNoParent, srvBadSection, srvPlexItem, srvWatchlistAccount,

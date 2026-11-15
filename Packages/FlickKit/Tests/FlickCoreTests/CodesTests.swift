@@ -32,7 +32,7 @@ import Testing
 /// is not generated here, but every code must stay unique and explained.
 @Test func everyCodeIsUniqueAndDocumented() {
     #expect(Set(FlickCode.all.map(\.id)).count == FlickCode.all.count)
-    #expect(FlickCode.all.count == 137)
+    #expect(FlickCode.all.count == 138)
     for c in FlickCode.all {
         #expect(!c.meaning.isEmpty, "\(c.id) has no meaning")
     }

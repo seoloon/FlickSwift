@@ -114,6 +114,13 @@ import FlickTestSupport
         }
     }
 
+    @Test func aRefusedPlainHTTPConnectionIsNotBlamedOnTheCertificate() {
+        let error = HTTPClient.map(URLError(.appTransportSecurityRequiresSecureConnection))
+        #expect(error.code == FlickCode.netInsecure.id)
+        #expect(!error.message.localizedCaseInsensitiveContains("certificate"))
+        #expect(HTTPClient.map(URLError(.serverCertificateUntrusted)).code == FlickCode.netTLS.id)
+    }
+
     @Test func proxyErrorNeverContainsCredentials() {
         var settings = NetworkSettings()
         settings.proxy = "ftp://user:hunter2@proxy.local:1080"
