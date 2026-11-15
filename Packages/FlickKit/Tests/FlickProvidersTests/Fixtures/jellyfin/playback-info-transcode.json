@@ -1,0 +1,12 @@
+{
+  "PlaySessionId": "sess-3",
+  "MediaSources": [
+    {
+      "Id": "src1", "Container": "mkv",
+      "SupportsDirectPlay": false, "SupportsDirectStream": false, "SupportsTranscoding": true,
+      "TranscodingUrl": "/videos/m1/master.m3u8?MediaSourceId=src1&PlaySessionId=sess-3&VideoCodec=h264",
+      "TranscodeReasons": ["ContainerNotSupported"],
+      "MediaStreams": []
+    }
+  ]
+}

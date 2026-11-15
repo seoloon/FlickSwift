@@ -1,0 +1,11 @@
+{
+  "PlaySessionId": "sess-2",
+  "MediaSources": [
+    {
+      "Id": "src1", "Container": "mkv",
+      "SupportsDirectPlay": false, "SupportsDirectStream": false, "SupportsTranscoding": true,
+      "TranscodeReasons": ["ContainerNotSupported", "AudioCodecNotSupported"],
+      "MediaStreams": [{"Index": 0, "Type": "Video", "Codec": "h264", "Width": 1920, "Height": 1080}]
+    }
+  ]
+}

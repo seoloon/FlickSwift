@@ -2,9 +2,9 @@ import Foundation
 import FlickCore
 import FlickNet
 
-/// `MediaProvider` for Jellyfin (catalogue part; playback and admin arrive with
-/// their chantiers). Port of `DESK/crates/providers/jellyfin/src/provider.rs`.
-public final class JellyfinProvider: MediaProvider {
+/// `MediaProvider` for Jellyfin (catalogue part; playback in `JellyfinPlayback.swift`; admin arrives
+/// with its chantier). Port of `DESK/crates/providers/jellyfin/src/provider.rs`.
+public final class JellyfinProvider: PlaybackProvider {
     /// Fields requested for list views: enough for cards and the hero, without
     /// the heavy `MediaSources`/`People` payloads.
     static let listFields = "Overview,Genres,ProviderIds,DateCreated,Taglines,ChildCount,RecursiveItemCount,PrimaryImageAspectRatio,Studios"
@@ -13,9 +13,9 @@ public final class JellyfinProvider: MediaProvider {
     typealias Query = [(String, String)]
 
     public let descriptor: ServerDescriptor
-    private let http: HTTPClient
-    private let identity: JellyfinIdentity
-    private let token: String
+    let http: HTTPClient
+    let identity: JellyfinIdentity
+    let token: String
 
     public init(descriptor: ServerDescriptor, http: HTTPClient, identity: JellyfinIdentity, token: String) {
         self.descriptor = descriptor
@@ -26,23 +26,23 @@ public final class JellyfinProvider: MediaProvider {
 
     public var kind: ProviderKind { .jellyfin }
 
-    private var userID: String { descriptor.user.id }
-    private var server: ServerID { descriptor.id }
+    var userID: String { descriptor.user.id }
+    var server: ServerID { descriptor.id }
 
     // MARK: Transport
 
-    private func url(_ path: String, _ query: Query = []) -> URL {
+    func url(_ path: String, _ query: Query = []) -> URL {
         descriptor.baseURL.joining(path).appendingQuery(query)
     }
 
-    private func request(_ method: String, _ path: String, _ query: Query = []) -> URLRequest {
+    func request(_ method: String, _ path: String, _ query: Query = []) -> URLRequest {
         var request = URLRequest(url: url(path, query))
         request.httpMethod = method
         request.setValue(identity.header(token: token), forHTTPHeaderField: "Authorization")
         return request
     }
 
-    private func get<T: Decodable>(_ path: String, _ query: Query = []) async throws(FlickError) -> T {
+    func get<T: Decodable>(_ path: String, _ query: Query = []) async throws(FlickError) -> T {
         try await http.json(for: request("GET", path, query))
     }
 
@@ -65,7 +65,7 @@ public final class JellyfinProvider: MediaProvider {
         dtos.map { JellyfinMap.item(server: server, $0) }
     }
 
-    private func checkServer(_ id: ItemRef) throws(FlickError) {
+    func checkServer(_ id: ItemRef) throws(FlickError) {
         guard id.server == server else {
             throw .invalid(FlickCode.srvForeignItem.tag("This title does not belong to \(descriptor.name). Reopen it from its own library."))
         }
@@ -283,30 +283,6 @@ public final class JellyfinProvider: MediaProvider {
         guard let position = r.items.firstIndex(where: { $0.id == id.key }) else { return Adjacent() }
         func at(_ i: Int) -> MediaItem? { r.items.indices.contains(i) ? JellyfinMap.item(server: server, r.items[i]) : nil }
         return Adjacent(previous: at(position - 1), next: at(position + 1))
-    }
-
-    /// Intro/credits markers. Servers older than 10.10 have no segments API:
-    /// no markers, not an error.
-    public func markers(_ id: ItemRef) async throws -> [Marker] {
-        try checkServer(id)
-        do {
-            let r: QueryResult<MediaSegmentDto> = try await get("MediaSegments/\(id.key)")
-            return r.items.compactMap(JellyfinMap.marker)
-        } catch .notFound {
-            return []
-        }
-    }
-
-    /// Intro providers (Cinema Mode, neXroll) answer here; a server without
-    /// any returns an empty list.
-    public func prerolls(_ id: ItemRef) async throws -> [ItemRef] {
-        try checkServer(id)
-        do {
-            let r: QueryResult<BaseItemDto> = try await get("Users/\(userID)/Items/\(id.key)/Intros")
-            return r.items.filter { $0.id != id.key }.map { ItemRef(server: server, key: $0.id) }
-        } catch .notFound {
-            return []
-        }
     }
 
     public func setPlayed(_ id: ItemRef, _ played: Bool) async throws {

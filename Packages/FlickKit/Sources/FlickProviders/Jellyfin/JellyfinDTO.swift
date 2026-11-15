@@ -351,6 +351,101 @@ struct MediaSegmentDto: Decodable, Sendable {
     enum CodingKeys: String, CodingKey { case type = "Type", startTicks = "StartTicks", endTicks = "EndTicks" }
 }
 
+/// `POST Items/{id}/PlaybackInfo` body. Optional fields are sent as `null`, like the desktop.
+struct PlaybackInfoRequest: Encodable, Sendable {
+    var userId: String
+    var maxStreamingBitrate: Int?
+    var startTimeTicks: Int?
+    var audioStreamIndex: Int?
+    var subtitleStreamIndex: Int?
+    var mediaSourceId: String?
+    var deviceProfile: JSONValue
+    var enableDirectPlay = true
+    var enableDirectStream = true
+    var enableTranscoding = true
+    var allowVideoStreamCopy = true
+    var allowAudioStreamCopy = true
+    var autoOpenLiveStream = true
+
+    enum CodingKeys: String, CodingKey {
+        case userId = "UserId", maxStreamingBitrate = "MaxStreamingBitrate", startTimeTicks = "StartTimeTicks"
+        case audioStreamIndex = "AudioStreamIndex", subtitleStreamIndex = "SubtitleStreamIndex", mediaSourceId = "MediaSourceId"
+        case deviceProfile = "DeviceProfile", enableDirectPlay = "EnableDirectPlay", enableDirectStream = "EnableDirectStream"
+        case enableTranscoding = "EnableTranscoding", allowVideoStreamCopy = "AllowVideoStreamCopy"
+        case allowAudioStreamCopy = "AllowAudioStreamCopy", autoOpenLiveStream = "AutoOpenLiveStream"
+    }
+
+    func encode(to encoder: any Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(userId, forKey: .userId)
+        try c.encode(maxStreamingBitrate, forKey: .maxStreamingBitrate)
+        try c.encode(startTimeTicks, forKey: .startTimeTicks)
+        try c.encode(audioStreamIndex, forKey: .audioStreamIndex)
+        try c.encode(subtitleStreamIndex, forKey: .subtitleStreamIndex)
+        try c.encode(mediaSourceId, forKey: .mediaSourceId)
+        try c.encode(deviceProfile, forKey: .deviceProfile)
+        try c.encode(enableDirectPlay, forKey: .enableDirectPlay)
+        try c.encode(enableDirectStream, forKey: .enableDirectStream)
+        try c.encode(enableTranscoding, forKey: .enableTranscoding)
+        try c.encode(allowVideoStreamCopy, forKey: .allowVideoStreamCopy)
+        try c.encode(allowAudioStreamCopy, forKey: .allowAudioStreamCopy)
+        try c.encode(autoOpenLiveStream, forKey: .autoOpenLiveStream)
+    }
+}
+
+struct PlaybackInfoResponse: Decodable, Sendable {
+    var mediaSources: [MediaSourceInfo]
+    var playSessionId: String?
+    var errorCode: String?
+
+    enum CodingKeys: String, CodingKey { case mediaSources = "MediaSources", playSessionId = "PlaySessionId", errorCode = "ErrorCode" }
+
+    init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        mediaSources = try c.decodeIfPresent([MediaSourceInfo].self, forKey: .mediaSources) ?? []
+        playSessionId = try c.decodeIfPresent(String.self, forKey: .playSessionId)
+        errorCode = try c.decodeIfPresent(String.self, forKey: .errorCode)
+    }
+}
+
+/// Body of `Sessions/Playing`, `…/Progress` and `…/Stopped`.
+struct PlaybackProgressInfo: Encodable, Sendable {
+    var itemId: String
+    var mediaSourceId: String
+    var playSessionId: String?
+    var positionTicks: Int
+    var isPaused: Bool
+    var isMuted: Bool
+    var volumeLevel: Int
+    var playMethod: String
+    var audioStreamIndex: Int?
+    var subtitleStreamIndex: Int
+    var canSeek = true
+    var eventName: String?
+
+    enum CodingKeys: String, CodingKey {
+        case itemId = "ItemId", mediaSourceId = "MediaSourceId", playSessionId = "PlaySessionId", positionTicks = "PositionTicks"
+        case isPaused = "IsPaused", isMuted = "IsMuted", volumeLevel = "VolumeLevel", playMethod = "PlayMethod"
+        case audioStreamIndex = "AudioStreamIndex", subtitleStreamIndex = "SubtitleStreamIndex", canSeek = "CanSeek", eventName = "EventName"
+    }
+
+    func encode(to encoder: any Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(itemId, forKey: .itemId)
+        try c.encode(mediaSourceId, forKey: .mediaSourceId)
+        try c.encode(playSessionId, forKey: .playSessionId)
+        try c.encode(positionTicks, forKey: .positionTicks)
+        try c.encode(isPaused, forKey: .isPaused)
+        try c.encode(isMuted, forKey: .isMuted)
+        try c.encode(volumeLevel, forKey: .volumeLevel)
+        try c.encode(playMethod, forKey: .playMethod)
+        try c.encode(audioStreamIndex, forKey: .audioStreamIndex)
+        try c.encode(subtitleStreamIndex, forKey: .subtitleStreamIndex)
+        try c.encode(canSeek, forKey: .canSeek)
+        try c.encode(eventName, forKey: .eventName)
+    }
+}
+
 /// A Quick Connect attempt: show `code` to the person, then poll with `secret`.
 public struct QuickConnectResult: Decodable, Sendable {
     public var secret: String

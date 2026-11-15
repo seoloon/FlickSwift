@@ -6,8 +6,8 @@ import FlickNet
 
 /// Port of `DESK/crates/providers/jellyfin/tests/live.rs`, against a real server.
 /// Skipped unless `FLICK_JELLYFIN_URL` is set (with `FLICK_JELLYFIN_USER` and
-/// `FLICK_JELLYFIN_PASSWORD`). Read-only apart from the sign-in itself: the
-/// playback/progress round trip of the Rust test arrives with chantier 2.
+/// `FLICK_JELLYFIN_PASSWORD`). Read-only apart from the sign-in itself; the
+/// progress round trip only runs with `FLICK_LIVE_WRITE=1` (D18).
 @Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["FLICK_JELLYFIN_URL"] != nil))
 struct JellyfinLiveTests {
     private static let identity = JellyfinIdentity(device: "ci", deviceId: "flick-live-tests", version: "0.1.0")
@@ -74,5 +74,50 @@ struct JellyfinLiveTests {
             #expect(url.absoluteString.contains("maxWidth=360"))
         }
         _ = try await p.markers(try #require(movies.first).id)
+    }
+
+    /// First movie of the first library that has a playable source.
+    private static func firstMovie(_ p: JellyfinProvider) async throws -> MediaItem {
+        let libraries = try await p.libraries()
+        let library = try #require(libraries.first { $0.kind == .movies } ?? libraries.first)
+        let page = try await p.items(ItemQuery(parent: library.id, kinds: [.movie], limit: 5))
+        return try #require(page.items.first)
+    }
+
+    private static let profile = ClientProfile(
+        name: "Flick live", videoCodecs: [.h264, .hevc], audioCodecs: [.aac, .ac3, .eac3],
+        containers: ["mkv", "mp4"], subtitleFormats: [.srt], maxWidth: 3840, maxHeight: 2160, maxAudioChannels: 6
+    )
+
+    @Test func livePlaybackInfoAndDirectStream() async throws {
+        let p = try await Self.provider()
+        let movie = try await Self.firstMovie(p)
+        let info = try await p.playbackInfo(movie.id, profile: Self.profile)
+        let offer = try #require(info.offers.first)
+        let target = try await p.stream(StreamRequest(item: movie.id, sourceID: offer.source.id, playSessionID: info.playSessionID, delivery: .direct))
+        // Bounded GET: one KiB, never the file.
+        var request = URLRequest(url: target.tokenizedURL)
+        request.setValue("bytes=0-1023", forHTTPHeaderField: "Range")
+        let http = try HTTPClient(settings: NetworkSettings())
+        let (data, response) = try await http.data(for: request, limit: 2048)
+        #expect(response.statusCode == 206)
+        #expect(data.count <= 1024)
+    }
+
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["FLICK_LIVE_WRITE"] == "1"))
+    func liveReportRoundTrip() async throws {
+        let p = try await Self.provider()
+        let movie = try await Self.firstMovie(p)
+        let info = try await p.playbackInfo(movie.id, profile: Self.profile)
+        let offer = try #require(info.offers.first)
+        let original = try await p.item(movie.id).user.positionMs
+        func report(_ kind: ReportKind, _ state: PlaybackState, _ position: Int) -> PlaybackReport {
+            PlaybackReport(kind: kind, item: movie.id, sourceID: offer.source.id, playSessionID: info.playSessionID, state: state, positionMs: position, durationMs: offer.source.durationMs, delivery: .directPlay)
+        }
+        try await p.report(report(.start, .playing, 0))
+        try await p.report(report(.progress, .playing, 5_000))
+        try await p.report(report(.stop, .stopped, 5_000))
+        // Put the original resume point back.
+        try await p.report(report(.stop, .stopped, original))
     }
 }

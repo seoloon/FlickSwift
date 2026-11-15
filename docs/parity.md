@@ -497,7 +497,7 @@ Un fichier de tests = une ligne. Les tests sont portés en Swift Testing par le 
 | `DESK/crates/providers/jellyfin/src/profile.rs` | crates/providers/jellyfin/src/profile.rs (3 tests) | 3 | ported | `Packages/FlickKit/Sources/FlickProviders/Jellyfin/JellyfinDeviceProfile.swift`; `Packages/FlickKit/Tests/FlickProvidersTests/JellyfinProfileTests.swift` |
 | `DESK/crates/providers/jellyfin/tests/genres.rs` | crates/providers/jellyfin/tests/genres.rs (3 tests) | 1 | ported | `Packages/FlickKit/Tests/FlickProvidersTests/JellyfinGenresTests.swift` |
 | `DESK/crates/providers/jellyfin/tests/libraries.rs` | crates/providers/jellyfin/tests/libraries.rs (1 test) | 1 | ported | `Packages/FlickKit/Tests/FlickProvidersTests/JellyfinLibrariesTests.swift` |
-| `DESK/crates/providers/jellyfin/tests/live.rs` | crates/providers/jellyfin/tests/live.rs (3 tests) | 1 | adapted (playback/progress round trip arrives with chantier 2; read-only against any real server) | `Packages/FlickKit/Tests/FlickProvidersTests/JellyfinLiveTests.swift` |
+| `DESK/crates/providers/jellyfin/tests/live.rs` | crates/providers/jellyfin/tests/live.rs (3 tests) | 1 | adapted (read-only against any real server: playback info and a bounded 1 KiB direct-stream GET; the report round trip needs FLICK_LIVE_WRITE=1 and restores the resume point) | `Packages/FlickKit/Tests/FlickProvidersTests/JellyfinLiveTests.swift` |
 | `DESK/crates/providers/jellyfin/tests/people.rs` | crates/providers/jellyfin/tests/people.rs (4 tests) | 3 | ported | `Packages/FlickKit/Tests/FlickProvidersTests/JellyfinPeopleTests.swift` |
 | `DESK/crates/providers/jellyfin/tests/public_users.rs` | crates/providers/jellyfin/tests/public_users.rs (1 test) | 3 | ported | `Packages/FlickKit/Tests/FlickProvidersTests/JellyfinPublicUsersTests.swift` |
 | `DESK/crates/providers/plex/src/map.rs` | crates/providers/plex/src/map.rs (1 test) | 1 | ported | `Packages/FlickKit/Sources/FlickProviders/Plex/PlexMap.swift`; `Packages/FlickKit/Sources/FlickProviders/Plex/PlexDTO.swift`; `Packages/FlickKit/Tests/FlickProvidersTests/PlexMapTests.swift` |
@@ -656,7 +656,7 @@ Les fichiers de code du desktop qui n'ont pas de ligne dans la section Tests, un
 | `DESK/crates/capabilities/src/windows/audio.rs` | capabilities/windows/audio | 2 | dropped (Windows) | — |
 | `DESK/crates/capabilities/src/windows/display.rs` | capabilities/windows/display | 2 | dropped (Windows) | — |
 | `DESK/crates/capabilities/src/windows/video.rs` | capabilities/windows/video | 2 | dropped (Windows) | — |
-| `DESK/crates/providers/jellyfin/src/playback.rs` | jellyfin/playback (`playback_info`, `stream`, `report`) | 2 | todo |  |
+| `DESK/crates/providers/jellyfin/src/playback.rs` | jellyfin/playback (`playback_info`, `stream`, `report`) | 2 | ported | `Packages/FlickKit/Sources/FlickProviders/Jellyfin/JellyfinPlayback.swift`, `Packages/FlickKit/Tests/FlickProvidersTests/JellyfinPlaybackTests.swift` |
 | `DESK/crates/providers/plex/src/playback.rs` | plex/playback (`profile_extra`, `playback_info`, `stream`, `report`) | 2 | todo |  |
 
 ## Lecteur : design system (`DESIGN_SYSTEM.md › Lecteur`)
