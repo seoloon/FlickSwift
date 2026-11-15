@@ -49,7 +49,7 @@ public final class ServerRegistry {
     public static func plexUserKey(_ userID: String) -> String { "plex-user:\(userID)" }
 
     /// Descriptor, token and the HTTP client (with the current network policy) the provider must use.
-    public typealias MakeProvider = @Sendable (ServerDescriptor, String, HTTPClient) -> any MediaProvider
+    public typealias MakeProvider = @Sendable (ServerDescriptor, String, HTTPClient) throws -> any MediaProvider
 
     public private(set) var entries: [ServerEntry] = []
     /// False until the first `restore()` connected the stored servers.
@@ -118,7 +118,7 @@ public final class ServerRegistry {
 
     /// Instantiates the provider for a stored descriptor with its token.
     private func buildProvider(_ d: ServerDescriptor, token: String) throws -> any MediaProvider {
-        if let injected { return injected(d, token, http) }
+        if let injected { return try injected(d, token, http) }
         switch d.kind {
         case .jellyfin:
             return JellyfinProvider(descriptor: d, http: http, identity: try jellyfinIdentity(), token: token)
@@ -189,10 +189,17 @@ public final class ServerRegistry {
 
     /// Persists a new or updated connection and its token and connects it.
     /// Signing in again as the same user on the same server keeps the
-    /// connection's id (caches refer to it).
+    /// connection's id (caches refer to it). The address is stored without
+    /// any `user:password@` part (`servers.json` never holds a secret).
+    ///
+    /// The mutators rebuild `entries` on every way out, a failed one
+    /// included: the list always says what the catalogue holds.
     @discardableResult
     public func register(_ descriptor: ServerDescriptor, token: String) async throws -> ServerDescriptor {
+        defer { rebuild() }
         var d = descriptor
+        d.baseURL = d.baseURL.withoutUserInfo
+        d.alternateURLs = d.alternateURLs.map(\.withoutUserInfo)
         if let existing = servers.first(where: { $0.kind == d.kind && $0.remoteID == d.remoteID && $0.user.id == d.user.id }) {
             d = d.merged(with: existing)
         }
@@ -209,26 +216,27 @@ public final class ServerRegistry {
             live.insert(d.id)
         }
         statuses[d.id] = nil
-        rebuild()
         log.info("server \(d.name, privacy: .public) connected")
         return d
     }
 
-    /// Forgets a connection: its token, its cached metadata, its entry.
+    /// Forgets a connection: its token, its entry, then its provider. What
+    /// is stored changes first, so a failure leaves it loaded and listed.
     public func remove(_ id: ServerID) async throws {
-        await catalog.remove(id)
-        live.remove(id)
+        defer { rebuild() }
         try Secrets.deleteToken(for: id, in: secrets)
         let kept = servers.filter { $0.id != id }
         try store.saveServers(kept)
         servers = kept
+        await catalog.remove(id)
+        live.remove(id)
         statuses[id] = nil
-        rebuild()
     }
 
     /// Turns a server on or off. Off keeps it and its token but takes it out
     /// of the catalogue; on reconnects it with the stored token.
     public func setEnabled(_ id: ServerID, _ enabled: Bool) async throws {
+        defer { rebuild() }
         guard let index = servers.firstIndex(where: { $0.id == id }) else {
             throw FlickError.notFound(FlickCode.srvNotConnected.tag("This server is no longer in Flick. Add it again in Settings › Servers."))
         }
@@ -246,7 +254,6 @@ public final class ServerRegistry {
             live.remove(id)
         }
         statuses[id] = nil
-        rebuild()
         log.info("server \(d.name, privacy: .public) toggled, enabled: \(enabled)")
     }
 

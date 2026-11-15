@@ -10,33 +10,57 @@ import FlickTestSupport
 /// What the injected provider factory was asked to build.
 private final class Built: Sendable {
     private let state = Mutex<[(ServerID, String)]>([])
+    /// Set: the factory throws (a provider that cannot be built).
+    let fail = Mutex(false)
     func record(_ d: ServerDescriptor, _ token: String) { state.withLock { $0.append((d.id, token)) } }
     var all: [(ServerID, String)] { state.withLock { $0 } }
+}
+
+/// A credential store whose deletions can be made to fail.
+private final class FlakyBackend: SecretsBackend {
+    let inner = MemoryBackend()
+    let failRemove = Mutex(false)
+    func set(_ secret: String, key: String) throws { try inner.set(secret, key: key) }
+    func get(key: String) throws -> String? { try inner.get(key: key) }
+    func remove(key: String) throws {
+        if failRemove.withLock({ $0 }) { throw FlickError.storage("keychain down") }
+        try inner.remove(key: key)
+    }
 }
 
 @MainActor
 private struct Rig {
     let registry: ServerRegistry
     let store: Store
-    let backend: MemoryBackend
+    let dir: URL
+    let backend: FlakyBackend
     let catalog: Catalog
     let built = Built()
 
     init(servers: [ServerDescriptor] = []) throws {
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("flick-\(UUID().uuidString)")
+        dir = FileManager.default.temporaryDirectory.appendingPathComponent("flick-\(UUID().uuidString)")
         store = try Store(paths: Paths(root: dir))
         try store.saveServers(servers)
-        backend = MemoryBackend()
+        backend = FlakyBackend()
         catalog = Catalog(cache: try MetadataCache(path: nil), ttlSecs: 3600)
         let built = built
         registry = ServerRegistry(
             store: store, secrets: backend, catalog: catalog,
             http: HTTPClient.stubbed { _ in (404, [:], Data()) },
             makeProvider: { d, token, _ in
+                if built.fail.withLock({ $0 }) { throw FlickError.storage("no identity") }
                 built.record(d, token)
                 return FakeProvider(descriptor: d)
             }
         )
+    }
+
+    /// Makes `servers.json` impossible to write (a read-only folder) while `body` runs.
+    @discardableResult
+    func withReadOnlyFolder<T>(_ body: () async throws -> T) async rethrows -> T {
+        try? FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: dir.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: dir.path) }
+        return try await body()
     }
 }
 
@@ -109,6 +133,66 @@ private func descriptor(_ name: String, remote: String? = nil, user: String = "u
         #expect(Dictionary(uniqueKeysWithValues: rig.built.all) == [a.id: "ta", b.id: "tb"])
         #expect(await rig.catalog.providers.count == 2)
         #expect(rig.registry.entries.map(\.connected) == [true, true, false], "a missing token is listed as needing sign-in")
+    }
+
+    @Test func anAddressIsStoredWithoutCredentials() async throws {
+        let rig = try Rig()
+        var d = descriptor("A")
+        d.baseURL = URL(string: "https://kid:hunter2@a.example/")!
+        d.alternateURLs = [URL(string: "http://kid:hunter2@10.0.0.2:8096/")!]
+        let saved = try await rig.registry.register(d, token: "t")
+        #expect(saved.baseURL.absoluteString == "https://a.example/")
+        #expect(rig.store.loadServers().first?.alternateURLs.map(\.absoluteString) == ["http://10.0.0.2:8096/"])
+    }
+
+    @Test func restoreMarksTheRegistryRestored() async throws {
+        let rig = try Rig(servers: [descriptor("A")])
+        #expect(!rig.registry.restored)
+        await rig.registry.restore()
+        #expect(rig.registry.restored)
+    }
+
+    // MARK: Failure paths: `entries` always says what the catalogue holds.
+
+    @Test func aProviderThatCannotBeBuiltIsListedAsNotConnected() async throws {
+        let rig = try Rig()
+        rig.built.fail.withLock { $0 = true }
+        await #expect(throws: FlickError.self) { try await rig.registry.register(descriptor("A"), token: "t") }
+        #expect(rig.registry.entries.map(\.server.name) == ["A"], "saved, so listed")
+        #expect(rig.registry.entries.map(\.connected) == [false])
+        #expect(await rig.catalog.providers.isEmpty)
+    }
+
+    @Test func aTokenThatCannotBeDeletedLeavesTheServerAsItWas() async throws {
+        let rig = try Rig()
+        let d = try await rig.registry.register(descriptor("A"), token: "t")
+        rig.backend.failRemove.withLock { $0 = true }
+        await #expect(throws: FlickError.self) { try await rig.registry.remove(d.id) }
+        #expect(rig.registry.entries.map(\.connected) == [true])
+        #expect(await rig.catalog.providers.map(\.descriptor.id) == [d.id], "still loaded, as listed")
+        #expect(rig.store.loadServers().map(\.id) == [d.id])
+    }
+
+    @Test func aRemovalThatCannotBeSavedKeepsTheListAndTheCatalogueInStep() async throws {
+        let rig = try Rig()
+        let d = try await rig.registry.register(descriptor("A"), token: "t")
+        await rig.withReadOnlyFolder {
+            await #expect(throws: (any Error).self) { try await rig.registry.remove(d.id) }
+        }
+        let loaded = await rig.catalog.providers.map(\.descriptor.id)
+        #expect(rig.registry.entries.map(\.connected) == [loaded.contains(d.id)])
+        #expect(rig.store.loadServers().map(\.id) == [d.id])
+    }
+
+    @Test func aServerTurnedOnThatCannotBeBuiltIsListedAsNotConnected() async throws {
+        let off = descriptor("off", disabled: true)
+        let rig = try Rig(servers: [off])
+        try Secrets.storeToken("t", for: off.id, in: rig.backend)
+        await rig.registry.restore()
+        rig.built.fail.withLock { $0 = true }
+        await #expect(throws: FlickError.self) { try await rig.registry.setEnabled(off.id, true) }
+        #expect(rig.registry.entries.map(\.server.disabled) == [false], "saved as on")
+        #expect(rig.registry.entries.map(\.connected) == [false])
     }
 
     @Test func enablingAnUnknownServerFails() async throws {
