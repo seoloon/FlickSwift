@@ -41,6 +41,10 @@ public struct EngineContext: Hashable, Sendable {
     public var choice: PlayerEngineChoice
     public var mpv: MPVAbilities
     public var purpose: PlaybackPurpose
+    /// The engine choice step does not run: engine `.mpv`, no `engine-*`
+    /// reason. Only `desktopParity` sets it, so a context is recognised by
+    /// this marker, never by the values of its abilities.
+    public private(set) var skipsEngineStep = false
 
     public init(choice: PlayerEngineChoice, mpv: MPVAbilities, purpose: PlaybackPurpose) {
         self.choice = choice
@@ -49,16 +53,18 @@ public struct EngineContext: Hashable, Sendable {
     }
 
     /// The desktop's world: mpv only, able to do everything the desktop's mpv
-    /// does, playing locally. `hdrOutput` is `true`, so D5 never fires;
-    /// `alwaysMPV` with a `local` purpose leaves nothing for the engine step to
-    /// choose, and that step (Task 5) skips this context, so it adds no reason
-    /// and the engine stays `.mpv`. All three abilities `true` matches no
-    /// `MPVAbilities.current(_:)` value, so no real context equals this one.
-    public static let desktopParity = EngineContext(
-        choice: .alwaysMPV,
-        mpv: MPVAbilities(hdrOutput: true, pictureInPicture: true, colorspaceHintAtRuntime: true),
-        purpose: .local
-    )
+    /// does, playing locally. `hdrOutput` is `true`, so D5 never fires, and
+    /// `skipsEngineStep` keeps the engine step out: the decision is the
+    /// desktop's, engine `.mpv`, with no engine reason.
+    public static let desktopParity: EngineContext = {
+        var c = EngineContext(
+            choice: .alwaysMPV,
+            mpv: MPVAbilities(hdrOutput: true, pictureInPicture: true, colorspaceHintAtRuntime: true),
+            purpose: .local
+        )
+        c.skipsEngineStep = true
+        return c
+    }()
 }
 
 /// Everything the engine looks at.

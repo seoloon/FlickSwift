@@ -75,7 +75,7 @@ public enum DecisionEngine {
             log.info(ReasonCode.serverReason, "Server: \(r)")
         }
 
-        var delivery: DeliveryRequest
+        let delivery: DeliveryRequest
         if !needsTranscode && policy.directPlayAllowed {
             log.info(ReasonCode.directPlay, "Original file streamed untouched")
             delivery = .direct
@@ -97,36 +97,51 @@ public enum DecisionEngine {
             )
             throw Unplayable(reasons: log.reasons)
         }
-        let transcodingVideo = delivery.transcodesVideo
-        let transcodingAudio: Bool
-        if case .transcode(_, .some, _, _, _, _) = delivery { transcodingAudio = true } else { transcodingAudio = false }
 
         // --- 3. Local output paths --------------------------------------------
         let display = input.displayID.flatMap(caps.display) ?? caps.primaryDisplay
-        let videoPlan: VideoOutputPlan =
-            if let v = video {
-                transcodingVideo ? .serverDetermined : videoOutput(v, display: display, settings: settings, mpv: input.engine.mpv, log: &log)
-            } else {
-                .sdr
-            }
         let device = settings.audio.device.flatMap(caps.audio.device) ?? caps.audio.defaultOutput
-        let audioPlan: AudioOutputPlan =
-            if let a = audio {
-                transcodingAudio ? .serverDetermined : audioOutput(a, device: device, settings: settings, log: &log)
-            } else {
-                .none
-            }
-        let subtitlePlan = subtitlePlan(subtitle, delivery: delivery, log: &log)
-        if case let .transcode(v, a, rate, width, channels, _) = delivery, case .burnIn(let index) = subtitlePlan {
-            delivery = .transcode(video: v, audio: a, maxBitrate: rate, maxWidth: width, audioChannels: channels, burnSubtitle: index)
-        }
+        /// Output plans, burn-in and label for one delivery on one engine.
+        /// Re-run by the engine step when it changes either, so plans,
+        /// reasons and label always describe the final decision.
+        func localOutputs(_ delivery: DeliveryRequest, _ engine: EngineKind) -> LocalOutputs {
+            var log = Log()
+            var delivery = delivery
+            let transcodingVideo = delivery.transcodesVideo
+            let transcodingAudio: Bool
+            if case .transcode(_, .some, _, _, _, _) = delivery { transcodingAudio = true } else { transcodingAudio = false }
 
-        let label: StrategyLabel =
-            switch delivery {
-            case .transcode: .serverTranscode
-            case .remux: .directStream
-            case .direct: isLocalConversion(videoPlan, audioPlan) ? .localDecode : .directPlay
+            let videoPlan: VideoOutputPlan =
+                if let v = video {
+                    transcodingVideo ? .serverDetermined : videoOutput(v, display: display, settings: settings, mpv: input.engine.mpv, engine: engine, log: &log)
+                } else {
+                    .sdr
+                }
+            let audioPlan: AudioOutputPlan =
+                if let a = audio {
+                    if transcodingAudio {
+                        .serverDetermined
+                    } else if engine == .native, let route = EngineChoice.nativeAtmosRoute(a, device: device, os: caps.system.os) {
+                        nativeAtmos(route, log: &log)
+                    } else {
+                        audioOutput(a, device: device, settings: settings, log: &log)
+                    }
+                } else {
+                    .none
+                }
+            let subtitlePlan = subtitlePlan(subtitle, delivery: delivery, log: &log)
+            if case let .transcode(v, a, rate, width, channels, _) = delivery, case .burnIn(let index) = subtitlePlan {
+                delivery = .transcode(video: v, audio: a, maxBitrate: rate, maxWidth: width, audioChannels: channels, burnSubtitle: index)
             }
+
+            let label: StrategyLabel =
+                switch delivery {
+                case .transcode: .serverTranscode
+                case .remux: .directStream
+                case .direct: isLocalConversion(videoPlan, audioPlan) ? .localDecode : .directPlay
+                }
+            return LocalOutputs(delivery: delivery, video: videoPlan, audio: audioPlan, subtitles: subtitlePlan, label: label, reasons: log.reasons)
+        }
 
         let hardwareDecode: Bool? =
             switch decode {
@@ -134,20 +149,48 @@ public enum DecisionEngine {
             case .software: false
             default: nil
             }
+        func decision(_ out: LocalOutputs, _ engine: EngineKind, _ engineReasons: [DecisionReason]) -> PlaybackDecision {
+            PlaybackDecision(
+                label: out.label,
+                sourceID: source.id,
+                delivery: out.delivery,
+                videoStream: video?.index,
+                audioStream: audio?.index,
+                video: out.video,
+                audio: out.audio,
+                subtitles: out.subtitles,
+                hardwareDecode: hardwareDecode,
+                engine: engine,
+                reasons: log.reasons + out.reasons + engineReasons
+            )
+        }
 
-        return PlaybackDecision(
-            label: label,
-            sourceID: source.id,
-            delivery: delivery,
-            videoStream: video?.index,
-            audioStream: audio?.index,
-            video: videoPlan,
-            audio: audioPlan,
-            subtitles: subtitlePlan,
-            hardwareDecode: hardwareDecode,
-            engine: .mpv,
-            reasons: log.reasons
-        )
+        let mpvOutputs = localOutputs(delivery, .mpv)
+        let mpvDecision = decision(mpvOutputs, .mpv, [])
+
+        // --- 8. Engine choice (Apple addition) --------------------------------
+        // Skipped in the desktop's context: engine `.mpv`, no engine reason.
+        guard !input.engine.skipsEngineStep else { return mpvDecision }
+        let step = try EngineChoice.choose(input, mpv: mpvDecision, display: display, device: device)
+        let outputs = step.engine == .mpv && step.delivery == mpvOutputs.delivery ? mpvOutputs : localOutputs(step.delivery, step.engine)
+        return decision(outputs, step.engine, step.reasons)
+    }
+
+    /// Step 3's result for one (delivery, engine).
+    struct LocalOutputs {
+        var delivery: DeliveryRequest
+        var video: VideoOutputPlan
+        var audio: AudioOutputPlan
+        var subtitles: SubtitlePlan
+        var label: StrategyLabel
+        var reasons: [DecisionReason]
+    }
+
+    /// The display shows HDR for this title: OS HDR active, or (tvOS, D12)
+    /// the TV switches itself to HDR with *Match frame rate and dynamic range*.
+    static func showsHDR(_ display: DisplayCapabilities?, settings: Settings) -> Bool {
+        guard settings.video.hdr == .auto, let display else { return false }
+        return display.hdr.isActive || (display.switchesToHDR && settings.video.matchDisplay)
     }
 
     // MARK: - Steps
@@ -207,17 +250,22 @@ public enum DecisionEngine {
         caps.video.hwDecoder(.hevc, bitDepth: 10) != nil ? .hevc : .h264
     }
 
-    private static func videoOutput(_ v: VideoStream, display: DisplayCapabilities?, settings: Settings, mpv: MPVAbilities, log: inout Log) -> VideoOutputPlan {
+    private static func videoOutput(_ v: VideoStream, display: DisplayCapabilities?, settings: Settings, mpv: MPVAbilities, engine: EngineKind, log: inout Log) -> VideoOutputPlan {
         guard v.range.isHDR else { return .sdr }
         let hdrState = display?.hdr
         let displayName = display?.name ?? "the display"
-        let displayHDR = settings.video.hdr == .auto && hdrState?.isActive == true
-        // D5: the display is reported as it is; mpv's own limit is applied here.
-        let passthrough = displayHDR && mpv.hdrOutput
+        let displayHDR = showsHDR(display, settings: settings)
+        // D5: the display is reported as it is; mpv's own limit is applied
+        // here. The system player outputs HDR wherever the display shows it.
+        let passthrough = displayHDR && (engine == .native || mpv.hdrOutput)
+        let how = hdrState?.isActive == true ? "OS HDR active" : "display switched to HDR for this title"
 
         func whySDR() -> String {
             if settings.video.hdr == .forceSDR {
                 return "HDR disabled in settings"
+            }
+            if displayHDR {
+                return "mpv cannot output HDR on this device"
             }
             switch hdrState {
             case .supportedButOff: return "\(displayName) supports HDR but HDR is off in the OS"
@@ -232,19 +280,28 @@ public enum DecisionEngine {
             if enhancementLayer {
                 log.degraded(ReasonCode.dvFELIgnored, "Dolby Vision enhancement layer (profile 7 FEL) is not applied; base layer + RPU used")
             }
+            // The system player signals Dolby Vision, only to a display seen doing it.
+            if engine == .native && passthrough && display?.dolbyVision == true {
+                log.info(ReasonCode.hdrPassthrough, "Dolby Vision signalled to \(displayName) (\(how))")
+                return .hdrPassthrough(format: "Dolby Vision")
+            }
             let output = passthrough ? "HDR10 (PQ)" : "SDR"
-            let profileText = profile.map { " profile \($0)" } ?? ""
-            let detail =
-                switch compat {
-                case .none: "RPU reshaping is required (no fallback layer)"
-                case .hdr10: "HDR10 base layer with Dolby Vision metadata"
-                case .sdr: "SDR base layer with Dolby Vision metadata"
-                case .hlg: "HLG base layer with Dolby Vision metadata"
-                }
-            log.degraded(
-                ReasonCode.dvReshape,
-                "Dolby Vision\(profileText): \(detail); output as \(output). The display does not receive a Dolby Vision signal"
-            )
+            if engine == .native {
+                log.degraded(ReasonCode.dvReshape, "Dolby Vision: mapped by the system player; output as \(output). The display does not receive a Dolby Vision signal")
+            } else {
+                let profileText = profile.map { " profile \($0)" } ?? ""
+                let detail =
+                    switch compat {
+                    case .none: "RPU reshaping is required (no fallback layer)"
+                    case .hdr10: "HDR10 base layer with Dolby Vision metadata"
+                    case .sdr: "SDR base layer with Dolby Vision metadata"
+                    case .hlg: "HLG base layer with Dolby Vision metadata"
+                    }
+                log.degraded(
+                    ReasonCode.dvReshape,
+                    "Dolby Vision\(profileText): \(detail); output as \(output). The display does not receive a Dolby Vision signal"
+                )
+            }
             if !passthrough {
                 log.info(ReasonCode.hdrTonemap, whySDR())
             }
@@ -252,12 +309,18 @@ public enum DecisionEngine {
         }
 
         if passthrough {
-            log.info(ReasonCode.hdrPassthrough, "\(v.range.label) signalled to \(displayName) (OS HDR active)")
+            log.info(ReasonCode.hdrPassthrough, "\(v.range.label) signalled to \(displayName) (\(how))")
             return .hdrPassthrough(format: v.range.label)
         }
         let reason = whySDR()
         log.degraded(ReasonCode.hdrTonemap, "\(v.range.label) tone-mapped to SDR: \(reason)")
         return .toneMapToSDR(reason: reason)
+    }
+
+    /// E-AC3 JOC on the system player, to a multichannel route: Atmos kept.
+    private static func nativeAtmos(_ route: AudioDevice, log: inout Log) -> AudioOutputPlan {
+        log.info(ReasonCode.bitstream, "Dolby Digital Plus (Atmos) passed to \(route.name) by the system player")
+        return .bitstream(format: .eac3, device: route.name, reencoded: false)
     }
 
     private static func audioOutput(_ a: AudioStream, device: AudioDevice?, settings: Settings, log: inout Log) -> AudioOutputPlan {
@@ -314,13 +377,18 @@ public enum DecisionEngine {
             log.degraded(ReasonCode.subtitleBurnIn, "Bitmap subtitle embedded in a transcoded stream: the server must burn it into the video")
             return .burnIn(index: s.index)
         }
+        if case .transcode(_, _, _, _, _, .some(let burned)) = delivery, burned == s.index {
+            // AirPlay (D7): the server burns the chosen subtitle, text included.
+            log.degraded(ReasonCode.subtitleBurnIn, "Subtitles burned into the video by the server")
+            return .burnIn(index: s.index)
+        }
         let external = s.external || transcodingVideo
         log.info(ReasonCode.subtitleLocal, "Subtitles rendered locally over the video")
         return .local(index: s.index, external: external)
     }
 }
 
-private struct Log {
+struct Log {
     var reasons: [DecisionReason] = []
 
     mutating func info(_ code: String, _ message: String) {

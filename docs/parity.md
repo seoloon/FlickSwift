@@ -676,7 +676,7 @@ Les fichiers de code du desktop qui n'ont pas de ligne dans la section Tests, un
 
 | Desktop | Élément | Chantier | Statut | Swift |
 |---|---|---|---|---|
-| `Packages/FlickKit` (nouveau) | Choix d'engin (§4.2 : mpv par défaut ; AVPlayer s'il est éligible et apporte Dolby Vision, HDR, Atmos, PiP ou AirPlay ; raisons `engine-*`) | 2 | todo |  |
+| `Packages/FlickKit` (nouveau) | Choix d'engin (§4.2 : mpv par défaut ; AVPlayer s'il est éligible et apporte Dolby Vision, HDR, Atmos, PiP ou AirPlay ; raisons `engine-*`) | 2 | ported | `Packages/FlickKit/Sources/FlickPlayback/{EngineChoice,NativeEligibility}.swift` (étape 8 de `decide`, éligibilité D3, flux HLS AirPlay D7, `matchDisplay` D12), `Packages/FlickKit/Tests/FlickPlaybackTests/EngineChoiceTests.swift` |
 | `Packages/FlickKit` (nouveau) | Mini-lecteur fenêtré macOS (le PiP du desktop, `window_pip`, marche quel que soit l'engin) | 2 | todo |  |
 | `Packages/FlickKit` (nouveau) | Secours AVPlayer : un échec à l'exécution relance sur mpv à la même position | 2 | todo |  |
 | `Packages/FlickKit` (nouveau) | Direct Play AirPlay : flux HLS demandé au serveur, raison `airplay-server-hls` (D7) | 2 | todo |  |
