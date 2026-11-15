@@ -9,18 +9,21 @@ struct FlickTextField: View {
     var kind: Kind
     var prompt: String?
     var large: Bool
+    /// Takes the focus when it appears (the desktop's `autoFocus`).
+    var autofocus: Bool
     var onSubmit: (() -> Void)?
 
     @FocusState private var focused: Bool
     @Environment(\.metrics) private var metrics
 
     init(_ label: String, text: Binding<String>, kind: Kind = .text, prompt: String? = nil,
-         large: Bool = false, onSubmit: (() -> Void)? = nil) {
+         large: Bool = false, autofocus: Bool = false, onSubmit: (() -> Void)? = nil) {
         self.label = label
         _text = text
         self.kind = kind
         self.prompt = prompt
         self.large = large
+        self.autofocus = autofocus
         self.onSubmit = onSubmit
     }
 
@@ -59,6 +62,9 @@ struct FlickTextField: View {
                 }
                 .flickAnimation(.easeOut(duration: 0.2), value: focused)
                 .accessibilityLabel(label)
+        }
+        .task {
+            if autofocus { focused = true }
         }
     }
 

@@ -31,6 +31,8 @@ public final class FakeProvider: MediaProvider, Sendable {
         public var adjacent: Adjacent?
         /// Pages served by `items(_:)`, by the first requested kind.
         public var itemsByKind: [ItemKind: [MediaItem]]?
+        /// False: `items(_:)` pages carry no total, like a server that does not count.
+        public var itemsTotalKnown = true
         /// What `imageURL` answers (`nil`: unsupported) and the headers `authHeaders` returns.
         public var imageURL: URL?
         public var authHeaders: [String: String] = [:]
@@ -124,7 +126,7 @@ public final class FakeProvider: MediaProvider, Sendable {
         let found = try await answer("items", \.itemsByKind)
         let all = query.kinds.first.flatMap { found[$0] } ?? []
         let start = min(max(query.start, 0), all.count)
-        return Page(items: Array(all[start...].prefix(query.limit)), start: query.start, total: all.count)
+        return Page(items: Array(all[start...].prefix(query.limit)), start: query.start, total: snapshot.itemsTotalKnown ? all.count : nil)
     }
 
     public func item(_ id: ItemRef) async throws -> MediaItem { try await answer("item", \.item) }

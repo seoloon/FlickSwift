@@ -18,7 +18,7 @@ struct SearchView: View {
                 VStack(alignment: .leading, spacing: 32) {
                     PageHeader("Search")
                     FlickTextField("Titles, people, collections", text: $model.term, kind: .search,
-                                   prompt: "Titles, people, collections", large: true)
+                                   prompt: "Titles, people, collections", large: true, autofocus: Self.autofocus)
                         .frame(maxWidth: 672)
                     results
                 }
@@ -33,6 +33,18 @@ struct SearchView: View {
             guard app.ready else { return }
             await model.loadDiscover()
         }
+    }
+
+    /// The desktop focuses the field on arrival. On macOS and iPad; not on
+    /// iPhone, where the keyboard would cover the genres, nor on tvOS.
+    private static var autofocus: Bool {
+        #if os(macOS)
+        true
+        #elseif os(iOS)
+        UIDevice.current.userInterfaceIdiom == .pad
+        #else
+        false
+        #endif
     }
 
     @ViewBuilder private var results: some View {

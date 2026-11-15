@@ -35,8 +35,9 @@ struct GenreTile: View {
                 ZStack {
                     Color.white.opacity(0.06)
                     if let image {
-                        // The upper part of a poster: faces and titles, not the credits.
-                        ArtworkImage(image, size: .large)
+                        // The upper part of a poster: faces and titles, not the credits
+                        // (the desktop's `object-position: 50% 30%`).
+                        ArtworkImage(image, size: .large, anchor: UnitPoint(x: 0.5, y: 0.3))
                             .transition(.opacity)
                     }
                 }

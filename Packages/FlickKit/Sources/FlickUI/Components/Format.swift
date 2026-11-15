@@ -19,9 +19,12 @@ enum Format {
         return "\(h > 0 ? "\(h):" : "")\(mm):\(String(format: "%02d", s))"
     }
 
-    /// Wall-clock time at which `leftMs` of playback started now would end.
-    static func endTime(leftMs: Int, now: Date = Date()) -> String {
-        endDate(leftMs: leftMs, now: now).formatted(Date.FormatStyle(date: .omitted, time: .shortened))
+    /// Wall-clock time at which `leftMs` of playback started now would end,
+    /// with a two-digit hour as on the desktop ("09:05 PM", "21:05").
+    static func endTime(leftMs: Int, now: Date = Date(), locale: Locale = .autoupdatingCurrent,
+                        timeZone: TimeZone = .autoupdatingCurrent) -> String {
+        endDate(leftMs: leftMs, now: now)
+            .formatted(Date.FormatStyle(locale: locale, timeZone: timeZone).hour(.twoDigits(amPM: .abbreviated)).minute(.twoDigits))
     }
 
     /// The moment `leftMs` of playback started at `now` would end.

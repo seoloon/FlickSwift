@@ -39,6 +39,21 @@ import FlickTestSupport
         #expect(f.model.items.count == 250)
     }
 
+    /// Without a total, only a short page is the end: a full one asks for the next.
+    @Test func withoutATotalOnlyAShortPageEndsTheGrid() async throws {
+        let f = try await fixture(count: 250)
+        f.provider.configure { $0.itemsTotalKnown = false }
+        await f.model.loadMore()
+        #expect(!f.model.isComplete, "a full page is not the end")
+        await f.model.loadMore()
+        await f.model.loadMore()
+        #expect(f.provider.itemQueries.map(\.start) == [0, 120, 240])
+        #expect(f.model.items.count == 250)
+        #expect(f.model.isComplete, "the short page is")
+        await f.model.loadMore()
+        #expect(f.provider.itemQueries.count == 3)
+    }
+
     @Test func changingSortRestartsFromZero() async throws {
         let f = try await fixture(count: 500)
         await f.model.loadMore()

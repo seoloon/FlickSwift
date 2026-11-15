@@ -46,3 +46,16 @@ import SwiftUI
         #expect(c.r > 0.9 && c.g < 0.5 && c.b < 0.5)
     }
 }
+
+/// Plan task 16: the end time is now plus what is left, at the desktop's
+/// format (`hour: "2-digit", minute: "2-digit"` in the person's locale).
+@Test func endTimeIsNowPlusRemainingRuntime() throws {
+    let now = try Date("2026-01-01T20:00:00Z", strategy: .iso8601)
+    #expect(Format.endDate(leftMs: 65 * 60_000, now: now) == now.addingTimeInterval(65 * 60))
+    #expect(Format.endDate(leftMs: -5, now: now) == now, "nothing left ends now")
+    let utc = TimeZone(identifier: "UTC")!
+    #expect(Format.endTime(leftMs: 65 * 60_000, now: now, locale: Locale(identifier: "fr_FR"), timeZone: utc) == "21:05")
+    let us = Format.endTime(leftMs: 65 * 60_000, now: now, locale: Locale(identifier: "en_US"), timeZone: utc)
+    #expect(us.hasPrefix("09:05") && us.hasSuffix("PM"), "two-digit hour, as the desktop: \(us)")
+}
+

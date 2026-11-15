@@ -72,8 +72,8 @@ private struct NetworkRows: View {
         SettingsGroup("Connection") {
             SliderRow("Parallel requests per server", value: whole(\.network.concurrentRequests), in: 1...16, step: 1)
             SliderRow("Request timeout", value: whole(\.network.timeoutSecs), in: 5...60, step: 1) { "\(Int($0)) s" }
-            SelectRow("IP version", selection: $app.settings.network.ipFamily,
-                      options: [Choice(.any, "Automatic"), Choice(.v4Only, "IPv4 only"), Choice(.v6Only, "IPv6 only")])
+            // "IP version" is not shown: URLSession cannot restrict the IP family
+            // (`network.ipFamily` stays in the settings, desktop format).
             ToggleRow("Accept self-signed certificates",
                       hint: "For home servers with their own certificate. Applies to every server while enabled.",
                       isOn: $app.settings.network.allowInvalidCertificates)

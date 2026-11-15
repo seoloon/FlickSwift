@@ -77,9 +77,10 @@ final class LibraryGridModel {
             // A server whose list shifts between pages may repeat a title: keep the first.
             var seen = Set(items.map(\.id))
             items.append(contentsOf: page.items.filter { seen.insert($0.id).inserted })
-            // A short answer without a total, or an empty one, is the end.
+            // A short answer without a total, or an empty one, is the end; a
+            // full one without a total asks for the next page.
             nextStart = page.start + page.items.count
-            total = page.items.isEmpty ? items.count : (page.total ?? nextStart)
+            total = page.items.isEmpty ? items.count : (page.total ?? (page.items.count < Self.limit ? nextStart : nil))
         } catch {
             guard generation == self.generation else { return }
             // Leaving the screen cancels the request: not a failure to report.

@@ -12,6 +12,7 @@ public struct ArtworkImage: View {
     private let ref: ImageRef?
     private let size: ImageSize
     private let contentMode: ContentMode
+    private let anchor: UnitPoint
 
     @Environment(\.imageLoader) private var loader
     @State private var loaded: CGImage?
@@ -19,20 +20,23 @@ public struct ArtworkImage: View {
 
     private struct LoadKey: Hashable { var ref: ImageRef?; var size: ImageSize }
 
-    public init(_ ref: ImageRef?, size: ImageSize, contentMode: ContentMode = .fill) {
+    /// `anchor`: the point of the picture kept in place when it is cropped,
+    /// like CSS `object-position` (`UnitPoint(x: 0.5, y: 0.3)` for "50% 30%").
+    public init(_ ref: ImageRef?, size: ImageSize, contentMode: ContentMode = .fill, anchor: UnitPoint = .center) {
         self.ref = ref
         self.size = size
         self.contentMode = contentMode
+        self.anchor = anchor
     }
 
     public var body: some View {
         ZStack {
             Theme.card
             if let blur {
-                Image(decorative: blur, scale: 1).resizable().aspectRatio(contentMode: contentMode)
+                Positioned(image: blur, contentMode: contentMode, anchor: anchor)
             }
             if let loaded {
-                Image(decorative: loaded, scale: 1).resizable().aspectRatio(contentMode: contentMode)
+                Positioned(image: loaded, contentMode: contentMode, anchor: anchor)
                     .transition(.opacity)
             }
         }
@@ -59,6 +63,33 @@ public struct ArtworkImage: View {
 
     @concurrent private static func decode(_ data: Data, maxPixels: Int?) async -> CGImage? {
         ArtworkDecoder.decode(data, maxPixels: maxPixels)
+    }
+}
+
+/// A picture scaled to fit or fill, placed by `anchor` (CSS `object-position`).
+private struct Positioned: View {
+    let image: CGImage
+    let contentMode: ContentMode
+    let anchor: UnitPoint
+
+    var body: some View {
+        if anchor == .center {
+            Image(decorative: image, scale: 1).resizable().aspectRatio(contentMode: contentMode)
+        } else {
+            GeometryReader { geo in
+                let size = Self.scaled(CGSize(width: image.width, height: image.height), into: geo.size, contentMode)
+                Image(decorative: image, scale: 1).resizable()
+                    .frame(width: size.width, height: size.height)
+                    .offset(x: (geo.size.width - size.width) * anchor.x, y: (geo.size.height - size.height) * anchor.y)
+            }
+        }
+    }
+
+    static func scaled(_ image: CGSize, into box: CGSize, _ mode: ContentMode) -> CGSize {
+        guard image.width > 0, image.height > 0 else { return box }
+        let ratios = (box.width / image.width, box.height / image.height)
+        let scale = mode == .fill ? max(ratios.0, ratios.1) : min(ratios.0, ratios.1)
+        return CGSize(width: image.width * scale, height: image.height * scale)
     }
 }
 
