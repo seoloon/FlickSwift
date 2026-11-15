@@ -58,15 +58,15 @@ L'auteur parle français. Les réponses se font en français, le code et les com
 
 | Module | Contenu |
 |---|---|
-| `FlickCore` | Modèle complet, 137 codes d'erreur, `Settings` avec les défauts du desktop, protocole `MediaProvider`, `TextRules` |
+| `FlickCore` | Modèle complet, 138 codes d'erreur (dont FLK-NET-009, refus ATS, propre à Apple), `Settings` avec les défauts du desktop, protocole `MediaProvider`, `TextRules` |
 | `FlickNet` | `HTTPClient` (politique réseau, `throws(FlickError)`), `Redact`, `URL.joining` |
-| `FlickStorage` | `Store` JSON atomique (fichier corrompu mis de côté), `Secrets` sur le Trousseau avec repli trousseau historique sur macOS non signé, `MetadataCache` (GRDB), `ImageCache` (LRU) |
+| `FlickStorage` | `Store` JSON atomique (fichier corrompu mis de côté ; `UserDefaults` sur tvOS), caches dans Caches, `Secrets` sur le Trousseau avec repli trousseau historique sur macOS non signé, `MetadataCache` (GRDB), `ImageCache` (LRU) |
 | `FlickProviders` | Jellyfin (Quick Connect compris) ; Plex (PIN, Plex Home, Watchlist, jeton seulement vers les serveurs possédés) |
 | `FlickCatalog` | `Catalog` (fusion multiserveur, échéance par serveur, `Aggregated` + `issues`) et `ServerRegistry` |
 | `FlickUI` | Design system, cadres desktop / iPhone / tvOS provisoire, fond ambiant, images et palette, Servers, Home, Libraries et grille, fiche, Search et genres, Settings (sections du socle) et licences |
 | `FlickTestSupport` | `StubURLProtocol` routé par client, `FakeProvider` |
 
-Tests : environ 260, tous verts. Les trois SDK compilent sans avertissement.
+Tests : 338, tous verts (après la vague de corrections de la relecture finale). Les trois SDK compilent sans avertissement.
 
 ## 4. Règles apprises en cours de route (à suivre)
 
@@ -82,7 +82,21 @@ Tests : environ 260, tous verts. Les trois SDK compilent sans avertissement.
   - Plex n'envoie plus le jeton du compte aux serveurs partagés (`adapted`) ;
   - `FlickDialog` : `transformPreference`, le premier dialogue présenté l'emporte ;
   - la section General est masquée jusqu'au chantier 4.
-- **Réglages réseau appliqués à chaud.** Un réglage refusé revient à la politique réellement appliquée (*fail closed*).
+- **Réglages réseau appliqués à chaud**, 300 ms après le dernier changement (un curseur reconstruit les connexions une fois, pas à chaque cran ; l'enregistrement, lui, reste immédiat). Un réglage refusé revient à la politique réellement appliquée (*fail closed*).
+- **Textes de l'interface : String Catalog de FlickUI, convention `L("…")`.**
+  - Tout texte lisible écrit en dur dans `FlickUI` passe par `L("…")` (`Components/L10n.swift` = `String(localized:bundle: .module)`) : `Text(L("Try again"))`, `FlickButton(L("Add a server"))`, `app.show(L("…"))`, `.accessibilityLabel(L("…"))`. Un littéral passé tel quel à SwiftUI se résout contre le bundle de l'app, jamais contre le catalogue du paquet.
+  - Les composants prennent des `String` ; les données des serveurs (titres, noms) s'affichent telles quelles, sans `L`. Les littéraux qui ne sont pas de la langue (`"·"`, `"★ 7.5"`) passent par `Text(verbatim:)`.
+  - Une interpolation devient un argument de format (`L("Remove \(name)?")` = clé `Remove %@?`).
+  - Le test `noBareLiteralReachesSwiftUI` échoue sur tout `Text("…")`, `Button("…")`, `Label("…")`, `.accessibilityLabel("…")`… hors aperçus et démos.
+  - Le catalogue (`Sources/FlickUI/Resources/Localizable.xcstrings`) se met à jour en compilant dans Xcode ; en ligne de commande, après un `swift build` : `xcrun xcstringstool sync Packages/FlickKit/Sources/FlickUI/Resources/Localizable.xcstrings --stringsdata "$SCRATCH"/swiftpm/out/Intermediates.noindex/FlickKit.build/Debug/FlickUI-t.build/Objects-normal/arm64/*.stringsdata`. Anglais seulement pour l'instant.
+  - Pas encore traduits : les messages de `FlickError` (levés hors de FlickUI) et les libellés de FlickCore (`LibraryKind`, `ProviderKind`).
+- **Stockage selon la plateforme** (`Paths.standard()`) :
+  - macOS / iOS : documents (`settings.json`, `servers.json`, `identity.json`) dans Application Support ; **tvOS : dans `UserDefaults`**, derrière la même API `Store` (tvOS ne garantit aucun fichier persistant ; environ 500 Ko). Tout nouveau document (profils du chantier 3…) passe par `Store`, jamais par un fichier à côté.
+  - Caches (`cache.sqlite`, artwork) : dossier Caches partout. Jamais de repli silencieux vers un dossier temporaire pour les documents.
+  - L'identité d'installation est exclue des sauvegardes (macOS / iOS).
+- **Drapeaux d'un titre** (`AppModel.overrides`) : un correctif partiel (`FlagOverride` : `played`, `positionMs` seulement quand `played` change, `favorite`) fusionné champ par champ sur les données fraîches, comme `lib/itemMenu.ts`. Après tout changement fait depuis l'app (bascule ; au chantier 2, rapport de lecture), `AppModel.commit` incrémente `homeGeneration`, qui fait partie de l'identifiant de tâche de Home (`homeKey`) : tout écran qui affiche ces drapeaux et reste vivant sous la fiche (Favoris au chantier 3) l'ajoute à son `.task(id:)`.
+- **Démarrage** : Home, Libraries et Search ne chargent qu'une fois `AppModel.ready` (le premier `restore()` du registre fait), qui fait partie de leur identifiant de tâche.
+- **Réseau** : ATS désactivé (`NSAllowsArbitraryLoads` seul, sans `NSAllowsLocalNetworking`, qui le neutraliserait). Les en-têtes et paramètres de jeton (`Authorization`, `X-Emby-*`, `X-Plex-Token`) ne suivent jamais une redirection vers une autre origine ; les images passent par `HTTPClient.data(for:limit:)` (32 Mio) et sont refusées au-delà de 50 Mpx.
 - **Les lancements de démo n'écrivent jamais les vrais réglages.** En DEBUG, tout `-FlickDemo*` tourne sur un dossier temporaire avec des secrets en mémoire.
 - **Drapeaux DEBUG** pour les captures sans serveur :
   - `-FlickDemo` (Home), `-FlickDemoDetail`, `-FlickDemoSeries`, `-FlickDemoLibraries`, `-FlickDemoMovies`, `-FlickDemoGrid`, `-FlickDemoScrolled`, `-FlickDemoServers`, `-FlickDemoComponents`, `-FlickDemoNoBlur`, `-FlickDemoSettings <section>`, ainsi que ceux de Search (voir `RootView.swift` et `AppModel.launch`) ;

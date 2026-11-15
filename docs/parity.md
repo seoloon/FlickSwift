@@ -8,7 +8,7 @@ Ce registre liste **chaque** élément du desktop (`DESK/` = dépôt `flick_desk
 
 **Vérification du nombre de commandes.** Le desktop enregistre 99 commandes Tauri (`generate_handler!` de `DESK/app/src/main.rs`). Le décompte exact est `grep -rc "^#\[tauri::command" DESK/app/src` (somme = 99) : il compte aussi la forme `#[tauri::command(async)]`, que `#\[tauri::command\]` seul ne voit pas (63, dont une ligne de commentaire dans `commands/mod.rs`).
 
-**Tests.** Le décompte des tests Rust (`#[test]` / `#[tokio::test]`) donne 366 sur 78 fichiers, dont 57 dans `crates/cast` (supprimé) ; la spec en annonce 353 au total, l'écart (13) n'est pas expliqué : à reconfirmer à la clôture du chantier 1. Les tests TS sont 47 sur 10 fichiers.
+**Tests.** Le décompte des tests Rust (`#[test]` / `#[tokio::test]`) donne 366 sur 78 fichiers, dont 57 dans `crates/cast`, supprimé avec Chromecast et la pile AirPlay maison (309 hors cast). Réglé à la clôture du chantier 1 : le chiffre de 353 de la spec date d'un état plus ancien du desktop ; ce registre suit le décompte mesuré, 366. Les tests TS sont 47 sur 10 fichiers.
 
 ## Commandes Tauri (99)
 
@@ -344,7 +344,7 @@ Une ligne par ligne de réglage visible dans `Settings` (y compris les lignes d�
 | `DESK/ui/src/features/profiles/ProfilesSettings.tsx` | Profiles › PIN Required (PinPad) | 3 | todo |  |
 | `DESK/ui/src/features/settings/Settings.tsx` | Network & Cache › Parallel requests per server | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Settings/SettingsSections.swift` |
 | `DESK/ui/src/features/settings/Settings.tsx` | Network & Cache › Request timeout | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Settings/SettingsSections.swift` |
-| `DESK/ui/src/features/settings/Settings.tsx` | Network & Cache › IP version | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Settings/SettingsSections.swift` |
+| `DESK/ui/src/features/settings/Settings.tsx` | Network & Cache › IP version | 1 | adapted (URLSession cannot restrict the IP family : ligne masquée ; la valeur `network.ipFamily` reste dans les réglages, au format du desktop) | `Packages/FlickKit/Sources/FlickUI/Features/Settings/SettingsSections.swift`, `Packages/FlickKit/Sources/FlickCore/Settings.swift` |
 | `DESK/ui/src/features/settings/Settings.tsx` | Network & Cache › Accept self-signed certificates | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Settings/SettingsSections.swift` |
 | `DESK/ui/src/features/settings/Settings.tsx` | Network & Cache › Playback buffer | 2 | todo |  |
 | `DESK/ui/src/features/settings/Settings.tsx` | Network & Cache › Artwork cache | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Settings/SettingsSections.swift` |
@@ -456,7 +456,7 @@ Un fichier de tests = une ligne. Les tests sont portés en Swift Testing par le 
 | `DESK/crates/cast/src/transcode/session.rs` | crates/cast/src/transcode/session.rs (2 tests) | 2 | dropped (pile AirPlay / Chromecast maison supprimée ; spec §4.3 et §5) | — |
 | `DESK/crates/catalog/src/lib.rs` | crates/catalog/src/lib.rs (3 tests) | 1 | ported | `Packages/FlickKit/Sources/FlickCatalog/{Catalog,Aggregated}.swift`, `Packages/FlickKit/Tests/FlickCatalogTests/CatalogTests.swift` (set_local/set_offline/local: chantier 5; person: chantier 3) |
 | `DESK/crates/catalog/src/merge.rs` | crates/catalog/src/merge.rs (7 tests) | 1 | ported | `Packages/FlickKit/Sources/FlickCatalog/Merge.swift`, `Packages/FlickKit/Tests/FlickCatalogTests/MergeTests.swift` |
-| `DESK/crates/core/src/codes.rs` | crates/core/src/codes.rs (5 tests) | 1 | adapted (4 tests portés ; `error_document_is_up_to_date` devient `everyCodeIsUniqueAndDocumented`, `ERROR_IDENTIFIER.md` n'est pas généré ; `every_documented_code_is_raised_somewhere` reporté à la clôture du chantier : la plupart des codes ne sont levés que par les modules des tâches suivantes) | `Packages/FlickKit/Sources/FlickCore/Codes.swift`, `Packages/FlickKit/Tests/FlickCoreTests/CodesTests.swift` |
+| `DESK/crates/core/src/codes.rs` | crates/core/src/codes.rs (5 tests) | 1 | adapted (4 tests portés ; `error_document_is_up_to_date` devient `everyCodeIsUniqueAndDocumented`, `ERROR_IDENTIFIER.md` n'est pas généré ; `every_documented_code_is_raised_somewhere` reporté au chantier 5, avec une liste d'exceptions : la plupart des codes ne sont levés que par les chantiers 2 à 5 ; FLK-NET-009 (refus ATS) ajouté côté Apple, documenté dans la table de `Codes.swift` comme les autres) | `Packages/FlickKit/Sources/FlickCore/Codes.swift`, `Packages/FlickKit/Tests/FlickCoreTests/CodesTests.swift` |
 | `DESK/crates/core/src/error.rs` | crates/core/src/error.rs (4 tests) | 1 | ported | `Packages/FlickKit/Sources/FlickCore/FlickError.swift`, `Packages/FlickKit/Tests/FlickCoreTests/FlickErrorTests.swift` |
 | `DESK/crates/core/src/ids.rs` | crates/core/src/ids.rs (2 tests) | 1 | ported | `Packages/FlickKit/Sources/FlickCore/IDs.swift`, `Packages/FlickKit/Tests/FlickCoreTests/IDsTests.swift` |
 | `DESK/crates/core/src/media.rs` | crates/core/src/media.rs (2 tests) | 1 | ported | `Packages/FlickKit/Sources/FlickCore/Media.swift`, `Packages/FlickKit/Tests/FlickCoreTests/MediaTests.swift` |
@@ -523,3 +523,17 @@ Un fichier de tests = une ligne. Les tests sont portés en Swift Testing par le 
 | `DESK/ui/src/features/watch/RoomParts.test.tsx` | ui/src/features/watch/RoomParts.test.tsx (2 tests) | 5 | todo |  |
 | `DESK/ui/src/features/watch/ChatBanner.test.ts` | ui/src/features/watch/ChatBanner.test.ts (6 tests) | 5 | todo |  |
 | `DESK/ui/src/features/downloads/format.test.ts` | ui/src/features/downloads/format.test.ts (6 tests) | 5 | todo |  |
+
+## Contraintes des plateformes Apple (sans équivalent desktop)
+
+Ce que le desktop n'a jamais eu à traiter : chaque ligne dit ce que l'app Apple fait pour garder le comportement du desktop.
+
+| Desktop | Élément | Chantier | Statut | Swift |
+|---|---|---|---|---|
+| `DESK/crates/net/src/lib.rs` | Serveurs en `http://` (nom d'hôte, LAN, DDNS) | 1 | adapted (App Transport Security : `NSAllowsArbitraryLoads = YES` seul, les serveurs sont fournis par l'utilisateur, comme Swiftfin ; mesuré sur macOS 26 : ajouter `NSAllowsLocalNetworking` fait ignorer `NSAllowsArbitraryLoads` et bloque `http://` vers un nom public. Un refus ATS a son propre code, FLK-NET-009, au lieu du message de certificat) | `FlickSwift/Info.plist`, `Packages/FlickKit/Sources/FlickNet/HTTPClient.swift`, `Packages/FlickKit/Tests/FlickNetTests/NetTests.swift` |
+| `DESK/crates/storage/src/lib.rs` | Documents (`settings.json`, `servers.json`, `identity.json`) | 1 | adapted (macOS / iOS : fichiers dans Application Support ; tvOS : `UserDefaults` derrière la même API `Store`, faute de stockage de fichiers persistant garanti ; jamais de repli silencieux vers un dossier temporaire) | `Packages/FlickKit/Sources/FlickStorage/{Paths,Store}.swift`, `Packages/FlickKit/Tests/FlickStorageTests/StoreTests.swift` |
+| `DESK/crates/storage/src/lib.rs` | Caches (`cache.sqlite`, artwork) | 1 | adapted (dossier Caches sur toutes les plateformes : régénérables, purgeables, hors sauvegarde ; les anciennes copies d'Application Support sont supprimées) | `Packages/FlickKit/Sources/FlickStorage/Paths.swift` |
+| `DESK/crates/storage/src/lib.rs` | Identité d'installation (`deviceId`) | 1 | adapted (exclue des sauvegardes sur macOS / iOS : restaurée ailleurs, elle ferait passer deux appareils pour un seul auprès de Jellyfin et Plex) | `Packages/FlickKit/Sources/FlickStorage/Store.swift` |
+| `DESK/ui/src` (textes en dur) | Textes de l'interface | 1 | adapted (String Catalog `Sources/FlickUI/Resources/Localizable.xcstrings`, `defaultLocalization: "en"`, convention `L("…")` ; anglais seulement, textes du desktop mot pour mot) | `Packages/FlickKit/Sources/FlickUI/Components/L10n.swift`, `Packages/FlickKit/Tests/FlickUITests/L10nTests.swift` |
+| `DESK/crates/providers/plex/src/auth.rs` | Ajout d'un serveur Plex sur tvOS (PIN `strong=true`, ouverture de plex.tv) | 4 | todo (pas de navigateur sur tvOS et le long code d'un PIN fort ne se tape pas sur plex.tv/link : PIN court de 4 caractères + plex.tv/link, ou QR code) |  |
+| `DESK/crates/cast/src/chromecast.rs` | Chromecast | 2 | dropped (décision de l'auteur ; spec §1 et §5) | — |
