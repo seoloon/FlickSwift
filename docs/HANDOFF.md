@@ -18,9 +18,9 @@ FlickDD), et un rendu cloné au millimètre.
 | Desktop = **spécification fonctionnelle** (lecture seule) | `/Users/seoloon/Documents/GitHub/Projets perso/flick_desktop` |
 | Conception (autorité) | `docs/superpowers/specs/2026-11-14-flick-swift-design.md` |
 | Plan du chantier 1 (fait) | `docs/superpowers/plans/2026-11-14-chantier-1-socle.md` |
-| Plan du chantier 2 (**brouillon à relire**) | `docs/superpowers/plans/2026-11-15-chantier-2-lecteur.md` |
+| Plan du chantier 2 (relu par le contrôleur, en cours) | `docs/superpowers/plans/2026-11-15-chantier-2-lecteur.md` |
 | Registre de parité | `docs/parity.md` (une ligne par élément du desktop, colonne Chantier 1-5, statut `todo` / `ported` / `adapted (raison)` / `dropped (raison)`) |
-| Journal d'exécution du chantier 1 (décisions, mineurs reportés) | `.superpowers/sdd/2026-11-14-chantier-1-socle/progress.md` (ignoré par git) |
+| Journal d'exécution du chantier 2 (décisions, avancement : **fait foi**) | `.superpowers/sdd/2026-11-15-chantier-2-lecteur/progress.md` (ignoré par git) |
 | Captures finales du chantier 1 (4 plateformes × 5 écrans) | `.superpowers/screenshots/chantier-1/` (ignoré par git) |
 
 L'auteur parle français. Les réponses se font en français, le code et les commits en anglais.
@@ -47,8 +47,9 @@ L'auteur parle français. Les réponses se font en français, le code et les com
 
 ## 3. État du dépôt
 
-- **Branche `chantier-1-socle`** : 36 commits, de `798101a` (Initial Commit) à `19b2757` (`docs: parity ledger after chantier 1`). Elle **n'est pas fusionnée dans `main`**.
-- **Aucun push** n'a été fait.
+- **Chantier 1 fusionné dans `main`** le 2026-11-15 (avance rapide jusqu'à `7d2d92a`, après relecture finale et une vague de corrections relue). La branche `chantier-1-socle` est supprimée.
+- **Chantier 2** : branche `chantier-2-lecteur`, partie de `main`.
+- **Aucun push** n'a été fait (le dépôt n'a pas de remote).
 - `FlickSwift.xcodeproj/xcuserdata/.../xcschememanagement.plist` est modifié localement par l'auteur. On le laisse hors de tout commit.
 - `.env.local`, ignoré par git, contient l'adresse, l'utilisateur et le mot de passe du **serveur Jellyfin de test** (Seoflix, Jellyfin 12.1). Ces valeurs ne doivent jamais être affichées ni commitées.
 
@@ -101,8 +102,8 @@ Tests : 338, tous verts (après la vague de corrections de la relecture finale).
 - **Drapeaux DEBUG** pour les captures sans serveur :
   - `-FlickDemo` (Home), `-FlickDemoDetail`, `-FlickDemoSeries`, `-FlickDemoLibraries`, `-FlickDemoMovies`, `-FlickDemoGrid`, `-FlickDemoScrolled`, `-FlickDemoServers`, `-FlickDemoComponents`, `-FlickDemoNoBlur`, `-FlickDemoSettings <section>`, ainsi que ceux de Search (voir `RootView.swift` et `AppModel.launch`) ;
   - sur macOS, `-FlickSnapshot <png>` (`screencapture` n'a pas l'autorisation ici). Lancer les captures une à la fois et attendre environ 25 s que la démo charge.
-- **Compte Jellyfin de test : au plus UNE tentative de connexion réelle**, puis on s'arrête en cas d'échec. Il est actuellement **bloqué** (voir §5).
-- **Disque presque plein** (voir §5).
+- **Compte Jellyfin de test : au plus UNE tentative de connexion réelle**, puis on s'arrête en cas d'échec. Débloqué par l'auteur ; `JellyfinLiveTests` 3/3 verts le 2026-11-15.
+- **Disque limité** (environ 20 Gio libres le 2026-11-15).
   - Compiler uniquement avec `-derivedDataPath "<scratchpad>/dd"` (et `-clonedSourcePackagesDirPath "<scratchpad>/spm"` pour MPVKit), et `swift test --scratch-path "<scratchpad>/swiftpm"`.
   - Éteindre les simulateurs (`xcrun simctl shutdown all`) et vider ces dossiers en fin de travail.
   - Ne rien supprimer hors du scratchpad sans l'accord de l'auteur. Les caches de compilation du projet sont régénérables.
@@ -110,33 +111,18 @@ Tests : 338, tous verts (après la vague de corrections de la relecture finale).
 
 ## 5. Ce que l'auteur doit faire (à lui rappeler)
 
-1. **Libérer de l'espace disque.** Il reste environ 4 Gio libres. Le spike MPVKit du chantier 2 demande **au moins 15 Gio** : la tâche 1 du plan bloque en dessous. Les simulateurs occupent environ 10 Gio dans `~/Library/Developer/CoreSimulator/Devices` ; seul l'auteur peut décider de les supprimer.
-2. **Débloquer le compte Jellyfin de test** « Claude by Anthropic » sur Seoflix (Tableau de bord › Utilisateurs › décocher « Désactiver cet utilisateur »). Il a été bloqué par des tentatives ratées au chantier 1. Ensuite, relancer `scripts/test.sh --filter JellyfinLiveTests` **une seule fois**. Home, Search et `imageURL` n'ont jamais été vérifiés en conditions réelles.
-3. **Répondre à deux questions du plan du chantier 2** :
-   - **D11** : le desktop stocke le réglage *Resume* mais ne s'en sert jamais. Le plan propose Ask = Resume + Start Over, Always resume = Resume seul, Always start over = Play depuis 0.
-   - **D12** : *Display resolution* est, sur le desktop, une limite de résolution côté client, pas un mode d'affichage. Le plan le garde partout, et ne remplace sur tvOS que *Frame synchronisation* et *Motion smoothing* par *Match frame rate and dynamic range*.
-4. Plus tard, sur ses appareils : juger le rendu (verre, focus, animations), puis le HDR / Dolby Vision, le PiP, l'AirPlay et le passthrough une fois le lecteur fait.
+Réglé le 2026-11-15 : place disque, compte Jellyfin débloqué, D11 et D12 acceptés tels que proposés par le plan, signature ad hoc locale autorisée pour la seule tâche 1 Step 6 (D19).
+
+1. À la soumission App Store : justifier `NSAllowsArbitraryLoads` (serveurs multimédias fournis par l'utilisateur, souvent en HTTP sur le réseau local).
+2. Plus tard, sur ses appareils : juger le rendu (verre, focus, animations), puis le HDR / Dolby Vision, le PiP, l'AirPlay et le passthrough une fois le lecteur fait.
 
 ## 6. Prochaines étapes, dans l'ordre
 
-1. **Relecture finale de toute la branche `chantier-1-socle`.**
-   - Suivre `superpowers:subagent-driven-development` › `references/final-review.md`, avec un relecteur du modèle le plus capable.
-   - Lui donner la liste des mineurs reportés (`Task N: minor (deferred)`) de `progress.md` pour qu'il trie ce qui doit être corrigé maintenant. Les principaux :
-     - l'autofocus du champ Search (le desktop a `autoFocus`) ;
-     - les chemins d'échec de `ServerRegistry` qui laissent `entries` périmé ;
-     - le recadrage des tuiles de genre ;
-     - `confirmed` dans `DetailModel` ;
-     - `scrollClipDisabled` partout ;
-     - `alwaysMPV` → `"alwaysMpv"` ;
-     - la ligne Chromecast explicite au registre.
-   - Puis une seule vague de corrections.
-2. **Fin de branche** (`superpowers:finishing-a-development-branch`) : demander à l'auteur s'il faut fusionner `chantier-1-socle` dans `main`, ouvrir une PR ou garder la branche. Ne pas pousser sans son accord.
-3. **Chantier 2 (lecteur).** Le plan `docs/superpowers/plans/2026-11-15-chantier-2-lecteur.md` (21 tâches, décisions D1-D22) a été rédigé par un sous-agent et **n'a pas encore été relu** par le contrôleur.
-   - Le relire en entier contre la spec.
-   - Faire l'analyse préalable de `subagent-driven-development`.
-   - Une fois les points du §5 réglés, l'exécuter sur une branche `chantier-2-lecteur` partant de la branche du chantier 1, ou de `main` si elle a été fusionnée.
+1. **Chantier 2 (lecteur)**, sur la branche `chantier-2-lecteur`, avec `superpowers:subagent-driven-development`. Le plan est relu ; reprendre selon `.superpowers/sdd/2026-11-15-chantier-2-lecteur/progress.md`.
    - La tâche 1 est le spike MPVKit (HDR, PiP, bac à sable). Si mpv bloque, **s'arrêter et en parler à l'auteur** (D20).
-4. **Chantiers 3 à 5** : pas encore de plan. Pour chacun : relire la spec §7 et les lignes du registre de ce chantier, écrire le plan (`superpowers:writing-plans`), puis l'exécuter de la même façon.
+   - Ajout du contrôleur au plan : session audio `AVAudioSession` en `.playback` / `.moviePlayback` (PiP, AirPlay, arrière-plan) aux tâches 12 / 14.
+   - En fin de chantier : TestFlight (icône, numéro de version, voir §2).
+2. **Chantiers 3 à 5** : pas encore de plan. Pour chacun : relire la spec §7 et les lignes du registre de ce chantier, écrire le plan (`superpowers:writing-plans`), puis l'exécuter de la même façon.
    - 3 : profils et PIN, favoris et Watchlist, pages personnes TMDB, réglages TMDB.
    - 4 : Flick Frame, intro, focus, manettes, vraie interface tvOS.
    - 5 : Flick Server (FlickSync, FlickDD, hors ligne), Admin, Debug, préparation App Store.
