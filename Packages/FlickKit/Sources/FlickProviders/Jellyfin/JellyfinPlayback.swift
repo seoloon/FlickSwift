@@ -100,9 +100,15 @@ extension JellyfinProvider {
     }
 
     /// The same URL with `api_key=`, for players that cannot send headers
-    /// (AVPlayer, AirPlay receivers). `Redact.tokens` masks the key.
+    /// (AVPlayer, AirPlay receivers). `Redact.tokens` masks the key. A URL
+    /// that already has a key (Jellyfin 10.9+ puts `ApiKey=` in
+    /// `TranscodingUrl`; names compare case-insensitively) is left as is.
     private func tokenized(_ url: URL) -> URL {
-        url.appendingQuery([("api_key", token)])
+        let present = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.contains {
+            let name = $0.name.lowercased()
+            return name == "api_key" || name == "apikey"
+        } ?? false
+        return present ? url : url.appendingQuery([("api_key", token)])
     }
 
     /// Profile for transcode requests: the transcoding profile is what matters;

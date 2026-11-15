@@ -150,6 +150,23 @@ import FlickTestSupport
         #expect(remux["SubtitleStreamIndex"] is NSNull)
     }
 
+    /// Jellyfin 10.9+ already puts `ApiKey=` in `TranscodingUrl`: no second
+    /// key is appended, whatever the case of its name.
+    @Test func tokenizedURLKeepsTheKeyTheServerAlreadyPutInIt() async throws {
+        for name in ["ApiKey", "api_key", "APIKEY"] {
+            let json = """
+            {"PlaySessionId": "sess-3", "MediaSources": [{"Id": "src1", "Container": "mkv",
+             "SupportsDirectPlay": false, "SupportsDirectStream": false, "SupportsTranscoding": true,
+             "TranscodingUrl": "/videos/m1/master.m3u8?MediaSourceId=src1&\(name)=srv", "MediaStreams": []}]}
+            """
+            let (p, _) = Stub.provider { _ in (200, ["Content-Type": "application/json"], Data(json.utf8)) }
+            let target = try await p.stream(Self.request(p, .remux(container: "ts")))
+            let items = URLComponents(url: target.tokenizedURL, resolvingAgainstBaseURL: false)?.queryItems ?? []
+            let keys = items.filter { ["api_key", "apikey"].contains($0.name.lowercased()) }
+            #expect(keys.map(\.value) == ["srv"], "\(name): \(keys)")
+        }
+    }
+
     @Test func missingTranscodingUrlIsNoStream() async throws {
         let (p, _) = Stub.provider { _ in try Self.response("playback-info-refused") }
         do {

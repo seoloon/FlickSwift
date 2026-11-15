@@ -48,14 +48,19 @@ public struct EngineLoad: Sendable {
     public var settings: Settings
     public var display: DisplayCapabilities?
     public var device: AudioDevice?
+    /// The version the decision was made for. AVPlayer matches its media
+    /// selection options to these server streams (D22); mpv reads the
+    /// container indexes itself and ignores it.
+    public var source: MediaSource?
 
-    public init(target: StreamTarget, startMs: Int, decision: PlaybackDecision, settings: Settings, display: DisplayCapabilities? = nil, device: AudioDevice? = nil) {
+    public init(target: StreamTarget, startMs: Int, decision: PlaybackDecision, settings: Settings, display: DisplayCapabilities? = nil, device: AudioDevice? = nil, source: MediaSource? = nil) {
         self.target = target
         self.startMs = startMs
         self.decision = decision
         self.settings = settings
         self.display = display
         self.device = device
+        self.source = source
     }
 }
 
