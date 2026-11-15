@@ -18,6 +18,8 @@ struct ScreenScroll<Content: View>: View {
             content.frame(maxWidth: .infinity, alignment: .leading)
         }
         .scrollIndicators(.hidden)
+        // Heroes pass under the floating sidebar: their artwork draws left of this scroller.
+        .scrollClipDisabled()
         .scrollEdgeEffectStyle(.soft, for: .all)
         .onScrollGeometryChange(for: Edges.self) { geo in
             let offset = geo.contentOffset.y + geo.contentInsets.top

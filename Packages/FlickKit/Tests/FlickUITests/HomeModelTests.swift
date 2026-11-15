@@ -30,10 +30,17 @@ import FlickCore
         let picked = HomeModel.pickFeatured(rows: many, seed: 7)
         for prefix in ["a", "b", "c"] { #expect(picked.filter { $0.title.hasPrefix("Title \(prefix)") }.count == 2) }
 
-        // One row only: the cap lifts to fill the carousel.
+        // One row only: two per pass, and the second pass lifts the first count: 4 slides, as on the desktop.
         let one = HomeModel.pickFeatured(rows: [Self.row(.popular, "a", 10)], seed: 7)
-        #expect(one.count == 6)
-        #expect(Set(one.map(\.id)).count == 6)
+        #expect(one.count == 4)
+        #expect(Set(one.map(\.id)).count == 4)
+    }
+
+    @Test func pickFeaturedCapsTheFallbackToo() {
+        let watched = Self.row(.popular, "w", 10, played: true)
+        #expect(HomeModel.pickFeatured(rows: [watched], seed: 7).count == 2)
+        let two = HomeModel.pickFeatured(rows: [watched, Self.row(.recentlyAdded(library: nil), "x", 10, played: true)], seed: 7)
+        #expect(two.count == 4)
     }
 
     @Test func pickFeaturedSkipsResumeRowsAndWatchedTitlesFirst() {

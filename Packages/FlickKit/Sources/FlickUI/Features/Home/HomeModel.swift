@@ -106,23 +106,24 @@ final class HomeModel {
             }
         }
 
+        // Every pass enforces the per-row cap with its own counts (the desktop's
+        // `draw` takes a fresh map per call): the lifted pass allows two more
+        // per row, and the fallback is capped too.
         var out: [MediaItem] = []
-        func draw(_ candidates: [Candidate], capped: Bool) {
+        func draw(_ candidates: [Candidate]) {
             var perRow: [Int: Int] = [:]
             for c in candidates.sorted(by: { ($0.key, $0.order) < ($1.key, $1.order) }) {
                 if out.count >= maxSlides { break }
-                if capped {
-                    let n = perRow[c.row, default: 0]
-                    if n >= maxPerRow { continue }
-                    perRow[c.row] = n + 1
-                }
+                let n = perRow[c.row, default: 0]
+                if n >= maxPerRow { continue }
+                perRow[c.row] = n + 1
                 out.append(c.item)
             }
         }
-        draw(pool, capped: true)
-        // Too few after the per-row cap: lift it, then use the fallback.
-        if out.count < maxSlides { draw(pool.filter { c in !out.contains { $0.id == c.item.id } }, capped: false) }
-        if out.count < maxSlides { draw(fallback, capped: false) }
+        draw(pool)
+        // Too few after the per-row cap: another pass over the rest, then the fallback.
+        if out.count < maxSlides { draw(pool.filter { c in !out.contains { $0.id == c.item.id } }) }
+        if out.count < maxSlides { draw(fallback) }
         return out
     }
 }

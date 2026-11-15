@@ -52,8 +52,9 @@ struct HeroBackdrop: View {
             .mask(LinearGradient(stops: [.init(color: .black, location: 0.55), .init(color: .clear, location: 1)],
                                  startPoint: .top, endPoint: .bottom))
         }
-        .padding(.leading, -metrics.contentLeft)
+        // Clip to the widened frame first: the padding then moves it under the sidebar.
         .clipped()
+        .padding(.leading, -metrics.contentLeft)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
@@ -157,20 +158,90 @@ struct MetaLine<Extra: View>: View {
     }
 
     var body: some View {
-        FlowLayout(spacing: 10, lineSpacing: 8) {
-            // The separator trails its fact, so a line never starts with one.
+        // The layout drops a separator that would start or end a line.
+        FactsLayout(spacing: 10, lineSpacing: 8) {
             let parts = Self.parts(item, now: now)
             ForEach(Array(parts.enumerated()), id: \.offset) { i, part in
-                HStack(spacing: 10) {
-                    Text(part)
-                    if i < parts.count - 1 { Text("·").foregroundStyle(.white.opacity(0.35)) }
+                if i > 0 {
+                    Text("·").foregroundStyle(.white.opacity(0.35))
+                        .layoutValue(key: IsSeparator.self, value: true)
                 }
+                Text(part)
             }
             if let rating = item.officialRating { Pill(rating) }
             extra
         }
         .font(.system(size: 15, weight: .medium))
         .foregroundStyle(.white.opacity(0.8))
+    }
+}
+
+private struct IsSeparator: LayoutValueKey { static let defaultValue = false }
+
+/// A flow of facts: a child marked `IsSeparator` is placed only between the
+/// fact before it and the one after it on the same line, so a line never
+/// starts or ends with one.
+struct FactsLayout: Layout {
+    var spacing: CGFloat
+    var lineSpacing: CGFloat
+
+    private struct Arranged {
+        var items: [(index: Int, x: CGFloat, line: Int)] = []
+        var dropped: [Int] = []
+        var lineHeights: [CGFloat] = []
+        var width: CGFloat = 0
+    }
+
+    private func arrange(_ subviews: Subviews, width: CGFloat) -> Arranged {
+        var out = Arranged(lineHeights: [0])
+        var x: CGFloat = 0
+        var pending: Int?
+        func newLine() { out.lineHeights.append(0); x = 0 }
+        for (i, view) in subviews.enumerated() {
+            if view[IsSeparator.self] { pending = i; continue }
+            let w = view.sizeThatFits(.unspecified).width
+            let h = view.sizeThatFits(.unspecified).height
+            let first = x == 0
+            if let sep = pending, !first {
+                let sepW = subviews[sep].sizeThatFits(.unspecified).width
+                if x + spacing + sepW + spacing + w <= width {
+                    out.items.append((sep, x + spacing, out.lineHeights.count - 1))
+                    x += spacing + sepW
+                } else {
+                    out.dropped.append(sep)
+                    newLine()
+                }
+            } else if let sep = pending { out.dropped.append(sep) }
+            else if !first, x + spacing + w > width { newLine() }
+            pending = nil
+            let at = x == 0 ? 0 : x + spacing
+            out.items.append((i, at, out.lineHeights.count - 1))
+            x = at + w
+            out.width = max(out.width, x)
+            out.lineHeights[out.lineHeights.count - 1] = max(out.lineHeights[out.lineHeights.count - 1], h)
+        }
+        if let sep = pending { out.dropped.append(sep) }
+        return out
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let a = arrange(subviews, width: proposal.width ?? .infinity)
+        let height = a.lineHeights.reduce(0, +) + lineSpacing * CGFloat(max(0, a.lineHeights.count - 1))
+        return CGSize(width: proposal.width ?? a.width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let a = arrange(subviews, width: bounds.width)
+        var tops: [CGFloat] = []
+        var y = bounds.minY
+        for h in a.lineHeights { tops.append(y); y += h + lineSpacing }
+        for item in a.items {
+            let size = subviews[item.index].sizeThatFits(.unspecified)
+            let h = a.lineHeights[item.line]
+            subviews[item.index].place(at: CGPoint(x: bounds.minX + item.x, y: tops[item.line] + (h - size.height) / 2), proposal: ProposedViewSize(size))
+        }
+        // A separator with no place stays out of sight.
+        for i in a.dropped { subviews[i].place(at: CGPoint(x: -100_000, y: -100_000), proposal: .zero) }
     }
 }
 
