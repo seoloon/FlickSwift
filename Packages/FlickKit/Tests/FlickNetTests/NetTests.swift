@@ -136,6 +136,99 @@ import FlickTestSupport
         #expect(HTTPClient.map(URLError(.serverCertificateUntrusted)).code == FlickCode.netTLS.id)
     }
 
+    // MARK: Redirects and challenges
+
+    private static func signed(_ url: String) -> URLRequest {
+        var request = URLRequest(url: URL(string: url)!)
+        request.setValue("MediaBrowser Token=\"abc\"", forHTTPHeaderField: "Authorization")
+        request.setValue("abc", forHTTPHeaderField: "X-Emby-Token")
+        request.setValue("abc", forHTTPHeaderField: "X-Plex-Token")
+        request.setValue("keep", forHTTPHeaderField: "Accept-Language")
+        return request
+    }
+
+    /// The request a stub saw after `first` redirected to `location`.
+    private static func followed(_ first: String, to location: String) async throws -> URLRequest {
+        let origin = URL(string: first)!
+        let (client, session) = HTTPClient.recordingStub { request in
+            request.url == origin ? (302, ["Location": location], Data()) : (200, [:], Data("ok".utf8))
+        }
+        _ = try await client.data(for: signed(first))
+        #expect(session.requests.count == 2)
+        return try #require(session.requests.last)
+    }
+
+    @Test func credentialsNeverFollowARedirectToAnotherOrigin() async throws {
+        let next = try await Self.followed("https://jf.example/Items/1", to: "https://cdn.example/a.jpg?X-Plex-Token=abc&w=300")
+        for name in ["Authorization", "X-Emby-Token", "X-Plex-Token"] {
+            #expect(next.value(forHTTPHeaderField: name) == nil, "\(name)")
+        }
+        #expect(next.url?.query == "w=300", "the token in the query goes too")
+        #expect(next.value(forHTTPHeaderField: "Accept-Language") == "keep")
+    }
+
+    @Test func credentialsNeverFollowARedirectToPlainHTTP() async throws {
+        let next = try await Self.followed("https://jf.example/Items/1", to: "http://jf.example/Items/1")
+        #expect(next.value(forHTTPHeaderField: "Authorization") == nil)
+        #expect(next.value(forHTTPHeaderField: "X-Plex-Token") == nil)
+    }
+
+    @Test func credentialsFollowARedirectOnTheSameOrigin() async throws {
+        let next = try await Self.followed("https://jf.example/Items/1", to: "/jellyfin/Items/1")
+        #expect(next.value(forHTTPHeaderField: "Authorization") == "MediaBrowser Token=\"abc\"")
+        #expect(next.value(forHTTPHeaderField: "X-Plex-Token") == "abc")
+    }
+
+    /// The size-capped download (artwork) keeps the session's redirect policy.
+    @Test func aCappedDownloadKeepsTheRedirectPolicy() async throws {
+        let origin = URL(string: "https://jf.example/Items/1/Images/Primary")!
+        let (client, session) = HTTPClient.recordingStub { request in
+            request.url == origin ? (302, ["Location": "https://cdn.example/a.jpg"], Data()) : (200, [:], Data([1, 2]))
+        }
+        let (data, _) = try await client.data(for: Self.signed(origin.absoluteString), limit: 1 << 20)
+        #expect(data == Data([1, 2]))
+        #expect(session.requests.last?.value(forHTTPHeaderField: "Authorization") == nil)
+    }
+
+    @Test func aCappedDownloadRefusesAnOversizedBody() async throws {
+        let client = HTTPClient.stubbed { _ in (200, [:], Data(count: 2048)) }
+        await #expect(throws: FlickError.self) { _ = try await client.data(for: URLRequest(url: URL(string: "https://h/x")!), limit: 1024) }
+        let fits = HTTPClient.stubbed { _ in (200, [:], Data(count: 1024)) }
+        #expect(try await fits.data(for: URLRequest(url: URL(string: "https://h/x")!), limit: 1024).0.count == 1024)
+        let missing = HTTPClient.stubbed { _ in (404, [:], Data()) }
+        do {
+            _ = try await missing.data(for: URLRequest(url: URL(string: "https://h/x")!), limit: 1024)
+            Issue.record("expected an error")
+        } catch {
+            #expect(error.code == FlickCode.srvNotFound.id)
+        }
+    }
+
+    private final class Sender: NSObject, URLAuthenticationChallengeSender {
+        func use(_ credential: URLCredential, for challenge: URLAuthenticationChallenge) {}
+        func continueWithoutCredential(for challenge: URLAuthenticationChallenge) {}
+        func cancel(_ challenge: URLAuthenticationChallenge) {}
+    }
+
+    /// Proxy authentication is a task-level challenge: the task delegate answers it.
+    @Test func theProxyCredentialAnswersATaskLevelChallengeOnce() async throws {
+        let credential = URLCredential(user: "kid", password: "hunter2", persistence: .forSession)
+        let delegate = PolicyDelegate(trustAnyServer: false, proxyCredential: credential)
+        let space = URLProtectionSpace(proxyHost: "proxy.local", port: 3128, type: NSURLProtectionSpaceHTTPProxy,
+                                       realm: nil, authenticationMethod: NSURLAuthenticationMethodHTTPBasic)
+        func challenge(failures: Int) -> URLAuthenticationChallenge {
+            URLAuthenticationChallenge(protectionSpace: space, proposedCredential: nil, previousFailureCount: failures,
+                                       failureResponse: nil, error: nil, sender: Sender())
+        }
+        let session = URLSession(configuration: .ephemeral)
+        defer { session.invalidateAndCancel() }
+        let task = session.dataTask(with: URL(string: "https://jf.example/")!)
+        let first = await delegate.urlSession(session, task: task, didReceive: challenge(failures: 0))
+        #expect(first.0 == .useCredential && first.1 === credential)
+        let retry = await delegate.urlSession(session, task: task, didReceive: challenge(failures: 1))
+        #expect(retry.0 == .performDefaultHandling, "a refused credential is not offered again")
+    }
+
     @Test func proxyErrorNeverContainsCredentials() {
         var settings = NetworkSettings()
         settings.proxy = "ftp://user:hunter2@proxy.local:1080"

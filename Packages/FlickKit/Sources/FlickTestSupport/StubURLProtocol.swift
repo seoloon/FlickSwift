@@ -3,6 +3,7 @@ import FlickCore
 import FlickNet
 
 /// What a stub answers: status, headers, body. Throw a `URLError` to simulate a transport failure.
+/// A 3xx with a `Location` header is a redirect, followed like a real one.
 public typealias StubHandler = @Sendable (URLRequest) throws -> (Int, [String: String], Data)
 
 /// One stubbed network, private to the client it makes. Swift Testing runs
@@ -80,6 +81,15 @@ public final class StubURLProtocol: URLProtocol {
         do {
             let (status, headers, body) = try session.handler(request)
             let response = HTTPURLResponse(url: request.url ?? URL(fileURLWithPath: "/"), statusCode: status, httpVersion: "HTTP/1.1", headerFields: headers)!
+            // A redirect is followed the way URLSession does: the next request
+            // carries the same headers, and the session delegate may change it.
+            if (300..<400).contains(status), let location = headers["Location"],
+               let target = URL(string: location, relativeTo: request.url)?.absoluteURL {
+                var next = self.request
+                next.url = target
+                client?.urlProtocol(self, wasRedirectedTo: next, redirectResponse: response)
+                return
+            }
             client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
             client?.urlProtocol(self, didLoad: body)
             client?.urlProtocolDidFinishLoading(self)
