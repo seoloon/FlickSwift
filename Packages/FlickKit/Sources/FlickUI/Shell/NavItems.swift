@@ -20,12 +20,12 @@ enum NavItems {
     /// them (`connected && !disabled`, `user.isAdmin`).
     static func items(libraries: [ServerLibraries], servers: [ServerEntry]) -> [NavItem] {
         func has(_ kind: LibraryKind) -> Bool { libraries.contains { $0.libraries.contains { $0.kind == kind } } }
-        var items = [NavItem(id: "home", route: .home, label: "Home", icon: "house")]
-        if has(.movies) { items.append(NavItem(id: "movies", route: .libraries(kind: .movies), label: "Movies", icon: "movieclapper")) }
-        if has(.shows) { items.append(NavItem(id: "shows", route: .libraries(kind: .shows), label: "TV Shows", icon: "tv")) }
-        items.append(NavItem(id: "libraries", route: .libraries(kind: nil), label: "Libraries", icon: "square.grid.2x2"))
-        items.append(NavItem(id: "search", route: .search, label: "Search", icon: "magnifyingglass"))
-        items.append(NavItem(id: "settings", route: .settings(section: nil), label: "Settings", icon: "gearshape"))
+        var items = [NavItem(id: "home", route: .home, label: L("Home"), icon: "house")]
+        if has(.movies) { items.append(NavItem(id: "movies", route: .libraries(kind: .movies), label: L("Movies"), icon: "movieclapper")) }
+        if has(.shows) { items.append(NavItem(id: "shows", route: .libraries(kind: .shows), label: L("TV Shows"), icon: "tv")) }
+        items.append(NavItem(id: "libraries", route: .libraries(kind: nil), label: L("Libraries"), icon: "square.grid.2x2"))
+        items.append(NavItem(id: "search", route: .search, label: L("Search"), icon: "magnifyingglass"))
+        items.append(NavItem(id: "settings", route: .settings(section: nil), label: L("Settings"), icon: "gearshape"))
         return items
     }
 

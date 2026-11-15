@@ -26,7 +26,7 @@ struct PhoneTabBar: View {
         .flickAnimation(Motion.pill, value: section)
         .flickAnimation(Motion.pill, value: focusedID)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Main")
+        .accessibilityLabel(L("Main"))
     }
 }
 

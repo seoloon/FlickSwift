@@ -38,7 +38,7 @@ struct FlickSwitch: View {
         .tint(.white)
         .flickFocusable()
         .accessibilityLabel(label)
-        .accessibilityValue(isOn ? "On" : "Off")
+        .accessibilityValue(isOn ? L("On") : L("Off"))
         .accessibilityAddTraits(.isToggle)
     }
 }

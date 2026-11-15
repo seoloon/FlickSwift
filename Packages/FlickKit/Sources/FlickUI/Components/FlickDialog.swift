@@ -42,7 +42,7 @@ struct FlickDialog<Icon: View, Content: View>: View {
                 Spacer(minLength: 0)
                 if dismissible {
                     // Centred on the corner's arc (32 pt radius, 22 pt button half): concentric with the card.
-                    FlickButton(icon: "xmark", variant: .ghost, size: .icon, label: "Close", action: onClose)
+                    FlickButton(icon: "xmark", variant: .ghost, size: .icon, label: L("Close"), action: onClose)
                         .padding(.top, -22)
                         .padding(.trailing, -22)
                 }

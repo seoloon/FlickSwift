@@ -39,19 +39,19 @@ private struct AppearanceRows: View {
 
     var body: some View {
         @Bindable var app = app
-        SettingsGroup("Look") {
-            SliderRow("Artwork colour in background", value: $app.settings.appearance.backgroundIntensity, in: 0...1, step: 0.05, format: percent)
+        SettingsGroup(L("Look")) {
+            SliderRow(L("Artwork colour in background"), value: $app.settings.appearance.backgroundIntensity, in: 0...1, step: 0.05, format: percent)
             if showsDensity {
-                SelectRow("Density", selection: $app.settings.appearance.density,
-                          options: [Choice(.comfortable, "Comfortable"), Choice(.compact, "Compact")])
+                SelectRow(L("Density"), selection: $app.settings.appearance.density,
+                          options: [Choice(.comfortable, L("Comfortable")), Choice(.compact, L("Compact"))])
             }
         } note: {
-            Text("The interface stays neutral: colour comes from the artwork you are looking at.")
+            Text(L("The interface stays neutral: colour comes from the artwork you are looking at."))
         }
-        SettingsGroup("Motion and effects") {
-            SliderRow("Animations", hint: "0 turns motion off. The system's reduced-motion setting always wins.",
+        SettingsGroup(L("Motion and effects")) {
+            SliderRow(L("Animations"), hint: L("0 turns motion off. The system's reduced-motion setting always wins."),
                       value: $app.settings.appearance.animationIntensity, in: 0...1, step: 0.25, format: percent)
-            ToggleRow("Frosted glass", hint: "Blur behind the sidebar and panels. Costs GPU time on large or 4K screens.",
+            ToggleRow(L("Frosted glass"), hint: L("Blur behind the sidebar and panels. Costs GPU time on large or 4K screens."),
                       isOn: $app.settings.appearance.blur)
         }
     }
@@ -69,29 +69,29 @@ private struct NetworkRows: View {
 
     var body: some View {
         @Bindable var app = app
-        SettingsGroup("Connection") {
-            SliderRow("Parallel requests per server", value: whole(\.network.concurrentRequests), in: 1...16, step: 1)
-            SliderRow("Request timeout", value: whole(\.network.timeoutSecs), in: 5...60, step: 1) { "\(Int($0)) s" }
+        SettingsGroup(L("Connection")) {
+            SliderRow(L("Parallel requests per server"), value: whole(\.network.concurrentRequests), in: 1...16, step: 1)
+            SliderRow(L("Request timeout"), value: whole(\.network.timeoutSecs), in: 5...60, step: 1) { "\(Int($0)) s" }
             // "IP version" is not shown: URLSession cannot restrict the IP family
             // (`network.ipFamily` stays in the settings, desktop format).
-            ToggleRow("Accept self-signed certificates",
-                      hint: "For home servers with their own certificate. Applies to every server while enabled.",
+            ToggleRow(L("Accept self-signed certificates"),
+                      hint: L("For home servers with their own certificate. Applies to every server while enabled."),
                       isOn: $app.settings.network.allowInvalidCertificates)
         }
         if app.settings.network.allowInvalidCertificates {
-            Notice(tone: .warn) { Text("Certificate checks are off. Connections could be intercepted on untrusted networks.") }
+            Notice(tone: .warn) { Text(L("Certificate checks are off. Connections could be intercepted on untrusted networks.")) }
         }
-        SettingsGroup("Cache") {
-            SliderRow("Artwork cache", value: whole(\.cache.imageCacheMib), in: 128...8192, step: 128) {
+        SettingsGroup(L("Cache")) {
+            SliderRow(L("Artwork cache"), value: whole(\.cache.imageCacheMib), in: 128...8192, step: 128) {
                 String(format: "%.1f GiB", $0 / 1024)
             }
-            SliderRow("Details refresh after", value: whole(\.cache.metadataTTLSecs), in: 30...3600, step: 30) {
-                "\(Int(($0 / 60).rounded())) min"
+            SliderRow(L("Details refresh after"), value: whole(\.cache.metadataTTLSecs), in: 30...3600, step: 30) {
+                L("\(Int(($0 / 60).rounded())) min")
             }
-            LinkRow("Clear artwork cache") { clear() }
+            LinkRow(L("Clear artwork cache")) { clear() }
                 .disabled(clearing)
         } note: {
-            Text("Your servers stay the source of truth. Cached details refresh after the delay below or when you change something.")
+            Text(L("Your servers stay the source of truth. Cached details refresh after the delay below or when you change something."))
         }
     }
 
@@ -101,7 +101,7 @@ private struct NetworkRows: View {
             let freed = await app.clearArtworkCache()
             clearing = false
             guard let freed else { return }
-            app.show("Artwork cache cleared · \(ByteCountFormatter.string(fromByteCount: Int64(freed), countStyle: .file)) freed")
+            app.show(L("Artwork cache cleared · \(ByteCountFormatter.string(fromByteCount: Int64(freed), countStyle: .file)) freed"))
         }
     }
 }
@@ -113,13 +113,13 @@ private struct PrivacyRows: View {
 
     var body: some View {
         @Bindable var app = app
-        SettingsGroup("Notifications") {
-            ToggleRow("Next episode", isOn: $app.settings.notifications.nextEpisode)
-            ToggleRow("Server offline", isOn: $app.settings.notifications.serverOffline)
+        SettingsGroup(L("Notifications")) {
+            ToggleRow(L("Next episode"), isOn: $app.settings.notifications.nextEpisode)
+            ToggleRow(L("Server offline"), isOn: $app.settings.notifications.serverOffline)
         }
-        SettingsGroup("Privacy") {
-            ToggleRow("Report progress to servers",
-                      hint: "Needed for resume points and watched status on your other devices.",
+        SettingsGroup(L("Privacy")) {
+            ToggleRow(L("Report progress to servers"),
+                      hint: L("Needed for resume points and watched status on your other devices."),
                       isOn: $app.settings.privacy.reportProgress)
         }
     }
@@ -139,14 +139,14 @@ private struct AboutRows: View {
     }
 
     var body: some View {
-        SettingsGroup("About") {
-            InfoRow("Version", value: version)
-            InfoRow("Display", value: Self.display)
+        SettingsGroup(L("About")) {
+            InfoRow(L("Version"), value: version)
+            InfoRow(L("Display"), value: Self.display)
             #if os(macOS)
-            InfoRow("Settings", value: app.store.paths.documentsLocation)
-            InfoRow("Cache", value: app.store.paths.images.path)
+            InfoRow(L("Settings"), value: app.store.paths.documentsLocation)
+            InfoRow(L("Cache"), value: app.store.paths.images.path)
             #endif
-            LinkRow("Licences", action: showLicences)
+            LinkRow(L("Licences"), action: showLicences)
         }
     }
 
@@ -157,7 +157,9 @@ private struct AboutRows: View {
         let size = screen.frame.size, scale = screen.backingScaleFactor
         return "\(screen.localizedName) · \(Int(size.width * scale)) × \(Int(size.height * scale))"
         #else
-        let screen = UIScreen.main
+        // The screen of the app's window scene (`UIScreen.main` is deprecated).
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        guard let screen = scenes.first(where: { $0.activationState == .foregroundActive })?.screen ?? scenes.first?.screen else { return "—" }
         let size = screen.bounds.size, scale = screen.scale
         return "\(Int(size.width * scale)) × \(Int(size.height * scale))"
         #endif

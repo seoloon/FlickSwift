@@ -340,7 +340,7 @@ private struct LibraryByID: View {
                 ScreenScroll {
                     VStack(alignment: .leading, spacing: 32) {
                         BackButton()
-                        EmptyState("Library not found", message: { Text("No connected server has this library. It may have been removed, or its server is offline.") })
+                        EmptyState(L("Library not found"), message: { Text(L("No connected server has this library. It may have been removed, or its server is offline.")) })
                     }
                     .padding(.top, metrics.pageTop).padding(.leading, metrics.gutter)
                 }
@@ -348,8 +348,8 @@ private struct LibraryByID: View {
                 ScreenScroll {
                     VStack(alignment: .leading, spacing: 32) {
                         BackButton()
-                        EmptyState("Could not load this library", message: { Text(why) },
-                                   actions: { FlickButton("Try again", icon: "arrow.clockwise", variant: .primary) { attempt += 1 } })
+                        EmptyState(L("Could not load this library"), message: { Text(why) },
+                                   actions: { FlickButton(L("Try again"), icon: "arrow.clockwise", variant: .primary) { attempt += 1 } })
                     }
                     .padding(.top, metrics.pageTop).padding(.leading, metrics.gutter)
                 }
@@ -381,8 +381,8 @@ private struct BackCommands: ViewModifier {
         #else
         content.background {
             Group {
-                Button("Back") { router.back() }.keyboardShortcut(.cancelAction)
-                Button("Back") { router.back() }.keyboardShortcut("[", modifiers: .command)
+                Button(L("Back")) { router.back() }.keyboardShortcut(.cancelAction)
+                Button(L("Back")) { router.back() }.keyboardShortcut("[", modifiers: .command)
             }
             .focusable(false)
             .opacity(0)

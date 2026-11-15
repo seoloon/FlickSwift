@@ -10,7 +10,7 @@ struct CastRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("Cast & Crew")
+            Text(L("Cast & Crew"))
                 .font(.system(size: 21, weight: .semibold))
                 .tracking(-0.4)
                 .padding(.horizontal, metrics.gutter)
@@ -73,13 +73,13 @@ extension PersonRole {
     /// "Actor", "Guest star": how a credit without a character names its job.
     var label: String {
         switch self {
-        case .actor: "Actor"
-        case .director: "Director"
-        case .writer: "Writer"
-        case .producer: "Producer"
-        case .composer: "Composer"
-        case .guestStar: "Guest star"
-        case .other: "Crew"
+        case .actor: L("Actor")
+        case .director: L("Director")
+        case .writer: L("Writer")
+        case .producer: L("Producer")
+        case .composer: L("Composer")
+        case .guestStar: L("Guest star")
+        case .other: L("Crew")
         }
     }
 }

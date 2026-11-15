@@ -182,7 +182,7 @@ struct ToggleRow: View {
                 }
                 .flickAnimation(Motion.focus, value: isOn)
         }
-        .accessibilityValue(isOn ? "On" : "Off")
+        .accessibilityValue(isOn ? L("On") : L("Off"))
         .accessibilityAddTraits(.isToggle)
     }
 }

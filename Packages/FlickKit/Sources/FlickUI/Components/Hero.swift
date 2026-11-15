@@ -151,7 +151,7 @@ struct MetaLine<Extra: View>: View {
             parts.append(Format.runtime(ms: runtime))
             // Resuming ends sooner than starting over: the Play button resumes.
             if item.kind == .movie || item.kind == .episode {
-                parts.append("Ends at \(Format.endTime(leftMs: runtime - item.user.positionMs, now: now))")
+                parts.append(L("Ends at \(Format.endTime(leftMs: runtime - item.user.positionMs, now: now))"))
             }
         }
         return parts
@@ -163,7 +163,7 @@ struct MetaLine<Extra: View>: View {
             let parts = Self.parts(item, now: now)
             ForEach(Array(parts.enumerated()), id: \.offset) { i, part in
                 if i > 0 {
-                    Text("·").foregroundStyle(.white.opacity(0.35))
+                    Text(verbatim: "·").foregroundStyle(.white.opacity(0.35))
                         .accessibilityHidden(true)
                         .layoutValue(key: IsSeparator.self, value: true)
                 }

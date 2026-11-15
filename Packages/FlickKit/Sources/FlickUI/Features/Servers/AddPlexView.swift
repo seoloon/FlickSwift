@@ -9,23 +9,23 @@ struct AddPlexView: View {
         VStack(alignment: .leading, spacing: 16) {
             switch model.step {
             case .intro:
-                Text("You sign in on plex.tv in your browser. Flick never sees your Plex password.")
+                Text(L("You sign in on plex.tv in your browser. Flick never sees your Plex password."))
                     .foregroundStyle(Theme.mutedForeground)
                 HStack {
-                    FlickButton("Open Plex Sign-In", variant: .primary) { Task { await model.start() } }.disabled(model.isBusy)
+                    FlickButton(L("Open Plex Sign-In"), variant: .primary) { Task { await model.start() } }.disabled(model.isBusy)
                 }
             case .waiting(let code):
                 VStack(spacing: 16) {
-                    Text("Approve the request in your browser. If asked, the code is")
+                    Text(L("Approve the request in your browser. If asked, the code is"))
                         .foregroundStyle(Theme.mutedForeground).multilineTextAlignment(.center)
                     CodeBadge(code: code)
-                    Spinner(label: "Waiting for Plex")
+                    Spinner(label: L("Waiting for Plex"))
                     FlickButton("plex.tv/link", icon: "arrow.up.right.square", variant: .ghost, size: .sm) { model.reopenSignIn() }
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 8)
             case .choosing:
-                Text("Choose the servers to add:").foregroundStyle(.white.opacity(0.85))
+                Text(L("Choose the servers to add:")).foregroundStyle(.white.opacity(0.85))
                 VStack(spacing: 8) {
                     ForEach(model.choices, id: \.machineID) { choice in
                         PlexChoiceRow(choice: choice, picked: model.isPicked(choice)) { model.toggle(choice) }
@@ -35,7 +35,7 @@ struct AddPlexView: View {
                     FlickButton(model.addTitle, variant: .primary) { Task { await model.add() } }.disabled(!model.canAdd)
                 }
             case .done:
-                Spinner(label: "Connecting…")
+                Spinner(label: L("Connecting…"))
             }
             if let error = model.error {
                 Notice(tone: .error) { Text(error) }
@@ -86,12 +86,12 @@ private struct PlexChoiceRow: View {
         .disabled(choice.url == nil)
         .opacity(choice.url == nil ? 0.4 : 1)
         .accessibilityAddTraits(.isToggle)
-        .accessibilityValue(picked ? "On" : "Off")
+        .accessibilityValue(picked ? L("On") : L("Off"))
         .accessibilityLabel(choice.name)
     }
 
     private var detail: String {
-        guard let url = choice.url else { return "No reachable address from this network" }
-        return "\(choice.owned ? "Your server" : "Shared with you") · \(url.absoluteString)"
+        guard let url = choice.url else { return L("No reachable address from this network") }
+        return "\(choice.owned ? L("Your server") : L("Shared with you")) · \(url.absoluteString)"
     }
 }

@@ -3,6 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "FlickKit",
+    defaultLocalization: "en",
     platforms: [.iOS(.v26), .tvOS(.v26), .macOS(.v26)],
     products: [
         .library(name: "FlickCore", targets: ["FlickCore"]),

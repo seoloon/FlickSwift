@@ -31,8 +31,8 @@ struct DetailView: View {
                     page(item)
                 } else if let error = model.loadError {
                     ScreenScroll {
-                        EmptyState("Not available", message: { Text(error) },
-                                   actions: { FlickButton("Try again", icon: "arrow.clockwise", variant: .primary) { attempt += 1 } })
+                        EmptyState(L("Not available"), message: { Text(error) },
+                                   actions: { FlickButton(L("Try again"), icon: "arrow.clockwise", variant: .primary) { attempt += 1 } })
                             .padding(.top, metrics.pageTop + 56)
                     }
                 } else {
@@ -56,7 +56,7 @@ struct DetailView: View {
                     if item.kind == .series { EpisodeList(model: model) }
                     if item.kind == .season || item.kind == .collection || item.kind == .playlist { childrenShelf(item) }
                     if !item.credits.isEmpty { CastRow(credits: Array(item.credits.prefix(30))) }
-                    if !model.similar.isEmpty { Shelf(title: "More Like This", items: model.similar, shape: .poster, index: 2) }
+                    if !model.similar.isEmpty { Shelf(title: L("More Like This"), items: model.similar, shape: .poster, index: 2) }
                     if !item.sources.isEmpty { MediaInfo(sources: item.sources) }
                 }
                 .padding(.bottom, 96)
@@ -81,7 +81,7 @@ struct DetailView: View {
                     }
                     MetaLine(item: item) {
                         if let rating = item.communityRating {
-                            Text("★ \(rating.formatted(.number.precision(.fractionLength(1))))").foregroundStyle(.white.opacity(0.8))
+                            Text(verbatim: "★ \(rating.formatted(.number.precision(.fractionLength(1))))").foregroundStyle(.white.opacity(0.8))
                         }
                         ForEach(Format.badges(item.sources.first), id: \.self) { Pill($0) }
                     }
@@ -118,8 +118,8 @@ struct DetailView: View {
                 ServerBadge(server: first, fontSize: 14)
                 let others = model.alsoOn
                 if !others.isEmpty {
-                    Text("·").foregroundStyle(.white.opacity(0.35)).accessibilityHidden(true)
-                    Text("Also on").font(.system(size: 14)).foregroundStyle(.white.opacity(0.5))
+                    Text(verbatim: "·").foregroundStyle(.white.opacity(0.35)).accessibilityHidden(true)
+                    Text(L("Also on")).font(.system(size: 14)).foregroundStyle(.white.opacity(0.5))
                     ForEach(others, id: \.id) { ServerBadge(server: $0, quiet: true, fontSize: 14) }
                 }
             }
@@ -132,20 +132,20 @@ struct DetailView: View {
             if item.kind.isPlayable {
                 // Playback arrives with chantier 2.
                 FlickButton(Featured.playLabel(item, resuming: resuming), icon: "play", iconFilled: true, variant: .primary, size: .lg) {
-                    app.show("Playback arrives with the player, in the next update.")
+                    app.show(L("Playback arrives with the player, in the next update."))
                 }
                 if resuming {
-                    FlickButton("Start Over", icon: "arrow.counterclockwise", size: .lg, label: "Start over") {
-                        app.show("Playback arrives with the player, in the next update.")
+                    FlickButton(L("Start Over"), icon: "arrow.counterclockwise", size: .lg, label: L("Start over")) {
+                        app.show(L("Playback arrives with the player, in the next update."))
                     }
                 }
             }
             FlickButton(icon: item.user.played ? "checkmark.circle" : "checkmark", iconFilled: item.user.played, size: .iconLarge,
-                        label: item.user.played ? "Mark as unwatched" : "Mark as watched") {
+                        label: item.user.played ? L("Mark as unwatched") : L("Mark as watched")) {
                 Task { await model.togglePlayed() }
             }
             FlickButton(icon: "heart", iconFilled: item.user.favorite, size: .iconLarge,
-                        label: item.user.favorite ? "Remove from favourites" : "Add to favourites") {
+                        label: item.user.favorite ? L("Remove from favourites") : L("Add to favourites")) {
                 Task { await model.toggleFavorite() }
             }
         }
@@ -156,7 +156,7 @@ struct DetailView: View {
     @ViewBuilder private func childrenShelf(_ item: MediaItem) -> some View {
         if let children = model.children {
             let season = item.kind == .season
-            if !children.isEmpty { Shelf(title: season ? "Episodes" : "Titles", items: children, shape: season ? .thumb : .poster) }
+            if !children.isEmpty { Shelf(title: season ? L("Episodes") : L("Titles"), items: children, shape: season ? .thumb : .poster) }
         } else {
             CenteredSpinner()
         }
@@ -173,14 +173,14 @@ private struct MediaInfo: View {
     private var source: MediaSource { sources[min(index, sources.count - 1)] }
 
     var body: some View {
-        Panel("Media Info", actions: {
+        Panel(L("Media Info"), actions: {
             if sources.count > 1 {
-                Segmented(sources.enumerated().map { Choice($0.offset, $0.element.name ?? "Version \($0.offset + 1)") },
-                          selection: $index, size: .sm, label: "Versions")
+                Segmented(sources.enumerated().map { Choice($0.offset, $0.element.name ?? L("Version \($0.offset + 1)")) },
+                          selection: $index, size: .sm, label: L("Versions"))
             }
         }, content: {
             Facts(rows: Self.rows(source))
-            Text("Reported by the server. The player verifies the real stream when playback starts.")
+            Text(L("Reported by the server. The player verifies the real stream when playback starts."))
                 .font(.system(size: 12)).foregroundStyle(Theme.mutedForeground)
         })
         .frame(maxWidth: 896, alignment: .leading)
@@ -189,22 +189,22 @@ private struct MediaInfo: View {
     }
 
     static func rows(_ s: MediaSource) -> [(String, String)] {
-        var rows: [(String, String)] = [("File", "\(s.container?.uppercased() ?? "") \(Format.bitrate(bps: s.bitrate))".trimmingCharacters(in: .whitespaces))]
+        var rows: [(String, String)] = [(L("File"), "\(s.container?.uppercased() ?? "") \(Format.bitrate(bps: s.bitrate))".trimmingCharacters(in: .whitespaces))]
         for v in s.video {
             var range = ""
             if case .unknown = v.range {} else { range = v.range.label }
             let fps = v.frameRate.map { "\($0.formatted(.number.precision(.fractionLength(0...3)))) fps" } ?? ""
-            rows.append(("Video", [Format.resolution(width: v.width, height: v.height), Format.videoCodec(v.codec),
+            rows.append((L("Video"), [Format.resolution(width: v.width, height: v.height), Format.videoCodec(v.codec),
                                    v.bitDepth.map { "\($0)-bit" } ?? "", range, fps].filter { !$0.isEmpty }.joined(separator: " · ")))
         }
         for a in s.audio {
             let spatial = a.spatial.map { $0 == .dolbyAtmos ? "Atmos" : "DTS:X" } ?? ""
-            rows.append(("Audio", [a.language ?? "Unknown", Format.audioCodec(a.codec), Format.channels(a.channels), spatial, a.title ?? ""]
+            rows.append((L("Audio"), [a.language ?? L("Unknown"), Format.audioCodec(a.codec), Format.channels(a.channels), spatial, a.title ?? ""]
                 .filter { !$0.isEmpty }.joined(separator: " · ")))
         }
         for t in s.subtitles {
-            rows.append(("Subtitles", [t.language ?? "Unknown", t.format.rawValue.uppercased(), t.forced ? "forced" : "",
-                                       t.hearingImpaired ? "SDH" : "", t.external ? "external" : ""].filter { !$0.isEmpty }.joined(separator: " · ")))
+            rows.append((L("Subtitles"), [t.language ?? L("Unknown"), t.format.rawValue.uppercased(), t.forced ? L("forced") : "",
+                                       t.hearingImpaired ? "SDH" : "", t.external ? L("external") : ""].filter { !$0.isEmpty }.joined(separator: " · ")))
         }
         return rows
     }

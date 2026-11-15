@@ -110,7 +110,7 @@ final class AddPlexModel {
     var canAdd: Bool { !isBusy && !picked.isEmpty && step == .choosing }
 
     /// "Add N Server(s)".
-    var addTitle: String { "Add \(picked.count) Server\(picked.count == 1 ? "" : "s")" }
+    var addTitle: String { L("Add \(picked.count) Server\(picked.count == 1 ? "" : "s")") }
 
     func add() async {
         guard canAdd, let account else { return }

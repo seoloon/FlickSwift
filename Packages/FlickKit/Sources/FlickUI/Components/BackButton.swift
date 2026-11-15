@@ -7,7 +7,7 @@ struct BackButton: View {
     @Environment(Router.self) private var router: Router?
 
     var body: some View {
-        FlickButton(icon: "arrow.left", size: .icon, label: "Back") { router?.goBack() }
+        FlickButton(icon: "arrow.left", size: .icon, label: L("Back")) { router?.goBack() }
     }
 }
 

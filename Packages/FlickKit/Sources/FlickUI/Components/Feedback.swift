@@ -30,7 +30,7 @@ struct Spinner: View {
         }
         .foregroundStyle(Theme.mutedForeground)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(label ?? "Loading")
+        .accessibilityLabel(label ?? L("Loading"))
         .accessibilityAddTraits(.updatesFrequently)
     }
 }

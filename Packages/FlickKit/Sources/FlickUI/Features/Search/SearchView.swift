@@ -16,9 +16,9 @@ struct SearchView: View {
         ScreenScroll {
             VStack(alignment: .leading, spacing: 32) {
                 VStack(alignment: .leading, spacing: 32) {
-                    PageHeader("Search")
-                    FlickTextField("Titles, people, collections", text: $model.term, kind: .search,
-                                   prompt: "Titles, people, collections", large: true, autofocus: Self.autofocus)
+                    PageHeader(L("Search"))
+                    FlickTextField(L("Titles, people, collections"), text: $model.term, kind: .search,
+                                   prompt: L("Titles, people, collections"), large: true, autofocus: Self.autofocus)
                         .frame(maxWidth: 672)
                     results
                 }
@@ -51,10 +51,10 @@ struct SearchView: View {
         if model.searching { Spinner() }
         if let found = model.results {
             if !model.issues.isEmpty {
-                Notice(tone: .warn) { Text("Some servers did not answer: \(model.issues.map(\.name).joined(separator: ", "))") }
+                Notice(tone: .warn) { Text(L("Some servers did not answer: \(model.issues.map(\.name).joined(separator: ", "))")) }
             }
             if found.isEmpty {
-                Text("Nothing matches “\(model.query)” on your servers.")
+                Text(L("Nothing matches “\(model.query)” on your servers."))
                     .font(.system(size: 18)).foregroundStyle(Theme.mutedForeground)
             } else {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: metrics.posterWidth), spacing: metrics.cardGap, alignment: .top)],
@@ -70,8 +70,8 @@ struct SearchView: View {
         ForEach(Array(model.recommendations.enumerated()), id: \.element.title) { index, row in
             Shelf(title: row.title, items: row.items, shape: .poster, index: index)
         }
-        genres("Movie Genres", kind: .movie, names: model.movieGenres)
-        genres("TV Show Genres", kind: .series, names: model.seriesGenres)
+        genres(L("Movie Genres"), kind: .movie, names: model.movieGenres)
+        genres(L("TV Show Genres"), kind: .series, names: model.seriesGenres)
     }
 
     @ViewBuilder private func genres(_ title: String, kind: ItemKind, names: [String]) -> some View {

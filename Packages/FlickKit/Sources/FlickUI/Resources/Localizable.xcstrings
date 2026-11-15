@@ -1,0 +1,648 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "%@ left" : {
+
+    },
+    "%@ · signed in as %@%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · signed in as %2$@%3$@"
+          }
+        }
+      }
+    },
+    "%lld ch" : {
+
+    },
+    "%lld h %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld h %2$@"
+          }
+        }
+      }
+    },
+    "%lld min" : {
+
+    },
+    "%lld titles" : {
+
+    },
+    "%lld%@ %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld%2$@ %3$@"
+          }
+        }
+      }
+    },
+    "0 turns motion off. The system's reduced-motion setting always wins." : {
+
+    },
+    "192.168.1.20:8096 or https://jellyfin.example.com" : {
+
+    },
+    "About" : {
+
+    },
+    "Accept self-signed certificates" : {
+
+    },
+    "Actor" : {
+
+    },
+    "Add %lld Server%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Add %1$lld Server%2$@"
+          }
+        }
+      }
+    },
+    "Add Jellyfin Server" : {
+
+    },
+    "Add Plex Account" : {
+
+    },
+    "Add Plex Servers" : {
+
+    },
+    "Add a Jellyfin Server" : {
+
+    },
+    "Add a server" : {
+
+    },
+    "Add a server to see your movies and shows." : {
+
+    },
+    "Add to favourites" : {
+
+    },
+    "Advanced" : {
+
+    },
+    "All" : {
+
+    },
+    "Also on" : {
+
+    },
+    "Animations" : {
+
+    },
+    "Appearance" : {
+
+    },
+    "Approve the request in your browser. If asked, the code is" : {
+
+    },
+    "Artwork cache" : {
+
+    },
+    "Artwork cache cleared · %@ freed" : {
+
+    },
+    "Artwork colour in background" : {
+
+    },
+    "Audio" : {
+
+    },
+    "A–Z" : {
+
+    },
+    "Back" : {
+
+    },
+    "Blur behind the sidebar and panels. Costs GPU time on large or 4K screens." : {
+
+    },
+    "Cache" : {
+
+    },
+    "Cancel" : {
+
+    },
+    "Cast & Crew" : {
+
+    },
+    "Certificate checks are off. Connections could be intercepted on untrusted networks." : {
+
+    },
+    "Change Server" : {
+
+    },
+    "Changes apply at once." : {
+
+    },
+    "Checking…" : {
+
+    },
+    "Choose the servers to add:" : {
+
+    },
+    "Clear artwork cache" : {
+
+    },
+    "Close" : {
+
+    },
+    "Code %@" : {
+
+    },
+    "Collapse Sidebar" : {
+
+    },
+    "Comfortable" : {
+
+    },
+    "Compact" : {
+
+    },
+    "Composer" : {
+
+    },
+    "Connect a server to start" : {
+
+    },
+    "Connecting…" : {
+
+    },
+    "Connection" : {
+
+    },
+    "Continue" : {
+
+    },
+    "Could not load Home" : {
+
+    },
+    "Could not load this library" : {
+
+    },
+    "Crew" : {
+
+    },
+    "Density" : {
+
+    },
+    "Details" : {
+
+    },
+    "Details refresh after" : {
+
+    },
+    "Direct play is not possible on this device." : {
+
+    },
+    "Director" : {
+
+    },
+    "Display" : {
+
+    },
+    "Ends at %@" : {
+
+    },
+    "Episodes" : {
+
+    },
+    "Every server you add joins one library. Titles found on several servers appear once and play from the best source. Sign-in tokens are stored in the system keychain." : {
+
+    },
+    "Expand Sidebar" : {
+
+    },
+    "Featured" : {
+
+    },
+    "Featured titles" : {
+
+    },
+    "File" : {
+
+    },
+    "Filter" : {
+
+    },
+    "Flick cannot save to this device: your settings and servers last until it closes." : {
+
+    },
+    "Flick forgets this connection and its sign-in. Nothing changes on the server." : {
+
+    },
+    "Flick plays your Jellyfin and Plex libraries. Add as many servers as you like; they appear here as one collection." : {
+
+    },
+    "For home servers with their own certificate. Applies to every server while enabled." : {
+
+    },
+    "Frosted glass" : {
+
+    },
+    "Go to season" : {
+
+    },
+    "Go to series" : {
+
+    },
+    "Guest star" : {
+
+    },
+    "Home" : {
+
+    },
+    "Home Videos" : {
+
+    },
+    "Less" : {
+
+    },
+    "Libraries" : {
+
+    },
+    "Library not found" : {
+
+    },
+    "Licences" : {
+
+    },
+    "Live TV" : {
+
+    },
+    "Load More" : {
+
+    },
+    "Loading" : {
+
+    },
+    "Loading…" : {
+
+    },
+    "Look" : {
+
+    },
+    "MIT licence" : {
+
+    },
+    "Main" : {
+
+    },
+    "Mark as unwatched" : {
+
+    },
+    "Mark as watched" : {
+
+    },
+    "Media Info" : {
+
+    },
+    "Mixed" : {
+
+    },
+    "Mono" : {
+
+    },
+    "More" : {
+
+    },
+    "More Like This" : {
+
+    },
+    "Motion and effects" : {
+
+    },
+    "Movie Genres" : {
+
+    },
+    "Movies" : {
+
+    },
+    "Music" : {
+
+    },
+    "Music Videos" : {
+
+    },
+    "Needed for resume points and watched status on your other devices." : {
+
+    },
+    "Network & Cache" : {
+
+    },
+    "Network settings not applied: %@" : {
+
+    },
+    "Next episode" : {
+
+    },
+    "No %@ in %@ on your servers." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "No %1$@ in %2$@ on your servers."
+          }
+        }
+      }
+    },
+    "No connected server has this library. It may have been removed, or its server is offline." : {
+
+    },
+    "No episodes yet." : {
+
+    },
+    "No libraries yet. Connect a server in Servers." : {
+
+    },
+    "No reachable address from this network" : {
+
+    },
+    "No servers yet." : {
+
+    },
+    "Not available" : {
+
+    },
+    "Nothing here yet" : {
+
+    },
+    "Nothing in this library yet." : {
+
+    },
+    "Nothing matches “%@” on your servers." : {
+
+    },
+    "Notifications" : {
+
+    },
+    "Notifications & Privacy" : {
+
+    },
+    "Off" : {
+
+    },
+    "On" : {
+
+    },
+    "On a device already signed in, open Quick Connect and enter" : {
+
+    },
+    "Online · %lld ms" : {
+
+    },
+    "Open" : {
+
+    },
+    "Open Plex Sign-In" : {
+
+    },
+    "Other" : {
+
+    },
+    "Parallel requests per server" : {
+
+    },
+    "Password" : {
+
+    },
+    "Photos" : {
+
+    },
+    "Play" : {
+
+    },
+    "Playback arrives with the player, in the next update." : {
+
+    },
+    "Privacy" : {
+
+    },
+    "Producer" : {
+
+    },
+    "Rating" : {
+
+    },
+    "Recently Added" : {
+
+    },
+    "Release Date" : {
+
+    },
+    "Remove" : {
+
+    },
+    "Remove %@?" : {
+
+    },
+    "Remove from favourites" : {
+
+    },
+    "Report progress to servers" : {
+
+    },
+    "Reported by the server. The player verifies the real stream when playback starts." : {
+
+    },
+    "Request timeout" : {
+
+    },
+    "Resume" : {
+
+    },
+    "Resume · %@" : {
+
+    },
+    "S%lld E%lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "S%1$lld E%2$lld"
+          }
+        }
+      }
+    },
+    "Search" : {
+
+    },
+    "Season %lld" : {
+
+    },
+    "Seasons" : {
+
+    },
+    "Server address" : {
+
+    },
+    "Server offline" : {
+
+    },
+    "Servers" : {
+
+    },
+    "Servers, appearance and how Flick connects." : {
+
+    },
+    "Settings" : {
+
+    },
+    "Shared with you" : {
+
+    },
+    "Sign In" : {
+
+    },
+    "Sign in again" : {
+
+    },
+    "Some servers did not answer: %@" : {
+
+    },
+    "Sort" : {
+
+    },
+    "Start Again" : {
+
+    },
+    "Start Over" : {
+
+    },
+    "Start over" : {
+
+    },
+    "Stereo" : {
+
+    },
+    "Subtitles" : {
+
+    },
+    "TV Show Genres" : {
+
+    },
+    "TV Shows" : {
+
+    },
+    "TV shows" : {
+
+    },
+    "The cache could not be cleared: %@" : {
+
+    },
+    "The episodes could not be loaded." : {
+
+    },
+    "The interface stays neutral: colour comes from the artwork you are looking at." : {
+
+    },
+    "The licence text could not be loaded." : {
+
+    },
+    "The server did not answer. Check the address and try again." : {
+
+    },
+    "Titles" : {
+
+    },
+    "Titles, people, collections" : {
+
+    },
+    "Try again" : {
+
+    },
+    "Turn off %@" : {
+
+    },
+    "Turn on %@" : {
+
+    },
+    "Unknown" : {
+
+    },
+    "Unreachable" : {
+
+    },
+    "Unwatched" : {
+
+    },
+    "Use Quick Connect" : {
+
+    },
+    "Username" : {
+
+    },
+    "Version" : {
+
+    },
+    "Version %lld" : {
+
+    },
+    "Versions" : {
+
+    },
+    "Video" : {
+
+    },
+    "View" : {
+
+    },
+    "Waiting for Plex" : {
+
+    },
+    "Waiting for approval" : {
+
+    },
+    "Watched" : {
+
+    },
+    "Where your movies and shows come from." : {
+
+    },
+    "Writer" : {
+
+    },
+    "Wrong password." : {
+
+    },
+    "You sign in on plex.tv in your browser. Flick never sees your Plex password." : {
+
+    },
+    "Your password is sent once to get a sign-in token. It is never stored; the token is kept in the system keychain." : {
+
+    },
+    "Your server" : {
+
+    },
+    "Your servers have nothing to show on Home. Add something to a library and it appears here." : {
+
+    },
+    "Your servers stay the source of truth. Cached details refresh after the delay below or when you change something." : {
+
+    },
+    "Your settings could not be saved." : {
+
+    },
+    "external" : {
+
+    },
+    "forced" : {
+
+    },
+    "movies" : {
+
+    }
+  },
+  "version" : "1.0"
+}

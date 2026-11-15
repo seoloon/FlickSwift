@@ -8,7 +8,7 @@ enum Format {
         guard let ms, ms > 0 else { return "" }
         let m = Int((Double(ms) / 60_000).rounded())
         let h = m / 60
-        return h > 0 ? "\(h) h \(String(format: "%02d", m % 60))" : "\(m) min"
+        return h > 0 ? L("\(h) h \(String(format: "%02d", m % 60))") : L("\(m) min")
     }
 
     /// Player clock: "10:24", "1:02:05".
@@ -35,7 +35,7 @@ enum Format {
     /// "1 h 20 left", empty under a minute.
     static func remaining(_ item: MediaItem) -> String {
         let left = (item.runtimeMs ?? 0) - item.user.positionMs
-        return left > 60_000 ? "\(runtime(ms: left)) left" : ""
+        return left > 60_000 ? L("\(runtime(ms: left)) left") : ""
     }
 
     /// Watched fraction in `0...1`, `0` when unknown.
@@ -47,8 +47,8 @@ enum Format {
     /// "S1 E4", "Season 2", or empty.
     static func episodeLabel(_ item: MediaItem) -> String {
         guard let e = item.episode else { return "" }
-        if let s = e.seasonNumber, let n = e.episodeNumber { return "S\(s) E\(n)" }
-        if let s = e.seasonNumber { return "Season \(s)" }
+        if let s = e.seasonNumber, let n = e.episodeNumber { return L("S\(s) E\(n)") }
+        if let s = e.seasonNumber { return L("Season \(s)") }
         return ""
     }
 
@@ -77,12 +77,12 @@ enum Format {
 
     static func channels(_ n: Int) -> String {
         switch n {
-        case 1: "Mono"
-        case 2: "Stereo"
+        case 1: L("Mono")
+        case 2: L("Stereo")
         case 6: "5.1"
         case 7: "6.1"
         case 8: "7.1"
-        default: "\(n) ch"
+        default: L("\(n) ch")
         }
     }
 

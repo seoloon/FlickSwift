@@ -41,7 +41,7 @@ struct Sidebar: View {
             }
             Spacer(minLength: 0)
             VStack(spacing: 2) {
-                SidebarButton(id: "collapse", label: collapsed ? "Expand Sidebar" : "Collapse Sidebar", icon: "sidebar.left",
+                SidebarButton(id: "collapse", label: collapsed ? L("Expand Sidebar") : L("Collapse Sidebar"), icon: "sidebar.left",
                               active: false, collapsed: collapsed, pills: pills, focusedID: $focusedID, action: toggle)
                 if let settings { button(settings) }
             }
@@ -57,7 +57,7 @@ struct Sidebar: View {
         .flickAnimation(Motion.pill, value: section)
         .flickAnimation(Motion.pill, value: focusedID)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Main")
+        .accessibilityLabel(L("Main"))
     }
 
     private func button(_ item: NavItem) -> some View {

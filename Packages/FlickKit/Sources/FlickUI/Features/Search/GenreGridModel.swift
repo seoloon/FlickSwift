@@ -39,7 +39,7 @@ final class GenreGridModel {
         self.hasMore = hasMore
     }
 
-    var noun: String { kind == .series ? "TV shows" : "movies" }
+    var noun: String { kind == .series ? L("TV shows") : L("movies") }
 
     /// Asks for the next page unless one is on its way or the end is reached.
     func loadMore() async {

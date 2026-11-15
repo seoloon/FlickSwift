@@ -43,7 +43,7 @@ struct MediaCard: View {
             .contextMenu { ItemMenu(item: shown) }
             .onChange(of: lifted) { _, now in if now { ambient?.show(shown) } }
             .accessibilityLabel(subtitle.isEmpty ? title : "\(title), \(subtitle)")
-            .accessibilityValue(shown.user.played ? "Watched" : "")
+            .accessibilityValue(shown.user.played ? L("Watched") : "")
     }
 
     private func open(_ item: MediaItem) {

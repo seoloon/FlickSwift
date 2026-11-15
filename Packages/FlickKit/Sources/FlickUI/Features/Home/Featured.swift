@@ -90,7 +90,7 @@ struct Featured: View {
             if now.paused { ambient?.show(item) }
         }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Featured")
+        .accessibilityLabel(L("Featured"))
     }
 
     /// Keeps the status bar legible over a bright backdrop.
@@ -151,10 +151,10 @@ struct Featured: View {
                 FlickButton(Self.playLabel(item, resuming: resuming), icon: "play", iconFilled: true, variant: .primary, size: .lg, action: open)
                     .focused($focus, equals: .play)
             } else {
-                FlickButton("View", icon: "plus", variant: .primary, size: .lg, action: open)
+                FlickButton(L("View"), icon: "plus", variant: .primary, size: .lg, action: open)
                     .focused($focus, equals: .play)
             }
-            FlickButton("Details", icon: "info.circle", size: .lg, action: open)
+            FlickButton(L("Details"), icon: "info.circle", size: .lg, action: open)
                 .focused($focus, equals: .details)
         }
         #if os(macOS) || os(tvOS)
@@ -170,9 +170,9 @@ struct Featured: View {
     }
 
     static func playLabel(_ item: MediaItem, resuming: Bool) -> String {
-        guard resuming else { return "Play" }
+        guard resuming else { return L("Play") }
         let left = Format.remaining(item)
-        return left.isEmpty ? "Resume" : "Resume · \(left)"
+        return left.isEmpty ? L("Resume") : L("Resume · \(left)")
     }
 
     @ViewBuilder private var dots: some View {
@@ -188,7 +188,7 @@ struct Featured: View {
                 }
             }
             .accessibilityElement(children: .contain)
-            .accessibilityLabel("Featured titles")
+            .accessibilityLabel(L("Featured titles"))
         }
     }
 

@@ -39,9 +39,9 @@ struct ServerBadge: View {
             Text(server.name).font(.system(size: fontSize, weight: .medium)).lineLimit(1).truncationMode(.tail)
         }
         .foregroundStyle(.white.opacity(quiet ? 0.6 : 0.9))
-        .help("\(server.name) · \(server.kind.label)")
+        .help(Text(verbatim: "\(server.name) · \(server.kind.label)"))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(server.name), \(server.kind.label)")
+        .accessibilityLabel(Text(verbatim: "\(server.name), \(server.kind.label)"))
     }
 }
 

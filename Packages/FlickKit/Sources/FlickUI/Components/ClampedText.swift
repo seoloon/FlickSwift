@@ -31,7 +31,7 @@ struct ClampedText: View {
                         .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { fullHeight = $0 }
                 }
             if overflows || expanded {
-                FlickButton(expanded ? "Less" : "More", variant: .ghost, size: .sm) {
+                FlickButton(expanded ? L("Less") : L("More"), variant: .ghost, size: .sm) {
                     withAnimation(Motion.panel) { expanded.toggle() }
                 }
             }

@@ -155,7 +155,7 @@ public final class AppModel {
             let tmp = Paths(root: FileManager.default.temporaryDirectory.appendingPathComponent("Flick-\(UUID().uuidString)"))
             let model: AppModel
             do { model = try AppModel(paths: tmp) } catch { fatalError("Flick cannot create its files: \(error)") }
-            model.show("Flick cannot save to this device: your settings and servers last until it closes.")
+            model.show(L("Flick cannot save to this device: your settings and servers last until it closes."))
             return model
         }
     }
@@ -205,7 +205,7 @@ public final class AppModel {
     private func save() {
         do { try store.saveSettings(settings) } catch {
             log.error("settings not saved: \(String(describing: error), privacy: .public)")
-            show("Your settings could not be saved.")
+            show(L("Your settings could not be saved."))
         }
     }
 
@@ -252,7 +252,7 @@ public final class AppModel {
             reverting = true
             settings.network = appliedNetwork
             reverting = false
-            show("Network settings not applied: \(error.message)")
+            show(L("Network settings not applied: \(error.message)"))
             return
         }
         appliedNetwork = settings.network
@@ -280,7 +280,7 @@ public final class AppModel {
             try await imageCache.clear()
             return before
         } catch {
-            show("The cache could not be cleared: \((error as? FlickError)?.message ?? error.localizedDescription)")
+            show(L("The cache could not be cleared: \((error as? FlickError)?.message ?? error.localizedDescription)"))
             return nil
         }
     }

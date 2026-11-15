@@ -14,12 +14,12 @@ struct ItemMenu: View {
     @Environment(Router.self) private var router: Router?
 
     static func entries(for item: MediaItem) -> [Entry] {
-        var entries: [Entry] = [Entry(id: "open", label: item.kind.isPlayable ? "Details" : "Open", icon: "info.circle")]
-        if item.episode?.series != nil { entries.append(Entry(id: "series", label: "Go to series", icon: "tv")) }
-        if item.episode?.season != nil { entries.append(Entry(id: "season", label: "Go to season", icon: "square.stack")) }
-        entries.append(Entry(id: "played", label: item.user.played ? "Mark as unwatched" : "Mark as watched", icon: "checkmark",
+        var entries: [Entry] = [Entry(id: "open", label: item.kind.isPlayable ? L("Details") : L("Open"), icon: "info.circle")]
+        if item.episode?.series != nil { entries.append(Entry(id: "series", label: L("Go to series"), icon: "tv")) }
+        if item.episode?.season != nil { entries.append(Entry(id: "season", label: L("Go to season"), icon: "square.stack")) }
+        entries.append(Entry(id: "played", label: item.user.played ? L("Mark as unwatched") : L("Mark as watched"), icon: "checkmark",
                              separated: true))
-        entries.append(Entry(id: "favorite", label: item.user.favorite ? "Remove from favourites" : "Add to favourites",
+        entries.append(Entry(id: "favorite", label: item.user.favorite ? L("Remove from favourites") : L("Add to favourites"),
                              icon: item.user.favorite ? "heart.fill" : "heart"))
         return entries
     }

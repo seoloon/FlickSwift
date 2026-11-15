@@ -6,15 +6,15 @@ extension LibraryKind {
     /// The desktop's `kindLabel`.
     var label: String {
         switch self {
-        case .movies: "Movies"
-        case .shows: "TV Shows"
-        case .music: "Music"
-        case .photos: "Photos"
-        case .musicVideos: "Music Videos"
-        case .homeVideos: "Home Videos"
-        case .mixed: "Mixed"
-        case .liveTV: "Live TV"
-        case .other: "Other"
+        case .movies: L("Movies")
+        case .shows: L("TV Shows")
+        case .music: L("Music")
+        case .photos: L("Photos")
+        case .musicVideos: L("Music Videos")
+        case .homeVideos: L("Home Videos")
+        case .mixed: L("Mixed")
+        case .liveTV: L("Live TV")
+        case .other: L("Other")
         }
     }
 
@@ -52,7 +52,7 @@ struct LibrariesView: View {
             .filter { !$0.libraries.isEmpty }
     }
 
-    private var title: String { kind?.label ?? "Libraries" }
+    private var title: String { kind?.label ?? L("Libraries") }
 
     var body: some View {
         let groups = result.map { Self.groups($0.data, kind: kind) } ?? []
@@ -80,7 +80,7 @@ struct LibrariesView: View {
                     Notice(tone: .warn) { Text(result.issues.map { "\($0.name): \($0.error)" }.joined(separator: " · ")) }
                 }
                 if groups.isEmpty {
-                    Text("No libraries yet. Connect a server in Servers.").foregroundStyle(Theme.mutedForeground)
+                    Text(L("No libraries yet. Connect a server in Servers.")).foregroundStyle(Theme.mutedForeground)
                 }
                 ForEach(groups, id: \.server.id) { group in
                     VStack(alignment: .leading, spacing: 16) {
@@ -117,7 +117,7 @@ private struct LibraryTile: View {
         }
         .buttonStyle(FlickPressStyle(pressedScale: 0.97))
         .flickFocusable()
-        .accessibilityLabel("\(library.name), \(library.kind.label)")
+        .accessibilityLabel(Text(verbatim: "\(library.name), \(library.kind.label)"))
     }
 
     private func face(lifted: Bool) -> some View {
@@ -139,7 +139,7 @@ private struct LibraryTile: View {
             .overlay(alignment: .bottomLeading) {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(library.name).font(.system(size: 20, weight: .bold)).tracking(-0.3)
-                    Text(library.kind.label + (library.itemCount.map { " · \($0) titles" } ?? ""))
+                    Text(library.kind.label + (library.itemCount.map { " · " + L("\($0) titles") } ?? ""))
                         .font(.system(size: 14)).foregroundStyle(.white.opacity(0.7))
                 }
                 .lineLimit(1)

@@ -41,20 +41,20 @@ struct LibraryGridView: View {
         ScreenScroll {
             VStack(alignment: .leading, spacing: 32) {
                 BackButton()
-                PageHeader(name, lead: model.total.map { "\($0) titles" })
+                PageHeader(name, lead: model.total.map { L("\($0) titles") })
                 controls
                 if let error = model.error {
                     Notice(tone: .error) {
                         HStack(spacing: 12) {
                             Text(error).frame(maxWidth: .infinity, alignment: .leading)
-                            FlickButton("Try again", icon: "arrow.clockwise", size: .sm) { Task { await model.retry() } }
+                            FlickButton(L("Try again"), icon: "arrow.clockwise", size: .sm) { Task { await model.retry() } }
                         }
                     }
                 }
                 if model.total == nil && model.error == nil {
                     CenteredSpinner()
                 } else if model.total == 0 {
-                    Text("Nothing in this library yet.").foregroundStyle(Theme.mutedForeground)
+                    Text(L("Nothing in this library yet.")).foregroundStyle(Theme.mutedForeground)
                 } else {
                     grid
                 }
@@ -76,11 +76,11 @@ struct LibraryGridView: View {
 
     private var controlStrips: some View {
         HStack(spacing: 12) {
-            Segmented([Choice(SortBy.title, "A–Z"), Choice(.dateAdded, "Recently Added"),
-                       Choice(.releaseDate, "Release Date"), Choice(.rating, "Rating")],
-                      selection: $model.sort, label: "Sort")
-            Segmented([Choice(LibraryFilter.all, "All"), Choice(.unplayed, "Unwatched")],
-                      selection: $model.filter, label: "Filter")
+            Segmented([Choice(SortBy.title, L("A–Z")), Choice(.dateAdded, L("Recently Added")),
+                       Choice(.releaseDate, L("Release Date")), Choice(.rating, L("Rating"))],
+                      selection: $model.sort, label: L("Sort"))
+            Segmented([Choice(LibraryFilter.all, L("All")), Choice(.unplayed, L("Unwatched"))],
+                      selection: $model.filter, label: L("Filter"))
         }
     }
 

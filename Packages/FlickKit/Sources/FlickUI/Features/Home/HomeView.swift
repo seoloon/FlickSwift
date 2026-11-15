@@ -76,23 +76,23 @@ struct HomeView: View {
     }
 
     private var noServers: some View {
-        EmptyState("Connect a server to start",
+        EmptyState(L("Connect a server to start"),
                    icon: { FlickMark().frame(height: 64).shadow(color: .white.opacity(0.18), radius: 20, y: 12) },
-                   message: { Text("Flick plays your Jellyfin and Plex libraries. Add as many servers as you like; they appear here as one collection.") },
-                   actions: { FlickButton("Add a server", icon: "plus", variant: .primary, size: .lg) { router.go(.settings(section: "servers")) } })
+                   message: { Text(L("Flick plays your Jellyfin and Plex libraries. Add as many servers as you like; they appear here as one collection.")) },
+                   actions: { FlickButton(L("Add a server"), icon: "plus", variant: .primary, size: .lg) { router.go(.settings(section: "servers")) } })
             .padding(.top, metrics.pageTop)
     }
 
     private var loadFailed: some View {
-        EmptyState("Could not load Home",
+        EmptyState(L("Could not load Home"),
                    message: { Text(model.issues.map { "\($0.name): \($0.error)" }.joined(separator: " · ")) },
-                   actions: { FlickButton("Try again", icon: "arrow.clockwise", variant: .primary) { Task { await model.load() } } })
+                   actions: { FlickButton(L("Try again"), icon: "arrow.clockwise", variant: .primary) { Task { await model.load() } } })
             .padding(.top, metrics.pageTop)
     }
 
     private var nothingYet: some View {
-        EmptyState("Nothing here yet",
-                   message: { Text("Your servers have nothing to show on Home. Add something to a library and it appears here.") })
+        EmptyState(L("Nothing here yet"),
+                   message: { Text(L("Your servers have nothing to show on Home. Add something to a library and it appears here.")) })
     }
 }
 
@@ -134,7 +134,7 @@ private struct HomeSkeleton: View {
             withAnimation(.easeInOut(duration: 1).repeatForever(autoreverses: true)) { dim = true }
         }
         .accessibilityElement()
-        .accessibilityLabel("Loading")
+        .accessibilityLabel(L("Loading"))
         .accessibilityAddTraits(.updatesFrequently)
     }
 }

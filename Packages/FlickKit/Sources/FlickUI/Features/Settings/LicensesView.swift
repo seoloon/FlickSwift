@@ -5,13 +5,13 @@ import SwiftUI
 struct LicensesView: View {
     private static let entries: [(title: String, note: String, file: String)] = [
         ("Flick", "Mozilla Public License 2.0", "MPL-2.0"),
-        ("GRDB.swift", "MIT licence", "GRDB-MIT"),
+        ("GRDB.swift", L("MIT licence"), "GRDB-MIT"),
     ]
 
     static func text(_ file: String) -> String {
         let url = Bundle.module.url(forResource: file, withExtension: "txt", subdirectory: "Licenses")
             ?? Bundle.module.url(forResource: file, withExtension: "txt")
-        return url.flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? "The licence text could not be loaded."
+        return url.flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? L("The licence text could not be loaded.")
     }
 
     var body: some View {

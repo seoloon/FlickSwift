@@ -57,7 +57,7 @@ struct ServerRow: View {
     /// "Jellyfin 10.10.3 · signed in as kid (administrator)".
     private var subtitle: String {
         let kind = [server.kind.label, server.version].compactMap { $0 }.joined(separator: " ")
-        return "\(kind) · signed in as \(server.user.name)\(server.user.isAdmin ? " (administrator)" : "")"
+        return L("\(kind) · signed in as \(server.user.name)\(server.user.isAdmin ? " (administrator)" : "")")
     }
 
     private var controls: some View {
@@ -69,16 +69,16 @@ struct ServerRow: View {
 
     private var switchAndRemove: some View {
         HStack(spacing: 16) {
-            FlickSwitch(isOn: Binding(get: { !off }, set: onToggle), label: off ? "Turn on \(server.name)" : "Turn off \(server.name)")
-            FlickButton("Remove", icon: "trash", variant: .danger, size: .sm, action: onRemove)
+            FlickSwitch(isOn: Binding(get: { !off }, set: onToggle), label: off ? L("Turn on \(server.name)") : L("Turn off \(server.name)"))
+            FlickButton(L("Remove"), icon: "trash", variant: .danger, size: .sm, action: onRemove)
         }
     }
 
     @ViewBuilder private var status: some View {
         if off {
-            Pill("Off")
+            Pill(L("Off"))
         } else if !entry.connected {
-            Pill("Sign in again", tone: .warn)
+            Pill(L("Sign in again"), tone: .warn)
         } else {
             StatusPill(status: entry.status)
         }
@@ -92,19 +92,19 @@ struct StatusPill: View {
     var body: some View {
         switch status {
         case nil:
-            Pill("Checking…")
+            Pill(L("Checking…"))
         case .online(let latency, _):
             HStack(spacing: 8) {
                 Circle().fill(Color(.sRGB, red: 0.204, green: 0.827, blue: 0.6))
                     .frame(width: 8, height: 8)
                     .shadow(color: Color(.sRGB, red: 0.204, green: 0.827, blue: 0.6).opacity(0.8), radius: 5)
-                Text("Online · \(latency) ms").font(.system(size: 14)).foregroundStyle(.white.opacity(0.8))
+                Text(L("Online · \(latency) ms")).font(.system(size: 14)).foregroundStyle(.white.opacity(0.8))
             }
             .fixedSize()
         case .unauthorized:
-            Pill("Sign in again", tone: .warn)
+            Pill(L("Sign in again"), tone: .warn)
         case .unreachable:
-            Pill("Unreachable", tone: .warn)
+            Pill(L("Unreachable"), tone: .warn)
         }
     }
 }

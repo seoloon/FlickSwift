@@ -24,19 +24,19 @@ struct EpisodeList: View {
                 .padding(.bottom, 8)
             }
             if let current = model.currentSeason, let episodes = model.episodes(season: current) {
-                Shelf(title: model.seasons.count == 1 ? (model.seasons.first?.title ?? "Episodes") : "Episodes",
+                Shelf(title: model.seasons.count == 1 ? (model.seasons.first?.title ?? L("Episodes")) : L("Episodes"),
                       items: episodes, shape: .thumb)
                     .id(current)
             } else if let current = model.currentSeason, model.episodesFailed(season: current) {
                 Notice(tone: .warn) {
                     HStack(spacing: 12) {
-                        Text("The episodes could not be loaded.").frame(maxWidth: .infinity, alignment: .leading)
-                        FlickButton("Try again", icon: "arrow.clockwise", size: .sm) { Task { await model.loadEpisodes(force: true) } }
+                        Text(L("The episodes could not be loaded.")).frame(maxWidth: .infinity, alignment: .leading)
+                        FlickButton(L("Try again"), icon: "arrow.clockwise", size: .sm) { Task { await model.loadEpisodes(force: true) } }
                     }
                 }
                 .padding(.horizontal, metrics.gutter)
             } else if model.seasons.isEmpty && model.item != nil && model.childrenLoaded {
-                Text("No episodes yet.").foregroundStyle(Theme.mutedForeground).padding(.horizontal, metrics.gutter)
+                Text(L("No episodes yet.")).foregroundStyle(Theme.mutedForeground).padding(.horizontal, metrics.gutter)
             } else {
                 CenteredSpinner().padding(.horizontal, metrics.gutter)
             }
@@ -45,6 +45,6 @@ struct EpisodeList: View {
     }
 
     private var picker: some View {
-        Segmented(model.seasons.map { Choice($0.id, $0.title) }, selection: season, label: "Seasons")
+        Segmented(model.seasons.map { Choice($0.id, $0.title) }, selection: season, label: L("Seasons"))
     }
 }

@@ -10,11 +10,11 @@ enum SettingsSection: String, CaseIterable, Hashable, Sendable {
 
     var title: String {
         switch self {
-        case .appearance: "Appearance"
-        case .servers: "Servers"
-        case .network: "Network & Cache"
-        case .privacy: "Notifications & Privacy"
-        case .advanced: "Advanced"
+        case .appearance: L("Appearance")
+        case .servers: L("Servers")
+        case .network: L("Network & Cache")
+        case .privacy: L("Notifications & Privacy")
+        case .advanced: L("Advanced")
         }
     }
 
@@ -52,7 +52,7 @@ struct SettingsPane<Content: View>: View {
     var body: some View {
         ScreenScroll {
             VStack(alignment: .leading, spacing: 32) {
-                if let back = config.back { FlickButton(icon: "arrow.left", size: .icon, label: "Back", action: back) }
+                if let back = config.back { FlickButton(icon: "arrow.left", size: .icon, label: L("Back"), action: back) }
                 Text(config.title)
                     .font(.system(size: config.wide ? 24 : 34, weight: .bold))
                     .tracking(-0.4)
@@ -123,7 +123,7 @@ struct SettingsView: View {
     private var split: some View {
         HStack(alignment: .top, spacing: 40) {
             VStack(alignment: .leading, spacing: 16) {
-                Text("Settings")
+                Text(L("Settings"))
                     .font(.system(size: 44, weight: .bold))
                     .tracking(-1)
                     .padding(.horizontal, 16)
@@ -152,7 +152,7 @@ struct SettingsView: View {
             pane(for: selected, back: { if licences { licences = false } else { self.selected = nil } })
         } else {
             Page {
-                PageHeader("Settings", lead: "Servers, appearance and how Flick connects.")
+                PageHeader(L("Settings"), lead: L("Servers, appearance and how Flick connects."))
                 SettingsGroup {
                     ForEach(visibleSections, id: \.self) { item in
                         LinkRow(item.title) { open(item) }
@@ -169,7 +169,7 @@ struct SettingsView: View {
 
     @ViewBuilder private func pane(for item: SettingsSection, back: (() -> Void)?) -> some View {
         if item == .advanced && licences {
-            SettingsPane(PaneConfig(title: "Licences", back: { licences = false }, wide: wide)) { LicensesView() }
+            SettingsPane(PaneConfig(title: L("Licences"), back: { licences = false }, wide: wide)) { LicensesView() }
         } else if item == .servers {
             ServersView(pane: PaneConfig(title: item.title, back: back, wide: wide))
         } else {

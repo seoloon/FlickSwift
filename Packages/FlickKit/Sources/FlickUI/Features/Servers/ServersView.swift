@@ -37,7 +37,7 @@ struct ServersView: View {
     @ViewBuilder private var pageContent: some View {
         if let pane {
             SettingsPane(pane) {
-              Text("Every server you add joins one library. Titles found on several servers appear once and play from the best source. Sign-in tokens are stored in the system keychain.")
+              Text(L("Every server you add joins one library. Titles found on several servers appear once and play from the best source. Sign-in tokens are stored in the system keychain."))
                 .font(.system(size: 15))
                 .lineSpacing(5)
                 .foregroundStyle(Theme.mutedForeground)
@@ -45,7 +45,7 @@ struct ServersView: View {
             }
         } else {
             Page {
-                PageHeader("Servers", lead: "Where your movies and shows come from.")
+                PageHeader(L("Servers"), lead: L("Where your movies and shows come from."))
                 content
             }
         }
@@ -54,11 +54,11 @@ struct ServersView: View {
     private var content: some View {
         VStack(alignment: .leading, spacing: 24) {
             FlowLayout(spacing: 12, lineSpacing: 12) {
-                FlickButton("Add Jellyfin Server", icon: "plus", variant: .primary) { openJellyfin() }
-                FlickButton("Add Plex Account", icon: "plus") { openPlex() }
+                FlickButton(L("Add Jellyfin Server"), icon: "plus", variant: .primary) { openJellyfin() }
+                FlickButton(L("Add Plex Account"), icon: "plus") { openPlex() }
             }
             if entries.isEmpty {
-                Text("No servers yet.").font(.system(size: 18)).foregroundStyle(Theme.mutedForeground)
+                Text(L("No servers yet.")).font(.system(size: 18)).foregroundStyle(Theme.mutedForeground)
             } else {
                 VStack(spacing: 16) {
                     ForEach(entries, id: \.server.id) { entry in
@@ -82,15 +82,15 @@ struct ServersView: View {
 
     private var sheetTitle: String {
         switch sheet {
-        case .jellyfin: "Add a Jellyfin Server"
-        case .plex: "Add Plex Servers"
-        case .remove(let entry): "Remove \(entry.server.name)?"
+        case .jellyfin: L("Add a Jellyfin Server")
+        case .plex: L("Add Plex Servers")
+        case .remove(let entry): L("Remove \(entry.server.name)?")
         case nil: ""
         }
     }
 
     private var sheetDescription: String? {
-        if case .remove = sheet { "Flick forgets this connection and its sign-in. Nothing changes on the server." } else { nil }
+        if case .remove = sheet { L("Flick forgets this connection and its sign-in. Nothing changes on the server.") } else { nil }
     }
 
     @ViewBuilder private var sheetContent: some View {
@@ -100,8 +100,8 @@ struct ServersView: View {
         case .remove(let entry):
             HStack(spacing: 12) {
                 Spacer(minLength: 0)
-                FlickButton("Cancel", variant: .ghost) { close() }
-                FlickButton("Remove", icon: "trash", variant: .danger) { confirmRemove(entry) }
+                FlickButton(L("Cancel"), variant: .ghost) { close() }
+                FlickButton(L("Remove"), icon: "trash", variant: .danger) { confirmRemove(entry) }
             }
         case nil: EmptyView()
         }
