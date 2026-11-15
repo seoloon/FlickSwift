@@ -9,7 +9,7 @@ import FlickCore
 // player's Technical Details page can explain *why*.
 
 /// The source cannot be played with the current settings/server policy.
-public struct Unplayable: Error, Hashable, Sendable {
+public struct Unplayable: LocalizedError, Hashable, Sendable {
     public var reasons: [DecisionReason]
 
     public init(reasons: [DecisionReason]) {
@@ -20,6 +20,8 @@ public struct Unplayable: Error, Hashable, Sendable {
         let blocking = reasons.filter { $0.severity == .blocking }.map(\.message)
         return "This title cannot be played with the current settings: \(blocking.joined(separator: "; "))."
     }
+
+    public var errorDescription: String? { message }
 }
 
 public enum DecisionEngine {

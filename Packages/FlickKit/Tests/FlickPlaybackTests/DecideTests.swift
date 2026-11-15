@@ -5,7 +5,8 @@ import FlickCore
 
 // Scenario tests of the decision engine: the 27 `#[test]` of
 // `DESK/crates/playback/src/tests.rs`, same order and assertions, run with
-// `engine: .desktopParity`; then the two Apple additions (D5, error message).
+// `engine: .desktopParity`; then the Apple additions (D5, engine-step marker,
+// JSON of `TrackRequest`, error message).
 
 @Test func originalAudioFollowsTheLanguageTheTitleWasMadeIn() throws {
     let c = caps(.unsupported, [device("spk", 2, [])])
@@ -227,6 +228,7 @@ import FlickCore
     let o = offer(video(.hevc, 3840, 2160, 10, .sdr), [], [])
     let d = try run(o, c, s)
     guard case .transcode(_, _, maxBitrate: .some(20_000_000), _, _, _) = d.delivery else { Issue.record("expected a transcode capped at 20 Mb/s, got \(d.delivery)"); return }
+    #expect(d.reasons.contains { $0.code == ReasonCode.bitrateLimit && $0.message == "Source bitrate 60.0 Mb/s exceeds the 20.0 Mb/s limit" })
 }
 
 @Test func pgsIsRenderedLocallyInDirectPlayButBurnedWhenTranscoding() throws {
@@ -349,6 +351,50 @@ import FlickCore
     #expect(try DecisionEngine.decide(input(o, c, Settings(), engine: macOS)).video == .hdrPassthrough(format: "HDR10"))
 }
 
+/// D5, Dolby Vision branch: reshaped to SDR, and the tone-map reason says
+/// it is mpv's limit, not the display's.
+@Test func mpvWithoutHDROutputReshapesDolbyVisionToSDRAndSaysWhy() throws {
+    let c = caps(hdrOn(), [device("spk", 2, [])])
+    let dv = DynamicRange.dolbyVision(profile: 5, compat: .none, enhancementLayer: false)
+    let o = offer(video(.hevc, 3840, 2160, 10, dv), [], [])
+    let noHDR = EngineContext(choice: .alwaysMPV, mpv: MPVAbilities(hdrOutput: false, pictureInPicture: false, colorspaceHintAtRuntime: false), purpose: .local)
+    let d = try DecisionEngine.decide(input(o, c, Settings(), engine: noHDR))
+    #expect(d.video == .dolbyVisionReshape(output: "SDR"))
+    #expect(d.reasons.contains { $0.code == ReasonCode.hdrTonemap && $0.severity == .info && $0.message == "mpv cannot output HDR on this device" })
+    #expect(d.label == .localDecode)
+}
+
+/// The engine step is skipped by `desktopParity`'s marker, not by its values:
+/// the same abilities in another context still get an engine reason.
+@Test func onlyDesktopParitySkipsTheEngineStep() throws {
+    let c = caps(.unsupported, [device("spk", 2, [])])
+    let o = offer(video(.h264, 1920, 1080, 8, .sdr), [audio(1, .aac, 2, "en", nil)], [])
+    let parity = EngineContext.desktopParity
+    #expect(parity.skipsEngineStep)
+    let lookalike = EngineContext(choice: parity.choice, mpv: parity.mpv, purpose: parity.purpose)
+    #expect(!lookalike.skipsEngineStep)
+    #expect(lookalike != parity)
+
+    #expect(try DecisionEngine.decide(input(o, c, Settings(), engine: parity)).reasons.allSatisfy { !$0.code.hasPrefix("engine-") })
+    let d = try DecisionEngine.decide(input(o, c, Settings(), engine: lookalike))
+    #expect(d.reasons.filter { $0.code.hasPrefix("engine-") }.map(\.code) == [ReasonCode.engineAlwaysMPV])
+}
+
+@Test func trackRequestJSONIsTaggedByType() throws {
+    let encoder = JSONEncoder()
+    encoder.outputFormatting = .sortedKeys
+    let cases: [(TrackRequest, String)] = [
+        (.auto, #"{"type":"auto"}"#),
+        (.off, #"{"type":"off"}"#),
+        (.index(3), #"{"index":3,"type":"index"}"#),
+    ]
+    for (request, json) in cases {
+        #expect(String(decoding: try encoder.encode(request), as: UTF8.self) == json)
+        #expect(try JSONDecoder().decode(TrackRequest.self, from: Data(json.utf8)) == request)
+    }
+    #expect(throws: DecodingError.self) { try JSONDecoder().decode(TrackRequest.self, from: Data(#"{"type":"Index","index":3}"#.utf8)) }
+}
+
 @Test func unplayableMessageListsOnlyBlockingReasons() throws {
     let c = caps(.unsupported, [device("spk", 2, [])])
     var s = Settings()
@@ -367,4 +413,6 @@ import FlickCore
         DecisionReason(code: "c", severity: .blocking, message: "Second"),
     ])
     #expect(several.message == "This title cannot be played with the current settings: First; Second.")
+    #expect(several.errorDescription == several.message)
+    #expect((several as any Error).localizedDescription == several.message)
 }
