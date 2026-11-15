@@ -139,7 +139,7 @@ Une ligne par commande enregistrée dans `generate_handler!`. Le client Swift n'
 | `DESK/ui/src/features/servers/Servers.tsx` | Servers (ServerManager, ajout Jellyfin / Plex) | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Servers/ServersView.swift`, `ServerRow.swift` (Settings route `servers` until task 18) |
 | `DESK/ui/src/features/home/Home.tsx` | Home (Continue Watching, Next Up, rangées, recommandations) | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Home/HomeView.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Home/HomeModel.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Home/Featured.swift`, `Packages/FlickKit/Tests/FlickUITests/HomeModelTests.swift` (lecture Play/Resume: ouvre la fiche, todo chantier 2; hauteur du carrousel sur iPhone: 64 % de l'écran, min 480; balayage tactile pour changer de diapositive) |
 | `DESK/ui/src/features/library/Libraries.tsx` | Libraries | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Library/LibrariesView.swift` |
-| `DESK/ui/src/features/library/LibraryGrid.tsx` | LibraryGrid | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Library/LibraryGridView.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Library/LibraryGridModel.swift` |
+| `DESK/ui/src/features/library/LibraryGrid.tsx` | LibraryGrid | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Library/LibraryGridView.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Library/LibraryGridModel.swift` (PAGE 120 comme le desktop) |
 | `DESK/ui/src/features/detail/Detail.tsx` | Detail (versions, saisons, épisodes, Also on, heure de fin) | 1 | todo |  |
 | `DESK/ui/src/features/search/Search.tsx` | Search | 1 | todo |  |
 | `DESK/ui/src/features/search/GenreGrid.tsx` | GenreGrid | 1 | todo |  |

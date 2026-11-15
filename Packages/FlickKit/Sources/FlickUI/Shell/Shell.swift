@@ -260,7 +260,8 @@ private struct LibraryByID: View {
     @Environment(Router.self) private var router
     @Environment(\.metrics) private var metrics
     @State private var resolved: Library?
-    @State private var missing = false
+    @State private var outcome: LibraryResolver.Outcome?
+    @State private var attempt = 0
 
     private var demo: Bool {
         #if DEBUG
@@ -274,7 +275,7 @@ private struct LibraryByID: View {
         Group {
             if let library = resolved ?? LibraryResolver.find(id, in: demo ? LibraryDemo.libraries : app.libraries) {
                 LibraryRoute(library: library, demo: demo).id(id)
-            } else if missing {
+            } else if case .missing = outcome {
                 ScreenScroll {
                     VStack(alignment: .leading, spacing: 32) {
                         BackButton()
@@ -282,15 +283,26 @@ private struct LibraryByID: View {
                     }
                     .padding(.top, metrics.pageTop).padding(.leading, metrics.gutter)
                 }
+            } else if case .unreachable(let why) = outcome {
+                ScreenScroll {
+                    VStack(alignment: .leading, spacing: 32) {
+                        BackButton()
+                        EmptyState("Could not load this library", message: { Text(why) },
+                                   actions: { FlickButton("Try again", icon: "arrow.clockwise", variant: .primary) { attempt += 1 } })
+                    }
+                    .padding(.top, metrics.pageTop).padding(.leading, metrics.gutter)
+                }
             } else {
                 ScreenScroll { CenteredSpinner().padding(.top, metrics.pageTop) }
             }
         }
-        .task(id: id) {
+        .task(id: "\(id.server)-\(id.key)-\(attempt)") {
             guard !demo, resolved == nil, LibraryResolver.find(id, in: app.libraries) == nil else { return }
-            missing = false
-            let found = await LibraryResolver.resolve(id, known: app.libraries, catalog: app.catalog)
-            if !Task.isCancelled { resolved = found; missing = found == nil }
+            outcome = nil
+            let result = await LibraryResolver.resolve(id, known: app.libraries, catalog: app.catalog)
+            guard !Task.isCancelled else { return }
+            if case .found(let library) = result { resolved = library }
+            outcome = result
         }
     }
 }

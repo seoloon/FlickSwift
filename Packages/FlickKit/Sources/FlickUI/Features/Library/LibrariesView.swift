@@ -157,9 +157,20 @@ private struct LibraryTile: View {
 /// Finds a library by id: among those already known, else by asking the
 /// servers. `nil` only when no server has it.
 enum LibraryResolver {
-    static func resolve(_ id: ItemRef, known: [ServerLibraries], catalog: Catalog) async -> Library? {
-        if let found = find(id, in: known) { return found }
-        return find(id, in: await catalog.libraries().data)
+    enum Outcome: Equatable {
+        case found(Library)
+        /// The servers answered and none has it.
+        case missing
+        /// Servers failed and the library is not among the ones that answered.
+        case unreachable(String)
+    }
+
+    static func resolve(_ id: ItemRef, known: [ServerLibraries], catalog: Catalog) async -> Outcome {
+        if let found = find(id, in: known) { return .found(found) }
+        let answer = await catalog.libraries()
+        if let found = find(id, in: answer.data) { return .found(found) }
+        if answer.issues.isEmpty { return .missing }
+        return .unreachable(answer.issues.map { "\($0.name): \($0.error)" }.joined(separator: " · "))
     }
 
     static func find(_ id: ItemRef, in all: [ServerLibraries]) -> Library? {

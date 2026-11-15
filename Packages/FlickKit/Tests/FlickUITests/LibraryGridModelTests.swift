@@ -113,6 +113,8 @@ import FlickTestSupport
         await model.loadMore()
         #expect(model.items.count == Set(model.items.map(\.id)).count)
         #expect(model.items.count == 230)
+        await model.loadMore()
+        #expect(provider.itemQueries.map(\.start) == [0, 120, 240])
     }
 }
 
@@ -140,12 +142,11 @@ import FlickTestSupport
         await catalog.add(provider)
 
         let found = await LibraryResolver.resolve(id, known: [], catalog: catalog)
-        #expect(found?.kind == .movies)
-        #expect(found?.name == "Films")
+        #expect(found == .found(Library(id: id, name: "Films", kind: .movies)))
         #expect(provider.callCount("libraries") == 1)
 
         let missing = await LibraryResolver.resolve(ItemRef(server: provider.descriptor.id, key: "nope"), known: [], catalog: catalog)
-        #expect(missing == nil)
+        #expect(missing == .missing)
     }
 
     @Test func aKnownLibraryNeedsNoRequest() async throws {
@@ -154,7 +155,16 @@ import FlickTestSupport
         let known = [ServerLibraries(server: provider.descriptor, libraries: [Library(id: id, name: "Shows", kind: .shows)])]
         let catalog = Catalog(cache: try MetadataCache(path: nil), ttlSecs: 3600)
         await catalog.add(provider)
-        #expect(await LibraryResolver.resolve(id, known: known, catalog: catalog)?.kind == .shows)
+        #expect(await LibraryResolver.resolve(id, known: known, catalog: catalog) == .found(known[0].libraries[0]))
         #expect(provider.callCount("libraries") == 0)
+    }
+
+    @Test func whenEveryServerFailsTheLibraryIsUnreachableNotMissing() async throws {
+        let provider = FakeProvider(descriptor: FakeProvider.makeDescriptor(name: "down"), error: .network("connection refused"))
+        let catalog = Catalog(cache: try MetadataCache(path: nil), ttlSecs: 3600)
+        await catalog.add(provider)
+        let outcome = await LibraryResolver.resolve(ItemRef(server: provider.descriptor.id, key: "lib"), known: [], catalog: catalog)
+        guard case .unreachable(let why) = outcome else { Issue.record("expected unreachable, got \(outcome)"); return }
+        #expect(why.contains("down"))
     }
 }
