@@ -10,7 +10,11 @@ enum ServerSources {
     /// fewer than two servers are connected and enabled: the source is only
     /// worth showing when there is a choice.
     static func resolve(_ refs: [ItemRef], entries: [ServerEntry]) -> [ServerDescriptor] {
-        let servers = entries.filter { $0.connected && !$0.server.disabled }.map(\.server)
+        resolve(refs, servers: entries.filter { $0.connected && !$0.server.disabled }.map(\.server))
+    }
+
+    /// `resolve` over the servers that are connected and enabled.
+    static func resolve(_ refs: [ItemRef], servers: [ServerDescriptor]) -> [ServerDescriptor] {
         guard servers.count >= 2 else { return [] }
         var out: [ServerDescriptor] = []
         for ref in refs {

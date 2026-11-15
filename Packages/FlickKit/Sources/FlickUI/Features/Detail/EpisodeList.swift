@@ -1,0 +1,50 @@
+import SwiftUI
+import FlickCore
+
+/// A series' seasons and the episodes of the open one. Port of `Seasons` in
+/// `Detail.tsx`: a season picker when there are several, then the episodes
+/// as a shelf of 16:9 cards (with their progress).
+struct EpisodeList: View {
+    var model: DetailModel
+    @Environment(\.metrics) private var metrics
+
+    private var season: Binding<ItemRef> {
+        Binding(get: { model.currentSeason ?? model.id }, set: { model.selectedSeason = $0 })
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if model.seasons.count > 1 {
+                ViewThatFits(in: .horizontal) {
+                    picker
+                    ScrollView(.horizontal) { picker }.scrollIndicators(.hidden)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, metrics.gutter)
+                .padding(.bottom, 8)
+            }
+            if let current = model.currentSeason, let episodes = model.episodes(season: current) {
+                Shelf(title: model.seasons.count == 1 ? (model.seasons.first?.title ?? "Episodes") : "Episodes",
+                      items: episodes, shape: .thumb)
+                    .id(current)
+            } else if let current = model.currentSeason, model.episodesFailed(season: current) {
+                Notice(tone: .warn) {
+                    HStack(spacing: 12) {
+                        Text("The episodes could not be loaded.").frame(maxWidth: .infinity, alignment: .leading)
+                        FlickButton("Try again", icon: "arrow.clockwise", size: .sm) { Task { await model.loadEpisodes(force: true) } }
+                    }
+                }
+                .padding(.horizontal, metrics.gutter)
+            } else if model.seasons.isEmpty && model.item != nil && model.childrenLoaded {
+                Text("No episodes yet.").foregroundStyle(Theme.mutedForeground).padding(.horizontal, metrics.gutter)
+            } else {
+                CenteredSpinner().padding(.horizontal, metrics.gutter)
+            }
+        }
+        .task(id: model.currentSeason) { await model.loadEpisodes() }
+    }
+
+    private var picker: some View {
+        Segmented(model.seasons.map { Choice($0.id, $0.title) }, selection: season, label: "Seasons")
+    }
+}

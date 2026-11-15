@@ -1,0 +1,212 @@
+import SwiftUI
+import FlickCore
+import FlickCatalog
+
+/// A title's page: the artwork fills the top with the actions on it, then
+/// seasons or children, cast, similar titles and the file's technical
+/// details. Port of `Detail` in `Detail.tsx`.
+///
+/// Play / Resume wait for the player (chantier 2); the cast is not a link
+/// until chantier 3.
+struct DetailView: View {
+    @Environment(AppModel.self) private var app
+    @Environment(AmbientState.self) private var ambient
+    @Environment(\.metrics) private var metrics
+    @Environment(\.animationIntensity) private var intensity
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var model: DetailModel
+    @State private var shown = false
+    @State private var attempt = 0
+    /// The status bar / title bar height the page draws under: the back button and the title clear it.
+    @State private var topInset: CGFloat = 0
+
+    init(model: DetailModel) {
+        _model = State(initialValue: model)
+    }
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            Group {
+                if let item = model.item {
+                    page(item)
+                } else if let error = model.loadError {
+                    ScreenScroll {
+                        EmptyState("Not available", message: { Text(error) },
+                                   actions: { FlickButton("Try again", icon: "arrow.clockwise", variant: .primary) { attempt += 1 } })
+                            .padding(.top, metrics.pageTop + 56)
+                    }
+                } else {
+                    ScreenScroll { CenteredSpinner().padding(.top, metrics.pageTop) }
+                }
+            }
+            BackButton()
+                .padding(.top, metrics.pageTop)
+                .padding(.leading, metrics.gutter)
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { topInset = $0 }
+        .task(id: attempt) { await model.load() }
+        .onChange(of: model.item, initial: true) { _, item in ambient.show(item) }
+    }
+
+    private func page(_ listed: MediaItem) -> some View {
+        let item = app.overridden(listed)
+        return ScreenScroll {
+            VStack(alignment: .leading, spacing: 0) {
+                hero(item)
+                VStack(alignment: .leading, spacing: 16) {
+                    if item.kind == .series { EpisodeList(model: model) }
+                    if item.kind == .season || item.kind == .collection || item.kind == .playlist { childrenShelf(item) }
+                    if !item.credits.isEmpty { CastRow(credits: Array(item.credits.prefix(30))) }
+                    if !model.similar.isEmpty { Shelf(title: "More Like This", items: model.similar, shape: .poster, index: 2) }
+                    if !item.sources.isEmpty { MediaInfo(sources: item.sources) }
+                }
+                .padding(.bottom, 96)
+            }
+        }
+        .ignoresSafeArea(edges: .top)
+    }
+
+    // MARK: Hero
+
+    private func hero(_ item: MediaItem) -> some View {
+        ZStack(alignment: .bottomLeading) {
+            // The hero is at least 80 % of the screen: the shelves start below the fold.
+            Color.clear
+                .containerRelativeFrame(.vertical) { screen, _ in max(metrics.heroMinHeight + 32, screen * (metrics.heroFraction + 0.06)) }
+                .frame(maxWidth: .infinity)
+            VStack(alignment: .leading, spacing: 20) {
+                VStack(alignment: .leading, spacing: 20) {
+                    TitleArt(item: item)
+                    if let tagline = item.tagline, !tagline.isEmpty {
+                        Text(tagline).font(.system(size: 18, weight: .medium)).italic().foregroundStyle(.white.opacity(0.85))
+                    }
+                    MetaLine(item: item) {
+                        if let rating = item.communityRating {
+                            Text("★ \(rating.formatted(.number.precision(.fractionLength(1))))").foregroundStyle(.white.opacity(0.8))
+                        }
+                        ForEach(Format.badges(item.sources.first), id: \.self) { Pill($0) }
+                    }
+                    sourcesRow
+                }
+                .opacity(shown ? 1 : 0)
+                if let notice = model.notice { Notice(tone: .error) { Text(notice) } }
+                actions(item)
+                if let overview = item.overview, !overview.isEmpty {
+                    ClampedText(overview, lines: 4)
+                        .font(.system(size: 17)).lineSpacing(5)
+                        .foregroundStyle(.white.opacity(0.8))
+                        .frame(maxWidth: 672, alignment: .leading)
+                        .opacity(shown ? 1 : 0)
+                }
+            }
+            .frame(maxWidth: 768, alignment: .leading)
+            .padding(.horizontal, metrics.gutter)
+            .padding(.top, topInset + metrics.pageTop + 72)
+            .padding(.bottom, 56)
+            // The block rises; only its text fades (glass must not sit under a fading ancestor).
+            .offset(y: shown ? 0 : 20)
+        }
+        .background(alignment: .top) { HeroBackdrop(image: item.images.backdrop ?? item.images.thumb).ignoresSafeArea(edges: .top) }
+        .task {
+            withAnimation(Motion.reduced(Motion.enter, intensity: intensity, reduceMotion: reduceMotion)) { shown = true }
+        }
+    }
+
+    /// Where the title is, and the other servers that have it.
+    @ViewBuilder private var sourcesRow: some View {
+        if let first = model.sources.first {
+            FlowLayout(spacing: 8, lineSpacing: 6) {
+                ServerBadge(server: first, fontSize: 14)
+                let others = model.alsoOn
+                if !others.isEmpty {
+                    Text("·").foregroundStyle(.white.opacity(0.35)).accessibilityHidden(true)
+                    Text("Also on").font(.system(size: 14)).foregroundStyle(.white.opacity(0.5))
+                    ForEach(others, id: \.id) { ServerBadge(server: $0, quiet: true, fontSize: 14) }
+                }
+            }
+        }
+    }
+
+    private func actions(_ item: MediaItem) -> some View {
+        let resuming = item.user.positionMs > 0
+        return FlowLayout(spacing: 12, lineSpacing: 12) {
+            if item.kind.isPlayable {
+                // Playback arrives with chantier 2.
+                FlickButton(Featured.playLabel(item, resuming: resuming), icon: "play", iconFilled: true, variant: .primary, size: .lg) {
+                    app.show("Playback arrives with the player, in the next update.")
+                }
+                if resuming {
+                    FlickButton("Start Over", icon: "arrow.counterclockwise", size: .lg, label: "Start over") {
+                        app.show("Playback arrives with the player, in the next update.")
+                    }
+                }
+            }
+            FlickButton(icon: item.user.played ? "checkmark.circle" : "checkmark", iconFilled: item.user.played, size: .iconLarge,
+                        label: item.user.played ? "Mark as unwatched" : "Mark as watched") {
+                Task { await model.togglePlayed() }
+            }
+            FlickButton(icon: "heart", iconFilled: item.user.favorite, size: .iconLarge,
+                        label: item.user.favorite ? "Remove from favourites" : "Add to favourites") {
+                Task { await model.toggleFavorite() }
+            }
+        }
+    }
+
+    // MARK: Children
+
+    @ViewBuilder private func childrenShelf(_ item: MediaItem) -> some View {
+        if let children = model.children {
+            let season = item.kind == .season
+            if !children.isEmpty { Shelf(title: season ? "Episodes" : "Titles", items: children, shape: season ? .thumb : .poster) }
+        } else {
+            CenteredSpinner()
+        }
+    }
+}
+
+/// "Media Info": what the server reports about each version of the file.
+/// Port of `TechInfo` in `Detail.tsx`.
+private struct MediaInfo: View {
+    var sources: [MediaSource]
+    @Environment(\.metrics) private var metrics
+    @State private var index = 0
+
+    private var source: MediaSource { sources[min(index, sources.count - 1)] }
+
+    var body: some View {
+        Panel("Media Info", actions: {
+            if sources.count > 1 {
+                Segmented(sources.enumerated().map { Choice($0.offset, $0.element.name ?? "Version \($0.offset + 1)") },
+                          selection: $index, size: .sm, label: "Versions")
+            }
+        }, content: {
+            Facts(rows: Self.rows(source))
+            Text("Reported by the server. The player verifies the real stream when playback starts.")
+                .font(.system(size: 12)).foregroundStyle(Theme.mutedForeground)
+        })
+        .frame(maxWidth: 896, alignment: .leading)
+        .padding(.horizontal, metrics.gutter)
+        .padding(.top, 16)
+    }
+
+    static func rows(_ s: MediaSource) -> [(String, String)] {
+        var rows: [(String, String)] = [("File", "\(s.container?.uppercased() ?? "") \(Format.bitrate(bps: s.bitrate))".trimmingCharacters(in: .whitespaces))]
+        for v in s.video {
+            var range = ""
+            if case .unknown = v.range {} else { range = v.range.label }
+            let fps = v.frameRate.map { "\($0.formatted(.number.precision(.fractionLength(0...3)))) fps" } ?? ""
+            rows.append(("Video", [Format.resolution(width: v.width, height: v.height), Format.videoCodec(v.codec),
+                                   v.bitDepth.map { "\($0)-bit" } ?? "", range, fps].filter { !$0.isEmpty }.joined(separator: " · ")))
+        }
+        for a in s.audio {
+            let spatial = a.spatial.map { $0 == .dolbyAtmos ? "Atmos" : "DTS:X" } ?? ""
+            rows.append(("Audio", [a.language ?? "Unknown", Format.audioCodec(a.codec), Format.channels(a.channels), spatial, a.title ?? ""]
+                .filter { !$0.isEmpty }.joined(separator: " · ")))
+        }
+        for t in s.subtitles {
+            rows.append(("Subtitles", [t.language ?? "Unknown", t.format.rawValue.uppercased(), t.forced ? "forced" : "",
+                                       t.hearingImpaired ? "SDH" : "", t.external ? "external" : ""].filter { !$0.isEmpty }.joined(separator: " · ")))
+        }
+        return rows
+    }
+}

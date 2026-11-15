@@ -21,8 +21,12 @@ enum Format {
 
     /// Wall-clock time at which `leftMs` of playback started now would end.
     static func endTime(leftMs: Int, now: Date = Date()) -> String {
-        let style = Date.FormatStyle(date: .omitted, time: .shortened)
-        return now.addingTimeInterval(Double(max(0, leftMs)) / 1000).formatted(style)
+        endDate(leftMs: leftMs, now: now).formatted(Date.FormatStyle(date: .omitted, time: .shortened))
+    }
+
+    /// The moment `leftMs` of playback started at `now` would end.
+    static func endDate(leftMs: Int, now: Date = Date()) -> Date {
+        now.addingTimeInterval(Double(max(0, leftMs)) / 1000)
     }
 
     /// "1 h 20 left", empty under a minute.

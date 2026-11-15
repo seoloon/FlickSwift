@@ -24,9 +24,9 @@ enum HomeDemo {
         ("Blade Runner 2049", "Young Blade Runner K's discovery of a long-buried secret leads him to track down former Blade Runner Rick Deckard.", 25),
     ]
 
-    private static func ref(_ i: Int) -> ItemRef { ItemRef(server: server, key: "\(i)") }
+    static func ref(_ i: Int) -> ItemRef { ItemRef(server: server, key: "\(i)") }
 
-    private static func images(_ i: Int) -> ImageSet {
+    static func images(_ i: Int) -> ImageSet {
         func make(_ kind: ImageKind) -> ImageRef { ImageRef(item: ref(i), kind: kind, tag: "demo") }
         return ImageSet(poster: make(.poster), backdrop: make(.backdrop), thumb: make(.thumb))
     }

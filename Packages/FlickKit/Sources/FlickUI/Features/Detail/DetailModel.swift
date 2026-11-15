@@ -1,0 +1,183 @@
+import Foundation
+import Observation
+import FlickCore
+import FlickCatalog
+
+/// What a title's page shows. Port of the data side of `Detail.tsx`: the
+/// item (the cached copy first, then the server's), its seasons and the
+/// episodes of the open one, or its children, and similar titles. Watched and
+/// favourite change at once and are undone, with a notice, when the server
+/// refuses.
+@MainActor @Observable
+final class DetailModel {
+    nonisolated static let similarLimit = 24
+
+    let id: ItemRef
+    private(set) var item: MediaItem?
+    /// Seasons of a series.
+    private(set) var seasons: [MediaItem] = []
+    /// Episodes of a season, titles of a collection or playlist.
+    private(set) var children: [MediaItem]?
+    private(set) var similar: [MediaItem] = []
+    /// True once the seasons or children were asked for, whatever the answer.
+    private(set) var childrenLoaded = false
+    /// Why the title could not be read; only set while there is nothing to show.
+    private(set) var loadError: String?
+    /// The last toggle the server refused; the page shows it until the next try.
+    var notice: String?
+
+    /// The season the person picked; until then the next one to watch.
+    var selectedSeason: ItemRef?
+
+    @ObservationIgnored private var episodesBySeason: [ItemRef: [MediaItem]] = [:]
+    @ObservationIgnored private var failedSeasons: Set<ItemRef> = []
+    @ObservationIgnored private var inFlight: Set<ItemFlag> = []
+    @ObservationIgnored private let catalog: Catalog?
+    @ObservationIgnored private let servers: @MainActor () -> [ServerDescriptor]
+    @ObservationIgnored private let overlay: @MainActor (MediaItem) -> MediaItem
+    @ObservationIgnored private let commit: @MainActor (ItemRef, UserState) -> Void
+
+    /// - `servers`: the connected, enabled servers (read in the view's body, so the page follows them).
+    /// - `overlay`: the item as the person last left it (`AppModel.overridden`).
+    /// - `commit`: tells the app what the server now has, so every card follows.
+    init(id: ItemRef, catalog: Catalog,
+         servers: @escaping @MainActor () -> [ServerDescriptor] = { [] },
+         overlay: @escaping @MainActor (MediaItem) -> MediaItem = { $0 },
+         commit: @escaping @MainActor (ItemRef, UserState) -> Void = { _, _ in }) {
+        self.id = id
+        self.catalog = catalog
+        self.servers = servers
+        self.overlay = overlay
+        self.commit = commit
+    }
+
+    /// Fixed content (debug demo, previews): `load()` does nothing.
+    init(item: MediaItem, seasons: [MediaItem] = [], episodes: [ItemRef: [MediaItem]] = [:], children: [MediaItem]? = nil,
+         similar: [MediaItem] = [], servers: @escaping @MainActor () -> [ServerDescriptor] = { [] }) {
+        self.id = item.id
+        self.catalog = nil
+        self.item = item
+        self.seasons = seasons
+        self.episodesBySeason = episodes
+        self.children = children
+        self.similar = similar
+        self.childrenLoaded = true
+        self.servers = servers
+        self.overlay = { $0 }
+        self.commit = { _, _ in }
+    }
+
+    // MARK: Loading
+
+    /// Paints the cached copy, replaces it with the server's, then reads
+    /// what hangs off it. A failure to read similar titles is not one.
+    func load() async {
+        guard let catalog else { return }
+        if item == nil, let cached = await catalog.cachedItem(id) { item = overlay(cached) }
+        do {
+            item = overlay(try await catalog.item(id))
+            loadError = nil
+        } catch {
+            guard !Task.isCancelled, !(error is CancellationError) else { return }
+            if item == nil { loadError = errorText(error) }
+        }
+        guard let kind = item?.kind else { return }
+        let id = id
+        async let found: [MediaItem] = (try? await catalog.similar(id, limit: Self.similarLimit)) ?? []
+        switch kind {
+        case .series:
+            seasons = (try? await catalog.children(id, kind: .series)) ?? seasons
+            await loadEpisodes()
+        case .season, .collection, .playlist:
+            if let list = try? await catalog.children(id, kind: kind) { children = list }
+        default: break
+        }
+        childrenLoaded = true
+        let similar = await found
+        guard !Task.isCancelled else { return }
+        self.similar = similar
+    }
+
+    /// The open season: the one picked, else the first with something left
+    /// to watch, else the first.
+    var currentSeason: ItemRef? {
+        if let selectedSeason { return selectedSeason }
+        return (seasons.first { ($0.user.unplayedCount ?? 1) > 0 } ?? seasons.first)?.id
+    }
+
+    /// The episodes of `season` once they are loaded.
+    func episodes(season: ItemRef) -> [MediaItem]? { episodesBySeason[season] }
+
+    /// Whether the open season's episodes could not be read.
+    func episodesFailed(season: ItemRef) -> Bool { failedSeasons.contains(season) }
+
+    /// Reads the open season's episodes (once; `force` after a failure).
+    func loadEpisodes(force: Bool = false) async {
+        guard let catalog, let season = currentSeason else { return }
+        if !force, episodesBySeason[season] != nil { return }
+        failedSeasons.remove(season)
+        do {
+            episodesBySeason[season] = try await catalog.children(season, kind: .season)
+        } catch {
+            guard !Task.isCancelled, !(error is CancellationError) else { return }
+            failedSeasons.insert(season)
+        }
+    }
+
+    // MARK: Servers
+
+    /// The title's servers, its own first; empty unless there is a choice.
+    var sources: [ServerDescriptor] {
+        guard let item else { return [] }
+        return ServerSources.resolve([item.id] + item.alternates, servers: servers())
+    }
+
+    /// The other servers that have this title (the desktop's "Also on").
+    var alsoOn: [ServerDescriptor] {
+        guard let item else { return [] }
+        return sources.filter { $0.id != item.id.server }
+    }
+
+    // MARK: Time
+
+    /// When playback started `now` would end: what is left from the resume
+    /// point. Only for what plays as one piece.
+    func endTime(now: Date = Date()) -> Date? {
+        guard let item, item.kind == .movie || item.kind == .episode, let runtime = item.runtimeMs, runtime > 0 else { return nil }
+        return Format.endDate(leftMs: runtime - item.user.positionMs, now: now)
+    }
+
+    // MARK: Flags
+
+    func toggleFavorite() async { await flip(.favorite) }
+    func togglePlayed() async { await flip(.played) }
+
+    /// Applies the change at once, asks the server, and undoes it (saying
+    /// so) when the server refuses.
+    private func flip(_ flag: ItemFlag) async {
+        guard let before = item?.user, inFlight.insert(flag).inserted else { return }
+        defer { inFlight.remove(flag) }
+        let after = before.toggled(flag)
+        item?.user = after
+        notice = nil
+        do {
+            if let catalog {
+                switch flag {
+                case .played: try await catalog.setPlayed(id, after.played)
+                case .favorite: try await catalog.setFavorite(id, after.favorite)
+                }
+            }
+            commit(id, item?.user ?? after)
+        } catch {
+            // Only what this toggle changed goes back: the other flag may have moved since.
+            switch flag {
+            case .played:
+                item?.user.played = before.played
+                item?.user.positionMs = before.positionMs
+            case .favorite:
+                item?.user.favorite = before.favorite
+            }
+            notice = (error as? FlickError)?.message ?? error.localizedDescription
+        }
+    }
+}

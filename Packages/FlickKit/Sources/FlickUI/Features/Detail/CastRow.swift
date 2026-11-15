@@ -1,0 +1,85 @@
+import SwiftUI
+import FlickCore
+
+/// "Cast & Crew": round portraits with the name and the role. Port of `Cast`
+/// in `Detail.tsx`. The people are not links yet (their pages arrive with
+/// chantier 3).
+struct CastRow: View {
+    var credits: [Credit]
+    @Environment(\.metrics) private var metrics
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("Cast & Crew")
+                .font(.system(size: 21, weight: .semibold))
+                .tracking(-0.4)
+                .padding(.horizontal, metrics.gutter)
+                .accessibilityAddTraits(.isHeader)
+            ScrollView(.horizontal) {
+                LazyHStack(alignment: .top, spacing: 24) {
+                    ForEach(Array(credits.enumerated()), id: \.offset) { _, credit in
+                        Person(credit: credit)
+                    }
+                }
+                .padding(.top, 20)
+                .padding(.bottom, 32)
+            }
+            .contentMargins(.horizontal, metrics.gutter, for: .scrollContent)
+            .scrollIndicators(.hidden)
+            .scrollEdgeFade(.horizontal, size: metrics.gutter)
+        }
+    }
+
+    private struct Person: View {
+        var credit: Credit
+
+        var body: some View {
+            VStack(spacing: 10) {
+                ZStack {
+                    if credit.image != nil {
+                        ArtworkImage(credit.image, size: .tiny)
+                    } else {
+                        Color.white.opacity(0.08)
+                        Text(String(credit.name.prefix(1)))
+                            .font(.system(size: 28, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.5))
+                    }
+                }
+                .frame(width: 96, height: 96)
+                .clipShape(Circle())
+                .overlay { Circle().strokeBorder(.white.opacity(0.1), lineWidth: 1) }
+                .shadow(color: .black.opacity(0.5), radius: 14, y: 10)
+                VStack(spacing: 2) {
+                    Text(credit.name)
+                        .font(.system(size: 14, weight: .semibold))
+                        .lineLimit(2)
+                    Text(credit.character ?? credit.role.label)
+                        .font(.system(size: 12))
+                        .foregroundStyle(Theme.mutedForeground)
+                        .lineLimit(2)
+                }
+                .multilineTextAlignment(.center)
+                .lineSpacing(0)
+            }
+            .frame(width: 112)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(credit.name)
+            .accessibilityValue(credit.character ?? credit.role.label)
+        }
+    }
+}
+
+extension PersonRole {
+    /// "Actor", "Guest star": how a credit without a character names its job.
+    var label: String {
+        switch self {
+        case .actor: "Actor"
+        case .director: "Director"
+        case .writer: "Writer"
+        case .producer: "Producer"
+        case .composer: "Composer"
+        case .guestStar: "Guest star"
+        case .other: "Crew"
+        }
+    }
+}

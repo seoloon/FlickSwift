@@ -42,20 +42,20 @@ Une ligne par commande enregistrée dans `generate_handler!`. Le client Swift n'
 | `DESK/app/src/commands/catalog.rs` | `home` | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Home/HomeView.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Home/HomeModel.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Home/Featured.swift`, `Packages/FlickKit/Tests/FlickUITests/HomeModelTests.swift` (côté UI; Play/Resume ouvrent la fiche jusqu'au chantier 2) |
 | `DESK/app/src/commands/catalog.rs` | `libraries` | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Library/LibrariesView.swift` (UI side) |
 | `DESK/app/src/commands/catalog.rs` | `items` | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Library/LibraryGridModel.swift` (UI side) |
-| `DESK/app/src/commands/catalog.rs` | `item` | 1 | todo |  |
-| `DESK/app/src/commands/catalog.rs` | `item_cached` | 1 | todo |  |
-| `DESK/app/src/commands/catalog.rs` | `children` | 1 | todo |  |
-| `DESK/app/src/commands/catalog.rs` | `similar` | 1 | todo |  |
+| `DESK/app/src/commands/catalog.rs` | `item` | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Detail/DetailView.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Detail/DetailModel.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Detail/EpisodeList.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Detail/CastRow.swift`, `Packages/FlickKit/Tests/FlickUITests/DetailModelTests.swift` (UI side) |
+| `DESK/app/src/commands/catalog.rs` | `item_cached` | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Detail/DetailView.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Detail/DetailModel.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Detail/EpisodeList.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Detail/CastRow.swift`, `Packages/FlickKit/Tests/FlickUITests/DetailModelTests.swift` (UI side: cached copy first) |
+| `DESK/app/src/commands/catalog.rs` | `children` | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Detail/DetailView.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Detail/DetailModel.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Detail/EpisodeList.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Detail/CastRow.swift`, `Packages/FlickKit/Tests/FlickUITests/DetailModelTests.swift` (UI side) |
+| `DESK/app/src/commands/catalog.rs` | `similar` | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Detail/DetailView.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Detail/DetailModel.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Detail/EpisodeList.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Detail/CastRow.swift`, `Packages/FlickKit/Tests/FlickUITests/DetailModelTests.swift` (UI side) |
 | `DESK/app/src/commands/catalog.rs` | `adjacent` | 1 | todo |  |
 | `DESK/app/src/commands/catalog.rs` | `search` | 1 | todo |  |
 | `DESK/app/src/commands/catalog.rs` | `genres` | 1 | todo |  |
 | `DESK/app/src/commands/catalog.rs` | `by_genre` | 1 | todo |  |
 | `DESK/app/src/commands/catalog.rs` | `recommendations` | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Home/HomeView.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Home/HomeModel.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Home/Featured.swift`, `Packages/FlickKit/Tests/FlickUITests/HomeModelTests.swift` (côté UI: rangées après celles de l'accueil) |
-| `DESK/app/src/commands/catalog.rs` | `set_played` | 1 | todo |  |
+| `DESK/app/src/commands/catalog.rs` | `set_played` | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Detail/DetailView.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Detail/DetailModel.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Detail/EpisodeList.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Detail/CastRow.swift`, `Packages/FlickKit/Tests/FlickUITests/DetailModelTests.swift` (UI side) |
 | `DESK/app/src/commands/catalog.rs` | `markers` | 2 | todo |  |
 | `DESK/app/src/commands/catalog.rs` | `prerolls` | 2 | todo |  |
 | `DESK/app/src/commands/catalog.rs` | `favorites` | 3 | todo |  |
-| `DESK/app/src/commands/catalog.rs` | `set_favorite` | 3 | todo |  |
+| `DESK/app/src/commands/catalog.rs` | `set_favorite` | 3 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Detail/DetailView.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Detail/DetailModel.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Detail/EpisodeList.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Detail/CastRow.swift`, `Packages/FlickKit/Tests/FlickUITests/DetailModelTests.swift` (UI side: toggle with rollback; favourites list: chantier 3) |
 | `DESK/app/src/commands/cast.rs` | `cast_devices` | 2 | adapted (AirPlay natif : AVRoutePickerView, bascule vers AVPlayer, HLS demandé au serveur si nécessaire ; spec §4.3 et §5) |  |
 | `DESK/app/src/commands/cast.rs` | `cast_start` | 2 | adapted (AirPlay natif : AVRoutePickerView, bascule vers AVPlayer, HLS demandé au serveur si nécessaire ; spec §4.3 et §5) |  |
 | `DESK/app/src/commands/cast.rs` | `cast_command` | 2 | adapted (AirPlay natif : AVRoutePickerView, bascule vers AVPlayer, HLS demandé au serveur si nécessaire ; spec §4.3 et §5) |  |
@@ -126,7 +126,7 @@ Une ligne par commande enregistrée dans `generate_handler!`. Le client Swift n'
 | `DESK/ui/src/App.tsx` | `/` (Home) | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Shell/Shell.swift` (`HomeRoute`) |
 | `DESK/ui/src/App.tsx` | `/libraries` (Libraries) | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Library/LibrariesView.swift` |
 | `DESK/ui/src/App.tsx` | `/library/:id` (LibraryGrid) | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Library/LibraryGridView.swift` |
-| `DESK/ui/src/App.tsx` | `/item/:id` (Detail) | 1 | todo |  |
+| `DESK/ui/src/App.tsx` | `/item/:id` (Detail) | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Detail/DetailView.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Detail/DetailModel.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Detail/EpisodeList.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Detail/CastRow.swift`, `Packages/FlickKit/Tests/FlickUITests/DetailModelTests.swift` |
 | `DESK/ui/src/App.tsx` | `/search` (Search) | 1 | todo |  |
 | `DESK/ui/src/App.tsx` | `/search/genre` (GenreGrid) | 1 | todo |  |
 | `DESK/ui/src/App.tsx` | `/servers` (redirige vers `/settings?s=servers`) | 1 | todo |  |
@@ -140,7 +140,7 @@ Une ligne par commande enregistrée dans `generate_handler!`. Le client Swift n'
 | `DESK/ui/src/features/home/Home.tsx` | Home (Continue Watching, Next Up, rangées, recommandations) | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Home/HomeView.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Home/HomeModel.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Home/Featured.swift`, `Packages/FlickKit/Tests/FlickUITests/HomeModelTests.swift` (lecture Play/Resume: ouvre la fiche, todo chantier 2; hauteur du carrousel sur iPhone: 64 % de l'écran, min 480; balayage tactile pour changer de diapositive) |
 | `DESK/ui/src/features/library/Libraries.tsx` | Libraries | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Library/LibrariesView.swift` |
 | `DESK/ui/src/features/library/LibraryGrid.tsx` | LibraryGrid | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Library/LibraryGridView.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Library/LibraryGridModel.swift` (PAGE 120 comme le desktop) |
-| `DESK/ui/src/features/detail/Detail.tsx` | Detail (versions, saisons, épisodes, Also on, heure de fin) | 1 | todo |  |
+| `DESK/ui/src/features/detail/Detail.tsx` | Detail (versions, saisons, épisodes, Also on, heure de fin) | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Detail/DetailView.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Detail/DetailModel.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Detail/EpisodeList.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Detail/CastRow.swift`, `Packages/FlickKit/Tests/FlickUITests/DetailModelTests.swift` (Play/Resume and Start Over show but do nothing until chantier 2; cast is not a link until chantier 3) |
 | `DESK/ui/src/features/search/Search.tsx` | Search | 1 | todo |  |
 | `DESK/ui/src/features/search/GenreGrid.tsx` | GenreGrid | 1 | todo |  |
 | `DESK/ui/src/features/search/GenreTile.tsx` | GenreTile | 1 | todo |  |

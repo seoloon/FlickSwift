@@ -32,6 +32,8 @@ public struct RootView: View {
                 if args.contains("-FlickDemoServers") { router.go(.settings(section: "servers")) }
                 if args.contains("-FlickDemoLibraries") { router.go(.libraries(kind: nil)) }
                 if args.contains("-FlickDemoMovies") { router.go(.libraries(kind: .movies)) }
+                if args.contains("-FlickDemoDetail") { router.go(.item(HomeDemo.ref(0), section: "home")) }
+                if args.contains("-FlickDemoSeries") { router.go(.item(HomeDemo.ref(Int(DetailDemo.seriesKey)!), section: "home")) }
                 if args.contains("-FlickDemoGrid") || args.contains("-FlickDemoScrolled"), let first = LibraryDemo.libraries.first?.libraries.first {
                     router.go(.libraries(kind: nil))
                     router.go(.library(first.id))

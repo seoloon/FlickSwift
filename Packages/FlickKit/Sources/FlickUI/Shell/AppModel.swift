@@ -15,6 +15,21 @@ struct Toast: Identifiable, Equatable, Sendable {
 /// What the item menu toggles.
 enum ItemFlag: Sendable { case played, favorite }
 
+extension UserState {
+    /// This state with `flag` flipped; watching clears the resume point.
+    func toggled(_ flag: ItemFlag) -> UserState {
+        var user = self
+        switch flag {
+        case .played:
+            user.played.toggle()
+            user.positionMs = 0
+        case .favorite:
+            user.favorite.toggle()
+        }
+        return user
+    }
+}
+
 /// The app's state, built once at launch from the real files: settings,
 /// servers, catalogue, artwork and ambience, shared by every window. Each
 /// window has its own `Router` (`RootView`). `RootView` injects both.
@@ -158,21 +173,22 @@ public final class AppModel {
     /// A failure leaves everything as it was and says so.
     func toggle(_ flag: ItemFlag, of listed: MediaItem) async {
         let item = overridden(listed)
-        var user = item.user
+        let user = item.user.toggled(flag)
         do {
             switch flag {
-            case .played:
-                user.played.toggle()
-                user.positionMs = 0
-                try await catalog.setPlayed(item.id, user.played)
-            case .favorite:
-                user.favorite.toggle()
-                try await catalog.setFavorite(item.id, user.favorite)
+            case .played: try await catalog.setPlayed(item.id, user.played)
+            case .favorite: try await catalog.setFavorite(item.id, user.favorite)
             }
-            overrides[item.id] = user
+            commit(user, of: item.id)
         } catch {
             show((error as? FlickError)?.message ?? error.localizedDescription)
         }
+    }
+
+    /// Records the watched / favourite state the server now has, so every
+    /// card showing `id` follows.
+    func commit(_ user: UserState, of id: ItemRef) {
+        overrides[id] = user
     }
 
     // MARK: Toasts

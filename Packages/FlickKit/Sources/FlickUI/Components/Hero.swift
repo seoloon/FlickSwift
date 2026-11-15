@@ -164,6 +164,7 @@ struct MetaLine<Extra: View>: View {
             ForEach(Array(parts.enumerated()), id: \.offset) { i, part in
                 if i > 0 {
                     Text("·").foregroundStyle(.white.opacity(0.35))
+                        .accessibilityHidden(true)
                         .layoutValue(key: IsSeparator.self, value: true)
                 }
                 Text(part)

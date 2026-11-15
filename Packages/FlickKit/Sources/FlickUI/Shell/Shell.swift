@@ -204,7 +204,7 @@ private struct RouteScreen: View {
             HomeRoute()
         case .libraries(let kind): LibrariesRoute(kind: kind)
         case .library(let id): LibraryByID(id: id)
-        case .item: PlaceholderScreen(title: "Details", drillDown: true)
+        case .item(let id, _): DetailRoute(id: id).id(id)
         case .search: PlaceholderScreen(title: "Search", drillDown: false)
         case .genre(_, let name): PlaceholderScreen(title: name, drillDown: true)
         case .settings(let section):
@@ -231,6 +231,32 @@ private struct HomeRoute: View {
         #else
         HomeView(model: HomeModel(catalog: app.catalog))
         #endif
+    }
+}
+
+/// A title's page over the real catalogue; in debug builds a title of the
+/// `-FlickDemo` sample shows the sample.
+private struct DetailRoute: View {
+    var id: ItemRef
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-FlickDemo"), id.server == HomeDemo.server {
+            DetailDemoScreen(id: id)
+        } else {
+            DetailView(model: model)
+        }
+        #else
+        DetailView(model: model)
+        #endif
+    }
+
+    private var model: DetailModel {
+        DetailModel(id: id, catalog: app.catalog,
+                    servers: { app.registry.entries.filter { $0.connected && !$0.server.disabled }.map(\.server) },
+                    overlay: { app.overridden($0) },
+                    commit: { app.commit($1, of: $0) })
     }
 }
 
