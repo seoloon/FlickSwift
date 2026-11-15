@@ -128,9 +128,11 @@ public struct LiveTiming: Hashable, Codable, Sendable {
     public var buffering: Bool
     /// When `positionSecs` was observed, on the monotonic uptime clock
     /// (`DispatchTime.now().uptimeNanoseconds`). The mpv engine answers from
-    /// values it observed (it never reads libmpv on the main thread, R-T10-1),
-    /// so a consumer measuring drift can age the position by `now - capturedAt`.
-    /// `nil` when the engine read the position at call time.
+    /// values it observed (it never reads libmpv on the main thread, R-T10-1).
+    /// A consumer measuring drift ages the position only while it advances,
+    /// `!paused && !buffering`, by `(now - capturedAt) × speed`; otherwise
+    /// `positionSecs` stands as is. `nil` when the engine read the position at
+    /// call time.
     public var capturedAt: UInt64?
 
     public init(positionSecs: Double, speed: Double = 1, paused: Bool = false, buffering: Bool = false, capturedAt: UInt64? = nil) {

@@ -14,14 +14,16 @@ enum MPVEndReason: Sendable, Equatable {
 enum MPVRawEvent: Sendable, Equatable {
     case shutdown
     case log(prefix: String, level: String, text: String)
-    case startFile
+    /// `entryID`: the playlist entry now loading (`mpv_event_start_file`).
+    case startFile(entryID: Int? = nil)
     case fileLoaded
     case endFile(reason: MPVEndReason, error: String?)
     case videoReconfig(gamma: String?)
     case audioReconfig
     case playbackRestart
     case propertyChange(name: String, value: MPVNode)
-    case commandReply(id: UInt64, error: String?)
+    /// `result`: the command's result node (`loadfile`: `playlist_entry_id`).
+    case commandReply(id: UInt64, error: String?, result: MPVNode = .none)
     case setPropertyReply(id: UInt64, error: String?)
     case getPropertyReply(id: UInt64, name: String, value: MPVNode?, error: String?)
     case other(String)
@@ -47,6 +49,11 @@ protocol MPVEventSource: AnyObject, Sendable {
 /// the latest of each and sends them right after `.fileLoaded`, so the
 /// session always sees the file loaded first (then its duration, tracks and
 /// chapters), whatever mpv's order.
+///
+/// External subtitles belong to the `loadfile` that brought them: they are
+/// keyed by its reply, then by the playlist entry the reply names, and handed
+/// out (`takeLoadedSubtitles`) at the `file-loaded` of that entry only. A
+/// title replaced before it loads never receives the next title's subtitles.
 ///
 /// `@unchecked Sendable`: its state is only touched on the engine's queue.
 final class MPVEventLoop: @unchecked Sendable {
@@ -77,6 +84,14 @@ final class MPVEventLoop: @unchecked Sendable {
     private var nextReplyID: UInt64 = 1
     /// What each asynchronous request was, for its reply (already redacted).
     private var requests: [UInt64: (label: String, isLoad: Bool)] = [:]
+    /// External subtitles of a `loadfile` waiting for its reply.
+    private var subtitlesByReply: [UInt64: [ExternalSubtitle]] = [:]
+    /// External subtitles of a playlist entry waiting for its `file-loaded`.
+    private var subtitlesByEntry: [Int: [ExternalSubtitle]] = [:]
+    /// The entry of the last `start-file`.
+    private var currentEntry: Int?
+    /// What the last `file-loaded` brought, until taken.
+    private var loadedSubtitles: [ExternalSubtitle] = []
 
     init(live: MPVLiveState, now: @escaping @Sendable () -> ContinuousClock.Instant = { .now }) {
         self.live = live
@@ -85,11 +100,26 @@ final class MPVEventLoop: @unchecked Sendable {
 
     /// A reply id for an asynchronous request; its failure is logged with
     /// `label`, and a failed `loadfile` (`isLoad`) also ends the file.
-    func register(_ label: String, isLoad: Bool = false) -> UInt64 {
+    /// `subtitles`: the external subtitles of that `loadfile`.
+    func register(_ label: String, isLoad: Bool = false, subtitles: [ExternalSubtitle] = []) -> UInt64 {
         let id = nextReplyID
         nextReplyID += 1
         requests[id] = (redact(label), isLoad)
+        if isLoad && !subtitles.isEmpty { subtitlesByReply[id] = subtitles }
         return id
+    }
+
+    /// The external subtitles of the file that just loaded (once).
+    func takeLoadedSubtitles() -> [ExternalSubtitle] {
+        defer { loadedSubtitles = [] }
+        return loadedSubtitles
+    }
+
+    /// Forgets every pending external subtitle (`stop`, shutdown).
+    func dropPendingSubtitles() {
+        subtitlesByReply = [:]
+        subtitlesByEntry = [:]
+        loadedSubtitles = []
     }
 
     func drain(_ source: any MPVEventSource, emit: (EngineEvent) -> Void) {
@@ -113,7 +143,10 @@ final class MPVEventLoop: @unchecked Sendable {
                 log.warning("\(prefix, privacy: .public): \(line, privacy: .public)")
             }
             return prefix == "ao" && line.hasPrefix("Failed to initialize audio driver") ? [.audioOutputFailed(line)] : []
-        case .startFile:
+        case .startFile(let entry):
+            currentEntry = entry
+            // Entry ids only grow: older entries will never load.
+            if let entry { subtitlesByEntry = subtitlesByEntry.filter { $0.key >= entry } }
             endReached = false
             closeFile()
             lastPosition = nil
@@ -127,6 +160,7 @@ final class MPVEventLoop: @unchecked Sendable {
             endReached = false
             fileOpen = true
             live.update { $0.loaded = true }
+            loadedSubtitles = currentEntry.flatMap { subtitlesByEntry.removeValue(forKey: $0) } ?? []
             let later = [held.duration, held.tracks, held.chapters].compactMap { $0 }
             held = (nil, nil, nil)
             return [.fileLoaded] + later
@@ -151,14 +185,26 @@ final class MPVEventLoop: @unchecked Sendable {
             return [.playbackRestart]
         case let .propertyChange(name, value):
             return property(name, value)
-        case let .commandReply(id, error), let .setPropertyReply(id, error):
-            guard let request = requests.removeValue(forKey: id), let error else { return [] }
-            log.warning("\(request.label, privacy: .public) failed: \(self.redact(error), privacy: .public)")
-            return request.isLoad ? [.endFileError(error)] : []
+        case let .commandReply(id, error, result):
+            let subtitles = subtitlesByReply.removeValue(forKey: id)
+            if error == nil, let subtitles, let entry = result["playlist_entry_id"]?.asInt {
+                subtitlesByEntry[entry] = subtitles
+            }
+            return replied(id, error)
+        case let .setPropertyReply(id, error):
+            return replied(id, error)
         case let .getPropertyReply(id, name, value, _):
             if id == MPVStats.replyID { live.statsReply(name, value) }
             return []
         }
+    }
+
+    /// The end of an asynchronous request: a failure is logged, and a failed
+    /// `loadfile` ends the file.
+    private func replied(_ id: UInt64, _ error: String?) -> [EngineEvent] {
+        guard let request = requests.removeValue(forKey: id), let error else { return [] }
+        log.warning("\(request.label, privacy: .public) failed: \(self.redact(error), privacy: .public)")
+        return request.isLoad ? [.endFileError(error)] : []
     }
 
     /// `text` with the current title's auth values and every URL token masked.

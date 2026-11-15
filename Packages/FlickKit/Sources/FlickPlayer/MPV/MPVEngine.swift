@@ -58,9 +58,11 @@ public final class MPVEngine: PlayerEngine {
     /// Starts a core rendering into a new `MPVMetalLayer`, with the init
     /// options (`MPVOptions.initOptions`) and the settings' base properties.
     /// The start runs on the engine's queue; a failure makes `load` throw (or
-    /// end the file it queued). `capabilityNotes` receives, once per process,
-    /// what the `decoder-list` check found (for `CapabilityManager.add(notes:)`).
-    public convenience init(settings: Settings, fontsDir: URL? = nil, capabilityNotes: @escaping @Sendable ([String]) -> Void = { _ in }) {
+    /// end the file it queued). `capabilityNotes` receives what the
+    /// `decoder-list` check found (for `CapabilityManager.add(notes:)`). The
+    /// check runs once per process, for the first engine given a callback:
+    /// an engine without one (`nil`) leaves it to the next engine that has one.
+    public convenience init(settings: Settings, fontsDir: URL? = nil, capabilityNotes: (@Sendable ([String]) -> Void)? = nil) {
         self.init(layer: MPVMetalLayer())
         let layer = metalLayer
         let wid = Int(bitPattern: Unmanaged.passUnretained(layer).toOpaque())
@@ -281,11 +283,11 @@ final class MPVWorker: @unchecked Sendable {
     private let log = Logger(subsystem: "com.seoloon.flick", category: "mpv")
     private var client: (any MPVClient)?
     private var layer: MPVMetalLayer?
-    private var pendingSubtitles: [ExternalSubtitle] = []
     private var finished = false
     private var closed = false
 
-    /// The `decoder-list` check runs for the first core of the process.
+    /// The `decoder-list` check runs for the first core of the process that
+    /// has somewhere to send its note.
     private static let decoderListChecked = Mutex(false)
 
     init(continuation: AsyncStream<EngineEvent>.Continuation) {
@@ -295,7 +297,7 @@ final class MPVWorker: @unchecked Sendable {
 
     // MARK: Start
 
-    func start(options: [(String, String)], base: MPVOptions.PropertyList, layer: MPVMetalLayer, capabilityNotes: @Sendable ([String]) -> Void) {
+    func start(options: [(String, String)], base: MPVOptions.PropertyList, layer: MPVMetalLayer, capabilityNotes: (@Sendable ([String]) -> Void)?) {
         dispatchPrecondition(condition: .onQueue(queue))
         self.layer = layer
         guard !closed else { return }
@@ -304,7 +306,7 @@ final class MPVWorker: @unchecked Sendable {
             try handle.initialize()
             try handle.requestLogMessages("warn")
             for name in MPVEventLoop.observed { try handle.observe(name) }
-            if Self.decoderListChecked.withLock({ done in defer { done = true }; return !done }),
+            if let capabilityNotes, Self.decoderListChecked.withLock({ done in defer { done = true }; return !done }),
                let note = MPVDecoders.note(decoderList: handle.property("decoder-list") ?? .none, expected: Probes.softwareVideoCodecs) {
                 log.notice("\(note, privacy: .public)")
                 capabilityNotes([note])
@@ -342,10 +344,9 @@ final class MPVWorker: @unchecked Sendable {
         continuation.yield(event)
         switch event {
         case .fileLoaded:
-            // External subtitles only once the file is open (desktop).
-            let subtitles = pendingSubtitles
-            pendingSubtitles = []
-            for sub in subtitles {
+            // External subtitles only once the file is open (desktop), and
+            // only those of the `loadfile` that brought this file.
+            for sub in loop.takeLoadedSubtitles() {
                 let url = sub.url.absoluteString
                 send(["sub-add", url, "auto", sub.title ?? "", sub.language ?? ""], label: "sub-add \(url)")
             }
@@ -363,7 +364,6 @@ final class MPVWorker: @unchecked Sendable {
         dispatchPrecondition(condition: .onQueue(queue))
         guard !closed else { return }
         loop.secrets = request.secrets
-        pendingSubtitles = request.subtitles
         guard client != nil else {
             let why = live.update { $0.failure } ?? "not running"
             deliver(.endFileError("the video engine failed to start: \(why)"))
@@ -372,7 +372,7 @@ final class MPVWorker: @unchecked Sendable {
         for (name, value) in request.properties { perform(.set(name, value)) }
         // `pause` is global: it survives `stop` and `loadfile` (desktop).
         perform(.set("pause", .flag(false)))
-        send(["loadfile", request.url, "replace", "-1", request.start], label: "loadfile \(request.url)", isLoad: true)
+        send(["loadfile", request.url, "replace", "-1", request.start], label: "loadfile \(request.url)", isLoad: true, subtitles: request.subtitles)
     }
 
     func perform(_ op: Op) {
@@ -389,10 +389,10 @@ final class MPVWorker: @unchecked Sendable {
         }
     }
 
-    private func send(_ args: [String], label: String, isLoad: Bool = false) {
+    private func send(_ args: [String], label: String, isLoad: Bool = false, subtitles: [ExternalSubtitle] = []) {
         guard let client else { return }
         do {
-            try client.commandAsync(args, replyID: loop.register(label, isLoad: isLoad))
+            try client.commandAsync(args, replyID: loop.register(label, isLoad: isLoad, subtitles: subtitles))
         } catch {
             let message = loop.redact(error.message)
             log.warning("\(self.loop.redact(label), privacy: .public): \(message, privacy: .public)")
@@ -413,7 +413,7 @@ final class MPVWorker: @unchecked Sendable {
     }
 
     func stopFile() {
-        pendingSubtitles = []
+        loop.dropPendingSubtitles()
         send(["stop"], label: "stop")
     }
 
@@ -425,7 +425,7 @@ final class MPVWorker: @unchecked Sendable {
         dispatchPrecondition(condition: .onQueue(queue))
         guard !closed else { return }
         closed = true
-        pendingSubtitles = []
+        loop.dropPendingSubtitles()
         if let client { try? client.commandAsync(["quit"], replyID: 0) }
         client = nil
         live.update {

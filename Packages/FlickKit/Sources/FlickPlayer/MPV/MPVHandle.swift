@@ -36,6 +36,9 @@ protocol MPVClient: MPVEventSource {
 /// `initialize` destroys through the same `deinit`, never twice.
 final class MPVHandle: MPVClient, @unchecked Sendable {
     private let mpv: OpaquePointer
+    /// Options `create` skipped as "not found" (iOS and tvOS only; always
+    /// empty on macOS, where a miss is an error).
+    private(set) var skippedOptions: [String] = []
     /// The wakeup callback's context, retained until after the destroy.
     private var wakeup: Unmanaged<Wakeup>?
 
@@ -63,7 +66,11 @@ final class MPVHandle: MPVClient, @unchecked Sendable {
     }
 
     /// Creates a core and sets its pre-init options in order. An option error
-    /// is a failure, except "option not found" for `mayBeMissing` names.
+    /// is a failure, except, on iOS and tvOS only, "option not found" for
+    /// `mayBeMissing` names. macOS has Lua, so these options exist there: a
+    /// miss would mean MPVKit renamed a script option, and skipping the old
+    /// name's `=no` would let the renamed script load (LuaJIT, a SIGKILLed
+    /// sandboxed app). There it fails.
     static func create(options: [(String, String)]) throws(FlickError) -> MPVHandle {
         guard let raw = mpv_create() else {
             throw .playback(FlickCode.plrInit.tag("The video engine could not be created."))
@@ -71,7 +78,12 @@ final class MPVHandle: MPVClient, @unchecked Sendable {
         let handle = MPVHandle(raw)
         for (name, value) in options {
             let rc = mpv_set_option_string(raw, name, value)
-            if rc == MPV_ERROR_OPTION_NOT_FOUND.rawValue && mayBeMissing(name) { continue }
+            #if os(iOS) || os(tvOS)
+            if rc == MPV_ERROR_OPTION_NOT_FOUND.rawValue && mayBeMissing(name) {
+                handle.skippedOptions.append(name)
+                continue
+            }
+            #endif
             // The value stays out of the message: it can be a path or a user string.
             try check(rc, FlickCode.plrInit, "option \(name)")
         }
@@ -158,7 +170,8 @@ final class MPVHandle: MPVClient, @unchecked Sendable {
             guard let m = event.data?.assumingMemoryBound(to: mpv_event_log_message.self).pointee else { return .other("log-message") }
             return .log(prefix: Self.text(m.prefix), level: Self.text(m.level), text: Self.text(m.text))
         case MPV_EVENT_START_FILE:
-            return .startFile
+            let entry = event.data?.assumingMemoryBound(to: mpv_event_start_file.self).pointee.playlist_entry_id
+            return .startFile(entryID: entry.map { Int($0) })
         case MPV_EVENT_FILE_LOADED:
             return .fileLoaded
         case MPV_EVENT_END_FILE:
@@ -187,7 +200,9 @@ final class MPVHandle: MPVClient, @unchecked Sendable {
         case MPV_EVENT_SET_PROPERTY_REPLY:
             return .setPropertyReply(id: reply, error: error)
         case MPV_EVENT_COMMAND_REPLY:
-            return .commandReply(id: reply, error: error)
+            // `loadfile` answers with its `playlist_entry_id`.
+            let result = event.data?.assumingMemoryBound(to: mpv_event_command.self).pointee.result
+            return .commandReply(id: reply, error: error, result: error == nil ? result.map(MPVNode.init) ?? .none : .none)
         default:
             return .other(String(cString: mpv_event_name(event.event_id)))
         }

@@ -52,6 +52,7 @@ private final class FakeClient: MPVClient, @unchecked Sendable {
 
     private let lock = NSLock()
     private var _calls: [Call] = []
+    private var _replyIDs: [String: UInt64] = [:]
     private var queued: [MPVRawEvent] = []
     private var wake: (@Sendable () -> Void)?
     /// When set, every call waits on it first: a core that does not answer.
@@ -62,6 +63,13 @@ private final class FakeClient: MPVClient, @unchecked Sendable {
     }
 
     var calls: [Call] { lock.withLock { _calls } }
+
+    /// The reply id of the last command starting with `prefix`.
+    func replyID(of prefix: String) -> UInt64? {
+        lock.withLock { _replyIDs.first { $0.key.hasPrefix(prefix) }?.value }
+    }
+
+    var subtitleAdds: [String] { calls.filter { $0.name.hasPrefix("sub-add") }.map(\.name) }
 
     private func record(_ op: String, _ name: String, _ value: MPVNode?) {
         _ = gate?.wait(timeout: .now() + 5)
@@ -74,7 +82,9 @@ private final class FakeClient: MPVClient, @unchecked Sendable {
     }
 
     func commandAsync(_ args: [String], replyID: UInt64) throws(FlickError) {
-        record("command", args.joined(separator: " "), nil)
+        let text = args.joined(separator: " ")
+        lock.withLock { _replyIDs[text] = replyID }
+        record("command", text, nil)
     }
 
     func propertyAsync(_ name: String, replyID: UInt64) throws(FlickError) {
@@ -357,11 +367,77 @@ extension MPVEngineTests {
             #expect(calls[loadfile].name == "loadfile https://srv/v.mkv replace -1 start=61.500")
             #expect(headers < unpause && unpause < loadfile)
             #expect(!calls.contains { $0.name.hasPrefix("sub-add") }, "not before file-loaded")
-            client.push([.fileLoaded])
+            let reply = try #require(client.replyID(of: "loadfile"))
+            client.push([.commandReply(id: reply, error: nil, result: .map(["playlist_entry_id": .int64(7)])), .startFile(entryID: 7), .fileLoaded])
             await engine.idle()
             #expect(client.calls.last?.name == "sub-add https://srv/sub.srt auto English eng")
             engine.shutdown()
             await engine.idle()
+            #expect(client.calls.allSatisfy { !$0.onMain })
+        }
+
+        /// R-T10-1 review M4: subtitles belong to their own `loadfile`. The
+        /// first title can still finish opening after the second is queued;
+        /// it gets its own subtitles, the second gets its own at its load, and
+        /// a title replaced before it ever starts gets none.
+        @Test @MainActor func backToBackLoadsKeepEachTitlesSubtitles() async throws {
+            let client = FakeClient()
+            let engine = MPVEngine(client: client)
+            func title(_ name: String) -> EngineLoad {
+                let sub = ExternalSubtitle(streamIndex: 3, url: URL(string: "https://srv/\(name).srt")!, title: name, language: "eng")
+                return EngineLoad(target: StreamTarget(url: URL(string: "https://srv/\(name).mkv")!, externalSubtitles: [sub]), startMs: 0, decision: decision(), settings: Settings())
+            }
+            try engine.load(title("a"))
+            try engine.load(title("b"))
+            try engine.load(title("c"))
+            await engine.idle()
+            let a = try #require(client.replyID(of: "loadfile https://srv/a.mkv"))
+            let b = try #require(client.replyID(of: "loadfile https://srv/b.mkv"))
+            let c = try #require(client.replyID(of: "loadfile https://srv/c.mkv"))
+            let entry = { (n: Int64) in MPVNode.map(["playlist_entry_id": .int64(n)]) }
+            client.push([
+                .commandReply(id: a, error: nil, result: entry(1)),
+                .startFile(entryID: 1),
+                .commandReply(id: b, error: nil, result: entry(2)),
+                .commandReply(id: c, error: nil, result: entry(3)),
+                .fileLoaded,
+            ])
+            await engine.idle()
+            #expect(client.subtitleAdds == ["sub-add https://srv/a.srt auto a eng"], "the first file gets its own subtitles, not the queued title's")
+            // `b` is replaced before it ever starts; `c` loads.
+            client.push([.endFile(reason: .stop, error: nil), .startFile(entryID: 3), .fileLoaded])
+            await engine.idle()
+            #expect(client.subtitleAdds == ["sub-add https://srv/a.srt auto a eng", "sub-add https://srv/c.srt auto c eng"])
+            // A stop forgets what is pending: a later load of the same entry adds nothing.
+            try engine.load(title("d"))
+            await engine.idle()
+            let d = try #require(client.replyID(of: "loadfile https://srv/d.mkv"))
+            engine.stop()
+            client.push([.commandReply(id: d, error: nil, result: entry(4)), .startFile(entryID: 4), .fileLoaded])
+            await engine.idle()
+            #expect(client.subtitleAdds.count == 2)
+            engine.shutdown()
+            await engine.idle()
+            #expect(client.calls.allSatisfy { !$0.onMain })
+        }
+
+        /// R-T10-1 review M1: `stop`, `shutdown` and the background / foreground
+        /// switch (`vid=no` / `vid=auto`) also reach the core off main, in order.
+        @Test @MainActor func stopShutdownAndBackgroundRunOffMain() async {
+            let client = FakeClient()
+            let engine = MPVEngine(client: client)
+            engine.enterBackground()
+            engine.enterForeground()
+            engine.stop()
+            engine.shutdown()
+            await engine.idle()
+            let calls = client.calls
+            #expect(calls.map { "\($0.op) \($0.name)" } == ["set vid", "set vid", "command stop", "command quit"])
+            #expect(calls.map(\.value) == [.string("no"), .string("auto"), nil, nil])
+            #expect(calls.allSatisfy { !$0.onMain })
+            engine.enterBackground()
+            await engine.idle()
+            #expect(client.calls.count == 4, "nothing after shutdown")
         }
 
         /// `stats()` answers from the cache and starts one asynchronous refresh;
@@ -387,6 +463,7 @@ extension MPVEngineTests {
             #expect(gets() == 2 * MPVStats.properties.count, "the next call refreshes again")
             engine.shutdown()
             await engine.idle()
+            #expect(client.calls.allSatisfy { !$0.onMain })
         }
 
         /// `decoder-list` vs `Probes.softwareVideoCodecs`: what mpv lacks becomes a
@@ -423,13 +500,13 @@ private func makeSampleMedia() async throws -> URL {
 }
 
 /// Plays `file` on a real core (`vo=null`, `ao=null`) and collects its events until `done` or 30 s.
-@MainActor private func play(_ file: URL, until done: @escaping @Sendable ([EngineEvent]) -> Bool) async throws -> [EngineEvent] {
+@MainActor private func play(_ file: URL, subtitles: [ExternalSubtitle] = [], until done: @escaping @Sendable ([EngineEvent]) -> Bool) async throws -> [EngineEvent] {
     var settings = Settings()
     settings.advanced.extraMPVOptions = [MPVOption(name: "vo", value: "null"), MPVOption(name: "ao", value: "null")]
     let engine = MPVEngine(settings: settings)
     let out = Collected()
     let consumer = Task { for await event in engine.events { out.append(event) } }
-    try engine.load(EngineLoad(target: StreamTarget(url: file), startMs: 0, decision: decision(), settings: settings))
+    try engine.load(EngineLoad(target: StreamTarget(url: file, externalSubtitles: subtitles), startMs: 0, decision: decision(), settings: settings))
     let deadline = ContinuousClock.now + .seconds(30)
     while !done(out.all), ContinuousClock.now < deadline {
         try await Task.sleep(for: .milliseconds(50))
@@ -456,6 +533,30 @@ extension MPVEngineTests {
             try handle.initialize()
             let list = try #require(handle.property("decoder-list"))
             #expect(MPVDecoders.note(decoderList: list, expected: Probes.softwareVideoCodecs) == nil)
+        }
+
+        /// R-T10-1 review I1: on macOS (which has Lua) every init option exists,
+        /// so `create` sets them all and tolerates no "option not found".
+        @Test(.enabled(if: mpvTests)) func createSetsEveryInitOptionOnMacOS() throws {
+            #expect(!Thread.isMainThread)
+            let handle = try MPVHandle.create(options: MPVOptions.initOptions(extra: [], fontsDir: nil))
+            #expect(handle.skippedOptions.isEmpty)
+        }
+
+        /// An external subtitle reaches mpv after `file-loaded` and is found by its URL.
+        @Test(.enabled(if: mpvTests)) @MainActor func externalSubtitleIsAddedAfterLoad() async throws {
+            let dir = try await makeSampleMedia()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let srt = dir.appending(path: "ext.srt")
+            try Data("1\n00:00:00,000 --> 00:00:05,000\nHello\n".utf8).write(to: srt)
+            let url = srt.absoluteString
+            let sub = ExternalSubtitle(streamIndex: 9, url: srt, title: "Ext", language: "eng")
+            let events = try await play(dir.appending(path: "sdr-h264.mp4"), subtitles: [sub]) { events in
+                events.contains { if case .tracks(let t) = $0 { MPVTracks.engineID(in: t, kind: .sub, streamIndex: nil, externalURL: url) != nil } else { false } }
+            }
+            let lists: [[Track]] = events.compactMap { if case .tracks(let t) = $0 { t } else { nil } }
+            let tracks = lists.last ?? []
+            #expect(MPVTracks.engineID(in: tracks, kind: .sub, streamIndex: nil, externalURL: url) != nil, "\(tracks.filter { $0.kind == .sub })")
         }
 
         @Test(.enabled(if: mpvTests)) @MainActor func mpvOpensTheSampleFileAndReportsDuration() async throws {
