@@ -11,7 +11,7 @@ import FlickCatalog
 public actor ImageLoader {
     private let cache: ImageCache
     private let catalog: Catalog
-    private let http: HTTPClient
+    private var http: HTTPClient
     private var inflight: [String: Task<Data, any Error>] = [:]
     private var palettes: [ImageRef: Palette] = [:]
 
@@ -20,6 +20,9 @@ public actor ImageLoader {
         self.catalog = catalog
         self.http = http
     }
+
+    /// New network policy for the downloads that start from now on.
+    public func setHTTP(_ client: HTTPClient) { http = client }
 
     /// The cached bytes, else the server's, stored for next time. One fetch
     /// per key at a time: the same picture asked twice at once is downloaded once.

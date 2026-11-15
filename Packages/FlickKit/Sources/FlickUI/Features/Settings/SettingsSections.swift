@@ -77,8 +77,6 @@ private struct NetworkRows: View {
             ToggleRow("Accept self-signed certificates",
                       hint: "For home servers with their own certificate. Applies to every server while enabled.",
                       isOn: $app.settings.network.allowInvalidCertificates)
-        } note: {
-            Text("Connection changes apply the next time Flick opens.")
         }
         if app.settings.network.allowInvalidCertificates {
             Notice(tone: .warn) { Text("Certificate checks are off. Connections could be intercepted on untrusted networks.") }

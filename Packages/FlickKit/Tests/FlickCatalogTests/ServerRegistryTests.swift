@@ -32,7 +32,7 @@ private struct Rig {
         registry = ServerRegistry(
             store: store, secrets: backend, catalog: catalog,
             http: HTTPClient.stubbed { _ in (404, [:], Data()) },
-            makeProvider: { d, token in
+            makeProvider: { d, token, _ in
                 built.record(d, token)
                 return FakeProvider(descriptor: d)
             }
@@ -122,5 +122,36 @@ private func descriptor(_ name: String, remote: String? = nil, user: String = "u
         #expect(rig.registry.entries[0].status == nil)
         await rig.registry.refreshStatus(d.id)
         #expect(rig.registry.entries[0].status == .unauthorized)
+    }
+}
+
+private final class TimeoutLog: @unchecked Sendable {
+    private let lock = NSLock()
+    private var values: [TimeInterval] = []
+    func add(_ v: TimeInterval) { lock.lock(); values.append(v); lock.unlock() }
+    var all: [TimeInterval] { lock.lock(); defer { lock.unlock() }; return values }
+}
+
+@MainActor @Suite struct NetworkPolicyTests {
+    @Test func changingNetworkSettingsRebuildsProvidersWithTheNewPolicy() async throws {
+        let log = TimeoutLog()
+        let store = try Store(paths: Paths(root: FileManager.default.temporaryDirectory.appendingPathComponent("flick-\(UUID().uuidString)")))
+        let backend = MemoryBackend()
+        let registry = ServerRegistry(
+            store: store, secrets: backend, catalog: Catalog(cache: try MetadataCache(path: nil), ttlSecs: 3600),
+            http: HTTPClient.stubbed { _ in (404, [:], Data()) },
+            makeProvider: { d, _, http in
+                log.add(http.configuration.timeoutIntervalForRequest)
+                return FakeProvider(descriptor: d)
+            }
+        )
+        _ = try await registry.register(descriptor("A"), token: "t")
+        var network = NetworkSettings()
+        network.timeoutSecs = 42
+        await registry.apply(http: try HTTPClient(settings: network))
+        #expect(registry.httpConfiguration.timeoutIntervalForRequest == 42)
+        #expect(log.all.last == 42, "the reconnected provider got the new client")
+        #expect(log.all.count == 2, "registered once, rebuilt once")
+        #expect(registry.entries.first?.connected == true)
     }
 }

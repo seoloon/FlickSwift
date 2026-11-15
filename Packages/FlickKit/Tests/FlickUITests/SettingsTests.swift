@@ -44,4 +44,13 @@ import FlickStorage
         #expect(freed == 4096)
         #expect(await app.imageCache.sizeBytes() == 0)
     }
+
+    @Test func changingNetworkSettingsReachesTheRegistry() async throws {
+        let app = try AppModel(paths: paths(), secrets: MemoryBackend())
+        app.settings.network.timeoutSecs = 33
+        app.settings.network.concurrentRequests = 3
+        await app.settingsApplied?.value
+        #expect(app.registry.httpConfiguration.timeoutIntervalForRequest == 33)
+        #expect(app.registry.httpConfiguration.httpMaximumConnectionsPerHost == 3)
+    }
 }

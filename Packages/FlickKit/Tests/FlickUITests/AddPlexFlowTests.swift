@@ -40,7 +40,7 @@ private func json(_ object: Any) -> (Int, [String: String], Data) {
         let registry = ServerRegistry(
             store: try Store(paths: Paths(root: dir)), secrets: MemoryBackend(),
             catalog: Catalog(cache: try MetadataCache(path: nil), ttlSecs: 3600), http: session.client(),
-            makeProvider: { d, _ in FakeProvider(descriptor: d) }
+            makeProvider: { d, _, _ in FakeProvider(descriptor: d) }
         )
         let opened = Opened()
         let model = AddPlexModel(registry: registry, pollInterval: .milliseconds(1), openURL: { opened.open($0) }, onAdded: {})

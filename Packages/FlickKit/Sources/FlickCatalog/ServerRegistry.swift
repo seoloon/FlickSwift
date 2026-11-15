@@ -48,7 +48,8 @@ public final class ServerRegistry {
     /// keyed by plex.tv account id.
     public static func plexUserKey(_ userID: String) -> String { "plex-user:\(userID)" }
 
-    public typealias MakeProvider = @Sendable (ServerDescriptor, String) -> any MediaProvider
+    /// Descriptor, token and the HTTP client (with the current network policy) the provider must use.
+    public typealias MakeProvider = @Sendable (ServerDescriptor, String, HTTPClient) -> any MediaProvider
 
     public private(set) var entries: [ServerEntry] = []
 
@@ -59,7 +60,7 @@ public final class ServerRegistry {
     @ObservationIgnored private let store: Store
     @ObservationIgnored private let secrets: any SecretsBackend
     @ObservationIgnored private let catalog: Catalog
-    @ObservationIgnored private let http: HTTPClient
+    @ObservationIgnored private var http: HTTPClient
     @ObservationIgnored private let injected: MakeProvider?
     @ObservationIgnored private let version: String
     @ObservationIgnored private let log = Logger(subsystem: "com.seoloon.flick", category: "provider")
@@ -113,7 +114,7 @@ public final class ServerRegistry {
 
     /// Instantiates the provider for a stored descriptor with its token.
     private func buildProvider(_ d: ServerDescriptor, token: String) throws -> any MediaProvider {
-        if let injected { return injected(d, token) }
+        if let injected { return injected(d, token, http) }
         switch d.kind {
         case .jellyfin:
             return JellyfinProvider(descriptor: d, http: http, identity: try jellyfinIdentity(), token: token)
@@ -169,6 +170,17 @@ public final class ServerRegistry {
         statuses = statuses.filter { live.contains($0.key) }
         rebuild()
     }
+
+    /// New network settings (timeout, parallelism, proxy, certificates...):
+    /// the client changes and every connected server is reconnected with it,
+    /// like the desktop's `restore_servers` after `settings_set`.
+    public func apply(http: HTTPClient) async {
+        self.http = http
+        await restore()
+    }
+
+    /// The network policy new providers are built with (for inspection).
+    public var httpConfiguration: URLSessionConfiguration { http.configuration }
 
     /// Persists a new or updated connection and its token and connects it.
     /// Signing in again as the same user on the same server keeps the

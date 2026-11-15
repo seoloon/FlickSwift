@@ -34,7 +34,7 @@ private struct Rig {
         registry = ServerRegistry(
             store: try Store(paths: Paths(root: dir)), secrets: backend,
             catalog: Catalog(cache: try MetadataCache(path: nil), ttlSecs: 3600), http: session.client(),
-            makeProvider: { d, _ in FakeProvider(descriptor: d) }
+            makeProvider: { d, _, _ in FakeProvider(descriptor: d) }
         )
     }
 

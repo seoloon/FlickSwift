@@ -36,7 +36,7 @@ extension UserState {
 @MainActor @Observable
 public final class AppModel {
     public let store: Store
-    /// Saved on every change, then applied (cache TTL, artwork cache size).
+    /// Saved on every change, then applied (network policy, cache TTL, artwork cache size).
     public var settings: Settings {
         didSet {
             guard settings != oldValue else { return }
@@ -104,6 +104,15 @@ public final class AppModel {
 
     /// Application Support, else a temporary folder (never a crash at launch).
     static func launch() -> AppModel {
+        #if DEBUG
+        // Demo launches (`-FlickDemo…`) run over a throwaway folder and an
+        // in-memory credential store: they never read or write the real
+        // settings, servers or Keychain.
+        if ProcessInfo.processInfo.arguments.contains(where: { $0.hasPrefix("-FlickDemo") }) {
+            let tmp = Paths(root: FileManager.default.temporaryDirectory.appendingPathComponent("Flick-Demo-\(UUID().uuidString)"))
+            if let demo = try? AppModel(paths: tmp, secrets: MemoryBackend()) { return demo }
+        }
+        #endif
         do { return try AppModel(paths: .applicationSupport()) } catch {
             Logger(subsystem: "com.seoloon.flick", category: "app")
                 .fault("Application Support unusable, running from a temporary folder: \(String(describing: error), privacy: .public)")
@@ -144,10 +153,22 @@ public final class AppModel {
     /// for the previous one, so the last value always wins.
     private func apply(from old: Settings) {
         let cache = settings.cache
-        guard cache.metadataTTLSecs != old.cache.metadataTTLSecs || cache.imageCacheMib != old.cache.imageCacheMib else { return }
+        // A rejected policy (an unusable proxy) keeps the client in use and says why.
+        var client: HTTPClient?
+        if settings.network != old.network {
+            do { client = try HTTPClient(settings: settings.network) } catch {
+                log.error("network settings rejected: \(error.message, privacy: .public)")
+                show("Network settings not applied: \(error.message)")
+            }
+        }
+        guard client != nil || cache.metadataTTLSecs != old.cache.metadataTTLSecs || cache.imageCacheMib != old.cache.imageCacheMib else { return }
         let previous = applying
-        applying = Task { [catalog, imageCache] in
+        applying = Task { [catalog, imageCache, registry, images] in
             await previous?.value
+            if let client {
+                await images.setHTTP(client)
+                await registry.apply(http: client)
+            }
             if cache.metadataTTLSecs != old.cache.metadataTTLSecs { await catalog.setTTL(cache.metadataTTLSecs) }
             if cache.imageCacheMib != old.cache.imageCacheMib {
                 await imageCache.setMaxBytes(cache.imageCacheMib << 20)
