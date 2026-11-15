@@ -1,0 +1,178 @@
+import SwiftUI
+import FlickCore
+import FlickCatalog
+
+extension LibraryKind {
+    /// The desktop's `kindLabel`.
+    var label: String {
+        switch self {
+        case .movies: "Movies"
+        case .shows: "TV Shows"
+        case .music: "Music"
+        case .photos: "Photos"
+        case .musicVideos: "Music Videos"
+        case .homeVideos: "Home Videos"
+        case .mixed: "Mixed"
+        case .liveTV: "Live TV"
+        case .other: "Other"
+        }
+    }
+
+    /// The titles a library of this kind holds, for the grid's query.
+    var itemKinds: [ItemKind] {
+        switch self {
+        case .movies: [.movie]
+        case .shows: [.series]
+        default: []
+        }
+    }
+}
+
+/// Libraries grouped by server, optionally only Movies or TV Shows. Port of
+/// `Libraries.tsx`. With one matching library, that library's grid is shown
+/// straight away (the desktop redirects to it).
+struct LibrariesView: View {
+    var kind: LibraryKind?
+    @Environment(AppModel.self) private var app
+    @Environment(Router.self) private var router
+    @State private var result: Aggregated<[ServerLibraries]>?
+
+    /// Debug sample: shown without any server.
+    private let demo: Bool
+
+    init(kind: LibraryKind?, demo: Aggregated<[ServerLibraries]>? = nil) {
+        self.kind = kind
+        self._result = State(initialValue: demo)
+        self.demo = demo != nil
+    }
+
+    /// Servers that have a library of `kind` (all of them when `nil`), with only those libraries.
+    nonisolated static func groups(_ all: [ServerLibraries], kind: LibraryKind?) -> [ServerLibraries] {
+        all.map { ServerLibraries(server: $0.server, libraries: $0.libraries.filter { kind == nil || $0.kind == kind }) }
+            .filter { !$0.libraries.isEmpty }
+    }
+
+    private var serversKey: [String] { app.registry.entries.map { "\($0.server.id)-\($0.connected)" } }
+    private var title: String { kind?.label ?? "Libraries" }
+
+    var body: some View {
+        let groups = result.map { Self.groups($0.data, kind: kind) } ?? []
+        Group {
+            if kind != nil, groups.count == 1, groups[0].libraries.count == 1, let only = groups[0].libraries.first {
+                LibraryRoute(library: only, demo: demo).id(only.id)
+            } else {
+                page(groups)
+            }
+        }
+        .task(id: serversKey) {
+            guard !demo else { return }
+            let found = await app.catalog.libraries()
+            if !Task.isCancelled { result = found }
+        }
+    }
+
+    @Environment(\.metrics) private var metrics
+
+    private func page(_ groups: [ServerLibraries]) -> some View {
+        Page {
+            PageHeader(title)
+            if let result {
+                if !result.issues.isEmpty {
+                    Notice(tone: .warn) { Text(result.issues.map { "\($0.name): \($0.error)" }.joined(separator: " · ")) }
+                }
+                if groups.isEmpty {
+                    Text("No libraries yet. Connect a server in Servers.").foregroundStyle(Theme.mutedForeground)
+                }
+                ForEach(groups, id: \.server.id) { group in
+                    VStack(alignment: .leading, spacing: 16) {
+                        if groups.count > 1 || kind == nil {
+                            Text(group.server.name).font(.system(size: 21, weight: .semibold)).accessibilityAddTraits(.isHeader)
+                        }
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 304), spacing: metrics.cardGap)], spacing: metrics.cardGap) {
+                            ForEach(group.libraries, id: \.id) { lib in
+                                LibraryTile(library: lib) { router.go(.library(lib.id)) }
+                            }
+                        }
+                    }
+                }
+            } else {
+                CenteredSpinner()
+            }
+        }
+    }
+}
+
+/// One library: artwork (or a quiet glyph on glass) under a gradient, its name and kind.
+private struct LibraryTile: View {
+    var library: Library
+    var open: () -> Void
+    @Environment(\.metrics) private var metrics
+
+    var body: some View {
+        Button(action: open) {
+            FlickFocusHover { focused, hovering in
+                face(lifted: focused || hovering)
+                    .scaleEffect(focused ? 1.07 : hovering ? 1.03 : 1)
+                    .flickAnimation(Motion.focus, value: focused || hovering)
+            }
+        }
+        .buttonStyle(FlickPressStyle(pressedScale: 0.97))
+        .flickFocusable()
+        .accessibilityLabel("\(library.name), \(library.kind.label)")
+    }
+
+    private func face(lifted: Bool) -> some View {
+        let shape = RoundedRectangle(cornerRadius: metrics.radius2XL, style: .continuous)
+        return Color.clear
+            .aspectRatio(16.0 / 9, contentMode: .fit)
+            .overlay {
+                if let image = library.image {
+                    ArtworkImage(image, size: .large)
+                } else {
+                    Color.clear.flickGlass(in: shape).overlay {
+                        Image(systemName: library.kind == .movies ? "movieclapper" : library.kind == .shows ? "tv" : "square.grid.2x2")
+                            .font(.system(size: 52, weight: .light)).foregroundStyle(.white.opacity(0.25)).offset(y: -16)
+                    }
+                }
+            }
+            .overlay { LinearGradient(stops: [.init(color: .black.opacity(0.75), location: 0), .init(color: .black.opacity(0.1), location: 0.6)],
+                                      startPoint: .bottom, endPoint: .top) }
+            .overlay(alignment: .bottomLeading) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(library.name).font(.system(size: 20, weight: .bold)).tracking(-0.3)
+                    Text(library.kind.label + (library.itemCount.map { " · \($0) titles" } ?? ""))
+                        .font(.system(size: 14)).foregroundStyle(.white.opacity(0.7))
+                }
+                .lineLimit(1)
+                .foregroundStyle(.white)
+                .padding(.horizontal, 20).padding(.bottom, 16)
+            }
+            .clipShape(shape)
+            .overlay { shape.strokeBorder(.white.opacity(lifted ? 0.12 : 0.06), lineWidth: 1) }
+            .shadow(color: .black.opacity(lifted ? 0.85 : 0.6), radius: lifted ? 30 : 15, y: lifted ? 20 : 8)
+            .contentShape(shape)
+    }
+}
+
+/// The grid of the library a route (or a lone Movies / TV Shows library) opens.
+struct LibraryRoute: View {
+    var library: Library
+    var demo = false
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        #if DEBUG
+        if demo {
+            LibraryDemoGrid(library: library)
+        } else {
+            live
+        }
+        #else
+        live
+        #endif
+    }
+
+    private var live: some View {
+        LibraryGridView(model: LibraryGridModel(catalog: app.catalog, library: library.id, kinds: library.kind.itemKinds), name: library.name)
+    }
+}

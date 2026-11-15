@@ -38,6 +38,7 @@ public final class FakeProvider: MediaProvider, Sendable {
 
     private let state: Mutex<Configuration>
     private let calls = CallLog()
+    private let queries = Mutex<[ItemQuery]>([])
 
     /// Changes the configuration atomically, whatever is reading it.
     public func configure(_ change: (inout Configuration) -> Void) {
@@ -115,10 +116,15 @@ public final class FakeProvider: MediaProvider, Sendable {
     public func libraries() async throws -> [Library] { try await answer("libraries", \.libraries) }
     public func home() async throws -> [HomeRow] { try await answer("home", \.homeRows) }
 
+    /// Every `items(_:)` query received, in order.
+    public var itemQueries: [ItemQuery] { queries.withLock { $0 } }
+
     public func items(_ query: ItemQuery) async throws -> Page<MediaItem> {
+        queries.withLock { $0.append(query) }
         let found = try await answer("items", \.itemsByKind)
         let all = query.kinds.first.flatMap { found[$0] } ?? []
-        return Page(items: Array(all.prefix(query.limit)), start: query.start, total: all.count)
+        let start = min(max(query.start, 0), all.count)
+        return Page(items: Array(all[start...].prefix(query.limit)), start: query.start, total: all.count)
     }
 
     public func item(_ id: ItemRef) async throws -> MediaItem { try await answer("item", \.item) }

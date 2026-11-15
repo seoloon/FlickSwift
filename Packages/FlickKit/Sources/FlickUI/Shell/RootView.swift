@@ -28,7 +28,14 @@ public struct RootView: View {
             .task { await app.start() }
             #if DEBUG
             .task {
-                if ProcessInfo.processInfo.arguments.contains("-FlickDemoServers") { router.go(.settings(section: "servers")) }
+                let args = ProcessInfo.processInfo.arguments
+                if args.contains("-FlickDemoServers") { router.go(.settings(section: "servers")) }
+                if args.contains("-FlickDemoLibraries") { router.go(.libraries(kind: nil)) }
+                if args.contains("-FlickDemoMovies") { router.go(.libraries(kind: .movies)) }
+                if args.contains("-FlickDemoGrid") || args.contains("-FlickDemoScrolled"), let first = LibraryDemo.libraries.first?.libraries.first {
+                    router.go(.libraries(kind: nil))
+                    router.go(.library(first.id))
+                }
             }
             #if os(macOS)
             // `-FlickSnapshot <file.png>`: the window as a picture after a while (no screen-recording permission needed).

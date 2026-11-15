@@ -9,7 +9,7 @@ import FlickStorage
 /// Artwork is generated and written into the image cache, so the carousel,
 /// the shelves and the ambience can be looked at as they would be live.
 enum HomeDemo {
-    private static let server = ServerID()
+    static let server = ServerID()
 
     private static let titles: [(String, String, Int)] = [
         ("Arrival", "Louise Banks leads an elite team of investigators when gigantic spaceships touch down around the world.", 210),
@@ -31,7 +31,7 @@ enum HomeDemo {
         return ImageSet(poster: make(.poster), backdrop: make(.backdrop), thumb: make(.thumb))
     }
 
-    private static func movie(_ i: Int, played: Bool = false, position: Int = 0) -> MediaItem {
+    static func movie(_ i: Int, played: Bool = false, position: Int = 0) -> MediaItem {
         let t = titles[i % titles.count]
         return MediaItem(id: ref(i), kind: .movie, title: t.0, overview: t.1, year: 2010 + i, runtimeMs: (100 + i * 7) * 60_000,
                          officialRating: "PG-13", genres: ["Science Fiction", "Drama"], images: images(i),
@@ -58,8 +58,8 @@ enum HomeDemo {
     ]
 
     /// Writes a generated picture for every artwork of the sample into the cache.
-    static func seed(_ cache: ImageCache) async {
-        let all = (rows + recommendations).flatMap(\.items)
+    static func seed(_ cache: ImageCache, items: [MediaItem]? = nil) async {
+        let all = items ?? (rows + recommendations).flatMap(\.items)
         for item in all {
             let hue = Double(titles[(Int(item.id.key) ?? 0) % titles.count].2) / 360
             for ref in [item.images.poster, item.images.backdrop, item.images.thumb].compactMap({ $0 }) {

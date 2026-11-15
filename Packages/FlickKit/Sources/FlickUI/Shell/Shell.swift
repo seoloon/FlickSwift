@@ -202,9 +202,8 @@ private struct RouteScreen: View {
         switch route {
         case .home:
             HomeRoute()
-        case .libraries(let kind):
-            PlaceholderScreen(title: kind == .movies ? "Movies" : kind == .shows ? "TV Shows" : "Libraries", drillDown: false)
-        case .library: PlaceholderScreen(title: "Library", drillDown: true)
+        case .libraries(let kind): LibrariesRoute(kind: kind)
+        case .library(let id): LibraryByID(id: id)
         case .item: PlaceholderScreen(title: "Details", drillDown: true)
         case .search: PlaceholderScreen(title: "Search", drillDown: false)
         case .genre(_, let name): PlaceholderScreen(title: name, drillDown: true)
@@ -232,6 +231,40 @@ private struct HomeRoute: View {
         #else
         HomeView(model: HomeModel(catalog: app.catalog))
         #endif
+    }
+}
+
+/// Libraries over the real catalogue; in debug builds `-FlickDemo` shows a sample.
+private struct LibrariesRoute: View {
+    var kind: LibraryKind?
+
+    var body: some View {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-FlickDemo") {
+            LibraryDemoScreen(kind: kind)
+        } else {
+            LibrariesView(kind: kind)
+        }
+        #else
+        LibrariesView(kind: kind)
+        #endif
+    }
+}
+
+/// A library opened from its tile: its name and kind come from the known libraries.
+private struct LibraryByID: View {
+    var id: ItemRef
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        #if DEBUG
+        let demo = ProcessInfo.processInfo.arguments.contains("-FlickDemo")
+        #else
+        let demo = false
+        #endif
+        let known = (demo ? LibraryDemo.libraries.flatMap(\.libraries) : app.libraries.flatMap(\.libraries)).first { $0.id == id }
+        LibraryRoute(library: known ?? Library(id: id, name: "Library", kind: .other), demo: demo)
+            .id(id)
     }
 }
 

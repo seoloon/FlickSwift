@@ -40,8 +40,8 @@ Une ligne par commande enregistrée dans `generate_handler!`. Le client Swift n'
 | `DESK/app/src/commands/profiles.rs` | `profile_unmerge` | 3 | todo |  |
 | `DESK/app/src/commands/profiles.rs` | `profile_delete` | 3 | todo |  |
 | `DESK/app/src/commands/catalog.rs` | `home` | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Home/HomeView.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Home/HomeModel.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Home/Featured.swift`, `Packages/FlickKit/Tests/FlickUITests/HomeModelTests.swift` (côté UI; Play/Resume ouvrent la fiche jusqu'au chantier 2) |
-| `DESK/app/src/commands/catalog.rs` | `libraries` | 1 | todo |  |
-| `DESK/app/src/commands/catalog.rs` | `items` | 1 | todo |  |
+| `DESK/app/src/commands/catalog.rs` | `libraries` | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Library/LibrariesView.swift` (UI side) |
+| `DESK/app/src/commands/catalog.rs` | `items` | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Library/LibraryGridModel.swift` (UI side) |
 | `DESK/app/src/commands/catalog.rs` | `item` | 1 | todo |  |
 | `DESK/app/src/commands/catalog.rs` | `item_cached` | 1 | todo |  |
 | `DESK/app/src/commands/catalog.rs` | `children` | 1 | todo |  |
@@ -124,8 +124,8 @@ Une ligne par commande enregistrée dans `generate_handler!`. Le client Swift n'
 | `DESK/ui/src/App.tsx` | `/profiles` (ProfilePicker) | 3 | todo |  |
 | `DESK/ui/src/App.tsx` | Cadre `Shell` (route de mise en page) | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Shell/Shell.swift` (`RouteStack`, routes dans `Navigation.swift`) |
 | `DESK/ui/src/App.tsx` | `/` (Home) | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Shell/Shell.swift` (`HomeRoute`) |
-| `DESK/ui/src/App.tsx` | `/libraries` (Libraries) | 1 | todo |  |
-| `DESK/ui/src/App.tsx` | `/library/:id` (LibraryGrid) | 1 | todo |  |
+| `DESK/ui/src/App.tsx` | `/libraries` (Libraries) | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Library/LibrariesView.swift` |
+| `DESK/ui/src/App.tsx` | `/library/:id` (LibraryGrid) | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Library/LibraryGridView.swift` |
 | `DESK/ui/src/App.tsx` | `/item/:id` (Detail) | 1 | todo |  |
 | `DESK/ui/src/App.tsx` | `/search` (Search) | 1 | todo |  |
 | `DESK/ui/src/App.tsx` | `/search/genre` (GenreGrid) | 1 | todo |  |
@@ -138,8 +138,8 @@ Une ligne par commande enregistrée dans `generate_handler!`. Le client Swift n'
 | `DESK/ui/src/App.tsx` | `/debug` (Debug) | 5 | todo |  |
 | `DESK/ui/src/features/servers/Servers.tsx` | Servers (ServerManager, ajout Jellyfin / Plex) | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Servers/ServersView.swift`, `ServerRow.swift` (Settings route `servers` until task 18) |
 | `DESK/ui/src/features/home/Home.tsx` | Home (Continue Watching, Next Up, rangées, recommandations) | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Home/HomeView.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Home/HomeModel.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Home/Featured.swift`, `Packages/FlickKit/Tests/FlickUITests/HomeModelTests.swift` (lecture Play/Resume: ouvre la fiche, todo chantier 2; hauteur du carrousel sur iPhone: 64 % de l'écran, min 480; balayage tactile pour changer de diapositive) |
-| `DESK/ui/src/features/library/Libraries.tsx` | Libraries | 1 | todo |  |
-| `DESK/ui/src/features/library/LibraryGrid.tsx` | LibraryGrid | 1 | todo |  |
+| `DESK/ui/src/features/library/Libraries.tsx` | Libraries | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Library/LibrariesView.swift` |
+| `DESK/ui/src/features/library/LibraryGrid.tsx` | LibraryGrid | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Library/LibraryGridView.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Library/LibraryGridModel.swift` |
 | `DESK/ui/src/features/detail/Detail.tsx` | Detail (versions, saisons, épisodes, Also on, heure de fin) | 1 | todo |  |
 | `DESK/ui/src/features/search/Search.tsx` | Search | 1 | todo |  |
 | `DESK/ui/src/features/search/GenreGrid.tsx` | GenreGrid | 1 | todo |  |
