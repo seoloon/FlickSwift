@@ -10,11 +10,12 @@ import FlickTestSupport
     private struct Fixture {
         var model: DetailModel
         var provider: FakeProvider
+        var catalog: Catalog
         var committed: Box
     }
 
     /// What the model reported as saved, for the app to show everywhere.
-    @MainActor final class Box { var states: [UserState] = [] }
+    @MainActor final class Box { var states: [FlagOverride] = [] }
 
     private func fixture(item: (ItemRef) -> MediaItem, servers: [ServerDescriptor] = [], children: [MediaItem]? = nil,
                          similar: [MediaItem]? = nil, descriptor: ServerDescriptor = FakeProvider.makeDescriptor(name: "home")) async throws -> Fixture {
@@ -24,8 +25,8 @@ import FlickTestSupport
         await catalog.add(provider)
         let box = Box()
         let model = DetailModel(id: id, catalog: catalog, servers: { servers.isEmpty ? [descriptor] : servers },
-                                commit: { _, user in box.states.append(user) })
-        return Fixture(model: model, provider: provider, committed: box)
+                                commit: { _, patch in box.states.append(patch) })
+        return Fixture(model: model, provider: provider, catalog: catalog, committed: box)
     }
 
     private static func movie(_ id: ItemRef, position: Int = 0, alternates: [ItemRef] = []) -> MediaItem {
@@ -84,7 +85,30 @@ import FlickTestSupport
         #expect(f.model.notice == nil)
         #expect(f.provider.callCount("setFavorite") == 1)
         #expect(f.provider.callCount("setPlayed") == 1)
-        #expect(f.committed.states.last?.played == true)
+        #expect(f.committed.states == [FlagOverride(favorite: true), FlagOverride(played: true, positionMs: 0)],
+                "only what each toggle changed is reported")
+    }
+
+    /// A newer copy read while a toggle is on its way is what a refusal goes back to.
+    @Test func aRefusedToggleGoesBackToTheLatestCopyNotTheOneAtToggleTime() async throws {
+        let f = try await fixture { Self.movie($0, position: 600_000) }
+        await f.model.load()
+        f.provider.configure { $0.delay = .milliseconds(200); $0.error = .network("down") }
+        let toggle = Task { await f.model.togglePlayed() }
+        while f.provider.callCount("setPlayed") == 0 { await Task.yield() }
+        // Meanwhile the title was watched further on another device, and the page reloads.
+        f.provider.configure {
+            $0.delay = .zero
+            $0.error = nil
+            $0.item = Self.movie(f.model.id, position: 700_000)
+        }
+        await f.catalog.invalidateItem(f.model.id)
+        await f.model.load()
+        #expect(f.model.item?.user.played == true, "the toggle on its way keeps its optimistic value")
+        await toggle.value
+        #expect(f.model.item?.user.played == false)
+        #expect(f.model.item?.user.positionMs == 700_000, "back to the newer copy, not the one at toggle time")
+        #expect(f.committed.states.isEmpty)
     }
 
     @Test func laterToggleIsVisibleImmediatelyAfterAnEarlierCommit() async throws {
@@ -110,9 +134,7 @@ import FlickTestSupport
         let favorite = Task { await f.model.toggleFavorite() }
         await played.value
         await favorite.value
-        #expect(f.committed.states.count == 1)
-        #expect(f.committed.states.last?.played == true)
-        #expect(f.committed.states.last?.favorite == false, "the favourite was never confirmed")
+        #expect(f.committed.states == [FlagOverride(played: true, positionMs: 0)], "the favourite was never confirmed")
         #expect(f.model.item?.user.favorite == false)
         #expect(f.model.item?.user.played == true)
     }

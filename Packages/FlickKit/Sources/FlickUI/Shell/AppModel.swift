@@ -15,18 +15,35 @@ struct Toast: Identifiable, Equatable, Sendable {
 /// What the item menu toggles.
 enum ItemFlag: Sendable { case played, favorite }
 
-extension UserState {
-    /// This state with `flag` flipped; watching clears the resume point.
-    func toggled(_ flag: ItemFlag) -> UserState {
-        var user = self
+/// Watched / favourite as the person last set them from the app: a patch
+/// merged field by field over fresh data, so progress read later (another
+/// device, a reload) still shows. Port of `Override` in `lib/itemMenu.ts`:
+/// `positionMs` is only set when watched was toggled (it clears the resume point).
+struct FlagOverride: Hashable, Sendable {
+    var played: Bool?
+    var positionMs: Int?
+    var favorite: Bool?
+
+    /// The patch that flips `flag` of `user`.
+    static func toggling(_ flag: ItemFlag, of user: UserState) -> FlagOverride {
         switch flag {
-        case .played:
-            user.played.toggle()
-            user.positionMs = 0
-        case .favorite:
-            user.favorite.toggle()
+        case .played: FlagOverride(played: !user.played, positionMs: 0)
+        case .favorite: FlagOverride(favorite: !user.favorite)
         }
+    }
+
+    /// `user` with the fields this patch sets.
+    func applied(to user: UserState) -> UserState {
+        var user = user
+        if let played { user.played = played }
+        if let positionMs { user.positionMs = positionMs }
+        if let favorite { user.favorite = favorite }
         return user
+    }
+
+    /// This patch, then `newer` over it.
+    func merging(_ newer: FlagOverride) -> FlagOverride {
+        FlagOverride(played: newer.played ?? played, positionMs: newer.positionMs ?? positionMs, favorite: newer.favorite ?? favorite)
     }
 }
 
@@ -55,7 +72,12 @@ public final class AppModel {
     private(set) var toast: Toast?
     /// Watched / favourite as the person last left them, so every card
     /// showing an item updates at once (`lib/itemMenu.ts` overrides).
-    private(set) var overrides: [ItemRef: UserState] = [:]
+    private(set) var overrides: [ItemRef: FlagOverride] = [:]
+    /// Bumped whenever what the servers hold for the person changes from the
+    /// app (a toggle; in chantier 2, a playback report): Home, which stays
+    /// alive under a title's page, reads again (the desktop invalidates
+    /// `["home"]` and `["favorites"]`). Part of `homeKey`.
+    private(set) var homeGeneration = 0
 
     @ObservationIgnored let imageCache: ImageCache
     @ObservationIgnored private var started = false
@@ -147,6 +169,18 @@ public final class AppModel {
 
     var navItems: [NavItem] { NavItems.items(libraries: libraries, servers: registry.entries) }
 
+    /// The servers that answer, as a value: a screen reloads when it changes.
+    var serversKey: [String] { registry.entries.map { "\($0.server.id)-\($0.connected)" } }
+
+    /// What a screen's content depends on: its `.task(id:)`.
+    struct LoadKey: Hashable, Sendable {
+        var servers: [String]
+        var generation = 0
+    }
+
+    /// Home's task id: the servers, and what was changed from the app since.
+    var homeKey: LoadKey { LoadKey(servers: serversKey, generation: homeGeneration) }
+
     // MARK: Settings
 
     private func save() {
@@ -214,9 +248,9 @@ public final class AppModel {
 
     /// `item` with the watched / favourite state last set from the app.
     func overridden(_ item: MediaItem) -> MediaItem {
-        guard let user = overrides[item.id] else { return item }
+        guard let patch = overrides[item.id] else { return item }
         var copy = item
-        copy.user = user
+        copy.user = patch.applied(to: item.user)
         return copy
     }
 
@@ -224,22 +258,23 @@ public final class AppModel {
     /// A failure leaves everything as it was and says so.
     func toggle(_ flag: ItemFlag, of listed: MediaItem) async {
         let item = overridden(listed)
-        let user = item.user.toggled(flag)
+        let patch = FlagOverride.toggling(flag, of: item.user)
         do {
             switch flag {
-            case .played: try await catalog.setPlayed(item.id, user.played)
-            case .favorite: try await catalog.setFavorite(item.id, user.favorite)
+            case .played: try await catalog.setPlayed(item.id, patch.played ?? false)
+            case .favorite: try await catalog.setFavorite(item.id, patch.favorite ?? false)
             }
-            commit(user, of: item.id)
+            commit(patch, of: item.id)
         } catch {
             show((error as? FlickError)?.message ?? error.localizedDescription)
         }
     }
 
-    /// Records the watched / favourite state the server now has, so every
-    /// card showing `id` follows.
-    func commit(_ user: UserState, of id: ItemRef) {
-        overrides[id] = user
+    /// Records what the server now has for `id`, so every card showing it
+    /// follows, and has Home read again.
+    func commit(_ patch: FlagOverride, of id: ItemRef) {
+        overrides[id] = (overrides[id] ?? FlagOverride()).merging(patch)
+        homeGeneration &+= 1
     }
 
     // MARK: Toasts

@@ -33,20 +33,21 @@ final class DetailModel {
     @ObservationIgnored private var failedSeasons: Set<ItemRef> = []
     @ObservationIgnored private var inFlight: Set<ItemFlag> = []
     @ObservationIgnored private var loadingSeasons: Set<ItemRef> = []
-    /// What the server has confirmed: only a confirmed flag changes it, and it is all the app is told.
+    /// What the server has: the latest copy read (as the person last left
+    /// it), with the flags it confirmed since. A refused toggle goes back to it.
     @ObservationIgnored private var confirmed: UserState?
     @ObservationIgnored private let catalog: Catalog?
     @ObservationIgnored private let servers: @MainActor () -> [ServerDescriptor]
     @ObservationIgnored private let overlay: @MainActor (MediaItem) -> MediaItem
-    @ObservationIgnored private let commit: @MainActor (ItemRef, UserState) -> Void
+    @ObservationIgnored private let commit: @MainActor (ItemRef, FlagOverride) -> Void
 
     /// - `servers`: the connected, enabled servers (read in the view's body, so the page follows them).
     /// - `overlay`: the item as the person last left it (`AppModel.overridden`).
-    /// - `commit`: tells the app what the server now has, so every card follows.
+    /// - `commit`: tells the app what the server now has (only the flag that changed), so every card follows.
     init(id: ItemRef, catalog: Catalog,
          servers: @escaping @MainActor () -> [ServerDescriptor] = { [] },
          overlay: @escaping @MainActor (MediaItem) -> MediaItem = { $0 },
-         commit: @escaping @MainActor (ItemRef, UserState) -> Void = { _, _ in }) {
+         commit: @escaping @MainActor (ItemRef, FlagOverride) -> Void = { _, _ in }) {
         self.id = id
         self.catalog = catalog
         self.servers = servers
@@ -102,15 +103,28 @@ final class DetailModel {
         self.similar = similar
     }
 
-    /// Takes a listed copy of the title, as the person last left it. Flags still
-    /// being sent keep their optimistic value.
+    /// Takes a newer copy of the title, as the person last left it: it is
+    /// what the server has. Flags still being sent keep their optimistic value.
     private func adopt(_ listed: MediaItem) {
         var next = overlay(listed)
-        if inFlight.isEmpty { confirmed = next.user } else if let current = item?.user {
-            if inFlight.contains(.played) { next.user.played = current.played; next.user.positionMs = current.positionMs }
-            if inFlight.contains(.favorite) { next.user.favorite = current.favorite }
+        confirmed = next.user
+        if let current = item?.user {
+            for flag in inFlight { next.user = Self.copy(flag, from: current, to: next.user) }
         }
         item = next
+    }
+
+    /// `to` with the fields of `flag` taken from `from`.
+    private static func copy(_ flag: ItemFlag, from: UserState, to: UserState) -> UserState {
+        var user = to
+        switch flag {
+        case .played:
+            user.played = from.played
+            user.positionMs = from.positionMs
+        case .favorite:
+            user.favorite = from.favorite
+        }
+        return user
     }
 
     /// The open season: the one picked, else the first with something left
@@ -163,34 +177,24 @@ final class DetailModel {
     /// Applies the change at once, asks the server, and undoes it (saying
     /// so) when the server refuses.
     private func flip(_ flag: ItemFlag) async {
-        guard let before = item?.user, inFlight.insert(flag).inserted else { return }
+        guard let shown = item?.user, inFlight.insert(flag).inserted else { return }
         defer { inFlight.remove(flag) }
-        let after = before.toggled(flag)
-        item?.user = after
+        let patch = FlagOverride.toggling(flag, of: shown)
+        item?.user = patch.applied(to: shown)
         notice = nil
         do {
             if let catalog {
                 switch flag {
-                case .played: try await catalog.setPlayed(id, after.played)
-                case .favorite: try await catalog.setFavorite(id, after.favorite)
+                case .played: try await catalog.setPlayed(id, patch.played ?? false)
+                case .favorite: try await catalog.setFavorite(id, patch.favorite ?? false)
                 }
             }
-            var saved = confirmed ?? before
-            switch flag {
-            case .played: saved.played = after.played; saved.positionMs = after.positionMs
-            case .favorite: saved.favorite = after.favorite
-            }
-            confirmed = saved
-            commit(id, saved)
+            confirmed = patch.applied(to: confirmed ?? shown)
+            commit(id, patch)
         } catch {
-            // Only what this toggle changed goes back: the other flag may have moved since.
-            switch flag {
-            case .played:
-                item?.user.played = before.played
-                item?.user.positionMs = before.positionMs
-            case .favorite:
-                item?.user.favorite = before.favorite
-            }
+            // Only what this toggle changed goes back, to what the server has
+            // now (a newer copy may have been read meanwhile).
+            if let current = item?.user { item?.user = Self.copy(flag, from: confirmed ?? shown, to: current) }
             notice = (error as? FlickError)?.message ?? error.localizedDescription
         }
     }

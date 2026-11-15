@@ -18,9 +18,6 @@ struct HomeView: View {
         self.demo = demo
     }
 
-    /// The servers that answer: Home reloads when they change.
-    private var serversKey: [String] { app.registry.entries.map { "\($0.server.id)-\($0.connected)" } }
-
     var body: some View {
         Group {
             if app.registry.entries.isEmpty && !demo {
@@ -33,7 +30,8 @@ struct HomeView: View {
                 content
             }
         }
-        .task(id: serversKey) { await model.load() }
+        // Reloads when the servers change and after a toggle (Home stays alive under a title's page).
+        .task(id: app.homeKey) { await model.load() }
         // Seed the ambience with the first featured title.
         .onChange(of: model.loaded, initial: true) { _, loaded in
             if loaded, let first = model.featured.first ?? model.rows.first?.items.first { ambient.show(first) }
