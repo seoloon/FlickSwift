@@ -1,8 +1,8 @@
 import Testing
 @testable import FlickPlayer
 
-// Port of `DESK/crates/mpv/src/node.rs` tests. `roundtripThroughCRepresentation`
-// arrives with Task 10, which converts to and from `mpv_node`.
+// Port of `DESK/crates/mpv/src/node.rs` tests (pure part);
+// `roundtripThroughCRepresentation` is in `MPVNodeCTests`.
 
 @Suite struct MPVNodeTests {
     @Test func pathLookup() {

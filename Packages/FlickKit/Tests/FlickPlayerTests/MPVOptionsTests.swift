@@ -246,6 +246,11 @@ private let stereo = AudioOutputPlan.pcm(sourceChannels: 2, outputChannels: 2, d
             "config=yes", "config-dir=/tmp", "load-scripts=yes", "load-stats-overlay=yes", "load-console=yes",
             "load-auto-profiles=yes", "load-select=yes", "load-commands=yes", "load-positioning=yes",
             "load-context-menu=yes", "load-osd-console=yes", "Load-Scripts=yes",
+            // List and negated spellings reach the same options (Task 10 hardening).
+            "scripts-append=/tmp/a.lua", "scripts-add=/tmp/a.lua", "scripts-set=/tmp/a.lua", "scripts-pre=/tmp/a.lua",
+            "scripts-clr=yes", "scripts-remove=/tmp/a.lua", "scripts-toggle=/tmp/a.lua", "script-add=/tmp/a.lua",
+            "no-osc=yes", "no-config=yes", "no-ytdl=yes", "no-load-scripts=yes", "--osc=yes", " Scripts-Append =/tmp/a.lua",
+            "include-append=/tmp/mpv.conf", "config-dir-set=/tmp",
         ].map { pair in
             let parts = pair.split(separator: "=", maxSplits: 1).map(String.init)
             return MPVOption(name: parts[0], value: parts[1])
@@ -260,6 +265,14 @@ private let stereo = AudioOutputPlan.pcm(sourceChannels: 2, outputChannels: 2, d
             #expect(get(o, name) == "no", "\(name)")
         }
         #expect(!o.contains { ["script", "scripts", "include", "config-dir"].contains($0.0) })
+    }
+
+    /// The normalisation only widens the safety set: list spellings of other
+    /// options still pass.
+    @Test func listSpellingsOfOtherOptionsStillPass() {
+        let extra = [MPVOption(name: "vf-add", value: "hflip"), MPVOption(name: "no-cache", value: ""), MPVOption(name: "audio-file-paths-append", value: "/x")]
+        let o = MPVOptions.initOptions(extra: extra, fontsDir: nil)
+        #expect(o.suffix(3).map(\.0) == ["vf-add", "no-cache", "audio-file-paths-append"])
     }
 
     @Test func fontsDirComesBeforeTheUsersOptions() throws {

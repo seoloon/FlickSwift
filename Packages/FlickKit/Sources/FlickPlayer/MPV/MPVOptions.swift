@@ -34,7 +34,8 @@ public enum MPVOptions {
     ///
     /// Except the safety set (`isProtected`): an extra option named `osc`,
     /// `ytdl`, `script`, `scripts`, `include`, `config`, `config-dir`, or
-    /// starting with `load-`, is dropped. Each of them can bring Lua or a
+    /// starting with `load-`, is dropped, under any spelling that reaches it
+    /// (`no-osc`, `scripts-append`, `--config`…). Each of them can bring Lua or a
     /// user config (which can load scripts) back, and on macOS a script means
     /// LuaJIT and a SIGKILLed app on every playback.
     ///
@@ -87,10 +88,26 @@ public enum MPVOptions {
         return options
     }
 
-    /// Init options the user's extra options cannot set (see `initOptions`).
+    /// Init options the user's extra options cannot set (see `initOptions`),
+    /// under any spelling that reaches them (see `optionBase`).
     static func isProtected(_ name: String) -> Bool {
-        let name = name.trimmingCharacters(in: .whitespaces).lowercased()
-        return ["osc", "ytdl", "script", "scripts", "include", "config", "config-dir"].contains(name) || name.hasPrefix("load-")
+        let base = optionBase(name)
+        return ["osc", "ytdl", "script", "scripts", "include", "config", "config-dir"].contains(base) || base.hasPrefix("load-")
+    }
+
+    /// The option an extra's name sets: trimmed, lowercased, without a
+    /// leading `--` or `no-` (mpv's negation), and without a list action
+    /// suffix (`-add`, `-append`, `-set`, `-pre`, `-clr`, `-remove`,
+    /// `-toggle`), so `scripts-append` and `no-osc` count as `scripts` and `osc`.
+    static func optionBase(_ name: String) -> String {
+        var n = Substring(name.trimmingCharacters(in: .whitespaces).lowercased())
+        if n.hasPrefix("--") { n = n.dropFirst(2) }
+        if n.hasPrefix("no-") { n = n.dropFirst(3) }
+        for suffix in ["-add", "-append", "-set", "-pre", "-clr", "-remove", "-toggle"] where n.hasSuffix(suffix) {
+            n = n.dropLast(suffix.count)
+            break
+        }
+        return String(n)
     }
 
     // MARK: - Settings

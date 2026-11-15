@@ -48,3 +48,15 @@ private func stubProbe(_ counter: ProbeCounter) -> @Sendable () async -> Capabil
     #expect(await manager.report() == refreshed)
     #expect(await counter.count == 2)
 }
+
+/// Notes produced outside the probes (the mpv engine's `decoder-list` check,
+/// Task 10) join the cached report and every later one, once each.
+@Test func engineNotesJoinTheReportAndSurviveRefresh() async {
+    let counter = ProbeCounter()
+    let manager = CapabilityManager(probe: stubProbe(counter))
+    await manager.add(notes: ["mpv lacks VC-1"])
+    #expect(await manager.report().notes == ["probe #1", "mpv lacks VC-1"])
+    await manager.add(notes: ["mpv lacks VC-1"])
+    #expect(await manager.report().notes == ["probe #1", "mpv lacks VC-1"])
+    #expect(await manager.refresh().notes == ["probe #2", "mpv lacks VC-1"])
+}

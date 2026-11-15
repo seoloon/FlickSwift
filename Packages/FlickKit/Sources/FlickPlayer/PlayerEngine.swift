@@ -3,11 +3,13 @@ import QuartzCore
 import FlickCore
 
 /// One playback engine (mpv or AVPlayer) behind the session, on the main
-/// actor. `stats()` and `liveTiming()` are synchronous property reads made on
-/// the main actor. Only work that can block (opening a title, commands that
-/// wait on the core, shutting it down) stays off main: `MPVMetalLayer` makes
-/// mpv's vo thread wait on the main thread, so the main thread must never
-/// wait on mpv's vo thread, or both deadlock.
+/// actor. `stats()` and `liveTiming()` are synchronous reads on the main
+/// actor. Work that can block stays off main: `MPVMetalLayer` makes mpv's vo
+/// thread wait on the main thread, so the main thread must never wait on mpv,
+/// or both deadlock. For mpv that is every libmpv call (R-T10-1: a
+/// synchronous call waits on the core, which can wait on the vo thread), so
+/// `MPVEngine` answers `stats()` and `liveTiming()` from caches and runs
+/// every libmpv call on its own queue.
 @MainActor
 public protocol PlayerEngine: AnyObject {
     var kind: EngineKind { get }

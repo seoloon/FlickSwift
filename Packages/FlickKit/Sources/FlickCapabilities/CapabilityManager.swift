@@ -25,6 +25,9 @@ public actor CapabilityManager {
     /// Bumped by every probe start: only the latest probe may fill the cache.
     private var generation = 0
     private var observation: Task<Void, Never>?
+    /// Notes from outside the probes (the mpv engine's `decoder-list` check),
+    /// in arrival order; they join every report.
+    private var extraNotes: [String] = []
     private let log = Logger(subsystem: "com.seoloon.flick", category: "capabilities")
 
     public init(probe: @escaping @Sendable () async -> CapabilityReport = Probes.all) {
@@ -50,7 +53,8 @@ public actor CapabilityManager {
         let started = ContinuousClock.now
         let task = Task { await probe() }
         pending = task
-        let report = await task.value
+        var report = await task.value
+        report.notes += extraNotes
         if mine == generation {
             cached = report
             pending = nil
@@ -60,6 +64,18 @@ public actor CapabilityManager {
         }
         startObservingIfNeeded()
         return report
+    }
+
+    /// Adds notes produced elsewhere (the player engine, which knows what its
+    /// build decodes) to the cached report and to every later one. A note
+    /// already present is not repeated.
+    public func add(notes: [String]) {
+        let new = notes.reduce(into: [String]()) { acc, note in
+            if !extraNotes.contains(note) && !acc.contains(note) { acc.append(note) }
+        }
+        guard !new.isEmpty else { return }
+        extraNotes += new
+        cached?.notes += new
     }
 
     /// Starts once a report is cached: before that there is nothing to invalidate.
