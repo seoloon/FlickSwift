@@ -15,7 +15,7 @@ import FlickTestSupport
     @Test func settingsApplyInOrderSoTheLastValueWins() async throws {
         let app = try model()
         for mib in [64, 128, 256, 512, 32] { app.settings.cache.imageCacheMib = mib }
-        await app.settingsApplied?.value
+        await app.settingsSettled()
         #expect(await app.imageCache.maxBytes == 32 << 20)
     }
 

@@ -2,6 +2,8 @@ import Testing
 import Foundation
 import FlickCore
 import FlickStorage
+import FlickTestSupport
+import Synchronization
 @testable import FlickUI
 
 @MainActor @Suite struct SettingsTests {
@@ -50,16 +52,37 @@ import FlickStorage
         let app = try AppModel(paths: paths(), secrets: MemoryBackend())
         app.settings.network.timeoutSecs = 33
         app.settings.network.concurrentRequests = 3
-        await app.settingsApplied?.value
+        await app.settingsSettled()
         #expect(app.registry.httpConfiguration.timeoutIntervalForRequest == 33)
         #expect(app.registry.httpConfiguration.httpMaximumConnectionsPerHost == 3)
+    }
+
+    /// Dragging a slider changes the value at every step: the servers are
+    /// reconnected once, after the last one.
+    @Test func networkSettingsApplyOnceAfterTheLastChange() async throws {
+        let paths = paths()
+        let server = FakeProvider.makeDescriptor(name: "Seoflix")
+        try Store(paths: paths).saveServers([server])
+        let secrets = MemoryBackend()
+        try Secrets.storeToken("t", for: server.id, in: secrets)
+        let builds = Mutex<[TimeInterval]>([])
+        let app = try AppModel(paths: paths, secrets: secrets, makeProvider: { d, _, http in
+            builds.withLock { $0.append(http.configuration.timeoutIntervalForRequest) }
+            return FakeProvider(descriptor: d)
+        })
+        await app.start()
+        #expect(builds.withLock { $0.count } == 1)
+        for secs in 5...60 { app.settings.network.timeoutSecs = secs }
+        #expect(try Store(paths: paths).loadSettings().network.timeoutSecs == 60, "every step is saved")
+        await app.settingsSettled()
+        #expect(builds.withLock { $0 } == [TimeInterval(NetworkSettings().timeoutSecs), 60], "one reconnection, with the last value")
     }
 
     @Test func rejectedNetworkSettingsRevertToTheAppliedPolicy() async throws {
         let paths = paths()
         let app = try AppModel(paths: paths, secrets: MemoryBackend())
         app.settings.network.allowInvalidCertificates = true
-        await app.settingsApplied?.value
+        await app.settingsSettled()
         let before = app.registry.httpConfiguration.timeoutIntervalForRequest
 
         // A bad proxy together with certificates turned off: the old client still trusts them.
@@ -68,7 +91,7 @@ import FlickStorage
         bad.allowInvalidCertificates = false
         bad.timeoutSecs = 44
         app.settings.network = bad
-        await app.settingsApplied?.value
+        await app.settingsSettled()
 
         #expect(app.settings.network.allowInvalidCertificates == true, "the UI shows the policy the client really has")
         #expect(app.settings.network.proxy == nil)

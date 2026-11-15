@@ -83,6 +83,7 @@ public final class AppModel {
     @ObservationIgnored private var started = false
     @ObservationIgnored private var toastTask: Task<Void, Never>?
     @ObservationIgnored private var applying: Task<Void, Never>?
+    @ObservationIgnored private var pendingNetwork: Task<Void, Never>?
     /// The network policy the live `HTTPClient` was built from: what the UI must show.
     @ObservationIgnored private var appliedNetwork: NetworkSettings
     @ObservationIgnored private var reverting = false
@@ -208,39 +209,64 @@ public final class AppModel {
         }
     }
 
-    /// Pushes the cache settings to the actors in order: each change waits
-    /// for the previous one, so the last value always wins.
+    /// How long the network policy waits after its last change before it is
+    /// applied: dragging a slider reconnects the servers once, not per step.
+    nonisolated static let networkDebounce: Duration = .milliseconds(300)
+
+    /// Pushes the settings to the actors in order: each change waits for the
+    /// previous one, so the last value always wins. The network policy is
+    /// applied once its changes pause (`networkDebounce`).
     private func apply(from old: Settings) {
-        let cache = settings.cache
-        // A rejected policy (an unusable proxy) is reverted and the person is told why.
-        var client: HTTPClient?
         if settings.network != old.network {
-            do {
-                client = try HTTPClient(settings: settings.network)
-                appliedNetwork = settings.network
-            } catch {
-                // Fail closed: the settings go back to the policy in force, so the
-                // UI never shows a stricter policy than the client really has.
-                log.error("network settings rejected: \(error.message, privacy: .public)")
-                reverting = true
-                settings.network = appliedNetwork
-                reverting = false
-                show("Network settings not applied: \(error.message)")
+            pendingNetwork?.cancel()
+            pendingNetwork = Task { [weak self] in
+                do { try await Task.sleep(for: Self.networkDebounce) } catch { return }
+                self?.applyNetwork()
             }
         }
-        guard client != nil || cache.metadataTTLSecs != old.cache.metadataTTLSecs || cache.imageCacheMib != old.cache.imageCacheMib else { return }
-        let previous = applying
-        applying = Task { [catalog, imageCache, registry, images] in
-            await previous?.value
-            if let client {
-                await images.setHTTP(client)
-                await registry.apply(http: client)
-            }
-            if cache.metadataTTLSecs != old.cache.metadataTTLSecs { await catalog.setTTL(cache.metadataTTLSecs) }
-            if cache.imageCacheMib != old.cache.imageCacheMib {
+        let cache = settings.cache
+        let ttlChanged = cache.metadataTTLSecs != old.cache.metadataTTLSecs
+        let sizeChanged = cache.imageCacheMib != old.cache.imageCacheMib
+        guard ttlChanged || sizeChanged else { return }
+        enqueue { [catalog, imageCache] in
+            if ttlChanged { await catalog.setTTL(cache.metadataTTLSecs) }
+            if sizeChanged {
                 await imageCache.setMaxBytes(cache.imageCacheMib << 20)
                 _ = try? await imageCache.enforceLimit()
             }
+        }
+    }
+
+    /// Builds the client for the network settings now shown and reconnects
+    /// the servers with it. A rejected policy (an unusable proxy) is reverted
+    /// and the person is told why.
+    private func applyNetwork() {
+        guard settings.network != appliedNetwork else { return }
+        let client: HTTPClient
+        do {
+            client = try HTTPClient(settings: settings.network)
+        } catch {
+            // Fail closed: the settings go back to the policy in force, so the
+            // UI never shows a stricter policy than the client really has.
+            log.error("network settings rejected: \(error.message, privacy: .public)")
+            reverting = true
+            settings.network = appliedNetwork
+            reverting = false
+            show("Network settings not applied: \(error.message)")
+            return
+        }
+        appliedNetwork = settings.network
+        enqueue { [images, registry] in
+            await images.setHTTP(client)
+            await registry.apply(http: client)
+        }
+    }
+
+    private func enqueue(_ work: @escaping @MainActor @Sendable () async -> Void) {
+        let previous = applying
+        applying = Task {
+            await previous?.value
+            await work()
         }
     }
 
@@ -259,8 +285,12 @@ public final class AppModel {
         }
     }
 
-    /// The last settings application; the next one runs after it.
-    var settingsApplied: Task<Void, Never>? { applying }
+    /// Waits until every settings change so far is applied, the pending
+    /// network policy included (tests).
+    func settingsSettled() async {
+        await pendingNetwork?.value
+        await applying?.value
+    }
 
     // MARK: Item flags (`lib/itemMenu.ts`)
 
