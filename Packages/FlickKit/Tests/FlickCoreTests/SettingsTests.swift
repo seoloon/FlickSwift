@@ -106,3 +106,12 @@ private func decode<T: Decodable>(_ type: T.Type, _ json: String) throws -> T {
     let back = try JSONDecoder().decode(Settings.self, from: JSONEncoder().encode(s))
     #expect(back == s)
 }
+
+/// Same camelCase rule as every other value (`forceSdr`): "alwaysMpv".
+@Test func theEngineChoiceIsStoredInCamelCase() throws {
+    var s = Settings()
+    s.playback.playerEngine = .alwaysMPV
+    let object = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(s)) as? [String: Any])
+    #expect((object["playback"] as? [String: Any])?["playerEngine"] as? String == "alwaysMpv")
+}
+

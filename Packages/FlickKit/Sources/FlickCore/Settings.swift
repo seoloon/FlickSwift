@@ -108,7 +108,7 @@ public enum SkipMode: String, Hashable, Codable, Sendable, CaseIterable {
 /// Which engine plays a title (spec §4.2): the system player when it can, or mpv always.
 public enum PlayerEngineChoice: String, Hashable, Codable, Sendable, CaseIterable {
     case automatic
-    case alwaysMPV
+    case alwaysMPV = "alwaysMpv"
 }
 
 public struct PlaybackSettings: Hashable, Codable, Sendable {

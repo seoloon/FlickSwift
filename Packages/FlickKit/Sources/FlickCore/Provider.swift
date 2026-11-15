@@ -18,7 +18,10 @@ public struct Adjacent: Hashable, Codable, Sendable {
 /// Catalogue operations of one server connection.
 ///
 /// Implementations must map *their* semantics onto the common model and must
-/// not fake features: throw `FlickError.unsupported` instead.
+/// not fake features: throw `FlickError.unsupported` instead. They must also
+/// honour cooperative cancellation (check `Task.isCancelled`, use cancellable
+/// awaits): `Catalog`'s per-server deadline only cancels the call, it cannot
+/// stop one that ignores it.
 public protocol MediaProvider: Sendable {
     var kind: ProviderKind { get }
     var descriptor: ServerDescriptor { get }
