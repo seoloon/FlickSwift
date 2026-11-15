@@ -47,9 +47,9 @@ Une ligne par commande enregistrée dans `generate_handler!`. Le client Swift n'
 | `DESK/app/src/commands/catalog.rs` | `children` | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Detail/DetailView.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Detail/DetailModel.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Detail/EpisodeList.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Detail/CastRow.swift`, `Packages/FlickKit/Tests/FlickUITests/DetailModelTests.swift` (UI side) |
 | `DESK/app/src/commands/catalog.rs` | `similar` | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Detail/DetailView.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Detail/DetailModel.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Detail/EpisodeList.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Detail/CastRow.swift`, `Packages/FlickKit/Tests/FlickUITests/DetailModelTests.swift` (UI side) |
 | `DESK/app/src/commands/catalog.rs` | `adjacent` | 1 | todo |  |
-| `DESK/app/src/commands/catalog.rs` | `search` | 1 | todo |  |
-| `DESK/app/src/commands/catalog.rs` | `genres` | 1 | todo |  |
-| `DESK/app/src/commands/catalog.rs` | `by_genre` | 1 | todo |  |
+| `DESK/app/src/commands/catalog.rs` | `search` | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Search/SearchModel.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Search/SearchView.swift`, `Packages/FlickKit/Tests/FlickUITests/SearchModelTests.swift` (UI side; 40 titles per server, debounce 280 ms, from 2 letters, as the desktop) |
+| `DESK/app/src/commands/catalog.rs` | `genres` | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Search/SearchModel.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Search/SearchView.swift`, `Packages/FlickKit/Tests/FlickUITests/SearchModelTests.swift` (UI side) |
+| `DESK/app/src/commands/catalog.rs` | `by_genre` | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Search/GenreGridModel.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Search/GenreTile.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Search/SearchModel.swift`, `Packages/FlickKit/Tests/FlickUITests/SearchModelTests.swift` (UI side: page of 60 per server; random cover of 8 candidates) |
 | `DESK/app/src/commands/catalog.rs` | `recommendations` | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Home/HomeView.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Home/HomeModel.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Home/Featured.swift`, `Packages/FlickKit/Tests/FlickUITests/HomeModelTests.swift` (côté UI: rangées après celles de l'accueil) |
 | `DESK/app/src/commands/catalog.rs` | `set_played` | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Detail/DetailView.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Detail/DetailModel.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Detail/EpisodeList.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Detail/CastRow.swift`, `Packages/FlickKit/Tests/FlickUITests/DetailModelTests.swift` (UI side) |
 | `DESK/app/src/commands/catalog.rs` | `markers` | 2 | todo |  |
@@ -127,8 +127,8 @@ Une ligne par commande enregistrée dans `generate_handler!`. Le client Swift n'
 | `DESK/ui/src/App.tsx` | `/libraries` (Libraries) | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Library/LibrariesView.swift` |
 | `DESK/ui/src/App.tsx` | `/library/:id` (LibraryGrid) | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Library/LibraryGridView.swift` |
 | `DESK/ui/src/App.tsx` | `/item/:id` (Detail) | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Detail/DetailView.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Detail/DetailModel.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Detail/EpisodeList.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Detail/CastRow.swift`, `Packages/FlickKit/Tests/FlickUITests/DetailModelTests.swift` |
-| `DESK/ui/src/App.tsx` | `/search` (Search) | 1 | todo |  |
-| `DESK/ui/src/App.tsx` | `/search/genre` (GenreGrid) | 1 | todo |  |
+| `DESK/ui/src/App.tsx` | `/search` (Search) | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Search/SearchView.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Search/SearchModel.swift`, `Packages/FlickKit/Tests/FlickUITests/SearchModelTests.swift` |
+| `DESK/ui/src/App.tsx` | `/search/genre` (GenreGrid) | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Search/GenreGridView.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Search/GenreGridModel.swift`, `Packages/FlickKit/Tests/FlickUITests/SearchModelTests.swift` |
 | `DESK/ui/src/App.tsx` | `/servers` (redirige vers `/settings?s=servers`) | 1 | todo |  |
 | `DESK/ui/src/App.tsx` | `/favorites` (Favorites) | 3 | todo |  |
 | `DESK/ui/src/App.tsx` | `/watch` (Watch) | 5 | todo |  |
@@ -141,9 +141,9 @@ Une ligne par commande enregistrée dans `generate_handler!`. Le client Swift n'
 | `DESK/ui/src/features/library/Libraries.tsx` | Libraries | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Library/LibrariesView.swift` |
 | `DESK/ui/src/features/library/LibraryGrid.tsx` | LibraryGrid | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Library/LibraryGridView.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Library/LibraryGridModel.swift` (PAGE 120 comme le desktop) |
 | `DESK/ui/src/features/detail/Detail.tsx` | Detail (versions, saisons, épisodes, Also on, heure de fin) | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Detail/DetailView.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Detail/DetailModel.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Detail/EpisodeList.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Detail/CastRow.swift`, `Packages/FlickKit/Tests/FlickUITests/DetailModelTests.swift` (Play/Resume and Start Over show but do nothing until chantier 2; cast is not a link until chantier 3) |
-| `DESK/ui/src/features/search/Search.tsx` | Search | 1 | todo |  |
-| `DESK/ui/src/features/search/GenreGrid.tsx` | GenreGrid | 1 | todo |  |
-| `DESK/ui/src/features/search/GenreTile.tsx` | GenreTile | 1 | todo |  |
+| `DESK/ui/src/features/search/Search.tsx` | Search | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Search/SearchView.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Search/SearchModel.swift`, `Packages/FlickKit/Tests/FlickUITests/SearchModelTests.swift` (debounce 280 ms and 2 letters as the desktop, not the brief's 300 ms; no autofocus of the field) |
+| `DESK/ui/src/features/search/GenreGrid.tsx` | GenreGrid | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Search/GenreGridView.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Search/GenreGridModel.swift`, `Packages/FlickKit/Tests/FlickUITests/SearchModelTests.swift` |
+| `DESK/ui/src/features/search/GenreTile.tsx` | GenreTile | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Search/GenreTile.swift`, `Packages/FlickKit/Tests/FlickUITests/SearchModelTests.swift` (cover drawn once per session, asked when the tile appears) |
 | `DESK/ui/src/features/settings/Settings.tsx` | Settings (cadre, sélecteur de sections, liens `?s=`) | 1 | todo |  |
 | `DESK/ui/src/features/favorites/Favorites.tsx` | Favorites (favoris et Watchlist Plex) | 3 | todo |  |
 | `DESK/ui/src/features/person/PersonPage.tsx` | PersonPage | 3 | todo |  |

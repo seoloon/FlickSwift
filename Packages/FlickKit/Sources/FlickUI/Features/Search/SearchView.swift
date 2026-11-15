@@ -1,0 +1,81 @@
+import SwiftUI
+import FlickCore
+import FlickCatalog
+
+/// Search: a field, the titles it finds, and before anything is typed what
+/// to watch next and the genres to browse. Port of `Search.tsx`.
+struct SearchView: View {
+    @State private var model: SearchModel
+    @Environment(Router.self) private var router
+    @Environment(\.metrics) private var metrics
+
+    init(model: SearchModel) { _model = State(initialValue: model) }
+
+    var body: some View {
+        ScreenScroll {
+            VStack(alignment: .leading, spacing: 32) {
+                VStack(alignment: .leading, spacing: 32) {
+                    PageHeader("Search")
+                    FlickTextField("Titles, people, collections", text: $model.term, kind: .search,
+                                   prompt: "Titles, people, collections", large: true)
+                        .frame(maxWidth: 672)
+                    results
+                }
+                .padding(.horizontal, metrics.gutter)
+                if model.showsGenres { discover }
+            }
+            .padding(.top, metrics.pageTop)
+            .padding(.bottom, 96)
+        }
+        .task { await model.loadDiscover() }
+    }
+
+    @ViewBuilder private var results: some View {
+        if model.searching { Spinner() }
+        if let found = model.results {
+            if !model.issues.isEmpty {
+                Notice(tone: .warn) { Text("Some servers did not answer: \(model.issues.map(\.name).joined(separator: ", "))") }
+            }
+            if found.isEmpty {
+                Text("Nothing matches “\(model.query)” on your servers.")
+                    .font(.system(size: 18)).foregroundStyle(Theme.mutedForeground)
+            } else {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: metrics.posterWidth), spacing: metrics.cardGap, alignment: .top)],
+                          alignment: .leading, spacing: metrics.cardGap) {
+                    ForEach(found, id: \.id) { MediaCard(item: $0, shape: .poster, fluid: true) }
+                }
+            }
+        }
+    }
+
+    /// Before anything is typed: what to watch next, then the genres.
+    @ViewBuilder private var discover: some View {
+        ForEach(Array(model.recommendations.enumerated()), id: \.element.title) { index, row in
+            Shelf(title: row.title, items: row.items, shape: .poster, index: index)
+        }
+        genres("Movie Genres", kind: .movie, names: model.movieGenres)
+        genres("TV Show Genres", kind: .series, names: model.seriesGenres)
+    }
+
+    @ViewBuilder private func genres(_ title: String, kind: ItemKind, names: [String]) -> some View {
+        if !names.isEmpty {
+            VStack(alignment: .leading, spacing: 16) {
+                Text(title)
+                    .font(.system(size: 21, weight: .semibold))
+                    .tracking(-0.4)
+                    .accessibilityAddTraits(.isHeader)
+                // Room around each tile for it to grow without being clipped.
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: metrics.gutter < 40 ? 150 : 224), spacing: metrics.cardGap)],
+                          alignment: .leading, spacing: metrics.cardGap) {
+                    ForEach(names, id: \.self) { name in
+                        GenreTile(kind: kind, genre: name, cover: { await model.cover(kind, name) }) {
+                            router.go(.genre(kind, name))
+                        }
+                    }
+                }
+                .padding(.vertical, 12)
+            }
+            .padding(.horizontal, metrics.gutter)
+        }
+    }
+}

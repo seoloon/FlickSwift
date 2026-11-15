@@ -193,8 +193,8 @@ struct RouteStack: View {
     }
 }
 
-/// One route's screen. Home, Libraries, Detail, Search and Settings arrive
-/// in the next tasks; until then each shows its title so navigation works.
+/// One route's screen. Settings arrives in the next tasks; until then
+/// it shows its title so navigation works.
 private struct RouteScreen: View {
     var route: Route
 
@@ -205,8 +205,8 @@ private struct RouteScreen: View {
         case .libraries(let kind): LibrariesRoute(kind: kind)
         case .library(let id): LibraryByID(id: id)
         case .item(let id, _): DetailRoute(id: id).id(id)
-        case .search: PlaceholderScreen(title: "Search", drillDown: false)
-        case .genre(_, let name): PlaceholderScreen(title: name, drillDown: true)
+        case .search: SearchRoute()
+        case .genre(let kind, let name): GenreRoute(kind: kind, genre: name)
         case .settings(let section):
             if section == "servers" { ServersView() } else { PlaceholderScreen(title: "Settings", drillDown: false) }
         }
@@ -257,6 +257,42 @@ private struct DetailRoute: View {
                     servers: { app.registry.entries.filter { $0.connected && !$0.server.disabled }.map(\.server) },
                     overlay: { app.overridden($0) },
                     commit: { app.commit($1, of: $0) })
+    }
+}
+
+/// Search over the real catalogue; in debug builds `-FlickDemo` shows a sample.
+private struct SearchRoute: View {
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-FlickDemo") {
+            SearchDemoScreen(term: ProcessInfo.processInfo.arguments.contains("-FlickDemoSearchResults") ? "ar" : "")
+        } else {
+            SearchView(model: SearchModel(catalog: app.catalog))
+        }
+        #else
+        SearchView(model: SearchModel(catalog: app.catalog))
+        #endif
+    }
+}
+
+/// One genre's titles over the real catalogue; `-FlickDemo` shows a sample.
+private struct GenreRoute: View {
+    var kind: ItemKind
+    var genre: String
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-FlickDemo") {
+            GenreDemoScreen(kind: kind, genre: genre)
+        } else {
+            GenreGridView(kind: kind, genre: genre, model: GenreGridModel(kind: kind, genre: genre, catalog: app.catalog))
+        }
+        #else
+        GenreGridView(kind: kind, genre: genre, model: GenreGridModel(kind: kind, genre: genre, catalog: app.catalog))
+        #endif
     }
 }
 
