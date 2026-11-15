@@ -102,7 +102,7 @@ Une ligne par commande enregistrée dans `generate_handler!`. Le client Swift n'
 | `DESK/app/src/commands/playback.rs` | `player_viewport` | 2 | adapted (la vidéo est placée par l'app, plus de rectangle CSS ; « présentation gérée par l'app », spec §5) |  |
 | `DESK/app/src/commands/system.rs` | `settings_get` | 1 | ported | `Packages/FlickKit/Sources/FlickStorage/Store.swift` (`loadSettings`), `Packages/FlickKit/Sources/FlickUI/Shell/AppModel.swift` (`settings`) |
 | `DESK/app/src/commands/system.rs` | `settings_set` | 1 | ported | `Packages/FlickKit/Sources/FlickStorage/Store.swift` (`saveSettings`), `Packages/FlickKit/Sources/FlickUI/Shell/AppModel.swift` (`settings` didSet) |
-| `DESK/app/src/commands/system.rs` | `capabilities` | 2 | todo |  |
+| `DESK/app/src/commands/system.rs` | `capabilities` | 2 | ported | `Packages/FlickKit/Sources/FlickCapabilities/CapabilityManager.swift` (`refresh: true` → `refresh()`, otherwise `report()`), `Packages/FlickKit/Tests/FlickCapabilitiesTests/CapabilityManagerTests.swift` |
 | `DESK/app/src/commands/system.rs` | `about` | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Settings/SettingsSections.swift` (`AboutRows`) |
 | `DESK/app/src/commands/system.rs` | `diagnostics` | 5 | todo |  |
 | `DESK/app/src/commands/system.rs` | `set_fullscreen` | 4 | todo |  |
@@ -441,9 +441,9 @@ Un fichier de tests = une ligne. Les tests sont portés en Swift Testing par le 
 | `DESK/app/src/downloads.rs` | app/src/downloads.rs (1 test) | 5 | todo |  |
 | `DESK/app/src/images.rs` | app/src/images.rs (2 tests) | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Images/ImageLoader.swift`, `Palette.swift` (avatar/TMDB/local routes: later chantiers) |
 | `DESK/app/src/offline.rs` | app/src/offline.rs (2 tests) | 5 | todo |  |
-| `DESK/crates/capabilities/src/macos/audio.rs` | crates/capabilities/src/macos/audio.rs (5 tests) | 2 | todo |  |
-| `DESK/crates/capabilities/src/macos/mod.rs` | crates/capabilities/src/macos/mod.rs (3 tests) | 2 | todo |  |
-| `DESK/crates/capabilities/src/macos/video.rs` | crates/capabilities/src/macos/video.rs (2 tests) | 2 | todo |  |
+| `DESK/crates/capabilities/src/macos/audio.rs` | crates/capabilities/src/macos/audio.rs (5 tests) | 2 | ported | `Packages/FlickKit/Tests/FlickCapabilitiesTests/AudioProbeTests.swift` (+ `routePortTypesMapToConnections`, `iOSAudioNeverClaimsBitstreamThroughMPV`; transport test also checks AirPlay) |
+| `DESK/crates/capabilities/src/macos/mod.rs` | crates/capabilities/src/macos/mod.rs (3 tests) | 2 | adapted (plus de `tao` : `screens_use_the_monitor_ids_tao_reports` devient `screenIDsAreDisplayIDs`, ids = `CGDirectDisplayID` ; vérifie aussi l'absence du stop-gap EDR, D5) | `Packages/FlickKit/Tests/FlickCapabilitiesTests/DisplayProbeTests.swift` |
+| `DESK/crates/capabilities/src/macos/video.rs` | crates/capabilities/src/macos/video.rs (2 tests) | 2 | ported | `Packages/FlickKit/Tests/FlickCapabilitiesTests/VideoProbeTests.swift` |
 | `DESK/crates/cast/src/airplay.rs` | crates/cast/src/airplay.rs (3 tests) | 2 | dropped (pile AirPlay / Chromecast maison supprimée ; spec §4.3 et §5) | — |
 | `DESK/crates/cast/src/chromecast.rs` | crates/cast/src/chromecast.rs (3 tests) | 2 | dropped (pile AirPlay / Chromecast maison supprimée ; spec §4.3 et §5) | — |
 | `DESK/crates/cast/src/discovery.rs` | crates/cast/src/discovery.rs (4 tests) | 2 | dropped (pile AirPlay / Chromecast maison supprimée ; spec §4.3 et §5) | — |
@@ -648,10 +648,10 @@ Les fichiers de code du desktop qui n'ont pas de ligne dans la section Tests, un
 | `DESK/crates/mpv/src/error.rs` | mpv/error (erreurs du moteur) | 2 | todo |  |
 | `DESK/crates/core/src/playback.rs` | core/playback (contrats : ClientProfile, ServerPolicy, PlaybackInfo, StreamRequest, StreamTarget, PlaybackReport, StrategyLabel, plans vidéo et audio) | 2 | todo |  |
 | `DESK/crates/core/src/capabilities.rs` | core/capabilities (CapabilityReport, HdrState, DisplayCapabilities, AudioCapabilities, VideoCapabilities ; règle d'honnêteté : jamais de capacité non détectée) | 2 | todo |  |
-| `DESK/crates/capabilities/src/lib.rs` | capabilities/lib (`CapabilityManager`, sondes hors fil principal, cache invalidé) | 2 | todo |  |
-| `DESK/crates/capabilities/src/macos/mod.rs` | capabilities/macos/mod (écrans et marge EDR) | 2 | todo |  |
-| `DESK/crates/capabilities/src/macos/audio.rs` | capabilities/macos/audio (sorties CoreAudio, passthrough AC3 / DTS / E-AC3) | 2 | todo |  |
-| `DESK/crates/capabilities/src/macos/video.rs` | capabilities/macos/video (décodeurs VideoToolbox) | 2 | todo |  |
+| `DESK/crates/capabilities/src/lib.rs` | capabilities/lib (`CapabilityManager`, sondes hors fil principal, cache invalidé) | 2 | adapted (`actor` ; les sondes AppKit / UIKit passent par `MainActor.run` au lieu du `unsafe` du desktop ; rafraîchi seul sur changement d'écran ou de route audio ; `sysinfo` remplacé par `ProcessInfo` / `sysctl`) | `Packages/FlickKit/Sources/FlickCapabilities/CapabilityManager.swift` (`Probes.all`, `Probes.softwareVideoCodecs`), `Packages/FlickKit/Sources/FlickCapabilities/SystemProbe.swift` |
+| `DESK/crates/capabilities/src/macos/mod.rs` | capabilities/macos/mod (écrans et marge EDR) | 2 | adapted (sans le stop-gap EDR, D5 ; id = `CGDirectDisplayID` ; partie iOS / tvOS nouvelle : écrans des scènes, `potentialEDRHeadroom`, `AVPlayer.eligibleForHDRPlayback` → `switchesToHDR` sur tvOS ; `dolbyVision` inconnu, `availableHDRModes` étant déprécié en iOS / tvOS 26) | `Packages/FlickKit/Sources/FlickCapabilities/DisplayProbe.swift` |
+| `DESK/crates/capabilities/src/macos/audio.rs` | capabilities/macos/audio (sorties CoreAudio, passthrough AC3 / DTS / E-AC3) | 2 | ported | `Packages/FlickKit/Sources/FlickCapabilities/AudioProbe+macOS.swift` (AirPlay transport → `.airPlay`) ; iOS / tvOS : `Packages/FlickKit/Sources/FlickCapabilities/AudioProbe+AVAudioSession.swift` (route AVAudioSession, jamais de bitstream mpv) |
+| `DESK/crates/capabilities/src/macos/video.rs` | capabilities/macos/video (décodeurs VideoToolbox) | 2 | ported | `Packages/FlickKit/Sources/FlickCapabilities/VideoProbe.swift` (HEVC Main10 aussi sur iOS / tvOS 26) |
 | `DESK/crates/capabilities/src/windows/mod.rs` | capabilities/windows/mod | 2 | dropped (Windows) | — |
 | `DESK/crates/capabilities/src/windows/audio.rs` | capabilities/windows/audio | 2 | dropped (Windows) | — |
 | `DESK/crates/capabilities/src/windows/display.rs` | capabilities/windows/display | 2 | dropped (Windows) | — |

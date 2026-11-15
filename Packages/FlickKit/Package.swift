@@ -14,6 +14,7 @@ let package = Package(
         .library(name: "FlickUI", targets: ["FlickUI"]),
         .library(name: "FlickPlayer", targets: ["FlickPlayer"]),
         .library(name: "FlickPlayback", targets: ["FlickPlayback"]),
+        .library(name: "FlickCapabilities", targets: ["FlickCapabilities"]),
     ],
     dependencies: [
         .package(url: "https://github.com/groue/GRDB.swift", from: "7.0.0"),
@@ -38,6 +39,8 @@ let package = Package(
         .testTarget(name: "FlickPlayerTests", dependencies: ["FlickPlayer"]),
         .target(name: "FlickPlayback", dependencies: ["FlickCore"]),
         .testTarget(name: "FlickPlaybackTests", dependencies: ["FlickPlayback", "FlickCore"]),
+        .target(name: "FlickCapabilities", dependencies: ["FlickCore"]),
+        .testTarget(name: "FlickCapabilitiesTests", dependencies: ["FlickCapabilities", "FlickCore"]),
     ],
     swiftLanguageModes: [.v6]
 )
