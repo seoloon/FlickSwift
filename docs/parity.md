@@ -20,11 +20,11 @@ Une ligne par commande enregistrée dans `generate_handler!`. Le client Swift n'
 | `DESK/app/src/commands/servers.rs` | `server_status` | 1 | ported | `Packages/FlickKit/Sources/FlickCatalog/ServerRegistry.swift`, `Packages/FlickKit/Tests/FlickCatalogTests/ServerRegistryTests.swift` (`refreshStatus`) |
 | `DESK/app/src/commands/servers.rs` | `server_remove` | 1 | ported | `Packages/FlickKit/Sources/FlickCatalog/ServerRegistry.swift`, `Packages/FlickKit/Tests/FlickCatalogTests/ServerRegistryTests.swift` (`remove`; profile cleanup: chantier 3) |
 | `DESK/app/src/commands/servers.rs` | `server_set_enabled` | 1 | ported | `Packages/FlickKit/Sources/FlickCatalog/ServerRegistry.swift`, `Packages/FlickKit/Tests/FlickCatalogTests/ServerRegistryTests.swift` (`setEnabled`) |
-| `DESK/app/src/commands/servers.rs` | `jellyfin_probe` | 1 | todo |  |
-| `DESK/app/src/commands/servers.rs` | `jellyfin_login` | 1 | todo |  |
-| `DESK/app/src/commands/servers.rs` | `jellyfin_quick_connect_start` | 1 | todo |  |
-| `DESK/app/src/commands/servers.rs` | `jellyfin_quick_connect_poll` | 1 | todo |  |
-| `DESK/app/src/commands/servers.rs` | `plex_pin_start` | 1 | todo |  |
+| `DESK/app/src/commands/servers.rs` | `jellyfin_probe` | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Servers/`, `Packages/FlickKit/Tests/FlickUITests/AddJellyfinFlowTests.swift` (`AddJellyfinModel`; Quick Connect every 2 s, desktop 3 s) |
+| `DESK/app/src/commands/servers.rs` | `jellyfin_login` | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Servers/`, `Packages/FlickKit/Tests/FlickUITests/AddJellyfinFlowTests.swift` (`AddJellyfinModel`; Quick Connect every 2 s, desktop 3 s) |
+| `DESK/app/src/commands/servers.rs` | `jellyfin_quick_connect_start` | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Servers/`, `Packages/FlickKit/Tests/FlickUITests/AddJellyfinFlowTests.swift` (`AddJellyfinModel`; Quick Connect every 2 s, desktop 3 s) |
+| `DESK/app/src/commands/servers.rs` | `jellyfin_quick_connect_poll` | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Servers/`, `Packages/FlickKit/Tests/FlickUITests/AddJellyfinFlowTests.swift` (`AddJellyfinModel`; Quick Connect every 2 s, desktop 3 s) |
+| `DESK/app/src/commands/servers.rs` | `plex_pin_start` | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Servers/AddPlexFlow.swift`, `Packages/FlickKit/Tests/FlickUITests/AddPlexFlowTests.swift` (`AddPlexModel`) |
 | `DESK/app/src/commands/servers.rs` | `plex_pin_poll` | 1 | ported | `Packages/FlickKit/Sources/FlickCatalog/ServerRegistry.swift`, `Packages/FlickKit/Tests/FlickCatalogTests/ServerRegistryTests.swift` (`pollPlexPin`) |
 | `DESK/app/src/commands/servers.rs` | `plex_add_servers` | 1 | ported | `Packages/FlickKit/Sources/FlickCatalog/ServerRegistry.swift`, `Packages/FlickKit/Tests/FlickCatalogTests/ServerRegistryTests.swift` (`addPlexServers`; Plex Home member PIN gating and `homeMember` registration: todo chantier 3) |
 | `DESK/app/src/commands/profiles.rs` | `profiles_state` | 3 | todo |  |
@@ -136,7 +136,7 @@ Une ligne par commande enregistrée dans `generate_handler!`. Le client Swift n'
 | `DESK/ui/src/App.tsx` | `/settings` (Settings, 14 sections) | 1 | todo |  |
 | `DESK/ui/src/App.tsx` | `/admin` (Admin) | 5 | todo |  |
 | `DESK/ui/src/App.tsx` | `/debug` (Debug) | 5 | todo |  |
-| `DESK/ui/src/features/servers/Servers.tsx` | Servers (ServerManager, ajout Jellyfin / Plex) | 1 | todo |  |
+| `DESK/ui/src/features/servers/Servers.tsx` | Servers (ServerManager, ajout Jellyfin / Plex) | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Servers/ServersView.swift`, `ServerRow.swift` (Settings route `servers` until task 18) |
 | `DESK/ui/src/features/home/Home.tsx` | Home (Continue Watching, Next Up, rangées, recommandations) | 1 | todo |  |
 | `DESK/ui/src/features/library/Libraries.tsx` | Libraries | 1 | todo |  |
 | `DESK/ui/src/features/library/LibraryGrid.tsx` | LibraryGrid | 1 | todo |  |
@@ -313,11 +313,11 @@ Une ligne par ligne de réglage visible dans `Settings` (y compris les lignes d�
 | `DESK/ui/src/features/settings/Settings.tsx` | Subtitles › Outline | 2 | todo |  |
 | `DESK/ui/src/features/settings/Settings.tsx` | Subtitles › Position | 2 | todo |  |
 | `DESK/ui/src/features/settings/Settings.tsx` | Subtitles › Apply to styled subtitles | 2 | todo |  |
-| `DESK/ui/src/features/servers/Servers.tsx` | Servers › Add a Jellyfin Server (adresse, Username / Password) | 1 | todo |  |
-| `DESK/ui/src/features/servers/Servers.tsx` | Servers › Add a Jellyfin Server › Quick Connect | 1 | todo |  |
-| `DESK/ui/src/features/servers/Servers.tsx` | Servers › Add Plex Servers (connexion par PIN, choix des serveurs) | 1 | todo |  |
-| `DESK/ui/src/features/servers/Servers.tsx` | Servers › Switch activer / désactiver un serveur | 1 | todo |  |
-| `DESK/ui/src/features/servers/Servers.tsx` | Servers › Retirer un serveur | 1 | todo |  |
+| `DESK/ui/src/features/servers/Servers.tsx` | Servers › Add a Jellyfin Server (adresse, Username / Password) | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Servers/AddJellyfinView.swift`, `AddPlexView.swift` |
+| `DESK/ui/src/features/servers/Servers.tsx` | Servers › Add a Jellyfin Server › Quick Connect | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Servers/AddJellyfinView.swift`, `AddPlexView.swift` |
+| `DESK/ui/src/features/servers/Servers.tsx` | Servers › Add Plex Servers (connexion par PIN, choix des serveurs) | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Servers/AddJellyfinView.swift`, `AddPlexView.swift` |
+| `DESK/ui/src/features/servers/Servers.tsx` | Servers › Switch activer / désactiver un serveur | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Servers/ServersView.swift`, `ServerRow.swift` (removal asks for confirmation) |
+| `DESK/ui/src/features/servers/Servers.tsx` | Servers › Retirer un serveur | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Servers/ServersView.swift`, `ServerRow.swift` (removal asks for confirmation) |
 | `DESK/ui/src/features/servers/Servers.tsx` | Servers › Plusieurs comptes par serveur (AccountPills) | 1 | todo |  |
 | `DESK/ui/src/features/servers/Servers.tsx` | Servers › Notice « Credential store unavailable » | 1 | adapted (Keychain toujours disponible ; la notice disparaît) |  |
 | `DESK/ui/src/features/settings/Settings.tsx` | Servers › Texte d'introduction (un seul catalogue, fusion des doublons) | 1 | todo |  |

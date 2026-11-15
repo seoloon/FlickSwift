@@ -23,5 +23,10 @@ public struct RootView: View {
             .tint(.white)
             .preferredColorScheme(.dark)
             .task { await app.start() }
+            #if DEBUG
+            .task {
+                if ProcessInfo.processInfo.arguments.contains("-FlickDemoServers") { router.go(.settings(section: "servers")) }
+            }
+            #endif
     }
 }

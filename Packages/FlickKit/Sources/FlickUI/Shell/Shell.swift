@@ -212,7 +212,8 @@ private struct RouteScreen: View {
         case .item: PlaceholderScreen(title: "Details", drillDown: true)
         case .search: PlaceholderScreen(title: "Search", drillDown: false)
         case .genre(_, let name): PlaceholderScreen(title: name, drillDown: true)
-        case .settings: PlaceholderScreen(title: "Settings", drillDown: false)
+        case .settings(let section):
+            if section == "servers" { ServersView() } else { PlaceholderScreen(title: "Settings", drillDown: false) }
         }
     }
 }
