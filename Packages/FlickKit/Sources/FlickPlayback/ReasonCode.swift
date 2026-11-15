@@ -46,4 +46,9 @@ public enum ReasonCode {
     public static let engineNativeIneligible = "engine-native-ineligible"
     public static let airPlayServerHLS = "airplay-server-hls"
     public static let nativeAudioSystem = "native-audio-system"
+
+    // Runtime reconciliation (`DESK/crates/player/src/reconcile.rs`).
+    public static let metadataMismatch = "metadata-mismatch"
+    public static let hwdecFallback = "hwdec-fallback"
+    public static let bitstreamRuntimeFailure = "bitstream-runtime-failure"
 }
