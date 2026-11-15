@@ -6,6 +6,7 @@ import FlickCatalog
 /// to watch next and the genres to browse. Port of `Search.tsx`.
 struct SearchView: View {
     @State private var model: SearchModel
+    @Environment(AppModel.self) private var app
     @Environment(Router.self) private var router
     @Environment(\.metrics) private var metrics
 
@@ -27,7 +28,11 @@ struct SearchView: View {
             .padding(.top, metrics.pageTop)
             .padding(.bottom, 96)
         }
-        .task { await model.loadDiscover() }
+        // Once the stored servers are connected: before that every answer is empty.
+        .task(id: app.ready) {
+            guard app.ready else { return }
+            await model.loadDiscover()
+        }
     }
 
     @ViewBuilder private var results: some View {

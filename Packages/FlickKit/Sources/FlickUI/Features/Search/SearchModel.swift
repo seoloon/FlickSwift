@@ -103,7 +103,8 @@ final class SearchModel {
 
     // MARK: Discovery
 
-    /// What to watch next, then the genres: asked once, on first show.
+    /// What to watch next, then the genres: asked on first show, and again
+    /// on the next one while a server failed to answer.
     func loadDiscover() async {
         guard let catalog, !discovered else { return }
         discovered = true
@@ -115,6 +116,7 @@ final class SearchModel {
         let rows = await catalog.recommendations()
         // Nothing watched yet means no rows: the section is simply absent.
         recommendations = rows.data
+        if !(m.issues.isEmpty && s.issues.isEmpty && rows.issues.isEmpty) { discovered = false }
     }
 
     /// A poster of a random title of the genre, drawn once per session

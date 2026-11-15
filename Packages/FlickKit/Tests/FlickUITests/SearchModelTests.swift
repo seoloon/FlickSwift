@@ -112,6 +112,19 @@ final class ManualClock: Clock, Sendable {
         #expect(f.model.showsGenres)
     }
 
+    /// A first show that failed (a server down, or not connected yet) is asked again next time.
+    @Test func discoveryIsAskedAgainAfterAFailedShow() async throws {
+        let f = try await fixture()
+        f.provider.error = .network("down")
+        await f.model.loadDiscover()
+        #expect(f.model.movieGenres.isEmpty)
+        f.provider.error = nil
+        await f.model.loadDiscover()
+        #expect(f.model.movieGenres == ["Action", "Drama"])
+        await f.model.loadDiscover()
+        #expect(f.provider.callCount("genres") == 4, "once it worked it is not asked again (two kinds per show)")
+    }
+
     @Test func oneLetterIsNotSearched() async throws {
         let f = try await fixture()
         f.model.term = "a"

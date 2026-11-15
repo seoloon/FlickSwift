@@ -90,7 +90,8 @@ public final class AppModel {
 
     /// Builds everything under `paths`. A broken cache database or image
     /// folder degrades to memory / temporary storage instead of failing.
-    public init(paths: Paths, secrets: any SecretsBackend = KeychainBackend()) throws {
+    /// `makeProvider` replaces the real Jellyfin/Plex providers (tests).
+    public init(paths: Paths, secrets: any SecretsBackend = KeychainBackend(), makeProvider: ServerRegistry.MakeProvider? = nil) throws {
         let store = try Store(paths: paths)
         var settings = store.loadSettings()
         let log = Logger(subsystem: "com.seoloon.flick", category: "app")
@@ -122,7 +123,7 @@ public final class AppModel {
         self.imageCache = imageCache
         self.catalog = catalog
         self.images = images
-        self.registry = ServerRegistry(store: store, secrets: secrets, catalog: catalog, http: http, version: Self.version)
+        self.registry = ServerRegistry(store: store, secrets: secrets, catalog: catalog, http: http, version: Self.version, makeProvider: makeProvider)
         self.ambient = AmbientState(images: images)
     }
 
@@ -154,6 +155,11 @@ public final class AppModel {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.1.0"
     }
 
+    /// True once the stored servers are connected (`start()`): Home,
+    /// Libraries and Search load only then, or an empty catalogue would read
+    /// as "nothing here". Part of their task ids.
+    var ready: Bool { registry.restored }
+
     /// Connects the stored servers, then loads what navigation needs. Once.
     public func start() async {
         guard !started else { return }
@@ -174,12 +180,16 @@ public final class AppModel {
 
     /// What a screen's content depends on: its `.task(id:)`.
     struct LoadKey: Hashable, Sendable {
+        var ready: Bool
         var servers: [String]
         var generation = 0
     }
 
-    /// Home's task id: the servers, and what was changed from the app since.
-    var homeKey: LoadKey { LoadKey(servers: serversKey, generation: homeGeneration) }
+    /// Home's task id: readiness, the servers, and what was changed from the app since.
+    var homeKey: LoadKey { LoadKey(ready: ready, servers: serversKey, generation: homeGeneration) }
+
+    /// Libraries' task id: readiness and the servers.
+    var librariesKey: LoadKey { LoadKey(ready: ready, servers: serversKey) }
 
     // MARK: Settings
 

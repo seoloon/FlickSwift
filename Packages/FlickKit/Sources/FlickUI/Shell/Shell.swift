@@ -357,8 +357,8 @@ private struct LibraryByID: View {
                 ScreenScroll { CenteredSpinner().padding(.top, metrics.pageTop) }
             }
         }
-        .task(id: "\(id.server)-\(id.key)-\(attempt)") {
-            guard !demo, resolved == nil, LibraryResolver.find(id, in: app.libraries) == nil else { return }
+        .task(id: "\(id.server)-\(id.key)-\(attempt)-\(app.ready)") {
+            guard !demo, app.ready, resolved == nil, LibraryResolver.find(id, in: app.libraries) == nil else { return }
             outcome = nil
             let result = await LibraryResolver.resolve(id, known: app.libraries, catalog: app.catalog)
             guard !Task.isCancelled else { return }

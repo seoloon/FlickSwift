@@ -52,7 +52,6 @@ struct LibrariesView: View {
             .filter { !$0.libraries.isEmpty }
     }
 
-    private var serversKey: [String] { app.registry.entries.map { "\($0.server.id)-\($0.connected)" } }
     private var title: String { kind?.label ?? "Libraries" }
 
     var body: some View {
@@ -64,8 +63,8 @@ struct LibrariesView: View {
                 page(groups)
             }
         }
-        .task(id: serversKey) {
-            guard !demo else { return }
+        .task(id: app.librariesKey) {
+            guard !demo, app.ready else { return }
             let found = await app.catalog.libraries()
             if !Task.isCancelled { result = found }
         }

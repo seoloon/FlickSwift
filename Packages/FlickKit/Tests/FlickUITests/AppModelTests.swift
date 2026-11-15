@@ -72,4 +72,34 @@ import FlickTestSupport
         #expect(app.homeKey == after, "a refused toggle changes nothing")
         #expect(app.overridden(item).user.favorite == false)
     }
+
+    // MARK: Launch
+
+    /// Home, Libraries and Search wait for the stored servers to be
+    /// connected: before that the catalogue is empty, and its answer would
+    /// read as "Nothing here yet".
+    @Test func screensWaitForTheStoredServersBeforeLoading() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("flick-appmodel-\(UUID().uuidString)")
+        let server = FakeProvider.makeDescriptor(name: "Seoflix")
+        try Store(paths: Paths(root: root)).saveServers([server])
+        let secrets = MemoryBackend()
+        try Secrets.storeToken("t", for: server.id, in: secrets)
+        let row = HomeRow(kind: .continueWatching, title: "Continue Watching",
+                          items: [MediaItem(id: ItemRef(server: server.id, key: "1"), kind: .movie, title: "Arrival")])
+        let app = try AppModel(paths: Paths(root: root), secrets: secrets,
+                               makeProvider: { d, _, _ in FakeProvider(descriptor: d, homeRows: [row]) })
+
+        #expect(app.registry.entries.count == 1, "the stored server is listed at once")
+        #expect(!app.ready)
+        let early = await app.catalog.home()
+        #expect(early.data.isEmpty && early.issues.isEmpty, "what a screen loading now would get")
+        let before = (home: app.homeKey, libraries: app.librariesKey)
+
+        await app.start()
+        #expect(app.ready)
+        #expect(app.homeKey != before.home && app.librariesKey != before.libraries, "the screens load once ready")
+        let home = HomeModel(catalog: app.catalog)
+        await home.load()
+        #expect(home.rows.map(\.title) == ["Continue Watching"])
+    }
 }

@@ -52,6 +52,10 @@ public final class ServerRegistry {
     public typealias MakeProvider = @Sendable (ServerDescriptor, String, HTTPClient) -> any MediaProvider
 
     public private(set) var entries: [ServerEntry] = []
+    /// False until the first `restore()` connected the stored servers.
+    /// `entries` is filled from `servers.json` at once, but until then the
+    /// catalogue is empty: screens wait for this before loading.
+    public private(set) var restored = false
 
     @ObservationIgnored private var servers: [ServerDescriptor]
     @ObservationIgnored private var live: Set<ServerID> = []
@@ -169,6 +173,7 @@ public final class ServerRegistry {
         live = Set(providers.map(\.descriptor.id))
         statuses = statuses.filter { live.contains($0.key) }
         rebuild()
+        restored = true
     }
 
     /// New network settings (timeout, parallelism, proxy, certificates...):
