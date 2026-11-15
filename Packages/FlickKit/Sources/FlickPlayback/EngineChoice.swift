@@ -97,7 +97,7 @@ enum EngineChoice {
         }
 
         if let a = decision.audioStream.flatMap({ i in source.audio.first { $0.index == i } }),
-           let route = nativeAtmosRoute(a, device: device, os: input.caps.system.os),
+           let route = nativeAtmosRoute(a, device: device, os: input.caps.system.os, settings: settings),
            decision.audio != .serverDetermined {
             let mpvKeepsAtmos: Bool
             if case .bitstream(.eac3, _, false) = decision.audio { mpvKeepsAtmos = true } else { mpvKeepsAtmos = false }
@@ -114,10 +114,12 @@ enum EngineChoice {
     }
 
     /// The iOS / tvOS route that takes E-AC3 JOC (Atmos) from the system
-    /// player: one seen accepting multichannel audio.
-    static func nativeAtmosRoute(_ a: AudioStream, device: AudioDevice?, os: OSKind) -> AudioDevice? {
+    /// player: one seen accepting multichannel audio, unless the user's
+    /// channel setting caps the output below the source.
+    static func nativeAtmosRoute(_ a: AudioStream, device: AudioDevice?, os: OSKind, settings: Settings) -> AudioDevice? {
         guard a.codec == .eac3, a.spatial == .dolbyAtmos, os == .iOS || os == .tvOS,
               let device, device.nativeMultichannel == true else { return nil }
+        if let cap = settings.audio.channels.channels, cap < a.channels { return nil }
         return device
     }
 

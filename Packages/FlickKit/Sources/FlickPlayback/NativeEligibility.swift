@@ -57,10 +57,12 @@ public enum NativeEligibility {
             if format.isBitmap || format == .ass {
                 return .failure(NativeIneligible(message: "\(name) subtitles are not supported by the system player", context: "with \(name) subtitles"))
             }
-            if external || stream?.external == true {
+            // The stream's own flag: a transcode side-loads embedded text
+            // too (`external` in the plan), but that is a server stream.
+            if stream?.external == true {
                 return .failure(NativeIneligible(message: "External \(name) subtitles are not supported by the system player", context: "with external \(name) subtitles"))
             }
-            if delivery != .direct {
+            if external || delivery != .direct {
                 return .failure(NativeIneligible(message: "\(name) subtitles of a server stream are not supported by the system player", context: "with \(name) subtitles of a server stream"))
             }
         }

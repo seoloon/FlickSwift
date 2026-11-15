@@ -45,4 +45,5 @@ public enum ReasonCode {
     public static let engineNativeAirPlay = "engine-native-airplay"
     public static let engineNativeIneligible = "engine-native-ineligible"
     public static let airPlayServerHLS = "airplay-server-hls"
+    public static let nativeAudioSystem = "native-audio-system"
 }

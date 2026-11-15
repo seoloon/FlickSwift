@@ -148,6 +148,41 @@ func hdr10MP4GoesNativeOnlyWhenMPVCannotOutputHDR(mpv: MPVAbilities) throws {
         #expect(engineReasons(m).map(\.code) == [ReasonCode.engineMPV])
         guard case .pcm(_, _, _, true) = m.audio else { Issue.record("expected PCM without the Atmos objects, got \(m.audio)"); return }
     }
+
+    // The user asked for stereo: the channel setting wins, nothing gained.
+    var stereoSetting = Settings()
+    stereoSetting.audio.channels = .stereo
+    let capped = try decide(o, caps(.unsupported, [atmosTV], os: .tvOS, dolbyVision: nil), stereoSetting, context())
+    #expect(capped.engine == .mpv)
+    #expect(engineReasons(capped).map(\.code) == [ReasonCode.engineMPV])
+    #expect(capped.audio == .pcm(sourceChannels: 6, outputChannels: 2, downmix: true, spatialLost: true))
+    #expect(has(capped, ReasonCode.downmix))
+    #expect(!has(capped, ReasonCode.bitstream))
+}
+
+@Test func nativePlayerLeavesPassthroughToMPV() throws {
+    // A Mac whose receiver takes AC3, passthrough on: mpv bitstreams it.
+    let c = caps(hdrOn(), [device("avr", 8, BitstreamFormat.all)], dolbyVision: false)
+    let ac3 = audio(1, .ac3, 6, "en", nil)
+    let pcm = AudioOutputPlan.pcm(sourceChannels: 6, outputChannels: 8, downmix: false, spatialLost: false)
+    let system = DecisionReason(code: ReasonCode.nativeAudioSystem, severity: .info, message: "The system player handles the audio output; passthrough settings apply to mpv only.")
+
+    let airPlay = try decide(mp4(video(.h264, 1920, 1080, 8, .sdr), [ac3]), c, passthroughOn(), context(.automatic, mpvWithHDR, .airPlay))
+    let hdr = try decide(mp4(video(.hevc, 3840, 2160, 10, .hdr10), [ac3]), c, passthroughOn(), context(.automatic, mpvWithoutHDR))
+    #expect(engineReasons(hdr).map(\.code) == [ReasonCode.engineNativeHDR])
+    for d in [airPlay, hdr] {
+        #expect(d.engine == .native)
+        #expect(d.audio == pcm)
+        #expect(d.reasons.filter { $0.code == ReasonCode.nativeAudioSystem } == [system])
+        #expect(!has(d, ReasonCode.bitstream))
+    }
+
+    // The mpv path is unchanged.
+    let mpv = try decide(mp4(video(.hevc, 3840, 2160, 10, .hdr10), [ac3]), c, passthroughOn(), context(.alwaysMPV, mpvWithoutHDR))
+    #expect(mpv.engine == .mpv)
+    #expect(mpv.audio == .bitstream(format: .ac3, device: "avr", reencoded: false))
+    #expect(has(mpv, ReasonCode.bitstream))
+    #expect(!has(mpv, ReasonCode.nativeAudioSystem))
 }
 
 struct IneligibleCase: Sendable, CustomTestStringConvertible {
@@ -197,6 +232,16 @@ func avPlayerIneligibleFilesStayOnMPVAndSayWhy(_ t: IneligibleCase) throws {
     remuxed.delivery = .remux(container: "hls")
     guard case .failure(let why) = NativeEligibility.check(source: o.source, decision: remuxed) else { Issue.record("expected an ineligible stream"); return }
     #expect(why.message == "Text subtitles of a server stream are not supported by the system player")
+
+    // An embedded SRT in a transcode is side-loaded by the player, but it is
+    // not an external file: the wording follows the stream.
+    var capped = Settings()
+    capped.playback.maxBitrate = 1_000_000
+    let srt = mp4(video(.h264, 1920, 1080, 8, .sdr), [aac], [subtitle(3, .srt, "fr", false)])
+    let t = try decide(srt, caps(.unsupported, [spk], dolbyVision: nil), capped, subtitle: .index(3), context())
+    #expect(t.subtitles == .local(index: 3, external: true))
+    guard case .failure(let transcoded) = NativeEligibility.check(source: srt.source, decision: t) else { Issue.record("expected an ineligible stream"); return }
+    #expect(transcoded.message == "SRT subtitles of a server stream are not supported by the system player")
 }
 
 @Test func pipRequestGoesNativeOnlyWhenMPVCannotPiP() throws {

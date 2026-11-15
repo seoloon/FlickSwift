@@ -123,8 +123,10 @@ public enum DecisionEngine {
                 if let a = audio {
                     if transcodingAudio {
                         .serverDetermined
-                    } else if engine == .native, let route = EngineChoice.nativeAtmosRoute(a, device: device, os: caps.system.os) {
+                    } else if engine == .native, let route = EngineChoice.nativeAtmosRoute(a, device: device, os: caps.system.os, settings: settings) {
                         nativeAtmos(route, log: &log)
+                    } else if engine == .native {
+                        nativeAudio(a, device: device, settings: settings, log: &log)
                     } else {
                         audioOutput(a, device: device, settings: settings, log: &log)
                     }
@@ -317,6 +319,28 @@ public enum DecisionEngine {
         let reason = whySDR()
         log.degraded(ReasonCode.hdrTonemap, "\(v.range.label) tone-mapped to SDR: \(reason)")
         return .toneMapToSDR(reason: reason)
+    }
+
+    /// The system player's audio outside the Atmos route: mpv's plan, except
+    /// that the system player does not bitstream (D14) and, on AirPlay, the
+    /// local receiver is not the output. A bitstream plan is recomputed as
+    /// if passthrough were off, and said once.
+    private static func nativeAudio(_ a: AudioStream, device: AudioDevice?, settings: Settings, log: inout Log) -> AudioOutputPlan {
+        var attempt = Log()
+        let plan = audioOutput(a, device: device, settings: settings, log: &attempt)
+        guard case .bitstream = plan else {
+            log.reasons += attempt.reasons
+            return plan
+        }
+        var noPassthrough = settings
+        noPassthrough.audio.passthrough = false
+        noPassthrough.audio.ac3Reencode = false
+        var pcm = Log()
+        let decoded = audioOutput(a, device: device, settings: noPassthrough, log: &pcm)
+        // "needs passthrough, which is disabled" would blame a setting the user left on.
+        log.reasons += pcm.reasons.filter { $0.code != ReasonCode.spatialNeedsBitstream }
+        log.info(ReasonCode.nativeAudioSystem, "The system player handles the audio output; passthrough settings apply to mpv only.")
+        return decoded
     }
 
     /// E-AC3 JOC on the system player, to a multichannel route: Atmos kept.
