@@ -101,6 +101,24 @@ private func makeSampleMedia() async throws -> URL {
     return out.all
 }
 
+/// Opens `file` on `engine` (the tokenized URL is the one AVPlayer opens).
+@MainActor private func open(_ engine: AVPlayerEngine, _ file: URL, startMs: Int = 0) throws {
+    try engine.load(EngineLoad(target: StreamTarget(url: URL(filePath: "/unused"), tokenizedURL: file), startMs: startMs, decision: decision(), settings: Settings()))
+}
+
+/// Waits until `done` holds for what `out` collected, or 30 s.
+@MainActor private func wait(_ out: Collected, until done: ([EngineEvent]) -> Bool) async throws {
+    let deadline = ContinuousClock.now + .seconds(30)
+    while !done(out.all), ContinuousClock.now < deadline {
+        try await Task.sleep(for: .milliseconds(50))
+    }
+}
+
+/// Counts calls to the video probe (main actor only).
+@MainActor private final class Calls {
+    var count = 0
+}
+
 extension AVPlayerEngineTests {
     /// Review focus 1: the server said SDR, the stream is PQ. The engine reads
     /// the transfer function of the video track and `Reconcile.video`
@@ -173,6 +191,77 @@ extension AVPlayerEngineTests {
         let chapters = events.compactMap { if case .chapters(let c) = $0 { c } else { nil } }.last
         #expect(chapters?.map(\.title) == ["Chapter 1"], "\(String(describing: chapters))")
         #expect(events.contains { if case .videoReconfig(gamma: "bt.1886") = $0 { true } else { false } })
+    }
+
+    /// HLS (Task 11 review, Important 1): at `readyToPlay` the item has no
+    /// readable video format yet. The probe is injected to answer nothing the
+    /// first time, as an HLS item does; the engine reads it again once the
+    /// item lists a video track, then emits `videoReconfig` (so the
+    /// reconciliation runs), the tracks with the video, and the frame rate.
+    @Test @MainActor func aVideoFormatThatAppearsLateStillReachesReconciliation() async throws {
+        let dir = try await makeSampleMedia()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let engine = AVPlayerEngine(settings: Settings())
+        let calls = Calls()
+        engine.videoProbe = { asset, item in
+            calls.count += 1
+            return calls.count == 1 ? nil : await NativeMedia.video(asset, item: item)
+        }
+        let out = Collected()
+        let consumer = Task { for await event in engine.events { out.append(event) } }
+        try open(engine, dir.appending(path: "hdr10-hevc.mp4"))
+        try await wait(out) { events in events.contains { if case .videoReconfig = $0 { true } else { false } } }
+        let fps = engine.stats().containerFPS
+        engine.shutdown()
+        await consumer.value
+        let events = out.all
+        #expect(calls.count >= 2)
+        #expect(events.compactMap { if case .videoReconfig(let g) = $0 { g } else { nil } } == ["pq"], "\(events)")
+        let tracks = try #require(events.compactMap { if case .tracks(let t) = $0 { t } else { nil } }.last)
+        #expect(tracks.contains { $0.kind == .video }, "\(tracks)")
+        #expect(fps == 30)
+    }
+
+    /// Nothing arrives after `stop()`; after loading A then B, none of A's
+    /// events arrive (A is the PQ file: B's only `videoReconfig` is SDR).
+    /// After the end, unpausing does nothing (mpv's `keep-open` stays paused).
+    @Test @MainActor func noEventsAfterStopOrFromAReplacedTitle() async throws {
+        let dir = try await makeSampleMedia()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let engine = AVPlayerEngine(settings: Settings())
+        let out = Collected()
+        let consumer = Task { for await event in engine.events { out.append(event) } }
+        func count(_ events: ArraySlice<EngineEvent>, _ match: (EngineEvent) -> Bool) -> Int { events.filter(match).count }
+
+        // A, replaced by B as soon as A is open (A's media inspection still running).
+        try open(engine, dir.appending(path: "hdr10-hevc.mp4"))
+        try await wait(out) { events in events.contains { if case .fileLoaded = $0 { true } else { false } } }
+        let atB = out.all.count
+        try open(engine, dir.appending(path: "sdr-h264.mp4"), startMs: 9_500)
+        try await wait(out) { events in events.contains { if case .endReached = $0 { true } else { false } } }
+        let afterB = out.all[atB...]
+        #expect(count(afterB) { if case .fileLoaded = $0 { true } else { false } } == 1, "\(afterB)")
+        #expect(!afterB.contains { if case .videoReconfig(gamma: "pq") = $0 { true } else { false } }, "\(afterB)")
+        #expect(afterB.contains { if case .videoReconfig(gamma: "bt.1886") = $0 { true } else { false } })
+
+        // After the end: unpausing emits nothing and does not restart.
+        let atEnd = out.all.count
+        try engine.send(.setPause(false))
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(out.all.count == atEnd, "\(out.all[atEnd...])")
+
+        // Stopped while playing: nothing more until shutdown.
+        try open(engine, dir.appending(path: "sdr-h264.mp4"))
+        try await wait(out) { events in events.count > atEnd && events[atEnd...].contains { if case .position(let ms) = $0 { ms > 0 } else { false } } }
+        engine.stop()
+        #expect(engine.liveTiming() == nil)
+        let atStop = out.all.count
+        try await Task.sleep(for: .seconds(1))
+        #expect(out.all.count == atStop, "\(out.all[atStop...])")
+        engine.shutdown()
+        await consumer.value
+        #expect(out.all.count == atStop + 1)
+        if case .shutdown = out.all.last {} else { Issue.record("last event \(String(describing: out.all.last))") }
     }
 
     /// A file AVPlayer cannot open ends on an error, never on `endReached`.

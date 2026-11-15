@@ -33,6 +33,16 @@ import FlickTestSupport
         #expect(Redact.tokens("u?X-Plex-Token=abc") == "u?X-Plex-Token=***")
     }
 
+    /// Token keys match in any casing (Jellyfin's `ApiKey` / `api_key`,
+    /// both accepted by the server), with the same masking.
+    @Test func redactsTokenKeysInAnyCase() {
+        #expect(Redact.tokens("m.m3u8?MediaSourceId=1&APIKEY=SECRET&x=1") == "m.m3u8?MediaSourceId=1&APIKEY=***&x=1")
+        #expect(Redact.tokens("u?apikey=abc") == "u?apikey=***")
+        #expect(Redact.tokens("u?API_KEY=abc def") == "u?API_KEY=*** def")
+        #expect(Redact.tokens("u?x-plex-token=abc&y=2") == "u?x-plex-token=***&y=2")
+        #expect(Redact.tokens("u?PIN=1234") == "u?PIN=***")
+    }
+
     @Test func redactsPins() {
         #expect(Redact.pins("https://plex.tv/api/v2/home/users/u/switch?pin=1234") == "https://plex.tv/api/v2/home/users/u/switch?pin=***")
         #expect(Redact.pins("x?a=1&pin=0000&b=2") == "x?a=1&pin=***&b=2")

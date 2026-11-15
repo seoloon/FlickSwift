@@ -11,33 +11,30 @@ struct NativeMedia {
     var groups: [TrackType: AVMediaSelectionGroup] = [:]
     /// The asset's audio tracks, for an asset without an audible group.
     var audioTracks: [NativeTracks.Option] = []
-    var hasVideo = false
-    var frameRate: Double?
-    /// The stream's real transfer function (`pq`, `hlg`, `bt.1886`), the input
-    /// of `Reconcile.video`; `nil` when no video format was readable (HLS).
-    var gamma: String?
-    var primaries: String?
+    /// The video format; `nil` while none is readable (an HLS item before
+    /// its tracks appear: `AVPlayerEngine` asks again when they do).
+    var video: Video?
     var audioIn: AudioParams?
     var chapters: [Chapter] = []
 
-    static func load(_ asset: AVURLAsset, item: AVPlayerItem) async -> NativeMedia {
+    /// What the video track's format says.
+    struct Video: Hashable, Sendable {
+        /// The stream's real transfer function (`pq`, `hlg`, `bt.1886`), the
+        /// input of `Reconcile.video`.
+        var gamma: String
+        var primaries: String?
+        /// The track's nominal frame rate (the measure `NativeDisplayCriteria` takes).
+        var frameRate: Double?
+    }
+
+    /// Reads the video format of an item (injected in tests).
+    typealias VideoProbe = @MainActor (AVURLAsset, AVPlayerItem) async -> Video?
+
+    static func load(_ asset: AVURLAsset, item: AVPlayerItem, video probe: VideoProbe) async -> NativeMedia {
         var media = NativeMedia()
         if let group = try? await asset.loadMediaSelectionGroup(for: .audible) { media.groups[.audio] = group }
         if let group = try? await asset.loadMediaSelectionGroup(for: .legible) { media.groups[.sub] = group }
-
-        var video = (try? await asset.loadTracks(withMediaType: .video)) ?? []
-        // A stream (HLS) lists no tracks on its asset; the item's tracks may.
-        if video.isEmpty { video = item.tracks.compactMap(\.assetTrack).filter { $0.mediaType == .video } }
-        if let track = video.first {
-            media.hasVideo = true
-            if let (formats, fps) = try? await track.load(.formatDescriptions, .nominalFrameRate) {
-                if fps > 0 { media.frameRate = Double(fps) }
-                if let format = formats.first {
-                    media.gamma = gamma(format)
-                    media.primaries = primaries(format)
-                }
-            }
-        }
+        media.video = await probe(asset, item)
 
         let audio = (try? await asset.loadTracks(withMediaType: .audio)) ?? []
         var playing: AVAssetTrack?
@@ -55,6 +52,18 @@ struct NativeMedia {
             media.chapters.append(Chapter(title: title ?? nil, startMs: start))
         }
         return media
+    }
+
+    /// The first video track's format: the asset's track, or for a stream
+    /// (HLS, whose asset lists no tracks) the item's, once it has one with a
+    /// format description.
+    static func video(_ asset: AVURLAsset, item: AVPlayerItem) async -> Video? {
+        var tracks = (try? await asset.loadTracks(withMediaType: .video)) ?? []
+        if tracks.isEmpty { tracks = item.tracks.compactMap(\.assetTrack).filter { $0.mediaType == .video } }
+        guard let track = tracks.first,
+              let (formats, fps) = try? await track.load(.formatDescriptions, .nominalFrameRate),
+              let format = formats.first else { return nil }
+        return Video(gamma: gamma(format), primaries: primaries(format), frameRate: fps > 0 ? Double(fps) : nil)
     }
 
     /// Chapters in the user's languages, else in the first locale the file

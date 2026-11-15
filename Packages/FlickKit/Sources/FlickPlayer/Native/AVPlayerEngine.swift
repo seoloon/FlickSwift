@@ -17,10 +17,13 @@ import FlickNet
 /// - `AVPlayerItem.status` `.readyToPlay` → `fileLoaded`, `duration`, then
 ///   the seek to `startMs` before playing → `playbackRestart`; the asset's
 ///   media selection groups → `tracks` (D22), its chapters → `chapters`, the
-///   video track's transfer function → `videoReconfig(gamma:)`.
+///   video track's transfer function → `videoReconfig(gamma:)`. On HLS the
+///   video track appears later: `tracks` / `presentationSize` changes read
+///   the format again until it is known, then `videoReconfig` and `tracks`.
 /// - `.failed`, `failedToPlayToEndTime` → `endFileError` (redacted);
 ///   `didPlayToEndTime` → `endReached`.
-/// - `timeControlStatus` → `paused` / `buffering` (waiting for data).
+/// - `timeControlStatus` → `paused` / `buffering` (waiting for data,
+///   `toMinimizeStalls`); a pause at the duration is the end.
 /// - The periodic time observer (250 ms) → `position`, and the live timing;
 ///   `loadedTimeRanges` → `buffered` (end of the range being played).
 /// - `mediaSelectionDidChange` → `tracks`; `volume` / `isMuted` → `volume`
@@ -61,6 +64,9 @@ public final class AVPlayerEngine: PlayerEngine {
     private var timeObserver: Any?
     private var lastVolume: Double?
     private var lastMuted: Bool?
+    /// Reads the video format of an item; tests replace it to play the HLS
+    /// case, where the format appears only after `readyToPlay`.
+    var videoProbe: NativeMedia.VideoProbe = { await NativeMedia.video($0, item: $1) }
 
     public init(settings: Settings) {
         (events, continuation) = AsyncStream.makeStream(of: EngineEvent.self)
@@ -113,8 +119,9 @@ public final class AVPlayerEngine: PlayerEngine {
         case .togglePause: setPause(title.map { $0.wantsPlay } ?? false)
         case .seekAbsolute(let ms): seek(to: ms, exact: true)
         case .seekRelative(let ms):
+            // From where the player is now, not from the last 250 ms tick.
             guard let title else { return }
-            seek(to: title.positionMs + ms, exact: false)
+            seek(to: (Self.ms(player.currentTime()) ?? title.positionMs) + ms, exact: false)
         case .setVolume(let volume):
             player.volume = Self.playerVolume(try Self.finite(volume, "volume"))
             volumeChanged()
@@ -151,11 +158,11 @@ public final class AVPlayerEngine: PlayerEngine {
         stats.videoIn = VideoParams(
             width: size.width > 0 ? Int(size.width) : nil,
             height: size.height > 0 ? Int(size.height) : nil,
-            primaries: title.primaries,
-            gamma: title.gamma
+            primaries: title.video?.primaries,
+            gamma: title.video?.gamma
         )
         stats.audioIn = title.audioIn
-        stats.containerFPS = title.frameRate
+        stats.containerFPS = title.video?.frameRate
         if let event = title.item.accessLog()?.events.last {
             if event.numberOfDroppedVideoFrames >= 0 { stats.droppedFrames = event.numberOfDroppedVideoFrames }
             // The variant's declared bitrate (the whole stream, video and audio).
@@ -185,7 +192,10 @@ public final class AVPlayerEngine: PlayerEngine {
             positionSecs: Double(title.positionMs) / 1000,
             speed: Double(player.defaultRate),
             paused: !title.wantsPlay || title.ended,
-            buffering: title.buffering,
+            // Not advancing: before the first start, during a seek, or while
+            // AVPlayer waits (stall or rate evaluation), so a consumer does not
+            // extrapolate the position.
+            buffering: title.buffering || !title.started || title.seeking || player.timeControlStatus == .waitingToPlayAtSpecifiedRate,
             capturedAt: title.capturedAt
         )
     }
@@ -202,12 +212,15 @@ public final class AVPlayerEngine: PlayerEngine {
 
     // MARK: - Commands
 
+    /// After the end, unpausing does nothing, as on mpv (`keep-open=yes`
+    /// holds the last frame paused at EOF): the title plays again after a seek.
     private func setPause(_ paused: Bool) {
         guard let title else { return }
+        if !paused && title.ended { return }
         title.wantsPlay = !paused
         if paused {
             player.pause()
-        } else if title.started && !title.ended {
+        } else if title.started {
             player.play()
         }
         emit(.paused(paused))
@@ -218,6 +231,7 @@ public final class AVPlayerEngine: PlayerEngine {
         var target = max(ms, 0)
         if let duration = title.durationMs { target = min(target, duration) }
         title.ended = false
+        title.seeking = true
         title.seeks += 1
         let seekID = title.seeks
         let time = CMTime(value: CMTimeValue(target), timescale: 1000)
@@ -231,7 +245,9 @@ public final class AVPlayerEngine: PlayerEngine {
     /// still starts the title if it was the first (playback from where the
     /// player is rather than never).
     private func seekFinished(_ seeked: NativeTitle?, seekID: Int, finished: Bool) {
-        guard let title = isCurrent(seeked), title.seeks == seekID, finished || !title.started else { return }
+        guard let title = isCurrent(seeked), title.seeks == seekID else { return }
+        title.seeking = false
+        guard finished || !title.started else { return }
         restarted(title)
     }
 
@@ -276,6 +292,9 @@ public final class AVPlayerEngine: PlayerEngine {
             item.observe(\.status) { @Sendable [weak self, weak title] _, _ in Self.onMain { self?.statusChanged(title) } },
             item.observe(\.duration) { @Sendable [weak self, weak title] _, _ in Self.onMain { self?.durationChanged(title) } },
             item.observe(\.loadedTimeRanges) { @Sendable [weak self, weak title] _, _ in Self.onMain { self?.bufferedChanged(title) } },
+            // HLS: the video track (and its format) shows up after `readyToPlay`.
+            item.observe(\.tracks) { @Sendable [weak self, weak title] _, _ in Self.onMain { self?.videoMayHaveAppeared(title) } },
+            item.observe(\.presentationSize) { @Sendable [weak self, weak title] _, _ in Self.onMain { self?.videoMayHaveAppeared(title) } },
         ]
         let center = NotificationCenter.default
         // `queue: .main`: delivered on the main thread. The notification
@@ -311,7 +330,8 @@ public final class AVPlayerEngine: PlayerEngine {
             durationChanged(title)
             title.loading = Task { [weak self, weak title] in
                 guard let title else { return }
-                let media = await NativeMedia.load(title.asset, item: title.item)
+                guard let probe = self?.videoProbe else { return }
+                let media = await NativeMedia.load(title.asset, item: title.item, video: probe)
                 self?.mediaLoaded(media, for: title)
             }
             // Server streams list the whole title from 0: the seek is ours,
@@ -334,17 +354,52 @@ public final class AVPlayerEngine: PlayerEngine {
     private func mediaLoaded(_ media: NativeMedia, for loaded: NativeTitle) {
         guard let title = isCurrent(loaded) else { return }
         title.mediaLoaded = true
-        title.hasVideo = media.hasVideo
+        title.video = media.video
         title.groups = media.groups
         title.audioOptions = media.audioTracks
-        title.frameRate = media.frameRate
-        title.gamma = media.gamma
-        title.primaries = media.primaries
         title.audioIn = media.audioIn
         selectPlanned(title)
         emitTracks(title)
         if !media.chapters.isEmpty { emit(.chapters(media.chapters)) }
-        if let gamma = media.gamma { emit(.videoReconfig(gamma: gamma)) }
+        if let video = media.video {
+            emit(.videoReconfig(gamma: video.gamma))
+        } else {
+            // The item may already list the video track the asset did not.
+            videoMayHaveAppeared(title)
+        }
+    }
+
+    /// The item's tracks or picture size changed. While no video format is
+    /// known (HLS), reads it again once the item has a video track or a
+    /// picture; when it is found: `videoReconfig`, then the tracks again. One
+    /// read at a time; a change during a read asks for another.
+    private func videoMayHaveAppeared(_ observed: NativeTitle?) {
+        guard let title = isCurrent(observed), title.mediaLoaded, title.video == nil else { return }
+        let item = title.item
+        guard item.tracks.contains(where: { $0.assetTrack?.mediaType == .video }) || item.presentationSize.width > 0 else { return }
+        guard title.videoRead == nil else {
+            title.readVideoAgain = true
+            return
+        }
+        title.readVideoAgain = false
+        let probe = videoProbe
+        title.videoRead = Task { [weak self, weak title] in
+            guard let title else { return }
+            let video = await probe(title.asset, title.item)
+            self?.videoRead(video, for: title)
+        }
+    }
+
+    private func videoRead(_ video: NativeMedia.Video?, for read: NativeTitle) {
+        guard let title = isCurrent(read) else { return }
+        title.videoRead = nil
+        guard let video else {
+            if title.readVideoAgain { videoMayHaveAppeared(title) }
+            return
+        }
+        title.video = video
+        emit(.videoReconfig(gamma: video.gamma))
+        emitTracks(title)
     }
 
     /// The decision's audio and subtitle streams, matched to the options.
@@ -384,7 +439,7 @@ public final class AVPlayerEngine: PlayerEngine {
         let selection = title.item.currentMediaSelection
         var tracks: [Track] = []
         let size = title.item.presentationSize
-        if title.hasVideo || size.width > 0 {
+        if title.video != nil || size.width > 0 {
             let video = NativeTracks.match(streams: source, options: [NativeTracks.Option(language: nil, selected: true)], kind: .video)
             tracks += video.map { t in
                 var t = t
@@ -422,7 +477,8 @@ public final class AVPlayerEngine: PlayerEngine {
     private func emitBuffered(_ title: NativeTitle, at now: ContinuousClock.Instant) {
         let current = player.currentTime()
         let ranges = title.item.loadedTimeRanges.map(\.timeRangeValue)
-        guard let range = ranges.first(where: { $0.containsTime(current) }) ?? ranges.last,
+        // A playhead outside every loaded range (just after a seek) says nothing.
+        guard let range = ranges.first(where: { $0.containsTime(current) }),
               let end = Self.ms(range.end), end != title.bufferedMs else { return }
         title.bufferedMs = end
         title.lastBufferedAt = now
@@ -454,6 +510,12 @@ public final class AVPlayerEngine: PlayerEngine {
         guard running, let title, title.started, !title.ended, !title.failed else { return }
         switch player.timeControlStatus {
         case .paused:
+            // At a natural end AVPlayer pauses, and this hop can run before
+            // `didPlayToEndTime`: that is the end, not a pause.
+            if let duration = title.durationMs, let now = Self.ms(player.currentTime()), now >= duration {
+                ended(title)
+                return
+            }
             // Paused from outside (Control Center, a headset, an interruption).
             setBuffering(title, false)
             if title.wantsPlay {
@@ -468,7 +530,9 @@ public final class AVPlayerEngine: PlayerEngine {
             }
         case .waitingToPlayAtSpecifiedRate:
             let reason = player.reasonForWaitingToPlay
-            setBuffering(title, reason == .toMinimizeStalls || reason == .evaluatingBufferingRate)
+            // Only a wait for data is buffering: `evaluatingBufferingRate`
+            // happens at almost every start and would flicker.
+            setBuffering(title, reason == .toMinimizeStalls || reason == .noItemToPlay)
         @unknown default:
             break
         }
@@ -595,7 +659,11 @@ final class NativeTitle {
     var ready = false
     /// `NativeMedia.load` has answered (groups, formats, chapters).
     var mediaLoaded = false
-    var hasVideo = false
+    var video: NativeMedia.Video?
+    /// A read of the video format in flight (HLS, after `readyToPlay`).
+    var videoRead: Task<Void, Never>?
+    var readVideoAgain = false
+    var seeking = false
     /// The first seek (to `startMs`) is done: playback may run.
     var started = false
     var wantsPlay = true
@@ -615,9 +683,6 @@ final class NativeTitle {
     var groups: [TrackType: AVMediaSelectionGroup] = [:]
     /// The asset's audio tracks when it has no audible group.
     var audioOptions: [NativeTracks.Option] = []
-    var gamma: String?
-    var primaries: String?
-    var frameRate: Double?
     var audioIn: AudioParams?
 
     init(asset: AVURLAsset, item: AVPlayerItem, load: EngineLoad) {
@@ -633,5 +698,6 @@ final class NativeTitle {
         notifications = []
         loading?.cancel()
         audioRefresh?.cancel()
+        videoRead?.cancel()
     }
 }

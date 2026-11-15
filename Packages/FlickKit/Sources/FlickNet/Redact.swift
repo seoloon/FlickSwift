@@ -23,7 +23,9 @@ public enum Redact {
             var from = 0
             while from <= out.count {
                 let searchStart = out.index(out.startIndex, offsetBy: from)
-                guard let found = out.range(of: key, options: .literal, range: searchStart..<out.endIndex) else { break }
+                // Any casing (`ApiKey=`, `APIKEY=`, `x-plex-token=`): servers and
+                // providers do not agree on one; the key's text is kept as written.
+                guard let found = out.range(of: key, options: [.literal, .caseInsensitive], range: searchStart..<out.endIndex) else { break }
                 let start = found.upperBound
                 let end = out[start...].firstIndex(where: { stops.contains($0) }) ?? out.endIndex
                 let startOffset = out.distance(from: out.startIndex, to: start)
