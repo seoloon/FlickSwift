@@ -40,10 +40,10 @@ final class PlayerModel {
     private(set) var chrome = true
     var menuOpen = false {
         didSet {
-            guard oldValue && !menuOpen else { return }
-            // A menu opened again starts on its root page (the desktop remounts it).
-            menuPage = .root
-            poke()
+            // A menu opens on its root page (the desktop remounts it); on
+            // close the page stays, so the card fades out as it is.
+            if !oldValue && menuOpen { menuPage = .root }
+            if oldValue && !menuOpen { poke() }
         }
     }
     /// The player menu's page; Back or Left on another page returns to the root.

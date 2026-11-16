@@ -25,14 +25,15 @@ struct PlaybackInfoPage: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             if let decision = model.snapshot?.decision {
-                CappedScroll(maxHeight: listHeight) {
+                CappedScroll(maxHeight: listHeight, rows: advanced ? nil : 7) {
                     details(decision)
                         .padding(.horizontal, 12)
                         .padding(.bottom, 4)
                 }
                 MenuDivider()
-                MenuRow(action: { model.poke(); advanced.toggle() }) { _ in
-                    Text(advanced ? L("Fewer Details") : L("Technical Details")).fontWeight(.medium)
+                let toggle = advanced ? L("Fewer Details") : L("Technical Details")
+                MenuRow(toggle, action: { model.poke(); advanced.toggle() }) { _ in
+                    Text(toggle).fontWeight(.medium)
                 }
                 .focused(focus, equals: .details)
             } else {

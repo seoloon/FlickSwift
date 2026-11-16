@@ -91,7 +91,7 @@ import FlickPlayer
         #expect(PlayerMenu.boostUnavailable(Self.decision(audio: .bitstream(format: .trueHD, device: "AVR", reencoded: false))) == "Not available while your receiver decodes the sound.")
         #expect(PlayerMenu.boostUnavailable(Self.decision(engine: .native)) == "Not available with the system player.")
         #expect(PlayerMenu.boostUnavailable(nil) == nil)
-        #expect(PlayerMenu.boostHint(Self.decision()) == "Louder than 100 %, without clipping.")
+        #expect(PlayerMenu.boostHint(Self.decision()) == "Louder than 100 %.", "no limiter in this build: R-T15-1")
         #expect(PlayerMenu.boostHint(Self.decision(engine: .native)) == "Not available with the system player.")
     }
 

@@ -113,6 +113,11 @@ private struct PlayerContent: View {
         .modifier(PlayerKeys(model: model, focus: $focus, keys: $keys))
         .defaultFocus($focus, .timeline)
         .onAppear { focus = .timeline }
+        .onChange(of: model.menuOpen) { _, open in
+            // The menu closed (Back, the gear): the timeline takes focus
+            // again once the bar is enabled (tvOS).
+            if !open && focus == nil { focus = .timeline }
+        }
         .onChange(of: visible) { _, shown in
             // Hidden controls give focus back to the timeline: the next
             // press lands there (the remote model's "first press").
@@ -201,6 +206,11 @@ private struct PlayerContent: View {
             }
             .flickAnimation(.easeInOut(duration: 0.3), value: visible)
             PlayerBottomBar(model: model, focus: $focus, keys: keys, visible: visible)
+                #if os(tvOS)
+                // The menu keeps focus while open: Down from its last row
+                // finds nothing below (the desktop's `FocusGroup boundary`).
+                .disabled(model.menuOpen)
+                #endif
                 .overlay(alignment: .topTrailing) { menu }
                 .padding(.horizontal, 32)
                 .padding(.bottom, 20)

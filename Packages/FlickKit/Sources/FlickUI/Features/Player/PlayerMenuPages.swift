@@ -15,7 +15,7 @@ struct TrackPage: View {
 
     var body: some View {
         let tracks = (model.snapshot?.tracks ?? []).filter { $0.kind == kind }
-        CappedScroll(maxHeight: listHeight) {
+        CappedScroll(maxHeight: listHeight, rows: max(tracks.count, 1)) {
             ForEach(tracks, id: \.engineID) { track in
                 let label = PlayerMenu.label(track)
                 MenuChoice(title: label.title, detail: label.detail, selected: track.selected) {
@@ -45,7 +45,7 @@ struct SubtitlePage: View {
     var body: some View {
         let streams = model.subtitleStreams
         let current = model.subtitleStream
-        CappedScroll(maxHeight: listHeight) {
+        CappedScroll(maxHeight: listHeight, rows: streams.count + 1) {
             MenuChoice(title: L("Off"), selected: current == nil) { pick(nil) }
                 .focused(focus, equals: .choice("off"))
             ForEach(streams, id: \.index) { stream in
@@ -97,8 +97,9 @@ struct ResolutionPage: View {
         let height = PlayerMenu.sourceHeight(tracks: model.snapshot?.tracks ?? [], source: model.session.source, decision: model.snapshot?.decision)
         let current = Quality.displaySelected(app.settings.video.maxResolution, sourceHeight: height)
         VStack(alignment: .leading, spacing: 0) {
-            CappedScroll(maxHeight: listHeight) {
-                ForEach(Quality.displayTiers(sourceHeight: height), id: \.height) { tier in
+            let tiers = Quality.displayTiers(sourceHeight: height)
+            CappedScroll(maxHeight: listHeight, rows: tiers.count) {
+                ForEach(tiers, id: \.height) { tier in
                     MenuChoice(title: tier.label, detail: tier.detail, selected: tier.height == current) {
                         model.menuPage = .root
                         model.pickDisplayLimit(tier.height)
@@ -122,7 +123,8 @@ struct QualityPage: View {
 
     var body: some View {
         let current = app.settings.playback.maxBitrate
-        CappedScroll(maxHeight: listHeight) {
+        // The tiers and about two rows of small print.
+        CappedScroll(maxHeight: listHeight, rows: Quality.tiers.count + 2) {
             ForEach(Quality.tiers, id: \.label) { tier in
                 MenuChoice(title: tier.label, detail: tier.detail, selected: tier.bitrate == current) {
                     model.menuPage = .root
@@ -156,7 +158,19 @@ struct MenuNote: View {
 struct CappedScroll<Content: View>: View {
     var maxHeight: CGFloat
     @ViewBuilder var content: Content
-    @State private var height: CGFloat = 0
+    /// Measured from the rows; starts from an estimate so the first frame
+    /// is about the right size (no wobble from zero).
+    @State private var height: CGFloat
+
+    /// `rows`: how many rows the list will show (about 42 pt each), for the
+    /// first frame; `nil` starts at `maxHeight`.
+    init(maxHeight: CGFloat, rows: Int? = nil, @ViewBuilder content: () -> Content) {
+        self.maxHeight = maxHeight
+        self.content = content()
+        _height = State(initialValue: rows.map { CGFloat($0) * Self.rowHeight + 8 } ?? maxHeight)
+    }
+
+    private static var rowHeight: CGFloat { 42 }
 
     var body: some View {
         ScrollView(.vertical) {

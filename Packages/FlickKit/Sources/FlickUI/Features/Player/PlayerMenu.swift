@@ -74,9 +74,9 @@ struct PlayerMenu: View {
         .foregroundStyle(.white)
         .flickAnimation(Motion.panel, value: page)
         .flickAnimation(Motion.panel, value: height)
-        .onChange(of: page) { old, new in
-            if new == .root { cameFrom = old }
-        }
+        // Focus stays in the card while it is open (the desktop's `FocusGroup
+        // boundary`); on tvOS the bar beneath is also out of reach (`PlayerScreen`).
+        .modifier(MenuFocusSection())
         .accessibilityElement(children: .contain)
         .accessibilityLabel(L("Playback settings"))
     }
@@ -86,11 +86,12 @@ struct PlayerMenu: View {
             root
         } else {
             VStack(alignment: .leading, spacing: 2) {
-                MenuRow(action: { model.menuPage = .root }) { _ in
+                MenuRow(page.title, action: { model.menuPage = .root }) { _ in
                     Image(systemName: "chevron.left").font(.system(size: 13, weight: .semibold)).opacity(0.6)
                     Text(page.title).fontWeight(.semibold)
                 }
                 .focused($focus, equals: .back)
+                .accessibilityHint(L("Back"))
                 MenuDivider()
                 switch page {
                 case .audio:
@@ -113,7 +114,7 @@ struct PlayerMenu: View {
                              source: model.session.source, subtitle: model.subtitleStream)
         return VStack(spacing: 2) {
             ForEach(rows, id: \.page) { row in
-                MenuRow(action: { open(row.page) }) { focused in
+                MenuRow(row.label, action: { open(row.page) }) { focused in
                     Text(row.label).fontWeight(.medium).fixedSize()
                     Spacer(minLength: 8)
                     Text(row.value)
@@ -133,8 +134,10 @@ struct PlayerMenu: View {
         }
     }
 
+    /// Enters a page from the root; Back (whichever way) lands on its row.
     private func open(_ page: Page) {
         model.poke()
+        cameFrom = page
         model.menuPage = page
     }
 }
@@ -197,8 +200,11 @@ extension PlayerMenu {
     }
 
     /// The hint under *Volume Boost*.
+    /// The desktop says "Louder than 100 %, without clipping." thanks to its
+    /// `alimiter`; this build has none, so the gain can clip and the claim is
+    /// dropped (ruling R-T15-1, after R-T1-1). Restore it with a limiter.
     nonisolated static func boostHint(_ decision: PlaybackDecision?) -> String {
-        boostUnavailable(decision) ?? L("Louder than 100 %, without clipping.")
+        boostUnavailable(decision) ?? L("Louder than 100 %.")
     }
 
     /// `trackLabel`: the language in full and the title as the title (else
@@ -251,13 +257,23 @@ enum MenuFocus: Hashable, Sendable {
 /// A row of any page: white under focus with a slight lift, a faint fill
 /// under the pointer (`Row`).
 struct MenuRow<Label: View>: View {
+    /// What VoiceOver reads: the style draws the row, so the button's own
+    /// label is empty and replaced by this one (once, not with the drawn texts).
+    var title: String
     var action: () -> Void
     @ViewBuilder var label: (_ focused: Bool) -> Label
+
+    init(_ title: String, action: @escaping () -> Void, @ViewBuilder label: @escaping (_ focused: Bool) -> Label) {
+        self.title = title
+        self.action = action
+        self.label = label
+    }
 
     var body: some View {
         Button(action: action) { EmptyView() }
             .buttonStyle(MenuRowStyle(label: label))
             .flickFocusable()
+            .accessibilityLabel(title)
     }
 }
 
@@ -303,7 +319,7 @@ struct MenuChoice: View {
     var action: () -> Void
 
     var body: some View {
-        MenuRow(action: action) { focused in
+        MenuRow(title, action: action) { focused in
             ZStack {
                 if selected {
                     Image(systemName: "checkmark").font(.system(size: 12, weight: .heavy)).transition(.scale)
@@ -321,7 +337,19 @@ struct MenuChoice: View {
                 }
             }
         }
+        .accessibilityValue(detail ?? "")
         .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+/// `focusSection()` where it exists (macOS, tvOS; not iOS / iPadOS).
+private struct MenuFocusSection: ViewModifier {
+    func body(content: Content) -> some View {
+        #if os(iOS)
+        content
+        #else
+        content.focusSection()
+        #endif
     }
 }
 

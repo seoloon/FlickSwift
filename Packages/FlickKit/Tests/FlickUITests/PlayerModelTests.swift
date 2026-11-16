@@ -493,8 +493,7 @@ import FlickTestSupport
     }
 
     /// The player menu (`PlayerMenu.tsx`): Back or Left on a page returns
-    /// to the root; Back on the root closes the menu, which opens again on
-    /// its root.
+    /// to the root; a menu opens on its root, and closes on the page it shows.
     @Test func playerMenuBackAndLeftReturnToTheRoot() async throws {
         let f = try fixture()
         await started(f)
@@ -511,6 +510,8 @@ import FlickTestSupport
         #expect(f.model.handle(.move(.left), onTimeline: false) == .ignored, "on the root, Left moves focus")
         f.model.menuPage = .quality
         f.model.menuOpen = false
+        #expect(f.model.menuPage == .quality, "the card fades out as it is")
+        f.model.menuOpen = true
         #expect(f.model.menuPage == .root, "a menu opened again starts on its root")
     }
 
