@@ -22,8 +22,11 @@ final class Current {
     let sourceAudioChannels: Int
     let spatialAudio: Bool
     let startMs: Int
-    /// This title is the mpv relaunch of a system player failure.
-    let isNativeFallback: Bool
+    /// Set once the system player failed on this title: every restart of
+    /// the title (reload, purpose switch) is decided with *Always mpv* and
+    /// carries this reason, so the fallback happens once per title.
+    let nativeFailure: DecisionReason?
+    var isNativeFallback: Bool { nativeFailure != nil }
 
     var started = false
     var fileLoaded = false
@@ -32,10 +35,11 @@ final class Current {
     var videoReconciled = false
     var hwdecChecked = false
     var audioFallbackDone = false
+    /// The fallback to mpv is queued (a second error of the same engine waits for it).
     var nativeFailureHandled = false
     var lastReport: Duration
 
-    init(provider: any PlaybackProvider, request: PlayRequest, requestedSettings: Settings, settings: Settings, displayID: String?, purpose: PlaybackPurpose, offer: SourceOffer, playSessionID: String?, decision: PlaybackDecision, target: StreamTarget, display: DisplayCapabilities?, device: AudioDevice?, sourceAudioChannels: Int, spatialAudio: Bool, startMs: Int, isNativeFallback: Bool, lastReport: Duration) {
+    init(provider: any PlaybackProvider, request: PlayRequest, requestedSettings: Settings, settings: Settings, displayID: String?, purpose: PlaybackPurpose, offer: SourceOffer, playSessionID: String?, decision: PlaybackDecision, target: StreamTarget, display: DisplayCapabilities?, device: AudioDevice?, sourceAudioChannels: Int, spatialAudio: Bool, startMs: Int, nativeFailure: DecisionReason?, lastReport: Duration) {
         self.provider = provider
         self.request = request
         self.requestedSettings = requestedSettings
@@ -57,7 +61,7 @@ final class Current {
         self.sourceAudioChannels = sourceAudioChannels
         self.spatialAudio = spatialAudio
         self.startMs = startMs
-        self.isNativeFallback = isNativeFallback
+        self.nativeFailure = nativeFailure
         self.lastReport = lastReport
     }
 }

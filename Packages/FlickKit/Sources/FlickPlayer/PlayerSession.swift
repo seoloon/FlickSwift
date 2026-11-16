@@ -53,8 +53,13 @@ public final class PlayerSession {
     @ObservationIgnored var lastSettings: Settings?
     @ObservationIgnored var audioActive = false
     @ObservationIgnored var audioTask: Task<Void, Never>?
-    /// Relaunches and cache invalidations in flight (`idle`).
-    @ObservationIgnored var work: [Task<Void, Never>] = []
+    /// Relaunches and cache invalidations in flight (`idle`); each one
+    /// removes itself when it is done.
+    @ObservationIgnored var work: [Int: Task<Void, Never>] = [:]
+    @ObservationIgnored var nextWork = 0
+    /// What the engine last said of its pause (`paused` events of the current
+    /// engine, title or not): the desktop reads mpv's `pause` at the start.
+    @ObservationIgnored var enginePaused = false
     /// Engine events handled so far, from any engine (tests wait on it).
     @ObservationIgnored var handledEvents = 0
 
@@ -100,7 +105,7 @@ public final class PlayerSession {
     @discardableResult
     public func reload(settings: Settings) async throws(FlickError) -> PlaybackDecision {
         guard let s = current, let request = resumeRequest() else { throw Self.nothingPlaying }
-        return try await start(request, provider: s.provider, settings: settings, displayID: s.displayID, purpose: s.purpose)
+        return try await start(request, provider: s.provider, settings: settings, displayID: s.displayID, purpose: s.purpose, nativeFailure: s.nativeFailure)
     }
 
     /// Relaunches the current title at the same position and on the same
@@ -109,27 +114,45 @@ public final class PlayerSession {
     @discardableResult
     public func switchPurpose(_ purpose: PlaybackPurpose) async throws(FlickError) -> PlaybackDecision {
         guard let s = current, let request = resumeRequest() else { throw Self.nothingPlaying }
-        return try await start(request, provider: s.provider, settings: s.requestedSettings, displayID: s.displayID, purpose: purpose)
+        return try await start(request, provider: s.provider, settings: s.requestedSettings, displayID: s.displayID, purpose: purpose, nativeFailure: s.nativeFailure)
     }
 
     /// A command for the engine (`player_command`). `.stop` stops the title
-    /// and sends its Stop report. A subtitle the system player cannot show
-    /// (PGS, ASS…) relaunches the title on mpv at the same position.
+    /// and sends its Stop report. Subtitles picked by the server's stream go
+    /// through `selectSubtitle(streamIndex:)`.
     public func command(_ command: PlayerCommand) throws(FlickError) {
-        guard let engine else { throw .playback(FlickCode.plrNotRunning.tag("The video engine is not running. Restart Flick.")) }
-        switch command {
-        case .stop:
+        guard let engine else { throw Self.notRunning }
+        if case .stop = command {
             stop()
             return
-        case let .selectTrack(.sub, engineID?) where engine.kind == .native:
-            if let s = current, let index = subtitleRefusedByNative(engineID, s) {
-                relaunch(s, subtitle: index)
-                return
-            }
-        default:
-            break
         }
         try engine.send(command)
+    }
+
+    /// Picks a subtitle by the server's stream index (`nil`: off), as the
+    /// player menu lists them. On the system player, a subtitle it cannot show
+    /// (PGS, ASS, an external file, a server stream's: `NativeEligibility`)
+    /// relaunches the title on mpv at the same position with that subtitle.
+    /// Otherwise the engine's track for that stream is selected; a stream the
+    /// engine does not have (a server stream holds only the requested
+    /// tracks) relaunches the title with it.
+    public func selectSubtitle(streamIndex: Int?) throws(FlickError) {
+        guard let engine else { throw Self.notRunning }
+        guard let s = current else { throw Self.nothingPlaying }
+        guard let index = streamIndex else {
+            try engine.send(.selectTrack(.sub, engineID: nil))
+            return
+        }
+        if engine.kind == .native && nativeRefuses(subtitle: index, s) {
+            relaunch(s, subtitle: index)
+            return
+        }
+        let external = s.target.externalSubtitles.first { $0.streamIndex == index }?.url.absoluteString
+        guard let id = MPVTracks.engineID(in: snapshot.tracks, kind: .sub, streamIndex: index, externalURL: external) else {
+            relaunch(s, subtitle: index)
+            return
+        }
+        try engine.send(.selectTrack(.sub, engineID: id))
     }
 
     /// The request that restarts the current title where it is, on the same
@@ -219,6 +242,7 @@ public final class PlayerSession {
     // MARK: - Start (`start` / `negotiate_and_load`)
 
     static var nothingPlaying: FlickError { .invalid(FlickCode.playNothing.tag("Nothing is playing.")) }
+    static var notRunning: FlickError { .playback(FlickCode.plrNotRunning.tag("The video engine is not running. Restart Flick.")) }
 
     /// An error as the player screen shows it: the desktop's `"{e} ({code})"`,
     /// with any credential a server quoted masked.
@@ -290,6 +314,11 @@ public final class PlayerSession {
             throw .playback(FlickCode.playBlocked.tag(error.message))
         }
         if let nativeFailure {
+            // *Always mpv* keeps the system player only for AirPlay (D4): the
+            // title cannot be played after the system player failed on it.
+            guard decision.engine == .mpv else {
+                throw .playback(FlickCode.plrNative.tag("The system player could not play this file, and AirPlay needs it."))
+            }
             // The fallback forced *Always mpv*; the user did not choose it,
             // so its reason gives way to the failure's.
             if let i = decision.reasons.firstIndex(where: { $0.code == ReasonCode.engineAlwaysMPV }), settings.playback.playerEngine != .alwaysMPV {
@@ -341,7 +370,7 @@ public final class PlayerSession {
             sourceAudioChannels: audioStream?.channels ?? 2,
             spatialAudio: audioStream?.spatial != nil,
             startMs: startMs,
-            isNativeFallback: nativeFailure != nil,
+            nativeFailure: nativeFailure,
             lastReport: now()
         )
         return decision
@@ -383,6 +412,7 @@ public final class PlayerSession {
         let made = try engines.make(kind)
         if pip, let settings = lastSettings { made.apply(settings: settings, playing: nil, pip: true) }
         engineToken += 1
+        enginePaused = false
         let token = engineToken
         let events = made.events
         Task { [weak self] in
@@ -441,10 +471,32 @@ public final class PlayerSession {
     func forgetWhenReported(_ item: ItemRef) {
         guard let catalog else { return }
         let reported = reporter.pending
-        work.append(Task {
+        track { _ in
             await reported?.value
             await catalog.invalidateItem(item)
-        })
+        }
+    }
+
+    /// Runs `body` in a task kept in `work` until it is done.
+    func track(_ body: @escaping @MainActor (PlayerSession) async -> Void) {
+        nextWork += 1
+        let id = nextWork
+        work[id] = Task { [weak self] in
+            guard let self else { return }
+            await body(self)
+            self.work[id] = nil
+        }
+    }
+
+    /// Starts the title again later (a fallback or a relaunch), unless a
+    /// stop, a shutdown or another title came first: then it is dropped.
+    func restartLater(_ request: PlayRequest, _ s: Current, settings: Settings? = nil, nativeFailure: DecisionReason?) {
+        let mine = generation
+        let (provider, requested, displayID, purpose) = (s.provider, settings ?? s.requestedSettings, s.displayID, s.purpose)
+        track { session in
+            guard session.generation == mine else { return }
+            _ = try? await session.start(request, provider: provider, settings: requested, displayID: displayID, purpose: purpose, nativeFailure: nativeFailure)
+        }
     }
 
     // MARK: - Platform hooks
@@ -464,7 +516,11 @@ public final class PlayerSession {
     }
 
     func activateAudioSession() async {
-        guard !audioActive else { return }
+        // Already on, or being turned on by an earlier start: wait for it.
+        guard !audioActive else {
+            await audioTask?.value
+            return
+        }
         audioActive = true
         let (session, previous) = (audioSession, audioTask)
         let task = Task {
@@ -491,9 +547,7 @@ public final class PlayerSession {
     /// session changes started so far are done.
     func idle() async {
         while true {
-            let pending = work
-            work = []
-            for task in pending { await task.value }
+            for task in Array(work.values) { await task.value }
             await reporter.idle()
             await audioTask?.value
             if work.isEmpty { return }

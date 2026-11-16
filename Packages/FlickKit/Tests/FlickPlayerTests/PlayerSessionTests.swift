@@ -350,8 +350,10 @@ private func has(_ d: PlaybackDecision?, _ code: String) -> Int {
         #expect(f.session.resumeRequest() == nil)
         #expect(f.session.liveTiming() == nil)
         // mpv's `keep-open` pause after the end belongs to no title: the phase stays.
-        await f.emit(.paused(true))
+        await f.emit(.paused(true), .volume(40), .muted(true))
         #expect(f.session.snapshot.phase == .ended)
+        #expect(f.session.snapshot.volume == 40, "engine-wide state is kept without a title")
+        #expect(f.session.snapshot.muted)
         // A stop after the end sends nothing more.
         f.session.stop()
         await f.settle()
@@ -382,6 +384,7 @@ private func has(_ d: PlaybackDecision?, _ code: String) -> Int {
         #expect(f.order.all.last == "audio off")
         _ = try await f.catalog.item(f.item)
         #expect(f.provider.callCount("item") == reads + 1, "invalidated after the playback")
+        #expect(f.session.work.isEmpty, "finished tasks are not kept")
     }
 
     @Test func failedReportsNeverInterruptPlayback() async throws {
@@ -563,6 +566,7 @@ private func has(_ d: PlaybackDecision?, _ code: String) -> Int {
         let decision = try await f.play(purpose: .pictureInPicture)
         #expect(decision.engine == .native)
         let native = f.engine
+        native.keepsStreamOpen = true
         await f.start()
         await f.emit(.position(ms: 30_000), .endFileError("AVFoundationErrorDomain -11828"))
         #expect(f.factory.made.map(\.kind) == [.native, .mpv])
@@ -579,34 +583,132 @@ private func has(_ d: PlaybackDecision?, _ code: String) -> Int {
         #expect(f.session.snapshot.error == nil)
         #expect(f.reports.map(\.kind) == [.start, .stop])
         #expect(f.reports.last?.positionMs == 30_000)
+        // The replaced engine's late events are ignored.
+        native.emit(.position(ms: 99_000), .endFileError("late"))
+        await f.settle()
+        #expect(f.session.snapshot.positionMs == 0)
+        #expect(f.session.snapshot.error == nil)
+        #expect(f.factory.made.count == 2)
+        // The fallback holds for the title: a purpose switch stays on mpv.
+        await f.start()
+        await f.emit(.position(ms: 31_000))
+        let again = try await f.session.switchPurpose(.pictureInPicture)
+        await f.settle()
+        #expect(again.engine == .mpv)
+        #expect(has(again, ReasonCode.nativeFailed) == 1)
+        #expect(f.factory.made.count == 2, "the same mpv engine")
+        #expect(f.engine.loads.last?.startMs == 31_000)
         await f.emit(.endFileError(nil))
         #expect(f.session.snapshot.phase == .error)
         #expect(f.session.snapshot.error == "Flick's video engine could not play this file. Try another version of the title. (FLK-PLR-006)")
         #expect(f.factory.made.count == 2, "once")
     }
 
+    /// The menu picks subtitles by the server's stream. AVPlayer lists only
+    /// what it can show (here the MP4's text track, D22); a PGS or an
+    /// external file of the server relaunches the title on mpv.
     @Test func pickingABitmapSubtitleOnTheNativePlayerRelaunchesOnMPV() async throws {
-        let subs = [SubtitleStream(index: 2, format: .pgs, language: "eng"), SubtitleStream(index: 3, format: .srt, language: "fra")]
-        let f = try Fixture(source: source("mp4", subtitles: subs))
+        let subs = [
+            SubtitleStream(index: 2, format: .pgs, language: "eng"),
+            SubtitleStream(index: 3, format: .srt, language: "fra"),
+            SubtitleStream(index: 4, format: .srt, language: "eng", external: true),
+        ]
+        let external = ExternalSubtitle(streamIndex: 4, url: externalURL, title: "English", language: "eng")
+        let nativeTracks = [
+            embedded(.video, id: 0, index: 0),
+            embedded(.audio, id: 0, index: 1),
+            Track(kind: .sub, engineID: 0, streamIndex: 3, language: "fra"),
+        ]
+        let f = try Fixture(source: source("mp4", subtitles: subs), externalSubtitles: [external])
         let decision = try await f.play(f.request(subtitle: .off), purpose: .pictureInPicture)
         #expect(decision.engine == .native)
         let native = f.engine
-        await f.start(tracks: [embedded(.video, id: 0, index: 0), embedded(.audio, id: 0, index: 1), embedded(.sub, id: 0, index: 2), embedded(.sub, id: 1, index: 3)])
+        await f.start(tracks: nativeTracks)
         await f.emit(.position(ms: 20_000))
-        // A text subtitle of the MP4: the system player shows it.
-        try f.session.command(.selectTrack(.sub, engineID: 1))
+        // The MP4's text subtitle: the system player shows it.
+        try f.session.selectSubtitle(streamIndex: 3)
         await f.settle()
-        #expect(native.commands.contains(.selectTrack(.sub, engineID: 1)))
+        #expect(native.subtitleSelections.last == 0)
+        let offs = native.subtitleSelections.filter { $0 == nil }.count
+        try f.session.selectSubtitle(streamIndex: nil)
+        #expect(native.subtitleSelections.filter { $0 == nil }.count == offs + 1)
         #expect(f.factory.made.count == 1)
-        // PGS: relaunched on mpv where it plays.
-        try f.session.command(.selectTrack(.sub, engineID: 0))
+        // PGS: relaunched on mpv, at the same position, with it.
+        try f.session.selectSubtitle(streamIndex: 2)
         await f.settle()
-        #expect(!native.commands.contains(.selectTrack(.sub, engineID: 0)))
         #expect(f.factory.made.map(\.kind) == [.native, .mpv])
         let load = try #require(f.engine.loads.first)
         #expect(load.startMs == 20_000)
         #expect(load.decision.engine == .mpv)
         #expect(load.decision.subtitles == .local(index: 2, external: false))
+        // The server's external file: refused by its own `external` flag.
+        let g = try Fixture(source: source("mp4", subtitles: subs), externalSubtitles: [external])
+        try await g.play(g.request(subtitle: .off), purpose: .pictureInPicture)
+        await g.start(tracks: nativeTracks)
+        await g.emit(.position(ms: 8000))
+        try g.session.selectSubtitle(streamIndex: 4)
+        await g.settle()
+        #expect(g.factory.made.map(\.kind) == [.native, .mpv])
+        #expect(g.engine.loads.first?.decision.subtitles == .local(index: 4, external: true))
+        #expect(g.engine.loads.first?.startMs == 8000)
+    }
+
+    /// Review I1: a relaunch queued by an event never overrides a stop or a
+    /// newer title that came before it ran.
+    @Test func aStaleRelaunchNeverOverridesAStopOrANewerTitle() async throws {
+        let f = try Fixture(source: source("mp4"))
+        try await f.play(purpose: .pictureInPicture)
+        await f.start()
+        await f.emit(.position(ms: 30_000))
+        f.engine.emit(.endFileError("AVFoundationErrorDomain -11800"))
+        for _ in 0..<2000 where f.session.handledEvents < f.factory.emitted { await Task.yield() }
+        f.session.stop()
+        await f.settle()
+        #expect(f.factory.made.count == 1, "no second engine")
+        #expect(f.session.snapshot.phase == .idle)
+        #expect(f.provider.callCount("playbackInfo") == 1)
+        // Same with a newer title instead of a stop: the newer one plays.
+        let g = try Fixture(source: source("mp4"))
+        try await g.play(purpose: .pictureInPicture)
+        await g.start()
+        g.engine.emit(.endFileError(nil))
+        for _ in 0..<2000 where g.session.handledEvents < g.factory.emitted { await Task.yield() }
+        try await g.play(g.request(startMs: 5000))
+        #expect(g.factory.made.map(\.kind) == [.native, .mpv])
+        #expect(g.engine.loads.map(\.startMs) == [5000])
+        #expect(has(g.engine.loads.first?.decision, ReasonCode.nativeFailed) == 0)
+        #expect(g.session.snapshot.error == nil)
+        #expect(g.session.work.isEmpty)
+    }
+
+    /// Review M9: of two plays overlapping around `playbackInfo`, only the
+    /// last one loads; the first is dropped without touching the snapshot.
+    @Test func twoInterleavedPlaysLoadOnlyTheLast() async throws {
+        let f = try Fixture()
+        f.provider.delay = .milliseconds(20)
+        let first = Task { try await f.session.play(f.request(startMs: 1000), provider: f.provider, settings: Settings(), displayID: "1") }
+        for _ in 0..<2000 where f.provider.callCount("playbackInfo") == 0 { await Task.yield() }
+        try await f.play(f.request(startMs: 2000))
+        let outcome = await first.result
+        #expect(throws: FlickError.self) { try outcome.get() }
+        await f.settle()
+        #expect(f.factory.made.count == 1)
+        #expect(f.engine.loads.map(\.startMs) == [2000])
+        #expect(f.session.snapshot.phase == .loading)
+        #expect(f.session.snapshot.error == nil)
+    }
+
+    /// Review M3: the system player failing on AirPlay has no fallback (D4:
+    /// AirPlay keeps it even with *Always mpv*): an error, no relaunch.
+    @Test func aSystemPlayerFailureOnAirPlayIsAnError() async throws {
+        let f = try Fixture(source: source("mp4"))
+        let decision = try await f.play(purpose: .airPlay)
+        #expect(decision.engine == .native)
+        await f.start()
+        await f.emit(.endFileError("receiver gone"))
+        #expect(f.factory.made.count == 1)
+        #expect(f.session.snapshot.phase == .error)
+        #expect(f.session.snapshot.error?.hasSuffix("(FLK-PLR-006)") == true)
     }
 
     /// PiP (and AirPlay) relaunch the title at the same position and on the
@@ -654,6 +756,15 @@ private func has(_ d: PlaybackDecision?, _ code: String) -> Int {
         #expect(f.session.snapshot.phase == .playing)
         #expect(f.reports.last?.kind == .start)
         #expect(f.reports.last?.state == .playing)
+        // The engine pausing while no title is current still counts (review M1).
+        f.session.stop()
+        await f.emit(.paused(true))
+        try await f.play()
+        let before = f.engine.commands.count
+        await f.emit(.fileLoaded, .playbackRestart)
+        #expect(f.engine.commands.count == before + 1)
+        #expect(f.engine.commands.last == .setPause(false))
+        #expect(f.session.snapshot.phase == .playing)
     }
 
     // MARK: Display criteria (tvOS, D12)

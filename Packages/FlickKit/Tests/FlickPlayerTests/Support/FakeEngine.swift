@@ -26,6 +26,9 @@ final class FakeEngine: PlayerEngine {
     /// Events accepted by the stream (the session will see each one).
     private(set) var emitted = 0
     var loadError: FlickError?
+    /// A late engine: its stream stays open after `shutdown`, so what it
+    /// emits then still reaches the session (which must ignore it).
+    var keepsStreamOpen = false
     var timing: LiveTiming?
     var measured = LiveStats()
 
@@ -88,7 +91,7 @@ final class FakeEngine: PlayerEngine {
     func shutdown() {
         shutdowns += 1
         emit(.shutdown)
-        continuation.finish()
+        if !keepsStreamOpen { continuation.finish() }
     }
 }
 

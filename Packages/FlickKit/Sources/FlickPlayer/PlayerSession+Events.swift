@@ -15,9 +15,24 @@ extension PlayerSession {
 
     func handle(_ event: EngineEvent, token: Int) {
         defer { handledEvents += 1 }
-        // An engine that was replaced, or no title (stopped, or ended: mpv's
-        // `keep-open` pause after the end belongs to none).
-        guard token == engineToken, let engine, let s = current else { return }
+        // An engine that was replaced: nothing it says counts any more.
+        guard token == engineToken, let engine else { return }
+        // Engine-wide state, title or not (desktop session.rs:392-399).
+        switch event {
+        case .volume(let volume):
+            snapshot.volume = volume
+            return
+        case .muted(let muted):
+            snapshot.muted = muted
+            return
+        case .paused(let paused):
+            enginePaused = paused
+        default:
+            break
+        }
+        // Title events need a title (stopped, or ended: mpv's `keep-open`
+        // pause after the end belongs to none, so the phase stays `ended`).
+        guard let s = current else { return }
         switch event {
         case .position(let ms):
             // After an error the last known position stands (Stop report, resume).
@@ -31,10 +46,8 @@ extension PlayerSession {
             snapshot.durationMs = ms
         case .buffered(let ms):
             snapshot.bufferedMs = ms
-        case .volume(let volume):
-            snapshot.volume = volume
-        case .muted(let muted):
-            snapshot.muted = muted
+        case .volume, .muted:
+            break
         case .paused(let paused):
             phaseChanged(pause: true, paused, s)
         case .buffering(let buffering):
@@ -59,12 +72,14 @@ extension PlayerSession {
             s.lastReport = now()
             // A title always starts playing. The previous one ending (a short
             // preroll) makes mpv pause for `keep-open`, which can land after
-            // the unpause done before `loadfile`.
-            var paused = snapshot.phase == .paused
+            // the unpause done before `loadfile`. What the engine said, not the
+            // phase (the desktop reads mpv's `pause`).
+            var paused = enginePaused
             if paused {
                 do {
                     try engine.send(.setPause(false))
                     paused = false
+                    enginePaused = false
                 } catch {
                     log.warning("unpause at start: \(Redact.tokens(error.message), privacy: .public)")
                 }
@@ -92,9 +107,13 @@ extension PlayerSession {
             snapshot.appliedOptions = engine.appliedOptions
         case .endFileError(let why):
             let why = why.map(Redact.tokens)
-            if engine.kind == .native && !s.isNativeFallback && !s.nativeFailureHandled {
-                s.nativeFailureHandled = true
-                fallBackToMPV(s, why: why)
+            // Once per title; AirPlay keeps the system player even with
+            // *Always mpv* (D4), so there is nothing to fall back to.
+            if engine.kind == .native && !s.isNativeFallback && s.purpose != .airPlay {
+                if !s.nativeFailureHandled {
+                    s.nativeFailureHandled = true
+                    fallBackToMPV(s, why: why)
+                }
                 return
             }
             let text =
@@ -174,7 +193,11 @@ extension PlayerSession {
     func reconcileVideo(_ gamma: String, _ s: Current, _ engine: any PlayerEngine) {
         guard !s.videoReconciled else { return }
         s.videoReconciled = true
-        // The engine's measured frame rate wins over the server's (tvOS criteria).
+        // The engine's measured frame rate wins over the server's (tvOS
+        // criteria). AVPlayer has it at its first `videoReconfig`; mpv's
+        // `stats()` answers from a cache one read late (R-T10-1), so here it
+        // is nil and the criteria keep the server's `video.frameRate`
+        // (`NativeDisplayCriteria.spec` falls back to it).
         let serverRate = s.decision.videoStream.flatMap { i in s.offer.source.video.first { $0.index == i } }?.frameRate
         let measuredRate = os == .tvOS ? engine.stats().containerFPS.flatMap { abs($0 - (serverRate ?? 0)) > 0.01 ? $0 : nil } : nil
         guard let corrected = Reconcile.video(decision: s.decision, observedGamma: gamma, display: s.display, settings: s.settings) else {
@@ -227,35 +250,30 @@ extension PlayerSession {
 
     /// AVPlayer failed while playing: the decision is made again once, with
     /// *Always mpv*, at the last position, with the reason `native-failed`.
+    /// The reason stays with the title through reloads and purpose switches.
     func fallBackToMPV(_ s: Current, why: String?) {
         guard let request = resumeRequest() else { return }
         let text = why.map { "The system player could not play this file (\($0)); playing it with mpv" } ?? "The system player could not play this file; playing it with mpv"
         let reason = DecisionReason(code: ReasonCode.nativeFailed, severity: .degraded, message: FlickCode.plrNative.suffix(text))
         log.warning("\(reason.message, privacy: .public)")
-        let (provider, settings, displayID, purpose) = (s.provider, s.requestedSettings, s.displayID, s.purpose)
-        work.append(Task { [weak self] in
-            _ = try? await self?.start(request, provider: provider, settings: settings, displayID: displayID, purpose: purpose, nativeFailure: reason)
-        })
+        restartLater(request, s, nativeFailure: reason)
     }
 
-    /// The stream index of a subtitle picked on the system player that it
-    /// cannot show (`NativeEligibility`), `nil` when it can.
-    func subtitleRefusedByNative(_ engineID: Int, _ s: Current) -> Int? {
-        guard let track = snapshot.tracks.first(where: { $0.kind == .sub && $0.engineID == engineID }), let index = track.streamIndex else { return nil }
+    /// Whether the system player cannot show that subtitle of the decided
+    /// source (`NativeEligibility`, with the stream's own `external` flag).
+    func nativeRefuses(subtitle index: Int, _ s: Current) -> Bool {
+        let stream = s.offer.source.subtitles.first { $0.index == index }
         var picked = s.decision
-        picked.subtitles = .local(index: index, external: false)
-        guard case .failure = NativeEligibility.check(source: s.offer.source, decision: picked) else { return nil }
-        return index
+        picked.subtitles = .local(index: index, external: stream?.external ?? false)
+        if case .failure = NativeEligibility.check(source: s.offer.source, decision: picked) { return true }
+        return false
     }
 
-    /// The title again, with that subtitle, at the same position: the
-    /// decision then puts it on mpv (`engine-native-ineligible`).
+    /// The title again, with that subtitle, at the same position: on the
+    /// system player the decision then puts it on mpv (`engine-native-ineligible`).
     func relaunch(_ s: Current, subtitle index: Int) {
         guard var request = resumeRequest() else { return }
         request.subtitle = .index(index)
-        let (provider, settings, displayID, purpose) = (s.provider, s.requestedSettings, s.displayID, s.purpose)
-        work.append(Task { [weak self] in
-            _ = try? await self?.start(request, provider: provider, settings: settings, displayID: displayID, purpose: purpose)
-        })
+        restartLater(request, s, nativeFailure: s.nativeFailure)
     }
 }
