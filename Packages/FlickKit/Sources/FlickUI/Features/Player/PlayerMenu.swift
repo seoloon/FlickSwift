@@ -343,7 +343,7 @@ struct MenuChoice: View {
 }
 
 /// `focusSection()` where it exists (macOS, tvOS; not iOS / iPadOS).
-private struct MenuFocusSection: ViewModifier {
+struct MenuFocusSection: ViewModifier {
     func body(content: Content) -> some View {
         #if os(iOS)
         content
@@ -360,10 +360,15 @@ struct MenuDivider: View {
     }
 }
 
-/// The card behind the menu (D10).
-private struct MenuCard<S: InsettableShape>: View {
+/// The card behind the player's menu, the Episodes panel and Up Next
+/// (D10): dark-tinted glass, or the desktop's 75 % black with *Frosted
+/// glass* off. The shadow is the desktop's (menu and panel: 80 px at 80 %;
+/// Up Next: 60 px at 90 %).
+struct MenuCard<S: InsettableShape>: View {
     var shape: S
     var frosted: Bool
+    var shadowRadius: CGFloat = 40
+    var shadowOpacity: Double = 0.8
 
     var body: some View {
         ZStack {
@@ -374,7 +379,7 @@ private struct MenuCard<S: InsettableShape>: View {
                     .overlay { shape.strokeBorder(.white.opacity(0.08), lineWidth: 1) }
             }
         }
-        .shadow(color: .black.opacity(0.8), radius: 40, y: 30)
+        .shadow(color: .black.opacity(shadowOpacity), radius: shadowRadius, y: 30)
     }
 }
 

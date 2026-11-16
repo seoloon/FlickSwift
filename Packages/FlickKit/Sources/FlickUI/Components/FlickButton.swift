@@ -38,11 +38,14 @@ struct FlickButton: View {
     var label: String?
     /// Turns the icon alone (the player's menu gear turns 90° while open).
     var iconRotation: Angle
+    /// 0…1 of the pill darkened from the left (black 20 %), e.g. Up Next's
+    /// countdown; `nil` draws nothing. Animate it from the caller.
+    var fill: Double?
     var action: () -> Void
 
     init(_ title: String? = nil, icon: String? = nil, iconFilled: Bool = false,
          variant: FlickButtonVariant = .glass, size: FlickButtonSize = .md, label: String? = nil,
-         iconRotation: Angle = .zero, action: @escaping () -> Void) {
+         iconRotation: Angle = .zero, fill: Double? = nil, action: @escaping () -> Void) {
         self.title = title
         self.icon = icon
         self.iconFilled = iconFilled
@@ -50,6 +53,7 @@ struct FlickButton: View {
         self.size = size
         self.label = label
         self.iconRotation = iconRotation
+        self.fill = fill
         self.action = action
     }
 
@@ -93,6 +97,11 @@ struct FlickButton: View {
             ZStack {
                 if variant == .glass || variant == .danger { Color.clear.flickGlass() }
                 Capsule().fill(.white).opacity(active || variant == .primary ? 1 : 0)
+                if let fill {
+                    Rectangle().fill(.black.opacity(0.2))
+                        .scaleEffect(x: min(1, max(0.001, fill)), anchor: .leading)
+                        .clipShape(Capsule())
+                }
             }
         }
         .shadow(color: .black.opacity(active ? 0.7 : 0), radius: 18, y: 16)

@@ -8,13 +8,19 @@ import AppKit
 /// What has keyboard / remote focus in the player.
 enum PlayerFocus: Hashable, Sendable {
     case timeline, volume
+    /// The Episodes button: Back from its panel lands there.
+    case episodes
+    /// A Skip button, Up Next's Next Episode: the remote lands on them as they come.
+    case skip, nextUp
 }
 
 /// The full-window player (`PlayerView.tsx`), over the router (D9). Black
 /// ground, the picture (`PlayerSurface`), the title's artwork blurred at
 /// 40 % until the first frame (fading out over 0.6 s), a spinner while
 /// loading or buffering, the scrims, the header with Back, the bottom bar,
-/// and "Playback stopped" when the title cannot play.
+/// and "Playback stopped" when the title cannot play. Over the picture,
+/// bottom right: the Skip buttons and Up Next. The window's full screen
+/// (macOS) and the iPhone's landscape follow `PlayerFullscreen`.
 ///
 /// The controls hide after 3.5 s of playback (`PlayerModel.poke`); the
 /// pointer hides with them (macOS). Input follows the desktop's remote model
@@ -54,7 +60,8 @@ struct PlayerScreen: View {
         app.player.displayCriteria = target
         #endif
         model = made
-        made.start()
+        // iPhone: once the window is landscape (`PlayerFullscreen`).
+        if !PlayerFullscreen.startsPlayback { made.start() }
         #if DEBUG
         Task { await PlayerDemo.openMenu(made) }
         #endif
@@ -89,6 +96,8 @@ private struct PlayerContent: View {
     var body: some View {
         ZStack {
             picture
+            scrims
+            prompts
             chrome
             if let error = model.error { ErrorScreen(message: error) { model.leave() } }
         }
@@ -111,17 +120,26 @@ private struct PlayerContent: View {
         #endif
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
         .modifier(PlayerKeys(model: model, focus: $focus, keys: $keys))
+        .modifier(PlayerFullscreen(model: model))
         .defaultFocus($focus, .timeline)
         .onAppear { focus = .timeline }
-        .onChange(of: model.menuOpen) { _, open in
-            // The menu closed (Back, the gear): the timeline takes focus
-            // again once the bar is enabled (tvOS).
+        .onChange(of: model.menuOpen || model.episodesOpen) { _, open in
+            // A panel closed (Back, its button, an episode picked): the
+            // timeline takes focus again once the bar is enabled (tvOS).
             if !open && focus == nil { focus = .timeline }
+        }
+        .onChange(of: focus) { _, now in
+            // Focus asked of a button that cannot take it (macOS and iPad
+            // without Full Keyboard Access) must not leave the player's
+            // keys without a focused view: back to the timeline. Not under
+            // a panel (its rows hold focus) nor "Playback stopped" (its Back).
+            if now == nil && !model.menuOpen && !model.episodesOpen && model.error == nil { focus = .timeline }
         }
         .onChange(of: visible) { _, shown in
             // Hidden controls give focus back to the timeline: the next
-            // press lands there (the remote model's "first press").
-            if !shown { focus = .timeline }
+            // press lands there (the remote model's "first press"). A Skip
+            // or Up Next button stays on screen and keeps it.
+            if !shown && focus != .skip && focus != .nextUp { focus = .timeline }
         }
     }
 
@@ -131,6 +149,20 @@ private struct PlayerContent: View {
         PlayerSurface(layer: model.displaced ? nil : model.session.engine?.videoLayer, onWindow: windowChanged)
             .ignoresSafeArea()
             .accessibilityHidden(true)
+        #if os(macOS)
+        // A double click on the picture (not on a control) toggles full
+        // screen; each click still shows the controls, at once.
+        Color.clear
+            .contentShape(Rectangle())
+            .ignoresSafeArea()
+            .gesture(TapGesture(count: 2)
+                .onEnded { if !model.pipActive { model.toggleFullscreen() } }
+                .simultaneously(with: TapGesture().onEnded {
+                    model.poke()
+                    if focus == nil { focus = .timeline }
+                }))
+            .accessibilityHidden(true)
+        #endif
         // Before the first frame, the artwork stands in for the video.
         ZStack {
             if !model.started, let item = model.item {
@@ -169,10 +201,35 @@ private struct PlayerContent: View {
     private func windowChanged(_ window: UIWindow?) {}
     #endif
 
+    // MARK: Skip and Up Next
+
+    /// Bottom right, over the bar's band, with or without the controls.
+    @ViewBuilder private var prompts: some View {
+        SkipButton(model: model, focus: $focus)
+        ZStack(alignment: .bottomTrailing) {
+            Color.clear
+            if model.nextUpVisible, let next = model.next {
+                NextUpCard(next: next, countdown: model.countdown, total: model.countdownTotal, focus: $focus,
+                           onPlay: { model.playNext() },
+                           onDismiss: {
+                               model.dismissNextUp()
+                               focus = .timeline
+                           })
+                    .transition(.opacity.combined(with: .offset(x: 40)))
+            }
+        }
+        .padding(.trailing, 32)
+        .padding(.bottom, SkipButton.bottomInset)
+        // The desktop's spring 260 / 30, the same as the panels'.
+        .flickAnimation(Motion.panel, value: model.nextUpVisible)
+        .disabled(model.error != nil)
+    }
+
     // MARK: Chrome
 
-    @ViewBuilder private var chrome: some View {
-        // Scrims keep the controls readable over bright video.
+    /// Scrims keep the controls readable over bright video; Skip and Up
+    /// Next sit above them, the bar and its panels above those.
+    private var scrims: some View {
         LinearGradient(stops: [
             .init(color: .black.opacity(0.45), location: 0),
             .init(color: .clear, location: 0.16),
@@ -184,7 +241,9 @@ private struct PlayerContent: View {
         .flickAnimation(.easeInOut(duration: 0.4), value: visible)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
 
+    @ViewBuilder private var chrome: some View {
         #if os(macOS)
         // The hidden title bar's band still drags the window.
         VStack { WindowDragStrip(); Spacer() }
@@ -205,13 +264,14 @@ private struct PlayerContent: View {
                 #endif
             }
             .flickAnimation(.easeInOut(duration: 0.3), value: visible)
-            PlayerBottomBar(model: model, focus: $focus, keys: keys, visible: visible)
+            PlayerBottomBar(model: model, focus: $focus, keys: $keys, visible: visible)
                 #if os(tvOS)
-                // The menu keeps focus while open: Down from its last row
+                // A panel keeps focus while open: Down from its last row
                 // finds nothing below (the desktop's `FocusGroup boundary`).
-                .disabled(model.menuOpen)
+                .disabled(model.menuOpen || model.episodesOpen)
                 #endif
                 .overlay(alignment: .topTrailing) { menu }
+                .overlay(alignment: .topTrailing) { episodes }
                 .padding(.horizontal, 32)
                 .padding(.bottom, 20)
                 .opacity(visible ? 1 : 0)
@@ -238,6 +298,25 @@ extension PlayerContent {
         }
         .alignmentGuide(.top) { $0[.bottom] + 4 }
         .flickAnimation(Motion.panel, value: model.menuOpen)
+    }
+
+    /// The Episodes panel, where the menu opens and moving the same way
+    /// (`EpisodesPanel`): an episode picked plays in place; the one playing
+    /// closes the panel.
+    @ViewBuilder fileprivate var episodes: some View {
+        ZStack {
+            if model.episodesOpen, let info = model.item?.episode, let series = info.series {
+                EpisodesPanel(series: series, season: info.season, currentID: model.intent.item, listHeight: height * 0.45) { id in
+                    model.poke()
+                    if id == model.intent.item { model.episodesOpen = false } else { model.switchTo(id) }
+                }
+                .transition(.asymmetric(
+                    insertion: .opacity.combined(with: .scale(scale: 0.94, anchor: .bottomTrailing)).combined(with: .offset(y: 12)),
+                    removal: .opacity.combined(with: .scale(scale: 0.96, anchor: .bottomTrailing)).combined(with: .offset(y: 8))))
+            }
+        }
+        .alignmentGuide(.top) { $0[.bottom] + 4 }
+        .flickAnimation(Motion.panel, value: model.episodesOpen)
     }
 }
 
@@ -324,7 +403,11 @@ private struct PlayerKeys: ViewModifier {
     private func press(_ key: PlayerKey) -> PlayerKeyResult {
         keys = true
         let result = model.handle(key, onTimeline: focus.wrappedValue == .timeline)
-        if result == .focusTimeline { focus.wrappedValue = .timeline }
+        switch result {
+        case .focusTimeline: focus.wrappedValue = .timeline
+        case .focusEpisodes: focus.wrappedValue = .episodes
+        case .handled, .ignored: break
+        }
         return result
     }
 

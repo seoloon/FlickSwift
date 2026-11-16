@@ -78,6 +78,13 @@ final class PlayerModel {
     private(set) var displaced = false
     /// The display the window is on, for the decision.
     var displayID: String?
+    /// The window is full screen for this playback (macOS: `PlayerFullscreen`
+    /// follows it both ways). Elsewhere the player is always full screen
+    /// (D13). Kept from one episode to the next (the desktop's `handoff`).
+    var fullscreen = false
+    /// Picture in Picture is on (task 17 drives it). Kept from one episode
+    /// to the next, like `fullscreen`.
+    var pipActive = false
     /// Called once when the player is left.
     @ObservationIgnored var onClose: @MainActor () -> Void = {}
 
@@ -150,16 +157,16 @@ final class PlayerModel {
         PlaybackFlow.showsNextUp(positionMs: positionMs, durationMs: timeline.durationMs, markers: markers, hasNext: next != nil, dismissed: nextDismissed, settings: app.settings)
     }
 
-    /// The Up Next card gives way to a Skip button.
-    var nextUpVisible: Bool { showsNextUp && !showsSkip }
+    /// The Up Next card gives way to a Skip button; none in Picture in Picture.
+    var nextUpVisible: Bool { showsNextUp && !showsSkip && !pipActive }
 
     /// The controls show: the timer, or not playing, or a panel open.
     var chromeVisible: Bool { chrome || phase != .playing || menuOpen || episodesOpen }
 
-    var skipButtonVisible: Bool { showsSkip && (!skipExpired || chromeVisible) }
+    var skipButtonVisible: Bool { showsSkip && !pipActive && (!skipExpired || chromeVisible) }
 
     /// The Skip of a preroll: always offered, 12 s on its own, then with the controls.
-    var prerollSkipVisible: Bool { intent.preroll != nil && error == nil && (!skipExpired || chromeVisible) }
+    var prerollSkipVisible: Bool { intent.preroll != nil && error == nil && !pipActive && (!skipExpired || chromeVisible) }
 
     /// Seconds the Next Episode button takes to fill (*Countdown*).
     var countdownTotal: Int { app.settings.playback.autoplayCountdownSecs }
@@ -173,6 +180,11 @@ final class PlayerModel {
     /// server gets 3 s to name them), then the title. Once.
     func start() {
         guard !closed, watch == nil else { return }
+        #if os(macOS)
+        // *Fullscreen on play* (D13): once, as the playback opens; the
+        // episodes that follow keep whatever the window is then (`restart`).
+        if app.settings.playback.fullscreenOnPlay { fullscreen = true }
+        #endif
         observe()
         poke()
         launch()
@@ -238,6 +250,12 @@ final class PlayerModel {
 
     func togglePause() {
         send(.togglePause)
+    }
+
+    /// Full screen / Exit full screen, and a double click on the picture (macOS).
+    func toggleFullscreen() {
+        poke()
+        fullscreen.toggle()
     }
 
     /// The volume, 0–100 as the bar shows it; turning it up unmutes.
@@ -476,7 +494,8 @@ final class PlayerModel {
         }
     }
 
-    /// Another item in place: what the last one showed goes, the window stays.
+    /// Another item in place: what the last one showed goes, the window
+    /// stays (`fullscreen` and `pipActive` are left as they are: `handoff`).
     private func restart(_ next: PlayIntent) {
         guard !closed else { return }
         commitProgress()

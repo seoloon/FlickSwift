@@ -544,6 +544,52 @@ import FlickTestSupport
         f.model.seek(to: 5_000_000)
         #expect(f.model.positionMs == 1_800_000, "within the title")
     }
+
+    // MARK: Window (handoff, full screen)
+
+    /// The desktop's `handoff`: the next episode plays in place, so the
+    /// window stays full screen and Picture in Picture stays on. *Fullscreen
+    /// on play* (macOS, D13) asks once, when the playback opens, not again
+    /// for the episodes that follow it.
+    @Test func switchingEpisodeKeepsFullscreenAndPiP() async throws {
+        let f = try fixture(kind: .episode, withNext: true) { $0.playback.fullscreenOnPlay = true }
+        await started(f)
+        #if os(macOS)
+        #expect(f.model.fullscreen, "Fullscreen on play")
+        #else
+        #expect(!f.model.fullscreen, "always full screen elsewhere (D13)")
+        f.model.fullscreen = true
+        #endif
+        f.model.pipActive = true
+        await play(f, at: 600_000)
+        await until("adjacent") { f.model.next != nil }
+        f.model.playNext()
+        #expect(f.model.intent.item == f.ref(Self.next))
+        #expect(f.model.fullscreen)
+        #expect(f.model.pipActive)
+        await play(f, load: 2)
+        #expect(f.model.fullscreen && f.model.pipActive, "still, once the next episode plays")
+        f.model.fullscreen = false
+        f.model.switchTo(f.main)
+        #expect(!f.model.fullscreen, "left full screen stays left: Fullscreen on play is for the opening only")
+    }
+
+    /// Back closes the Episodes panel and gives focus to its button
+    /// (`PlayerView.tsx`: `focusKey(EPISODES_BUTTON)`); then leaves full
+    /// screen (Escape on macOS); then leaves the player.
+    @Test func backClosesEpisodesOnTheirButtonThenLeavesFullScreenThenThePlayer() async throws {
+        let f = try fixture(kind: .episode)
+        await started(f)
+        await play(f, at: 100_000)
+        f.model.fullscreen = true
+        f.model.episodesOpen = true
+        #expect(f.model.handle(.back, onTimeline: false) == .focusEpisodes)
+        #expect(!f.model.episodesOpen && f.model.fullscreen)
+        #expect(f.model.handle(.back, onTimeline: true) == .handled)
+        #expect(!f.model.fullscreen && !f.model.closed)
+        #expect(f.model.handle(.back, onTimeline: true) == .handled)
+        #expect(f.model.closed)
+    }
 }
 
 // MARK: - Scripted engine

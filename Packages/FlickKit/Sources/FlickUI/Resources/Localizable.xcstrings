@@ -340,10 +340,19 @@
     "Ends at %@" : {
 
     },
+    "Episode" : {
+
+    },
+    "Episode %lld" : {
+
+    },
     "Episodes" : {
 
     },
     "Every server you add joins one library. Titles found on several servers appear once and play from the best source. Sign-in tokens are stored in the system keychain." : {
+
+    },
+    "Exit full screen" : {
 
     },
     "Expand Sidebar" : {
@@ -389,6 +398,9 @@
 
     },
     "Frosted glass" : {
+
+    },
+    "Full screen" : {
 
     },
     "Go to season" : {
@@ -517,6 +529,9 @@
     "Network settings not applied: %@" : {
 
     },
+    "Next Episode" : {
+
+    },
     "Next episode" : {
 
     },
@@ -537,6 +552,9 @@
 
     },
     "No episodes yet." : {
+
+    },
+    "No episodes." : {
 
     },
     "No libraries yet. Connect a server in Servers." : {
@@ -576,6 +594,9 @@
 
     },
     "Notifications & Privacy" : {
+
+    },
+    "Now playing" : {
 
     },
     "Off" : {
@@ -855,6 +876,9 @@
     "Unwatched" : {
 
     },
+    "Up next" : {
+
+    },
     "Use Quick Connect" : {
 
     },
@@ -880,6 +904,9 @@
 
     },
     "View" : {
+
+    },
+    "View Credits" : {
 
     },
     "Volume" : {

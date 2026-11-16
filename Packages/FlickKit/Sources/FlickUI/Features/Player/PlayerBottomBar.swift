@@ -10,7 +10,7 @@ struct PlayerBottomBar: View {
     let model: PlayerModel
     var focus: FocusState<PlayerFocus?>.Binding
     /// Keyboard / remote in use: focus shows (the desktop's `keys` modality).
-    var keys: Bool
+    @Binding var keys: Bool
     /// The bar is on screen; the timeline stops ticking when it is not.
     var visible: Bool
 
@@ -18,6 +18,11 @@ struct PlayerBottomBar: View {
     @Environment(\.animationIntensity) private var intensity
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var follower = SpringFollower()
+    /// The playhead still glides after a seek or a pause: the timeline keeps
+    /// ticking for `glideFor`, then stops while nothing moves.
+    @State private var gliding = false
+    @State private var glides = 0
+    private static let glideFor = Duration.seconds(1)
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -68,8 +73,21 @@ struct PlayerBottomBar: View {
 
     // MARK: Timeline
 
+    /// Frames only while something moves: playing, scrubbing, or the
+    /// playhead gliding to a seek; never while the bar is hidden.
+    private var ticking: Bool {
+        visible && (model.phase == .playing || model.scrubMs != nil || gliding)
+    }
+
+    /// What the playhead moves to when not playing (a seek, a scrub, a pause).
+    private struct Glide: Equatable {
+        var position: Int
+        var scrub: Int?
+        var phase: Phase
+    }
+
     private var timelineRow: some View {
-        TimelineView(.animation(minimumInterval: nil, paused: !visible)) { context in
+        TimelineView(.animation(minimumInterval: nil, paused: !ticking)) { context in
             let shown = model.shownPositionMs()
             let duration = model.timeline.durationMs ?? 0
             let scrub = model.scrubMs
@@ -84,6 +102,15 @@ struct PlayerBottomBar: View {
             }
             .font(.system(size: 12, weight: .medium).monospacedDigit())
             .foregroundStyle(.white.opacity(0.7))
+        }
+        .onChange(of: Glide(position: model.positionMs, scrub: model.scrubMs, phase: model.phase)) {
+            gliding = true
+            glides += 1
+        }
+        .task(id: glides) {
+            guard glides > 0 else { return }
+            do { try await Task.sleep(for: Self.glideFor) } catch { return }
+            gliding = false
         }
     }
 
@@ -114,7 +141,7 @@ struct PlayerBottomBar: View {
     private var controls: some View {
         HStack(spacing: 16) {
             VolumeControl(volume: model.snapshot?.volume ?? Double(app.settings.audio.volume), muted: model.snapshot?.muted ?? false,
-                          focus: focus, keys: keys,
+                          focus: focus, keys: $keys,
                           setVolume: { model.poke(); model.setVolume($0) },
                           setMuted: { model.poke(); model.setMuted($0) })
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -136,7 +163,7 @@ struct PlayerBottomBar: View {
     }
 
     /// AirPlay (task 18), Episodes, the menu, Picture in Picture (task 17)
-    /// and full screen (task 16, macOS: elsewhere the player is always full screen).
+    /// and full screen (macOS: elsewhere the player is always full screen, D13).
     private var options: some View {
         HStack(spacing: 4) {
             if model.item?.episode?.series != nil {
@@ -144,12 +171,20 @@ struct PlayerBottomBar: View {
                     model.menuOpen = false
                     model.episodesOpen.toggle()
                 }
+                // Back from the panel lands here (`PlayerKeyResult.focusEpisodes`).
+                .focused(focus, equals: .episodes)
             }
             toggle(icon: "gearshape", label: L("Audio, subtitles and playback info"), on: model.menuOpen,
                    rotation: model.menuOpen ? .degrees(90) : .zero) {
                 model.episodesOpen = false
                 model.menuOpen.toggle()
             }
+            #if os(macOS)
+            FlickButton(icon: model.fullscreen ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
+                        variant: .ghost, size: .iconSmall, label: model.fullscreen ? L("Exit full screen") : L("Full screen")) {
+                model.toggleFullscreen()
+            }
+            #endif
         }
     }
 

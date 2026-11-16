@@ -20,6 +20,8 @@ enum PlayerKeyResult: Equatable, Sendable {
     case handled
     /// Handled, and focus goes back to the timeline.
     case focusTimeline
+    /// Handled (the Episodes panel closed): focus goes to its button.
+    case focusEpisodes
 }
 
 extension PlayerModel {
@@ -28,13 +30,15 @@ extension PlayerModel {
     /// left / right seek at once and select pauses, and any other move only
     /// shows them: the first press never lands on a button nobody sees. On
     /// the timeline (focused by default), left / right step 10 s, select
-    /// pauses and up opens the menu. Back closes an open panel, else leaves.
+    /// pauses and up opens the menu. Back closes an open panel (the Episodes
+    /// panel gives focus to its button), else leaves full screen (Escape on
+    /// macOS), else leaves the player.
     func handle(_ key: PlayerKey, onTimeline: Bool) -> PlayerKeyResult {
         let wasHidden = !chrome
         poke()
         if episodesOpen {
             switch key {
-            case .back: episodesOpen = false; return .handled
+            case .back: episodesOpen = false; return .focusEpisodes
             case .playPause: togglePause(); return .handled
             default: return .ignored
             }
@@ -74,6 +78,10 @@ extension PlayerModel {
             togglePause()
             return .handled
         case .back:
+            if fullscreen {
+                fullscreen = false
+                return .handled
+            }
             leave()
             return .handled
         }

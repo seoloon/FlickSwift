@@ -19,6 +19,15 @@ import AppKit
 /// after the title starts (controls up) and 5 s after (3.5 s later they are
 /// hidden), as `player-visible.png` / `player-hidden.png`. The picture is
 /// drawn by Metal / AVFoundation and does not show in these captures.
+///
+/// `-FlickDemoPlayerSeries`: the file plays as S1:E2 of a made-up series
+/// (two seasons, five episodes, an intro and a credits marker near the
+/// end), for Skip, Up Next, previous / next and the Episodes panel.
+/// `-FlickDemoPlayerAt <seconds>` seeks there once it plays (negative: from
+/// the end). macOS, `-FlickDemoPlayerFullscreen`: *Fullscreen on play* is
+/// on (in the demo's throwaway settings), and 7 s after the title plays
+/// Back is pressed twice (leaves full screen, then the player), with the
+/// window's state logged at each step.
 enum PlayerDemo {
     private static let log = Logger(subsystem: "com.seoloon.flick", category: "demo")
 
@@ -37,12 +46,21 @@ enum PlayerDemo {
         }
         let provider: DemoPlaybackProvider
         do {
-            provider = try await DemoPlaybackProvider(file: URL(fileURLWithPath: path))
+            provider = try await DemoPlaybackProvider(file: URL(fileURLWithPath: path), series: ProcessInfo.processInfo.arguments.contains("-FlickDemoPlayerSeries"))
         } catch {
             log.error("demo file unusable: \(String(describing: error), privacy: .public)")
             return app.show("Demo file unusable: \(error.localizedDescription)")
         }
         await app.catalog.add(provider)
+        #if os(macOS)
+        // A demo launch runs over a throwaway folder: nothing real is written.
+        if ProcessInfo.processInfo.arguments.contains("-FlickDemoPlayerFullscreen") {
+            app.settings.playback.fullscreenOnPlay = true
+            // Launched from a shell the app is not active, and AppKit ignores
+            // a full-screen toggle of a window that is not key.
+            NSApp.activate()
+        }
+        #endif
         log.info("demo player: \(provider.item.title, privacy: .public), \(provider.item.sources.first?.video.first.map { "\($0.codec) \($0.width)x\($0.height) \($0.range)" } ?? "no video", privacy: .public)")
         router.play(PlayIntent(item: provider.item.id, lookForPrerolls: false))
         #if os(macOS)
@@ -50,13 +68,28 @@ enum PlayerDemo {
         #endif
     }
 
-    /// `-FlickDemoPlayerMenu <root|audio|subtitles|video|resolution|quality|info|details>`:
+    /// `-FlickDemoPlayerMenu <root|audio|subtitles|video|resolution|quality|info|details|episodes>`:
     /// the player menu opens on that page once the title plays (captures);
-    /// `details` is Playback Info with Technical Details open.
+    /// `details` is Playback Info with Technical Details open, `episodes`
+    /// the Episodes panel. `-FlickDemoPlayerAt` seeks first.
     @MainActor static func openMenu(_ model: PlayerModel) async {
-        guard let page = argument("-FlickDemoPlayerMenu") else { return }
-        for _ in 0..<600 where model.phase != .playing {
+        let page = argument("-FlickDemoPlayerMenu")
+        let at = argument("-FlickDemoPlayerAt").flatMap(Int.init)
+        #if os(macOS)
+        if ProcessInfo.processInfo.arguments.contains("-FlickDemoPlayerFullscreen") { return await fullscreenTour(model) }
+        #endif
+        guard page != nil || at != nil else { return }
+        for _ in 0..<600 where model.phase != .playing || model.timeline.durationMs == nil {
             do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
+        }
+        if let at, let duration = model.timeline.durationMs {
+            model.seek(to: at < 0 ? duration + at * 1000 : at * 1000)
+            log.info("demo seek: \(at) s")
+        }
+        guard let page else { return }
+        if page == "episodes" {
+            model.episodesOpen = true
+            return log.info("demo panel: episodes")
         }
         model.menuOpen = true
         model.menuPage = switch page {
@@ -75,6 +108,26 @@ enum PlayerDemo {
     static var menuDetails: Bool { argument("-FlickDemoPlayerMenu") == "details" }
 
     #if os(macOS)
+    /// Back twice, 7 s after the title plays: full screen, then the player.
+    @MainActor private static func fullscreenTour(_ model: PlayerModel) async {
+        for _ in 0..<600 where model.phase != .playing {
+            do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
+        }
+        func window() -> String {
+            NSApp.windows.first { $0.isVisible }.map { $0.styleMask.contains(.fullScreen) ? "full screen" : "windowed" } ?? "-"
+        }
+        log.info("demo fullscreen: playing, model=\(model.fullscreen), window \(window(), privacy: .public)")
+        do { try await Task.sleep(for: .seconds(7)) } catch { return }
+        _ = model.handle(.back, onTimeline: true)
+        log.info("demo fullscreen: Back, model=\(model.fullscreen), closed=\(model.closed)")
+        do { try await Task.sleep(for: .seconds(2)) } catch { return }
+        log.info("demo fullscreen: after the transition, window \(window(), privacy: .public)")
+        _ = model.handle(.back, onTimeline: true)
+        log.info("demo fullscreen: Back again, closed=\(model.closed)")
+        do { try await Task.sleep(for: .seconds(2)) } catch { return }
+        log.info("demo fullscreen: player closed, window \(window(), privacy: .public)")
+    }
+
     @MainActor private static func snapshots(app: AppModel, into dir: URL) async {
         let session = app.player
         for _ in 0..<600 where session.snapshot.phase != .playing {
@@ -98,23 +151,56 @@ enum PlayerDemo {
     #endif
 }
 
-/// A one-title server over a local file (debug builds, `PlayerDemo`).
+/// A server over a local file (debug builds, `PlayerDemo`): one movie, or
+/// a made-up series whose every episode plays that file.
 final class DemoPlaybackProvider: PlaybackProvider, Sendable {
     let kind = ProviderKind.jellyfin
     let descriptor: ServerDescriptor
+    /// What the demo plays first: the movie, or S1:E2.
     let item: MediaItem
     private let file: URL
+    /// The series' seasons and their episodes, in order (empty for a movie).
+    private let seasons: [MediaItem]
+    private let episodes: [ItemRef: [MediaItem]]
+    private let durationMs: Int
 
-    init(file: URL) async throws {
+    init(file: URL, series: Bool = false) async throws {
         self.file = file
         let descriptor = ServerDescriptor(id: ServerID(), kind: .jellyfin, name: "Demo", remoteID: "demo",
                                           baseURL: URL(string: "http://demo.invalid/")!, user: UserProfile(id: "demo", name: "Demo"))
         self.descriptor = descriptor
         let source = try await Self.probe(file)
-        item = MediaItem(id: ItemRef(server: descriptor.id, key: "demo"), kind: .movie,
-                         title: file.deletingPathExtension().lastPathComponent, year: 2026,
-                         runtimeMs: source.durationMs, sources: [source])
+        durationMs = source.durationMs ?? 0
+        let ref = { (key: String) in ItemRef(server: descriptor.id, key: key) }
+        guard series else {
+            item = MediaItem(id: ref("demo"), kind: .movie, title: file.deletingPathExtension().lastPathComponent, year: 2026,
+                             runtimeMs: source.durationMs, sources: [source])
+            seasons = []
+            episodes = [:]
+            return
+        }
+        let show = ref("demo-series")
+        let titles = [["The Long Night", "Northern Lights", "Harbour"], ["Second Spring", "Open Water"]]
+        var seasons: [MediaItem] = []
+        var episodes: [ItemRef: [MediaItem]] = [:]
+        for (s, names) in titles.enumerated() {
+            let season = ref("demo-s\(s + 1)")
+            seasons.append(MediaItem(id: season, kind: .season, title: "Season \(s + 1)",
+                                     episode: EpisodeInfo(series: show, seriesTitle: "Demo Series", seasonNumber: s + 1)))
+            episodes[season] = names.enumerated().map { e, name in
+                // S1:E1 watched, S1:E3 half watched: the panel's check and progress.
+                let user = s == 0 && e == 0 ? UserState(played: true) : s == 0 && e == 2 ? UserState(positionMs: (source.durationMs ?? 0) / 2) : UserState()
+                return MediaItem(id: ref("demo-s\(s + 1)e\(e + 1)"), kind: .episode, title: name, runtimeMs: source.durationMs, user: user,
+                                 episode: EpisodeInfo(series: show, seriesTitle: "Demo Series", season: season, seasonNumber: s + 1, episodeNumber: e + 1),
+                                 sources: [source])
+            }
+        }
+        self.seasons = seasons
+        self.episodes = episodes
+        item = episodes[seasons[0].id]![1]
     }
+
+    private var allEpisodes: [MediaItem] { seasons.flatMap { episodes[$0.id] ?? [] } }
 
     /// The file as a server would describe it: container, streams, duration.
     static func probe(_ file: URL) async throws -> MediaSource {
@@ -176,11 +262,17 @@ final class DemoPlaybackProvider: PlaybackProvider, Sendable {
     func libraries() async throws -> [Library] { [] }
     func home() async throws -> [HomeRow] { [] }
     func items(_ query: ItemQuery) async throws -> FlickCore.Page<MediaItem> { FlickCore.Page(items: [], start: 0, total: 0) }
-    func item(_ id: ItemRef) async throws -> MediaItem { item }
-    func children(_ id: ItemRef, kind: ItemKind) async throws -> [MediaItem] { [] }
+    func item(_ id: ItemRef) async throws -> MediaItem { allEpisodes.first { $0.id == id } ?? item }
+    func children(_ id: ItemRef, kind: ItemKind) async throws -> [MediaItem] {
+        kind == .series ? seasons : episodes[id] ?? []
+    }
     func search(_ term: String, limit: Int) async throws -> [MediaItem] { [] }
     func similar(_ id: ItemRef, limit: Int) async throws -> [MediaItem] { [] }
-    func adjacentEpisodes(_ id: ItemRef) async throws -> Adjacent { Adjacent() }
+    func adjacentEpisodes(_ id: ItemRef) async throws -> Adjacent {
+        let all = allEpisodes
+        guard let at = all.firstIndex(where: { $0.id == id }) else { return Adjacent() }
+        return Adjacent(previous: at > 0 ? all[at - 1] : nil, next: at + 1 < all.count ? all[at + 1] : nil)
+    }
     func setPlayed(_ id: ItemRef, _ played: Bool) async throws {}
     func setFavorite(_ id: ItemRef, _ favorite: Bool) async throws {}
     func imageURL(_ image: ImageRef, size: ImageSize) throws -> URL { throw FlickError.unsupported("demo artwork") }
@@ -194,6 +286,10 @@ final class DemoPlaybackProvider: PlaybackProvider, Sendable {
 
     func stream(_ request: StreamRequest) async throws -> StreamTarget { StreamTarget(url: file) }
     func report(_ report: PlaybackReport) async throws {}
-    func markers(_ id: ItemRef) async throws -> [Marker] { [] }
+    /// The series: an intro from 2 s to 14 s, the credits over the last 12 s.
+    func markers(_ id: ItemRef) async throws -> [Marker] {
+        guard !seasons.isEmpty, durationMs > 30_000 else { return [] }
+        return [Marker(kind: .intro, startMs: 2_000, endMs: 14_000), Marker(kind: .credits, startMs: durationMs - 12_000, endMs: durationMs)]
+    }
 }
 #endif

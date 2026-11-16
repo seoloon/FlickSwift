@@ -12,17 +12,21 @@ final class SpringFollower {
     private var velocity = 0.0
     private var last: Date?
 
+    /// Frames further apart than this (the controls were hidden, the
+    /// timeline paused, the app was away) jump instead of animating.
+    static let maxGap = 0.1
+
     /// The value at `date`, moving towards `target`. `animated: false`
-    /// (Reduce Motion, *Animations = 0*) jumps.
+    /// (Reduce Motion, *Animations = 0*) jumps, as does the first frame
+    /// after a gap longer than `maxGap`.
     func step(towards target: Double, at date: Date, animated: Bool) -> Double {
         defer { last = date }
-        guard animated, let value, let last else {
+        guard animated, let value, let last, date.timeIntervalSince(last) <= Self.maxGap else {
             self.value = target
             velocity = 0
             return target
         }
-        // A long gap (the controls were hidden, the app was away) is not animated.
-        var dt = min(date.timeIntervalSince(last), 0.1)
+        var dt = max(0, date.timeIntervalSince(last))
         var x = value, v = velocity
         while dt > 0 {
             let h = min(dt, 1.0 / 240)
@@ -64,6 +68,8 @@ struct Timeline: View {
 
     @State private var hoverMs: Int?
     @State private var hovering = false
+    /// The tooltip's own width, measured (up to 256 pt): it keeps it inside the bar.
+    @State private var tooltipWidth: CGFloat = 128
 
     var body: some View {
         GeometryReader { geo in
@@ -156,13 +162,21 @@ struct Timeline: View {
             .allowsHitTesting(false)
     }
 
+    /// Where the chapter tooltip's centre sits: over `x`, kept inside the
+    /// bar by half its measured width (centred when it is wider than the bar).
+    nonisolated static func tooltipCenter(at x: Double, barWidth: Double, tooltipWidth: Double) -> Double {
+        let half = tooltipWidth / 2
+        guard barWidth > tooltipWidth else { return barWidth / 2 }
+        return min(max(x, half), barWidth - half)
+    }
+
     /// The chapter under `ms`, with its index (the last one starting at or before it).
     private func chapter(at ms: Int) -> (Int, Chapter)? {
         chapters.enumerated().last { $0.element.startMs <= ms }.map { ($0.offset, $0.element) }
     }
 
     private func tooltip(index: Int, chapter: Chapter, at ms: Int, width: Double) -> some View {
-        let x = min(max(width * fraction(Double(ms)), 64), width - 64)
+        let x = Self.tooltipCenter(at: width * fraction(Double(ms)), barWidth: width, tooltipWidth: tooltipWidth)
         return VStack(spacing: 2) {
             Text(chapter.title ?? L("Chapter \(index + 1)"))
                 .font(.system(size: 13, weight: .semibold))
@@ -180,6 +194,7 @@ struct Timeline: View {
         .overlay { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.white.opacity(0.08), lineWidth: 1) }
         .shadow(color: .black.opacity(0.8), radius: 15, y: 12)
         .fixedSize()
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { tooltipWidth = $0 }
         .alignmentGuide(.leading) { $0[HorizontalAlignment.center] - x }
         .alignmentGuide(VerticalAlignment.center) { $0[.bottom] + 12 + 10 }
         .allowsHitTesting(false)
