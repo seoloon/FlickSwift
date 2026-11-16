@@ -158,6 +158,37 @@ public final class MPVEngine: PlayerEngine {
         worker.queue.async { for (name, value) in props { worker.perform(.set(name, value)) } }
     }
 
+    public func correctVideoOutput(_ plan: VideoOutputPlan, display: DisplayCapabilities?) {
+        guard running else { return }
+        let props = MPVOptions.videoTarget(plan, display: display)
+        record(props)
+        let worker = self.worker
+        worker.queue.async { for (name, value) in props { worker.perform(.set(name, value)) } }
+    }
+
+    public func fallBackToPCM(exclusive: Bool) {
+        guard running else { return }
+        let props: MPVOptions.PropertyList = [("audio-spdif", .string("")), ("audio-exclusive", .flag(exclusive))]
+        record(props)
+        let worker = self.worker
+        worker.queue.async {
+            for (name, value) in props { worker.perform(.set(name, value)) }
+            worker.perform(.command(["ao-reload"]))
+        }
+    }
+
+    /// Keeps `appliedOptions` in step with a runtime change.
+    private func record(_ props: MPVOptions.PropertyList) {
+        for (name, value) in props {
+            let shown = AppliedOption(name: name, value: Redact.tokens(Self.display(value)))
+            if let i = appliedOptions.firstIndex(where: { $0.name == name }) {
+                appliedOptions[i] = shown
+            } else {
+                appliedOptions.append(shown)
+            }
+        }
+    }
+
     public func stats() -> LiveStats {
         let (stats, refresh) = worker.live.beginStatsRead()
         if refresh && running {

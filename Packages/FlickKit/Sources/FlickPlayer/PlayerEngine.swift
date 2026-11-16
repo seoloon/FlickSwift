@@ -21,6 +21,9 @@ public protocol PlayerEngine: AnyObject {
     var videoLayer: CALayer { get }
     /// `nil`: this engine offers no Picture in Picture.
     var pictureInPicture: PictureInPictureSource? { get }
+    /// The per-file options of the current title, as Technical Details shows
+    /// them (auth headers `<redacted>`). Empty for an engine without options.
+    var appliedOptions: [AppliedOption] { get }
     /// Opens a title with the decision's per-file options.
     func load(_ load: EngineLoad) throws(FlickError)
     /// `.stop` is routed to `stop()`.
@@ -30,6 +33,17 @@ public protocol PlayerEngine: AnyObject {
     /// filters stay the session's. `pip: true` enlarges subtitles by
     /// `MPVOptions.pipSubtitleScale`.
     func apply(settings: Settings, playing: AudioOutputPlan?, pip: Bool)
+    /// Runtime reconciliation (`Reconcile.video`): the stream contradicted the
+    /// plan, so the picture goes out as `plan` says, while playing. mpv sets
+    /// its `target-*` properties (the session reloads the title instead when
+    /// `MPVAbilities.colorspaceHintAtRuntime` is false); AVPlayer follows the
+    /// stream by itself and does nothing.
+    func correctVideoOutput(_ plan: VideoOutputPlan, display: DisplayCapabilities?)
+    /// Runtime reconciliation (`Reconcile.bitstreamFailed`): the receiver
+    /// refused the bitstream, so decode to PCM. mpv: `audio-spdif=`,
+    /// `audio-exclusive`, then `ao-reload`, as the desktop. AVPlayer has no
+    /// bitstream path and does nothing.
+    func fallBackToPCM(exclusive: Bool)
     /// Measured values for Technical Details, read on demand.
     func stats() -> LiveStats
     /// Unthrottled timing; `nil` without a loaded title.

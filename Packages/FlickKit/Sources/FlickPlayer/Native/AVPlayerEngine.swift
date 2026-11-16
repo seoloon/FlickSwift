@@ -151,6 +151,16 @@ public final class AVPlayerEngine: PlayerEngine {
         if playing == nil { player.volume = Self.playerVolume(Double(settings.audio.volume)) }
     }
 
+    /// The system player takes no engine options.
+    public var appliedOptions: [AppliedOption] { [] }
+
+    /// AVPlayer outputs what the stream signals (HDR included): a corrected
+    /// plan needs nothing from it.
+    public func correctVideoOutput(_ plan: VideoOutputPlan, display: DisplayCapabilities?) {}
+
+    /// The system player never bitstreams (D14): nothing to fall back from.
+    public func fallBackToPCM(exclusive: Bool) {}
+
     public func stats() -> LiveStats {
         guard let title, title.ready else { return LiveStats() }
         var stats = LiveStats()

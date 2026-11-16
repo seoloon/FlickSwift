@@ -51,4 +51,7 @@ public enum ReasonCode {
     public static let metadataMismatch = "metadata-mismatch"
     public static let hwdecFallback = "hwdec-fallback"
     public static let bitstreamRuntimeFailure = "bitstream-runtime-failure"
+    /// The system player failed while playing; the title went on in mpv
+    /// (`FlickCode.plrNative`). Apple addition.
+    public static let nativeFailed = "native-failed"
 }

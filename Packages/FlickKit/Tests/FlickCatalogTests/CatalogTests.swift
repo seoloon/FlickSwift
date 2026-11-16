@@ -136,3 +136,14 @@ private func movie(_ server: ServerID, _ key: String, _ title: String) -> MediaI
         try await catalog.items(ItemQuery(kinds: [.movie], limit: 10))
     }
 }
+
+/// The player's way to the server (`state.catalog.provider` in `app/src/commands/playback.rs`).
+@Test func playbackProviderIsTheConnectedServer() async throws {
+    let (catalog, _) = try makeCatalog()
+    let d = FakeProvider.makeDescriptor(name: "jf")
+    await #expect(throws: FlickError.notFound(FlickCode.srvNotConnected.tag("This server is not connected right now. Reconnect it in Settings › Servers."))) {
+        try await catalog.playbackProvider(d.id)
+    }
+    await catalog.add(FakeProvider(descriptor: d))
+    #expect(try await catalog.playbackProvider(d.id).descriptor.id == d.id)
+}

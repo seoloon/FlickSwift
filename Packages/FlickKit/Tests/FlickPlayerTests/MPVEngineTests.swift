@@ -440,6 +440,32 @@ extension MPVEngineTests {
             #expect(client.calls.count == 4, "nothing after shutdown")
         }
 
+        /// The session's runtime corrections (`handle` in session.rs): the
+        /// corrected video target, and the PCM fallback (`audio-spdif=`,
+        /// `audio-exclusive`, `ao-reload`), off main; `appliedOptions` follows.
+        @Test @MainActor func runtimeCorrectionsReachTheCoreOffMain() async throws {
+            let client = FakeClient()
+            let engine = MPVEngine(client: client)
+            try engine.load(EngineLoad(target: StreamTarget(url: URL(string: "https://srv/v.mkv")!), startMs: 0, decision: decision(), settings: Settings()))
+            await engine.idle()
+            let before = client.calls.count
+            let hdr = DisplayCapabilities(id: "1", name: "XDR", isPrimary: true, width: 3024, height: 1964, hdr: .active(maxLuminance: 1600, minLuminance: nil, maxFullFrameLuminance: nil))
+            engine.correctVideoOutput(.hdrPassthrough(format: "HDR10"), display: hdr)
+            engine.fallBackToPCM(exclusive: true)
+            await engine.idle()
+            let calls = Array(client.calls.dropFirst(before))
+            #expect(calls.map { "\($0.op) \($0.name)" } == [
+                "set target-colorspace-hint", "set target-prim", "set target-trc", "set target-peak",
+                "set audio-spdif", "set audio-exclusive", "command ao-reload",
+            ])
+            #expect(calls.map(\.value) == [.string("yes"), .string("bt.2020"), .string("pq"), .double(1600), .string(""), .flag(true), nil])
+            #expect(calls.allSatisfy { !$0.onMain })
+            #expect(engine.appliedOptions.contains(AppliedOption(name: "target-trc", value: "pq")))
+            #expect(engine.appliedOptions.contains(AppliedOption(name: "audio-spdif", value: "(empty)")))
+            engine.shutdown()
+            await engine.idle()
+        }
+
         /// `stats()` answers from the cache and starts one asynchronous refresh;
         /// a call while it is in flight starts none. Values arrive with the replies.
         @Test @MainActor func statsRefreshesAreCoalesced() async {

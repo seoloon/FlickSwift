@@ -61,6 +61,15 @@ public actor Catalog {
         return found
     }
 
+    /// The server's playback side, for the player (`state.catalog.provider`
+    /// in `DESK/app/src/commands/playback.rs`).
+    public func playbackProvider(_ id: ServerID) throws -> any PlaybackProvider {
+        guard let playback = try provider(id) as? any PlaybackProvider else {
+            throw FlickError.unsupported(FlickCode.srvUnsupported.tag("This server cannot play titles in Flick."))
+        }
+        return playback
+    }
+
     // MARK: Fan-out
 
     private struct Failed: Error { var message: String }
