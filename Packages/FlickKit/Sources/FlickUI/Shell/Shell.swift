@@ -6,6 +6,8 @@ import FlickCore
 /// - macOS, iPad in regular width: floating glass sidebar (desktop);
 /// - iPhone, iPad in compact width: glass tab bar at the bottom;
 /// - tvOS (interim until chantier 4): the system tab bar at the top.
+///
+/// The player covers it all (`PlayerLayer`, D9).
 struct Shell: View {
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -21,9 +23,47 @@ struct Shell: View {
             if sizeClass == .regular && UIDevice.current.userInterfaceIdiom == .pad { DesktopShell() } else { PhoneShell() }
             #endif
         }
+        .modifier(PlayerLayer())
         .modifier(BackCommands())
         .modifier(ToastHost())
         .flickDialogHost()
+    }
+}
+
+// MARK: Player
+
+/// The player over the current page (`router.player`, D9). macOS: an
+/// overlay of the window. iPhone, iPad and Apple TV: a full-screen cover,
+/// which keeps focus and touches to itself, with its own toasts and dialogs.
+/// The screen keeps the playback it opened with until it is gone, so the
+/// cover's dismissal still shows the player.
+private struct PlayerLayer: ViewModifier {
+    @Environment(Router.self) private var router
+    @State private var shown: PlayIntent?
+
+    func body(content: Content) -> some View {
+        #if os(macOS)
+        content.overlay {
+            if let intent = router.player {
+                PlayerScreen(intent: intent).id(intent)
+            }
+        }
+        #else
+        content
+            .fullScreenCover(isPresented: Binding(get: { router.player != nil }, set: { if !$0 { router.closePlayer() } })) {
+                Group {
+                    if let intent = router.player ?? shown {
+                        PlayerScreen(intent: intent).id(intent)
+                    }
+                }
+                .modifier(ToastHost())
+                .flickDialogHost()
+                .preferredColorScheme(.dark)
+            }
+            .onChange(of: router.player, initial: true) { _, intent in
+                if let intent { shown = intent }
+            }
+        #endif
     }
 }
 
@@ -144,7 +184,7 @@ private struct TVShell: View {
 
 #if os(macOS)
 /// The hidden title bar's band: drags the window like the desktop's strip.
-private struct WindowDragStrip: View {
+struct WindowDragStrip: View {
     var body: some View {
         Color.clear
             .frame(maxWidth: .infinity)
@@ -372,25 +412,32 @@ private struct LibraryByID: View {
 
 /// Back from the keyboard (Escape, ⌘[) and the Siri Remote (Menu). On tvOS
 /// Menu at the top level is left to the system, which leaves the app.
+/// While the player is open, it reads Back itself (`PlayerScreen`).
 private struct BackCommands: ViewModifier {
     @Environment(Router.self) private var router
 
     func body(content: Content) -> some View {
         #if os(tvOS)
-        content.onExitCommand(perform: router.hasAppHistory || router.dialog != nil ? { router.back() } : nil)
+        content.onExitCommand(perform: router.hasAppHistory || router.dialog != nil || router.player != nil ? { router.back() } : nil)
         #else
         content.background {
-            Group {
-                Button(L("Back")) { router.back() }.keyboardShortcut(.cancelAction)
-                Button(L("Back")) { router.back() }.keyboardShortcut("[", modifiers: .command)
-            }
-            .focusable(false)
-            .opacity(0)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
+            if router.player == nil { keys }
         }
         #endif
     }
+
+    #if !os(tvOS)
+    private var keys: some View {
+        Group {
+            Button(L("Back")) { router.back() }.keyboardShortcut(.cancelAction)
+            Button(L("Back")) { router.back() }.keyboardShortcut("[", modifiers: .command)
+        }
+        .focusable(false)
+        .opacity(0)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+    #endif
 }
 
 /// The app's short messages, on glass at the bottom.

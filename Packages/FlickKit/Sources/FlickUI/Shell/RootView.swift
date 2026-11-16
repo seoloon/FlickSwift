@@ -44,6 +44,8 @@ public struct RootView: View {
                     router.go(.library(first.id))
                 }
             }
+            // `-FlickDemoPlayer <file>`: the player on a local file (`PlayerDemo`).
+            .task { await PlayerDemo.start(app: app, router: router) }
             #if os(macOS)
             // `-FlickSnapshot <file.png>`: the window as a picture after a while (no screen-recording permission needed).
             .task {

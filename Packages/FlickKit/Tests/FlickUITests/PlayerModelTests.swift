@@ -462,6 +462,36 @@ import FlickTestSupport
         #expect(f.engine.loads.count == 2, "the same cap changes nothing")
     }
 
+    /// The desktop's remote model: with the controls hidden, the first press
+    /// only shows them (left / right still seek at once, select pauses); on
+    /// the timeline, left / right step 10 s and up opens the menu.
+    @Test func theFirstKeyWithHiddenControlsOnlyShowsThem() async throws {
+        let f = try fixture()
+        await started(f)
+        await play(f, at: 100_000)
+        await until("hide timer") { f.clock.pending == 1 }
+        f.clock.advance(by: PlaybackFlow.hideAfter)
+        await until("hidden") { !f.model.chrome }
+        let sent = f.engine.commands.count
+        #expect(f.model.handle(.move(.down), onTimeline: false) == .focusTimeline)
+        #expect(f.model.chrome)
+        #expect(f.engine.commands.count == sent, "nothing but the controls")
+        #expect(!f.model.menuOpen)
+
+        #expect(f.model.handle(.move(.right), onTimeline: true) == .handled)
+        #expect(f.engine.commands.last == .seekRelative(ms: 10_000))
+        #expect(f.model.handle(.move(.left), onTimeline: false) == .ignored, "off the timeline, arrows move focus")
+        #expect(f.model.handle(.move(.up), onTimeline: true) == .handled)
+        #expect(f.model.menuOpen)
+        #expect(f.model.handle(.back, onTimeline: true) == .focusTimeline, "Back closes the menu first")
+        #expect(!f.model.menuOpen && !f.model.closed)
+        #expect(f.model.handle(.activate, onTimeline: true) == .handled)
+        #expect(f.engine.commands.last == .togglePause)
+        #expect(f.model.handle(.activate, onTimeline: false) == .ignored)
+        #expect(f.model.handle(.back, onTimeline: false) == .handled)
+        #expect(f.model.closed)
+    }
+
     @Test func seekStepsTenSecondsAndJumpsAtOnce() async throws {
         let f = try fixture()
         await started(f)

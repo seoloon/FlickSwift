@@ -173,10 +173,16 @@
     "Audio" : {
 
     },
+    "Audio, subtitles and playback info" : {
+
+    },
     "A–Z" : {
 
     },
     "Back" : {
+
+    },
+    "Back 10 seconds" : {
 
     },
     "Blur behind the sidebar and panels. Costs GPU time on large or 4K screens." : {
@@ -198,6 +204,9 @@
 
     },
     "Changes apply at once." : {
+
+    },
+    "Chapter %lld" : {
 
     },
     "Checking…" : {
@@ -314,6 +323,9 @@
     "For home servers with their own certificate. Applies to every server while enabled." : {
 
     },
+    "Forward 10 seconds" : {
+
+    },
     "Frosted glass" : {
 
     },
@@ -408,6 +420,9 @@
 
     },
     "Music Videos" : {
+
+    },
+    "Mute" : {
 
     },
     "Needed for resume points and watched status on your other devices." : {
@@ -507,6 +522,9 @@
     "Password" : {
 
     },
+    "Pause" : {
+
+    },
     "Photos" : {
 
     },
@@ -514,6 +532,15 @@
 
     },
     "Playback arrives with the player, in the next update." : {
+
+    },
+    "Playback stopped" : {
+
+    },
+    "Position" : {
+
+    },
+    "Previous episode" : {
 
     },
     "Privacy" : {
@@ -604,6 +631,9 @@
     "Sign in again" : {
 
     },
+    "Skip" : {
+
+    },
     "Skip Credits" : {
 
     },
@@ -691,6 +721,9 @@
     "Unknown" : {
 
     },
+    "Unmute" : {
+
+    },
     "Unreachable" : {
 
     },
@@ -716,6 +749,9 @@
 
     },
     "View" : {
+
+    },
+    "Volume" : {
 
     },
     "Waiting for Plex" : {

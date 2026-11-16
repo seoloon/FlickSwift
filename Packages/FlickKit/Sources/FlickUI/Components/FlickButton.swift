@@ -36,17 +36,20 @@ struct FlickButton: View {
     var variant: FlickButtonVariant
     var size: FlickButtonSize
     var label: String?
+    /// Turns the icon alone (the player's menu gear turns 90° while open).
+    var iconRotation: Angle
     var action: () -> Void
 
     init(_ title: String? = nil, icon: String? = nil, iconFilled: Bool = false,
          variant: FlickButtonVariant = .glass, size: FlickButtonSize = .md, label: String? = nil,
-         action: @escaping () -> Void) {
+         iconRotation: Angle = .zero, action: @escaping () -> Void) {
         self.title = title
         self.icon = icon
         self.iconFilled = iconFilled
         self.variant = variant
         self.size = size
         self.label = label
+        self.iconRotation = iconRotation
         self.action = action
     }
 
@@ -76,6 +79,8 @@ struct FlickButton: View {
             if let icon {
                 Image(systemName: iconFilled ? icon + ".fill" : icon)
                     .font(.system(size: size.iconSize, weight: .semibold))
+                    .rotationEffect(iconRotation)
+                    .flickAnimation(Motion.apple(duration: 0.5), value: iconRotation)
             }
             if let title, !size.isIcon {
                 Text(title).font(.system(size: size.font, weight: .semibold)).lineLimit(1)

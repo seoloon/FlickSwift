@@ -1,0 +1,172 @@
+import SwiftUI
+import FlickCore
+import FlickPlayer
+
+/// The player's bottom bar (`PlayerView.tsx`): a quiet title line with the
+/// server and "Ends at", the timeline between its two clocks, then the
+/// volume on the left, the transport centred and the options on the right.
+/// `PlayerScreen` moves it in and out (spring 300 / 34).
+struct PlayerBottomBar: View {
+    let model: PlayerModel
+    var focus: FocusState<PlayerFocus?>.Binding
+    /// Keyboard / remote in use: focus shows (the desktop's `keys` modality).
+    var keys: Bool
+    /// The bar is on screen; the timeline stops ticking when it is not.
+    var visible: Bool
+
+    @Environment(AppModel.self) private var app
+    @Environment(\.animationIntensity) private var intensity
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var follower = SpringFollower()
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            titleLine
+            timelineRow
+            controls
+        }
+    }
+
+    // MARK: Title
+
+    @ViewBuilder private var titleLine: some View {
+        let item = model.item
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            if let item {
+                Text(item.episode.flatMap(\.seriesTitle) ?? item.title)
+                    .font(.system(size: 15, weight: .semibold))
+                    .lineLimit(1)
+                if let subtitle = Self.subtitle(item) {
+                    Text(subtitle)
+                        .font(.system(size: 13))
+                        .foregroundStyle(.white.opacity(0.6))
+                        .lineLimit(1)
+                }
+            }
+            if let server = ServerSources.resolve([model.intent.item], entries: app.registry.entries).first {
+                ServerBadge(server: server, quiet: true, fontSize: 13).padding(.leading, 4)
+            }
+            Spacer(minLength: 0)
+            if let duration = model.timeline.durationMs, duration > 0 {
+                Text(L("Ends at \(Format.endTime(leftMs: duration - model.positionMs))"))
+                    .font(.system(size: 13).monospacedDigit())
+                    .foregroundStyle(.white.opacity(0.6))
+                    .fixedSize()
+            }
+        }
+        .shadow(color: .black.opacity(0.6), radius: 8, y: 1)
+    }
+
+    /// "S1 E2 · Title" for an episode, else the year.
+    static func subtitle(_ item: MediaItem) -> String? {
+        if item.episode != nil {
+            let label = Format.episodeLabel(item)
+            return label.isEmpty ? item.title : "\(label) · \(item.title)"
+        }
+        return item.year.map(String.init)
+    }
+
+    // MARK: Timeline
+
+    private var timelineRow: some View {
+        TimelineView(.animation(minimumInterval: nil, paused: !visible)) { context in
+            let shown = model.shownPositionMs()
+            let duration = model.timeline.durationMs ?? 0
+            let scrub = model.scrubMs
+            let animated = Motion.reduced(Motion.focus, intensity: intensity, reduceMotion: reduceMotion) != nil
+            let fill = follower.step(towards: Double(scrub ?? shown), at: context.date, animated: animated)
+            HStack(spacing: 12) {
+                Text(verbatim: Format.clock(ms: scrub ?? shown))
+                    .frame(width: 56, alignment: .leading)
+                timeline(fill: fill, duration: duration)
+                Text(verbatim: duration > 0 ? "−" + Format.clock(ms: max(0, duration - shown)) : "")
+                    .frame(width: 56, alignment: .trailing)
+            }
+            .font(.system(size: 12, weight: .medium).monospacedDigit())
+            .foregroundStyle(.white.opacity(0.7))
+        }
+    }
+
+    @ViewBuilder private func timeline(fill: Double, duration: Int) -> some View {
+        let snapshot = model.snapshot
+        let bar = Timeline(
+            fillMs: fill, durationMs: duration, bufferedMs: snapshot?.bufferedMs, markers: model.markers,
+            chapters: snapshot?.chapters ?? [], showFocus: focus.wrappedValue == .timeline && keys,
+            onScrub: { model.poke(); model.scrubMs = $0 },
+            onSeek: { model.seek(to: $0) },
+            onActivate: { _ = model.handle(.activate, onTimeline: true) },
+            onStep: { model.seek(by: $0) })
+        #if os(tvOS)
+        // A button on the remote: select pauses (with the controls hidden too).
+        Button { if model.handle(.activate, onTimeline: true) == .focusTimeline { focus.wrappedValue = .timeline } } label: { bar }
+            .buttonStyle(FlickPressStyle(pressedScale: 1))
+            .focused(focus, equals: .timeline)
+        #else
+        bar
+            .focusable()
+            .focused(focus, equals: .timeline)
+            .focusEffectDisabled()
+        #endif
+    }
+
+    // MARK: Controls
+
+    private var controls: some View {
+        HStack(spacing: 16) {
+            VolumeControl(volume: model.snapshot?.volume ?? Double(app.settings.audio.volume), muted: model.snapshot?.muted ?? false,
+                          focus: focus, keys: keys,
+                          setVolume: { model.poke(); model.setVolume($0) },
+                          setMuted: { model.poke(); model.setMuted($0) })
+                .frame(maxWidth: .infinity, alignment: .leading)
+            TransportButtons(model: model)
+                .modifier(StepAside(active: capturing))
+            options
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .modifier(StepAside(active: capturing))
+        }
+    }
+
+    /// tvOS: the volume bar has focus and takes left / right for itself.
+    private var capturing: Bool {
+        #if os(tvOS)
+        focus.wrappedValue == .volume
+        #else
+        false
+        #endif
+    }
+
+    /// AirPlay (task 18), Episodes, the menu, Picture in Picture (task 17)
+    /// and full screen (task 16, macOS: elsewhere the player is always full screen).
+    private var options: some View {
+        HStack(spacing: 4) {
+            if model.item?.episode?.series != nil {
+                toggle(icon: "list.bullet.rectangle", label: L("Episodes"), on: model.episodesOpen) {
+                    model.menuOpen = false
+                    model.episodesOpen.toggle()
+                }
+            }
+            toggle(icon: "gearshape", label: L("Audio, subtitles and playback info"), on: model.menuOpen,
+                   rotation: model.menuOpen ? .degrees(90) : .zero) {
+                model.episodesOpen = false
+                model.menuOpen.toggle()
+            }
+        }
+    }
+
+    /// A ghost button that stays lit while its panel is open.
+    private func toggle(icon: String, label: String, on: Bool, rotation: Angle = .zero, action: @escaping () -> Void) -> some View {
+        FlickButton(icon: icon, variant: .ghost, size: .iconSmall, label: label, iconRotation: rotation) {
+            model.poke()
+            action()
+        }
+        .background(Circle().fill(.white.opacity(on ? 0.2 : 0)))
+    }
+}
+
+/// tvOS: buttons that must not take focus for a moment are disabled.
+private struct StepAside: ViewModifier {
+    var active: Bool
+    func body(content: Content) -> some View {
+        content.disabled(active)
+    }
+}

@@ -1,0 +1,76 @@
+import FlickPlayer
+
+/// A key or remote button, as the player reads it: the actions of
+/// `DESK/ui/src/nav/input.ts` (Space and the play / pause button, arrows and
+/// swipes, Return and select, Escape and Menu, the media seek keys).
+enum PlayerKey: Hashable, Sendable {
+    case playPause
+    case activate
+    case back
+    case move(Direction)
+    case seek(ms: Int)
+
+    enum Direction: Hashable, Sendable { case up, down, left, right }
+}
+
+/// What the screen does after a key.
+enum PlayerKeyResult: Equatable, Sendable {
+    /// Not the player's: focus navigation takes it.
+    case ignored
+    case handled
+    /// Handled, and focus goes back to the timeline.
+    case focusTimeline
+}
+
+extension PlayerModel {
+    /// The keyboard / remote model of the desktop's player (`onAction` in
+    /// `PlayerView.tsx`). Every key shows the controls. With them hidden,
+    /// left / right seek at once and select pauses, and any other move only
+    /// shows them: the first press never lands on a button nobody sees. On
+    /// the timeline (focused by default), left / right step 10 s, select
+    /// pauses and up opens the menu. Back closes an open panel, else leaves.
+    func handle(_ key: PlayerKey, onTimeline: Bool) -> PlayerKeyResult {
+        let wasHidden = !chrome
+        poke()
+        if episodesOpen {
+            switch key {
+            case .back: episodesOpen = false; return .handled
+            case .playPause: togglePause(); return .handled
+            default: return .ignored
+            }
+        }
+        if menuOpen {
+            switch key {
+            case .back: menuOpen = false; return .focusTimeline
+            case .playPause: togglePause(); return .handled
+            default: return .ignored
+            }
+        }
+        switch key {
+        case .playPause:
+            togglePause()
+            return .handled
+        case .seek(let ms):
+            seek(by: ms)
+            return .handled
+        case .move(let direction):
+            if (wasHidden || onTimeline) && (direction == .left || direction == .right) {
+                seek(by: direction == .left ? -PlaybackFlow.seekStepMs : PlaybackFlow.seekStepMs)
+                return wasHidden ? .focusTimeline : .handled
+            }
+            if wasHidden { return .focusTimeline }
+            if onTimeline && direction == .up {
+                menuOpen = true
+                return .handled
+            }
+            return .ignored
+        case .activate:
+            guard wasHidden || onTimeline else { return .ignored }
+            togglePause()
+            return .handled
+        case .back:
+            leave()
+            return .handled
+        }
+    }
+}

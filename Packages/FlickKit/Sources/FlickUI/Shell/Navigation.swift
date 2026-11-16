@@ -34,9 +34,10 @@ struct PresentedDialog: Hashable, Sendable {
 /// a top-level destination (root) and the drill-downs above it. One per
 /// scene (`RootView`): windows navigate independently.
 ///
-/// Back closes the open dialog first, otherwise goes one step down the
-/// stack; at the top level it does nothing (the tvOS Menu convention: the
-/// system leaves the app).
+/// The player is an overlay of the router (D9), not a page of the stack:
+/// Back closes the open dialog first, then the player, otherwise goes one
+/// step down the stack; at the top level it does nothing (the tvOS Menu
+/// convention: the system leaves the app).
 @MainActor @Observable
 public final class Router {
     public private(set) var root: Route = .home
@@ -45,6 +46,8 @@ public final class Router {
     /// The navigation entry that is highlighted (`NavItems` ids).
     public private(set) var section: String = "home"
     private(set) var dialog: PresentedDialog?
+    /// The playback on screen over the current page (the desktop's `/play`).
+    private(set) var player: PlayIntent?
 
     /// Section of each `path` entry, so Back restores the highlight.
     @ObservationIgnored private var sections: [String] = []
@@ -63,6 +66,7 @@ public final class Router {
     /// with its section (a library keeps the one it was opened from).
     public func go(_ route: Route) {
         dialog = nil
+        player = nil
         if route.isTopLevel {
             root = route
             path = []
@@ -79,10 +83,14 @@ public final class Router {
         section = next
     }
 
-    /// Back: the dialog, else the stack; nothing at the top level.
+    /// Back: the dialog, else the player, else the stack; nothing at the top level.
     public func back() {
         if let dialog {
             if dialog.dismissible { self.dialog = nil }
+            return
+        }
+        if player != nil {
+            player = nil
             return
         }
         guard !path.isEmpty else { return }
@@ -95,6 +103,17 @@ public final class Router {
     /// history of ours behind (a page opened directly).
     public func goBack() {
         if hasAppHistory { back() } else { go(.home) }
+    }
+
+    /// Opens the player over the current page (`playPath`).
+    func play(_ intent: PlayIntent) {
+        dialog = nil
+        player = intent
+    }
+
+    /// The player was left: the page under it shows again.
+    func closePlayer() {
+        player = nil
     }
 
     func present(dialog id: String, dismissible: Bool = true) {

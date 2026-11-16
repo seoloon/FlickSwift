@@ -34,6 +34,39 @@ private let library = ItemRef(server: ServerID(), key: "lib")
         #expect(router.current == .home)
     }
 
+    /// D9: the player is an overlay of the router. Back closes the dialog,
+    /// then the player, then goes down the stack.
+    @Test func backClosesTheDialogThenThePlayerThenPops() {
+        let router = Router()
+        router.go(.item(ref, section: router.section))
+        router.play(PlayIntent(item: ref, startMs: 1_000))
+        #expect(router.player == PlayIntent(item: ref, startMs: 1_000))
+        router.present(dialog: "confirm")
+        router.back()
+        #expect(router.dialog == nil)
+        #expect(router.player != nil)
+        router.back()
+        #expect(router.player == nil)
+        #expect(router.path == [.item(ref, section: "home")])
+        router.back()
+        #expect(router.path.isEmpty)
+        #expect(router.current == .home)
+        // Closing the player itself leaves the stack alone; opening a page closes it.
+        router.go(.item(ref, section: "home"))
+        router.play(PlayIntent(item: ref))
+        router.closePlayer()
+        #expect(router.player == nil)
+        #expect(router.current == .item(ref, section: "home"))
+        router.play(PlayIntent(item: ref))
+        router.go(.search)
+        #expect(router.player == nil)
+        // At the top level, Back still closes the player.
+        router.play(PlayIntent(item: ref))
+        #expect(router.hasAppHistory == false)
+        router.back()
+        #expect(router.player == nil)
+    }
+
     @Test func aDialogThatCannotBeDismissedStaysOnBack() {
         let router = Router()
         router.present(dialog: "signing-in", dismissible: false)
