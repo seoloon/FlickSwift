@@ -93,6 +93,9 @@ final class PlayerModel {
     private(set) var positionMs = 0
     /// The player was left; the screen closes.
     private(set) var closed = false
+    /// Another window took the session over (D8): this title was stopped
+    /// there, and nothing here acts on the session any more.
+    private(set) var displaced = false
     /// The display the window is on, for the decision.
     var displayID: String?
     /// Called once when the player is left.
@@ -109,6 +112,12 @@ final class PlayerModel {
     @ObservationIgnored private var playing: ItemRef?
     /// The end (or a failing preroll) was handled for this title.
     @ObservationIgnored private var finished = false
+    /// This load reached playing or paused: its position is the title's,
+    /// not the 0 of a load (automatic skips and the countdown wait for it).
+    @ObservationIgnored private var loadStarted = false
+    /// Where this load starts: until the engine reports a position, a load
+    /// that does not start at 0 still shows the session's 0.
+    @ObservationIgnored private var loadStartMs = 0
     @ObservationIgnored private var committed = false
     @ObservationIgnored private var lastPositionMs: Int?
     @ObservationIgnored private var lastApplied: Applied?
@@ -289,7 +298,7 @@ final class PlayerModel {
     func pickQuality(_ bitrate: Int?) async {
         guard bitrate != app.settings.playback.maxBitrate else { return }
         app.settings.playback.maxBitrate = bitrate
-        guard let playing, playing == intent.item, session.nowPlaying.item == playing else { return }
+        guard ownsSession else { return }
         let mine = generation
         do {
             try await session.reload(settings: app.settings)
@@ -310,6 +319,7 @@ final class PlayerModel {
     /// lists them; the session relaunches on mpv when the system player
     /// cannot show it.
     func pickSubtitle(streamIndex: Int?) {
+        guard ownsSession else { return }
         do { try session.selectSubtitle(streamIndex: streamIndex) } catch { app.show(errorText(error)) }
     }
 
@@ -330,6 +340,9 @@ final class PlayerModel {
             return fail(error)
         }
         guard mine == generation else { return }
+        // The title, its markers and its neighbours load at once, as on the
+        // desktop (the poster and the title show while prerolls are looked for).
+        loadDetails(intent, provider: provider, mine)
         if intent.lookForPrerolls && intent.preroll == nil && intent.startMs == 0 {
             // The server's prerolls (cinema intros) lead into the title.
             let found = await Self.prerolls(of: intent.item, from: provider, within: PlaybackFlow.prerollLookup, clock: clock)
@@ -338,10 +351,10 @@ final class PlayerModel {
                 return restart(PlayIntent(item: clip, startMs: 0, lookForPrerolls: false, preroll: PrerollChain(main: intent.item, rest: Array(found.dropFirst()))))
             }
         }
-        loadDetails(intent, provider: provider, mine)
         let request = PlayRequest(item: intent.item, startMs: intent.startMs > 0 ? intent.startMs : nil, silent: intent.preroll != nil)
         listening = true
         playing = intent.item
+        loadStartMs = intent.startMs
         do {
             try await session.play(request, provider: provider, settings: app.settings, displayID: displayID)
         } catch {
@@ -433,6 +446,9 @@ final class PlayerModel {
         intent = next
         listening = false
         finished = false
+        loadStarted = false
+        loadStartMs = 0
+        displaced = false
         committed = false
         lastPositionMs = nil
         lastApplied = nil
@@ -456,6 +472,22 @@ final class PlayerModel {
         launch()
     }
 
+    /// Another window started a title on the one session (D8): this title
+    /// was stopped there (its Stop report sent). Its timers stop, nothing here
+    /// touches the session again, and the screen shows a stopped player.
+    private func displace() {
+        guard !displaced else { return }
+        commitProgress()
+        generation += 1
+        cancelTitleTasks()
+        countdown = nil
+        listening = false
+        playing = nil
+        displaced = true
+        phase = .idle
+        chrome = true
+    }
+
     private func cancelTitleTasks() {
         for task in detailTasks { task.cancel() }
         detailTasks = []
@@ -466,19 +498,29 @@ final class PlayerModel {
     }
 
     /// Tells the app what the server now has for the title just left, so
-    /// every card follows and Home reads again (P4): watched at its end, else
-    /// the resume point. Not for a preroll, a title that never started, or
+    /// every card follows and Home reads again (P4): watched once Up Next's
+    /// start is reached, else the resume point. Not for a preroll, a title that never started, or
     /// with *Report progress to servers* off (the server learnt nothing).
     private func commitProgress() {
         guard !committed, started, intent.preroll == nil, app.settings.privacy.reportProgress else { return }
         committed = true
-        let patch = phase == .ended ? FlagOverride(played: true, positionMs: 0) : FlagOverride(positionMs: lastPositionMs ?? positionMs)
+        let position = lastPositionMs ?? positionMs
+        // From where Up Next starts (credits, or 30 s before the end), the
+        // title counts as watched, next episode or not (R-T13-1).
+        let watched = phase == .ended || PlaybackFlow.nextUpStart(durationMs: timeline.durationMs, markers: markers).map { position >= $0 } == true
+        let patch = watched ? FlagOverride(played: true, positionMs: 0) : FlagOverride(positionMs: position)
         app.commit(patch, of: intent.item)
     }
 
     private func send(_ command: PlayerCommand) {
-        guard let playing, playing == intent.item, session.nowPlaying.item == playing else { return }
+        guard ownsSession else { return }
         try? session.command(command)
+    }
+
+    /// The session plays the title this model asked for: commands may go to it.
+    private var ownsSession: Bool {
+        guard let playing, playing == intent.item else { return false }
+        return session.nowPlaying.item == playing
     }
 
     // MARK: Following the session
@@ -495,7 +537,11 @@ final class PlayerModel {
 
     /// One snapshot of the session for this title.
     func apply(_ snapshot: PlayerSnapshot) {
-        guard !closed, listening, snapshot.item == intent.item, snapshot.phase != .idle else { return }
+        guard !closed, listening else { return }
+        // Read live, not from the snapshot (it may be one change behind): the
+        // session now plays another window's title.
+        if let current = session.nowPlaying.item, current != playing { return displace() }
+        guard snapshot.item == intent.item, snapshot.phase != .idle else { return }
         let applied = Applied(position: snapshot.positionMs, phase: snapshot.phase, duration: snapshot.durationMs)
         if applied != lastApplied {
             lastApplied = applied
@@ -503,10 +549,17 @@ final class PlayerModel {
         }
         if snapshot.phase != phase {
             phase = snapshot.phase
+            // The title restarts where it was (quality, engine fallback).
+            if phase == .loading, let lastPositionMs { loadStartMs = lastPositionMs }
             // Paused or loading keeps the controls up.
             if phase == .playing { poke() } else { chrome = true }
         }
         if phase == .playing { started = true }
+        if phase == .loading {
+            loadStarted = false
+        } else if phase == .playing || phase == .paused, !loadStarted, loadStartMs == 0 || snapshot.positionMs != 0 {
+            loadStarted = true
+        }
         if started && [.playing, .paused, .buffering].contains(phase) { lastPositionMs = snapshot.positionMs }
         if phase == .error {
             if intent.preroll != nil {
@@ -543,6 +596,8 @@ final class PlayerModel {
                 }
             }
         }
+        // Not on the 0 of a load (a start, a quality reload): on the title's position.
+        guard loadStarted else { return }
         if let marker, mode == .auto {
             if autoSkipped != marker {
                 autoSkipped = marker

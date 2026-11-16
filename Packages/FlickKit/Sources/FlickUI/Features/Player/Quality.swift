@@ -41,7 +41,7 @@ enum Quality {
     /// `qualityText`: the label, with its resolution in brackets when it has
     /// one (the desktop prints empty brackets for an unknown cap).
     static func text(_ tier: Tier) -> String {
-        tier.bitrate == nil || tier.detail.isEmpty ? tier.label : "\(tier.label) (\(tier.detail))"
+        tier.bitrate == nil || tier.detail.isEmpty ? tier.label : L("\(tier.label) (\(tier.detail))")
     }
 
     /// `"80 Mb/s"`; the number is printed plainly, never grouped.
@@ -83,8 +83,13 @@ enum Quality {
         limit >= (sourceHeight ?? displayTop) ? displayTop : limit
     }
 
-    /// `DISPLAY_NOTE`, word for word.
+    /// `DISPLAY_NOTE`, word for word on macOS; elsewhere it says "this
+    /// device" (ruling R-T13-2, as the platform notes of the plan).
     static var displayNote: String {
+        #if os(macOS)
         L("Only changes how the picture is drawn on this computer, to ease the graphics card; the processor works more. It does not change what is downloaded: for that, use the network limit.")
+        #else
+        L("Only changes how the picture is drawn on this device, to ease the graphics card; the processor works more. It does not change what is downloaded: for that, use the network limit.")
+        #endif
     }
 }

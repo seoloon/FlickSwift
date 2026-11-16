@@ -37,8 +37,15 @@ public enum PlaybackFlow {
     /// Credits), a known duration, the *Next episode* notification on, and
     /// the position at the credits marker, or 30 s before the end without one.
     public static func showsNextUp(positionMs: Int, durationMs: Int?, markers: [Marker], hasNext: Bool, dismissed: Bool, settings: Settings) -> Bool {
-        guard hasNext, !dismissed, let duration = durationMs, duration > 0, settings.notifications.nextEpisode else { return false }
-        let creditsStart = markers.first { $0.kind == .credits }?.startMs
-        return positionMs >= (creditsStart ?? duration - nextUpWindowMs)
+        guard hasNext, !dismissed, settings.notifications.nextEpisode, let start = nextUpStart(durationMs: durationMs, markers: markers) else { return false }
+        return positionMs >= start
+    }
+
+    /// Where Up Next starts: the credits marker, else 30 s before the end;
+    /// `nil` without a known duration. Leaving a title from there counts as
+    /// watched (ruling R-T13-1), with or without a next episode.
+    public static func nextUpStart(durationMs: Int?, markers: [Marker]) -> Int? {
+        guard let duration = durationMs, duration > 0 else { return nil }
+        return markers.first { $0.kind == .credits }?.startMs ?? duration - nextUpWindowMs
     }
 }

@@ -37,6 +37,14 @@ import FlickCore
         #expect(Quality.displaySelected(720, sourceHeight: 1080) == 720)
         #expect(Quality.displaySelected(1440, sourceHeight: nil) == 1440)
         #expect(Quality.displaySelected(2160, sourceHeight: nil) == 2160)
+    }
+
+    /// The desktop's note on macOS; "this device" on iPhone, iPad and Apple TV (R-T13-2).
+    @Test func displayNoteNamesThePlatform() {
+        #if os(macOS)
         #expect(Quality.displayNote == "Only changes how the picture is drawn on this computer, to ease the graphics card; the processor works more. It does not change what is downloaded: for that, use the network limit.")
+        #else
+        #expect(Quality.displayNote == "Only changes how the picture is drawn on this device, to ease the graphics card; the processor works more. It does not change what is downloaded: for that, use the network limit.")
+        #endif
     }
 }

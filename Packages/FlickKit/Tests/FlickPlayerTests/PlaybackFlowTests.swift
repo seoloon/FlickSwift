@@ -61,6 +61,9 @@ import FlickPlayer
         #expect(!shows(1_790_000, dismissed: true), "View Credits closed it")
         #expect(!shows(1_790_000, duration: nil), "no duration yet")
         #expect(!shows(10_000, duration: 0))
+        #expect(PlaybackFlow.nextUpStart(durationMs: 1_800_000, markers: []) == 1_770_000)
+        #expect(PlaybackFlow.nextUpStart(durationMs: 1_800_000, markers: [intro, credits]) == 1_700_000)
+        #expect(PlaybackFlow.nextUpStart(durationMs: nil, markers: [credits]) == nil)
     }
 
     @Test func nextUpRespectsTheNotificationSetting() {

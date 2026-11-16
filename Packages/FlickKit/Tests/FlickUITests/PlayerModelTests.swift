@@ -218,6 +218,10 @@ import FlickTestSupport
         await until("next episode") { f.model.intent.item == f.ref(Self.next) }
         #expect(f.model.countdown == nil)
         #expect(f.model.intent.lookForPrerolls == false)
+        let left = MediaItem(id: f.main, kind: .episode, title: "Title", user: UserState(positionMs: 600_000))
+        #expect(f.app.homeGeneration == 1)
+        #expect(f.app.overridden(left).user.played == true, "left during the credits: watched (R-T13-1)")
+        #expect(f.app.overridden(left).user.positionMs == 0)
         await play(f, load: 2)
         #expect(f.engine.loads.last?.startMs == 0)
     }
@@ -256,8 +260,8 @@ import FlickTestSupport
         await play(f, load: 3)
         await until("start report") { !f.provider.reports.isEmpty }
         #expect(f.provider.reports.allSatisfy { $0.item == f.main }, "prerolls are never reported")
-        await until("markers") { f.provider.callCount("markers") == 1 }
-        #expect(f.provider.callCount("adjacent") == 1, "markers and episodes are the title's, not the prerolls'")
+        await until("markers") { f.provider.callCount("markers") == 2 }
+        #expect(f.provider.callCount("adjacent") == 2, "the title's markers and episodes (at the start, then again for the title), never the prerolls'")
         #expect(f.app.homeGeneration == 0, "a preroll changes nothing on the server")
     }
 
@@ -364,7 +368,82 @@ import FlickTestSupport
         #expect(ended.app.overridden(watched).user.positionMs == 0)
     }
 
+    /// Back during the credits (or the last 30 s), next episode or not, is watched.
+    @Test func leavingDuringTheCreditsCountsAsWatched() async throws {
+        func left(at position: Int, markers: [Marker]? = nil) async throws -> UserState {
+            let f = try fixture(markers: markers)
+            await started(f)
+            if markers != nil { await until("markers") { f.model.markers == markers } }
+            await play(f, at: position)
+            f.model.leave()
+            #expect(f.app.homeGeneration == 1)
+            return f.app.overridden(MediaItem(id: f.main, kind: .movie, title: "Title", user: UserState(positionMs: 1))).user
+        }
+        let lastSeconds = try await left(at: 1_771_000)
+        #expect(lastSeconds.played == true && lastSeconds.positionMs == 0, "30 s before the end, no next episode")
+        let credits = try await left(at: 1_701_000, markers: [Marker(kind: .credits, startMs: 1_700_000, endMs: 1_800_000)])
+        #expect(credits.played == true && credits.positionMs == 0, "the credits marker")
+        let before = try await left(at: 1_699_000, markers: [Marker(kind: .credits, startMs: 1_700_000, endMs: 1_800_000)])
+        #expect(before.played == false && before.positionMs == 1_699_000, "before the credits: the resume point")
+    }
+
+    // MARK: Another window (D8)
+
+    /// Window B takes the one session over while A's Up Next counts down:
+    /// A stops, and nothing it does reaches B's title.
+    @Test func aDisplacedPlayerNeverActsOnTheSessionAgain() async throws {
+        let f = try fixture(kind: .episode, withNext: true)
+        await started(f)
+        await play(f, at: 1_775_000)
+        await until("countdown") { f.model.countdown == 5 }
+        let other = f.ref("other")
+        let b = PlayerModel(app: f.app, intent: PlayIntent(item: other, startMs: 0, lookForPrerolls: false), clock: f.clock)
+        b.start()
+        await until("B loads") { f.engine.loads.count == 2 }
+        await until("A displaced") { f.model.displaced }
+        #expect(f.model.countdown == nil)
+        #expect(f.model.phase == .idle)
+        #expect(f.model.chromeVisible)
+        f.engine.emit(.fileLoaded, .duration(ms: 1_800_000), .playbackRestart, .position(ms: 0))
+        await until("B playing") { b.phase == .playing }
+        f.clock.advance(by: .seconds(10))
+        await settle()
+        #expect(f.engine.loads.count == 2, "A's countdown never plays its next episode")
+        #expect(f.model.intent.item == f.main)
+        #expect(f.app.player.nowPlaying.item == other)
+
+        let commands = f.engine.commands.count
+        f.model.pickSubtitle(streamIndex: nil)
+        f.model.seek(by: PlaybackFlow.seekStepMs)
+        f.model.togglePause()
+        #expect(f.engine.commands.count == commands, "nothing from A reaches B's title")
+        await f.model.pickQuality(4_000_000)
+        #expect(f.engine.loads.count == 2)
+        f.model.leave()
+        #expect(f.app.player.snapshot.phase == .playing, "leaving A does not stop B")
+        #expect(f.app.homeGeneration == 1, "A's progress is committed once")
+    }
+
     // MARK: Menu actions
+
+    /// A quality reload starts from 0 before it seeks back: no automatic skip there.
+    @Test func aReloadNeverSkipsFromItsZero() async throws {
+        let recap = Marker(kind: .recap, startMs: 0, endMs: 8_000)
+        let f = try fixture(intent: { PlayIntent(item: $0, startMs: 300_000, lookForPrerolls: false) }, markers: [recap]) { $0.playback.skipIntro = .auto }
+        await started(f)
+        await until("load") { f.engines.made.last?.loads.count == 1 }
+        f.engine.emit(.fileLoaded, .duration(ms: 1_800_000), .playbackRestart, .position(ms: 300_000))
+        await until("playing") { f.model.phase == .playing && f.model.positionMs == 300_000 }
+        #expect(!f.engine.commands.contains(.seekAbsolute(ms: 8_000)), "a resume does not skip from the session's 0 either")
+        await until("markers") { f.model.markers == [recap] }
+        await f.model.pickQuality(4_000_000)
+        #expect(f.engine.loads.count == 2)
+        await settle()
+        #expect(!f.engine.commands.contains(.seekAbsolute(ms: 8_000)), "the 0 of a load is not the title's position")
+        f.engine.emit(.fileLoaded, .position(ms: 300_000), .playbackRestart)
+        await until("playing") { f.model.phase == .playing && f.model.positionMs == 300_000 }
+        #expect(!f.engine.commands.contains(.seekAbsolute(ms: 8_000)))
+    }
 
     @Test func networkLimitReloadsButDisplayLimitAppliesLive() async throws {
         let f = try fixture()
