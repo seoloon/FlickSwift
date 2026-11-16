@@ -1,0 +1,468 @@
+import Testing
+import Foundation
+import QuartzCore
+import FlickCore
+import FlickCatalog
+import FlickStorage
+import FlickPlayback
+import FlickCapabilities
+import FlickTestSupport
+@testable import FlickPlayer
+@testable import FlickUI
+
+// `PlayerModel`: the flow of `DESK/ui/src/features/player/PlayerView.tsx`
+// (chrome timer, markers, Up Next and its countdown, prerolls, `ended`)
+// over a real `PlayerSession` driven by a scripted engine and `FakeProvider`.
+// Every timer runs on the `ManualClock`.
+
+@MainActor @Suite struct PlayerModelTests {
+    // MARK: Fixture
+
+    @MainActor private struct Fixture {
+        let app: AppModel
+        let model: PlayerModel
+        let provider: FakeProvider
+        let engines: ScriptedEngines
+        let clock: ManualClock
+        let main: ItemRef
+        var engine: ScriptedEngine { engines.made.last! }
+
+        func ref(_ key: String) -> ItemRef { ItemRef(server: main.server, key: key) }
+    }
+
+    private static let next = "ep-2"
+
+    private func fixture(
+        kind: ItemKind = .movie,
+        intent build: (ItemRef) -> PlayIntent = { PlayIntent(item: $0, startMs: 0, lookForPrerolls: false) },
+        withNext: Bool = false,
+        markers: [Marker]? = nil,
+        prerolls: [String] = [],
+        settings change: (inout Settings) -> Void = { _ in }
+    ) throws -> Fixture {
+        let provider = FakeProvider()
+        let main = ItemRef(server: provider.descriptor.id, key: "main")
+        let source = MediaSource(
+            id: "src", container: "mkv", bitrate: 8_000_000, durationMs: 1_800_000,
+            video: [VideoStream(index: 0, codec: .h264, width: 1920, height: 1080, bitDepth: 8, frameRate: 23.976, range: .sdr, isDefault: true)],
+            audio: [AudioStream(index: 1, codec: .aac, channels: 2, sampleRate: 48_000, language: "eng", isDefault: true)]
+        )
+        let nextItem = MediaItem(id: ItemRef(server: main.server, key: Self.next), kind: .episode, title: "Next one")
+        provider.configure {
+            $0.playbackInfo = PlaybackInfo(item: main, offers: [SourceOffer(source: source, policy: .permissive)], playSessionID: "ps")
+            $0.stream = StreamTarget(url: URL(string: "https://srv/Videos/main/stream.mkv")!, headers: [:], tokenizedURL: URL(string: "https://srv/Videos/main/stream.mkv?api_key=x")!)
+            $0.item = MediaItem(id: main, kind: kind, title: "Title", runtimeMs: 1_800_000)
+            $0.markers = markers
+            $0.adjacent = withNext ? Adjacent(next: nextItem) : nil
+            $0.prerolls = prerolls.map { ItemRef(server: main.server, key: $0) }
+        }
+        let engines = ScriptedEngines()
+        let clock = ManualClock()
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("flick-player-\(UUID().uuidString)")
+        let report = Self.report()
+        let app = try AppModel(
+            paths: Paths(root: root), secrets: MemoryBackend(),
+            capabilities: CapabilityManager(probe: { report }),
+            makeSession: { app in
+                PlayerSession(engines: engines, capabilities: app.capabilities, clock: clock, catalog: app.catalog, audioSession: SilentAudioSession())
+            }
+        )
+        change(&app.settings)
+        let model = PlayerModel(app: app, intent: build(main), clock: clock)
+        return Fixture(app: app, model: model, provider: provider, engines: engines, clock: clock, main: main)
+    }
+
+    private func started(_ f: Fixture) async {
+        await f.app.catalog.add(f.provider)
+        f.model.start()
+    }
+
+    private static func report() -> CapabilityReport {
+        let display = DisplayCapabilities(id: "1", name: "Display", isPrimary: true, width: 1920, height: 1080, refreshHz: 60, bitsPerColor: 8, hdr: .unsupported)
+        let speakers = AudioDevice(id: "spk", name: "Speakers", connection: .builtin, channels: 2, passthrough: .notSupportedByPlatform(reason: "test"))
+        return CapabilityReport(
+            system: SystemCapabilities(os: .macOS, osVersion: "test", arch: "arm64", cpuThreads: 8),
+            displays: [display],
+            audio: AudioCapabilities(devices: [speakers], defaultDevice: "spk"),
+            video: VideoCapabilities(hardwareDecoders: [HardwareDecoder(codec: .h264, profile: "test", maxBitDepth: 8, api: "videotoolbox")], hardwareProbeOK: true, softwareCodecs: Probes.softwareVideoCodecs),
+            probedAt: Date(timeIntervalSince1970: 0)
+        )
+    }
+
+    /// Lets the session, its engine stream and the model's observation run.
+    private func until(_ what: String = "", _ condition: () -> Bool) async {
+        for _ in 0..<20_000 where !condition() { await Task.yield() }
+        #expect(condition(), "timed out waiting: \(what)")
+    }
+
+    /// Yields for a while, for checks that something does *not* happen.
+    private func settle() async {
+        for _ in 0..<500 { await Task.yield() }
+    }
+
+    /// Waits for load number `load`, then makes the title start playing at `position`.
+    private func play(_ f: Fixture, load: Int = 1, at position: Int = 0, duration: Int = 1_800_000) async {
+        await until("load \(load)") { f.engines.made.last?.loads.count == load }
+        f.engine.emit(.fileLoaded, .duration(ms: duration), .playbackRestart, .position(ms: position))
+        await until("playing") { f.model.phase == .playing && f.model.positionMs == position / 1000 * 1000 }
+    }
+
+    // MARK: Chrome
+
+    @Test func chromeHidesAfter3500msOnlyWhilePlayingAndNoPanelIsOpen() async throws {
+        let f = try fixture()
+        await started(f)
+        await play(f)
+        #expect(f.model.chrome)
+        await until("hide timer") { f.clock.pending == 1 }
+        f.clock.advance(by: .milliseconds(3499))
+        await settle()
+        #expect(f.model.chrome, "not before 3.5 s")
+        f.clock.advance(by: .milliseconds(1))
+        await until("hidden") { !f.model.chrome }
+        #expect(!f.model.chromeVisible)
+
+        // An open panel keeps it up.
+        f.model.poke()
+        #expect(f.model.chrome)
+        f.model.menuOpen = true
+        await until("hide timer") { f.clock.pending == 1 }
+        f.clock.advance(by: PlaybackFlow.hideAfter)
+        await settle()
+        #expect(f.model.chrome, "the menu is open")
+        f.model.menuOpen = false
+        await until("hide timer") { f.clock.pending == 1 }
+        f.model.episodesOpen = true
+        f.clock.advance(by: PlaybackFlow.hideAfter)
+        await settle()
+        #expect(f.model.chrome, "the episodes panel is open")
+        f.model.episodesOpen = false
+        await until("hide timer") { f.clock.pending == 1 }
+        f.clock.advance(by: PlaybackFlow.hideAfter)
+        await until("hidden") { !f.model.chrome }
+
+        // Paused keeps it up.
+        f.engine.emit(.paused(true))
+        await until("paused") { f.model.phase == .paused }
+        #expect(f.model.chrome)
+        f.clock.advance(by: .seconds(10))
+        await settle()
+        #expect(f.model.chrome && f.model.chromeVisible)
+    }
+
+    // MARK: Markers
+
+    @Test func autoSkipSeeksToTheMarkerEnd() async throws {
+        let intro = Marker(kind: .intro, startMs: 10_000, endMs: 40_000)
+        let f = try fixture(markers: [intro]) { $0.playback.skipIntro = .auto }
+        await started(f)
+        await play(f, at: 1_000)
+        await until("markers") { f.model.markers == [intro] }
+        f.engine.emit(.position(ms: 12_000))
+        await until("seek") { f.engine.commands.contains(.seekAbsolute(ms: 40_000)) }
+        #expect(f.model.positionMs == 40_000, "the timeline jumps at once")
+        #expect(!f.model.showsSkip, "no button in automatic mode")
+        f.engine.emit(.position(ms: 40_250))
+        await settle()
+        #expect(f.engine.commands.filter { $0 == .seekAbsolute(ms: 40_000) }.count == 1)
+
+        // Button mode: a button, no seek; it stays up 12 s, then comes back with the chrome.
+        let b = try fixture(markers: [intro]) { $0.playback.skipIntro = .button }
+        await started(b)
+        await play(b, at: 1_000)
+        await until("markers") { b.model.markers == [intro] }
+        b.engine.emit(.position(ms: 12_000))
+        await until("skip button") { b.model.showsSkip }
+        #expect(PlaybackFlow.skipLabel(.intro) == "Skip Intro")
+        #expect(b.model.skipButtonVisible)
+        #expect(!b.engine.commands.contains(.seekAbsolute(ms: 40_000)))
+        await until("timers") { b.clock.pending == 2 }
+        b.clock.advance(by: .seconds(12))
+        await until("expired") { b.model.skipExpired }
+        #expect(!b.model.skipButtonVisible, "the chrome hid at 3.5 s, the button at 12 s")
+        b.model.poke()
+        #expect(b.model.skipButtonVisible, "back with the controls")
+        b.model.seek(to: intro.endMs)
+        #expect(!b.model.showsSkip)
+        #expect(b.engine.commands.contains(.seekAbsolute(ms: 40_000)))
+    }
+
+    // MARK: Up Next
+
+    @Test func countdownStartsOnceThenPlaysTheNextEpisode() async throws {
+        let f = try fixture(kind: .episode, withNext: true) {
+            $0.playback.autoplayNext = true
+            $0.playback.autoplayCountdownSecs = 5
+        }
+        await started(f)
+        await play(f, at: 600_000)
+        await until("adjacent") { f.model.next != nil }
+        // Let the chrome timer go, so the countdown is the only sleeper.
+        await until("hide timer") { f.clock.pending == 1 }
+        f.clock.advance(by: PlaybackFlow.hideAfter)
+        await until("hidden") { !f.model.chrome }
+        #expect(f.model.countdown == nil)
+
+        f.engine.emit(.position(ms: 1_775_000))
+        await until("countdown") { f.model.countdown == 5 && f.clock.pending == 1 }
+        #expect(f.model.nextUpVisible)
+        f.engine.emit(.position(ms: 1_776_000))
+        await until("position") { f.model.positionMs == 1_776_000 }
+        #expect(f.model.countdown == 5, "started once, not again on every position")
+        for left in [4, 3, 2, 1] {
+            f.clock.advance(by: .seconds(1))
+            await until("countdown \(left)") { f.model.countdown == left && f.clock.pending == 1 }
+        }
+        #expect(f.model.intent.item == f.main)
+        f.clock.advance(by: .seconds(1))
+        await until("next episode") { f.model.intent.item == f.ref(Self.next) }
+        #expect(f.model.countdown == nil)
+        #expect(f.model.intent.lookForPrerolls == false)
+        await play(f, load: 2)
+        #expect(f.engine.loads.last?.startMs == 0)
+    }
+
+    @Test func viewCreditsDismissesUpNextAndItsCountdown() async throws {
+        let f = try fixture(kind: .episode, withNext: true)
+        await started(f)
+        await play(f, at: 1_775_000)
+        await until("countdown") { f.model.countdown != nil }
+        f.model.dismissNextUp()
+        #expect(f.model.countdown == nil)
+        #expect(f.model.nextDismissed)
+        #expect(!f.model.nextUpVisible)
+        f.clock.advance(by: .seconds(30))
+        await settle()
+        #expect(f.model.intent.item == f.main, "the countdown is gone with the card")
+    }
+
+    // MARK: End of a title
+
+    @Test func endedAdvancesPrerollsThenTheTitle() async throws {
+        let f = try fixture(intent: { PlayIntent(item: $0, startMs: 0, lookForPrerolls: true) }, markers: [], prerolls: ["pre-1", "pre-2"])
+        await started(f)
+        await until("first preroll") { f.model.intent.item == f.ref("pre-1") }
+        #expect(f.model.intent.preroll == PrerollChain(main: f.main, rest: [f.ref("pre-2")]))
+        await play(f, load: 1, duration: 30_000)
+        #expect(f.model.prerollSkipVisible)
+        f.engine.emit(.endReached)
+        await until("second preroll") { f.model.intent.item == f.ref("pre-2") }
+        #expect(f.model.intent.preroll == PrerollChain(main: f.main, rest: []))
+        await play(f, load: 2, duration: 30_000)
+        f.engine.emit(.endReached)
+        await until("the title") { f.model.intent.item == f.main }
+        #expect(f.model.intent.preroll == nil)
+        #expect(f.model.intent.lookForPrerolls == false, "prerolls are looked for once")
+        await play(f, load: 3)
+        await until("start report") { !f.provider.reports.isEmpty }
+        #expect(f.provider.reports.allSatisfy { $0.item == f.main }, "prerolls are never reported")
+        await until("markers") { f.provider.callCount("markers") == 1 }
+        #expect(f.provider.callCount("adjacent") == 1, "markers and episodes are the title's, not the prerolls'")
+        #expect(f.app.homeGeneration == 0, "a preroll changes nothing on the server")
+    }
+
+    @Test func prerollSkipGoesToTheNextClip() async throws {
+        let f = try fixture(intent: { PlayIntent(item: $0, startMs: 0, lookForPrerolls: true) }, prerolls: ["pre-1"])
+        await started(f)
+        await until("preroll") { f.model.intent.item == f.ref("pre-1") }
+        await play(f, load: 1, duration: 30_000)
+        f.model.advancePreroll()
+        await until("the title") { f.model.intent.item == f.main && f.model.intent.preroll == nil }
+    }
+
+    @Test func prerollLookupGivesUpAfterThreeSeconds() async throws {
+        let f = try fixture(intent: { PlayIntent(item: $0, startMs: 0, lookForPrerolls: true) }, prerolls: ["pre-1"])
+        f.provider.delay = .seconds(60)
+        await started(f)
+        await until("lookup") { f.provider.callCount("prerolls") == 1 }
+        f.provider.delay = .zero
+        await until("timers") { f.clock.pending == 2 }
+        f.clock.advance(by: .milliseconds(2999))
+        await settle()
+        #expect(f.provider.callCount("playbackInfo") == 0, "still waiting for the server")
+        f.clock.advance(by: .milliseconds(1))
+        await until("the title") { f.provider.callCount("playbackInfo") == 1 }
+        #expect(f.model.intent.item == f.main)
+        #expect(f.model.intent.preroll == nil)
+        await play(f)
+    }
+
+    @Test func prerollsAreOnlyLookedForAtAFreshStart() async throws {
+        let f = try fixture(intent: { PlayIntent(item: $0, startMs: 120_000, lookForPrerolls: true) }, prerolls: ["pre-1"])
+        await started(f)
+        await play(f, at: 120_000)
+        #expect(f.provider.callCount("prerolls") == 0, "resuming skips the prerolls")
+        #expect(f.engine.loads.first?.startMs == 120_000)
+    }
+
+    @Test func aFailingPrerollNeverBlocksTheTitle() async throws {
+        let f = try fixture(intent: { PlayIntent(item: $0, startMs: 0, lookForPrerolls: true) }, prerolls: ["pre-1"])
+        f.engines.loadFailures = 1
+        await started(f)
+        await until("the title") { f.model.intent.item == f.main && f.engines.made.last?.loads.count == 1 }
+        #expect(f.model.intent.preroll == nil)
+        await play(f)
+        #expect(f.model.error == nil, "the preroll's failure is not shown")
+    }
+
+    @Test func endedLeavesWhenNoNextOrAutoplayOff() async throws {
+        // A movie: nothing follows.
+        let movie = try fixture()
+        var closes = 0
+        movie.model.onClose = { closes += 1 }
+        await started(movie)
+        await play(movie, at: 1_700_000)
+        movie.engine.emit(.endReached)
+        await until("closed") { movie.model.closed }
+        #expect(closes == 1)
+        #expect(movie.app.player.snapshot.phase == .idle, "the session is stopped")
+
+        // An episode with a next one, autoplay off.
+        let episode = try fixture(kind: .episode, withNext: true) { $0.playback.autoplayNext = false }
+        await started(episode)
+        await play(episode, at: 1_700_000)
+        await until("adjacent") { episode.model.next != nil }
+        episode.engine.emit(.endReached)
+        await until("closed") { episode.model.closed }
+        #expect(episode.model.intent.item == episode.main)
+        #expect(episode.engines.made.last?.loads.count == 1, "the next episode was not started")
+    }
+
+    @Test func endedPlaysTheNextEpisodeWithAutoplay() async throws {
+        let f = try fixture(kind: .episode, withNext: true)
+        await started(f)
+        await play(f, at: 1_700_000)
+        await until("adjacent") { f.model.next != nil }
+        f.engine.emit(.endReached)
+        await until("next episode") { f.model.intent.item == f.ref(Self.next) }
+        #expect(!f.model.closed)
+    }
+
+    // MARK: Home and the server (P4)
+
+    @Test func leavingCommitsTheProgressSoHomeReloads() async throws {
+        let f = try fixture()
+        await started(f)
+        await play(f, at: 600_000)
+        let item = MediaItem(id: f.main, kind: .movie, title: "Title")
+        f.model.leave()
+        #expect(f.model.closed)
+        #expect(f.app.homeGeneration == 1)
+        #expect(f.app.overridden(item).user.positionMs == 600_000)
+        #expect(f.app.overridden(item).user.played == false)
+        f.model.leave()
+        #expect(f.app.homeGeneration == 1, "once")
+
+        let ended = try fixture()
+        await started(ended)
+        await play(ended, at: 1_790_000)
+        ended.engine.emit(.endReached)
+        await until("closed") { ended.model.closed }
+        let watched = MediaItem(id: ended.main, kind: .movie, title: "Title", user: UserState(positionMs: 1_790_000))
+        #expect(ended.app.homeGeneration == 1)
+        #expect(ended.app.overridden(watched).user.played == true)
+        #expect(ended.app.overridden(watched).user.positionMs == 0)
+    }
+
+    // MARK: Menu actions
+
+    @Test func networkLimitReloadsButDisplayLimitAppliesLive() async throws {
+        let f = try fixture()
+        await started(f)
+        await play(f, at: 300_000)
+        f.model.pickDisplayLimit(720)
+        #expect(f.app.settings.video.maxResolution == 720)
+        #expect(f.engine.applies.last?.video.maxResolution == 720)
+        #expect(f.engine.loads.count == 1, "nothing is reloaded")
+
+        await f.model.pickQuality(4_000_000)
+        #expect(f.app.settings.playback.maxBitrate == 4_000_000)
+        #expect(f.engine.loads.count == 2)
+        #expect(f.engine.loads.last?.startMs == 300_000, "restarts where it was")
+        await f.model.pickQuality(4_000_000)
+        #expect(f.engine.loads.count == 2, "the same cap changes nothing")
+    }
+
+    @Test func seekStepsTenSecondsAndJumpsAtOnce() async throws {
+        let f = try fixture()
+        await started(f)
+        await play(f, at: 100_000)
+        f.model.seek(by: PlaybackFlow.seekStepMs)
+        #expect(f.engine.commands.last == .seekRelative(ms: 10_000))
+        #expect(f.model.positionMs == 110_000)
+        f.model.seek(by: -PlaybackFlow.seekStepMs)
+        #expect(f.model.positionMs == 100_000)
+        f.model.seek(to: 5_000_000)
+        #expect(f.model.positionMs == 1_800_000, "within the title")
+    }
+}
+
+// MARK: - Scripted engine
+
+/// A `PlayerEngine` that records what the session asks and emits what the
+/// test gives it.
+@MainActor
+final class ScriptedEngine: PlayerEngine {
+    let kind: EngineKind
+    let events: AsyncStream<EngineEvent>
+    let videoLayer = CALayer()
+    var pictureInPicture: PictureInPictureSource? { nil }
+    var appliedOptions: [AppliedOption] { [] }
+    private let continuation: AsyncStream<EngineEvent>.Continuation
+    private let fails: () -> Bool
+
+    private(set) var loads: [EngineLoad] = []
+    private(set) var commands: [PlayerCommand] = []
+    private(set) var applies: [Settings] = []
+
+    init(kind: EngineKind, fails: @escaping () -> Bool) {
+        self.kind = kind
+        self.fails = fails
+        (events, continuation) = AsyncStream.makeStream(of: EngineEvent.self)
+    }
+
+    func emit(_ events: EngineEvent...) {
+        for event in events { continuation.yield(event) }
+    }
+
+    func load(_ load: EngineLoad) throws(FlickError) {
+        if fails() { throw .playback("the clip cannot be opened") }
+        loads.append(load)
+    }
+
+    func send(_ command: PlayerCommand) throws(FlickError) {
+        if case .stop = command { return stop() }
+        commands.append(command)
+    }
+
+    func apply(settings: Settings, playing: AudioOutputPlan?, pip: Bool) { applies.append(settings) }
+    func correctVideoOutput(_ plan: VideoOutputPlan, display: DisplayCapabilities?) {}
+    func fallBackToPCM(exclusive: Bool) {}
+    func stats() -> LiveStats { LiveStats() }
+    func liveTiming() -> LiveTiming? { nil }
+    func stop() {}
+    func shutdown() { continuation.finish() }
+}
+
+@MainActor
+final class ScriptedEngines: EngineFactory {
+    private(set) var made: [ScriptedEngine] = []
+    /// Loads that fail before the next one succeeds.
+    var loadFailures = 0
+
+    func make(_ kind: EngineKind) throws(FlickError) -> any PlayerEngine {
+        let engine = ScriptedEngine(kind: kind) { [unowned self] in
+            guard loadFailures > 0 else { return false }
+            loadFailures -= 1
+            return true
+        }
+        made.append(engine)
+        return engine
+    }
+}
+
+/// No audio session in tests.
+struct SilentAudioSession: PlaybackAudioSession {
+    func activate() async {}
+    func deactivate() async {}
+}

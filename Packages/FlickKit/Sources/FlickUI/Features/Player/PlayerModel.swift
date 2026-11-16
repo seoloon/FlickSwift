@@ -1,0 +1,590 @@
+import Foundation
+import Observation
+import Synchronization
+import FlickCore
+import FlickNet
+import FlickCatalog
+import FlickPlayer
+
+// MARK: - Route (`DESK/ui/src/features/player/route.ts`)
+
+/// A playback to open: the desktop's `/play` route (`playPath`, `PlayerRoute`).
+/// The player is an overlay of the router (D9), not a page of the stack.
+struct PlayIntent: Hashable, Sendable {
+    var item: ItemRef
+    var startMs: Int
+    /// Ask the server for prerolls before starting (a fresh start of a
+    /// title): the desktop's `pre` parameter, which every switch from the
+    /// player itself sets to `"0"`.
+    var lookForPrerolls: Bool
+    /// This playback is a preroll: the title (and the clips after this one) it leads to.
+    var preroll: PrerollChain?
+
+    init(item: ItemRef, startMs: Int = 0, lookForPrerolls: Bool = true, preroll: PrerollChain? = nil) {
+        self.item = item
+        self.startMs = max(0, startMs)
+        self.lookForPrerolls = lookForPrerolls
+        self.preroll = preroll
+    }
+}
+
+/// The clips still to come before a title (`main` / `rest` of the route).
+struct PrerollChain: Hashable, Sendable {
+    var main: ItemRef
+    var rest: [ItemRef]
+}
+
+extension PlaybackFlow {
+    /// The Skip button's text for a marker.
+    static func skipLabel(_ kind: MarkerKind) -> String {
+        switch kind {
+        case .recap: L("Skip Recap")
+        case .credits: L("Skip Credits")
+        default: L("Skip Intro")
+        }
+    }
+}
+
+// MARK: - Player
+
+/// What the player screen shows and does around the picture. Port of the
+/// logic of `DESK/ui/src/features/player/PlayerView.tsx`: the controls'
+/// timer, Skip Intro / Recap / Credits, Up Next and its countdown, prerolls,
+/// the end of a title, previous / next, quality changes. The screens of
+/// tasks 14–16 draw it.
+///
+/// It plays through the app's one `PlayerSession` (D8) and follows its
+/// snapshot. Snapshots of another item are ignored: on macOS a playback
+/// started in another window takes the session over, and this model then
+/// neither reacts to that title nor stops it when it closes. Switching to
+/// another item (next episode, prerolls) happens in place, so the window
+/// (fullscreen, Picture in Picture) stays as it is (the desktop's `handoff`).
+/// Every wait runs on the injected clock.
+@MainActor @Observable
+final class PlayerModel {
+    private(set) var intent: PlayIntent
+    /// The controls, as the timer leaves them (see `chromeVisible`).
+    private(set) var chrome = true
+    var menuOpen = false {
+        didSet { if oldValue && !menuOpen { poke() } }
+    }
+    var episodesOpen = false {
+        didSet { if oldValue && !episodesOpen { poke() } }
+    }
+    /// The position under the finger while the timeline is dragged.
+    var scrubMs: Int?
+    /// Seconds before the next episode starts by itself; `nil` without a countdown.
+    private(set) var countdown: Int?
+    /// View Credits closed the Up Next card.
+    private(set) var nextDismissed = false
+    /// The Skip button was up for 12 s: it now only shows with the controls.
+    private(set) var skipExpired = false
+    private(set) var markers: [Marker] = []
+    private(set) var adjacent: Adjacent?
+    private(set) var item: MediaItem?
+    /// "Playback stopped": why the title cannot play.
+    private(set) var error: String?
+    private(set) var phase: Phase = .loading
+    /// The first frame played: the artwork placeholder goes.
+    private(set) var started = false
+    /// The interpolated position, for the timeline (`shownPositionMs`).
+    private(set) var timeline = PlaybackClock()
+    /// The position the flow works on, in whole seconds (the desktop's `useSecond`).
+    private(set) var positionMs = 0
+    /// The player was left; the screen closes.
+    private(set) var closed = false
+    /// The display the window is on, for the decision.
+    var displayID: String?
+    /// Called once when the player is left.
+    @ObservationIgnored var onClose: @MainActor () -> Void = {}
+
+    @ObservationIgnored private let app: AppModel
+    @ObservationIgnored private let clock: any Clock<Duration>
+    @ObservationIgnored private let now: () -> Duration
+    /// Bumped by every switch and by `leave`: work of an earlier title stops there.
+    @ObservationIgnored private var generation = 0
+    /// The session plays (or loads) this title: its snapshots count.
+    @ObservationIgnored private var listening = false
+    /// The item this model last asked the session to play.
+    @ObservationIgnored private var playing: ItemRef?
+    /// The end (or a failing preroll) was handled for this title.
+    @ObservationIgnored private var finished = false
+    @ObservationIgnored private var committed = false
+    @ObservationIgnored private var lastPositionMs: Int?
+    @ObservationIgnored private var lastApplied: Applied?
+    @ObservationIgnored private var skipKey: String?
+    @ObservationIgnored private var autoSkipped: Marker?
+    @ObservationIgnored private var watch: Task<Void, Never>?
+    @ObservationIgnored private var hideTask: Task<Void, Never>?
+    @ObservationIgnored private var skipTask: Task<Void, Never>?
+    @ObservationIgnored private var countdownTask: Task<Void, Never>?
+    @ObservationIgnored private var playTask: Task<Void, Never>?
+    @ObservationIgnored private var detailTasks: [Task<Void, Never>] = []
+
+    private struct Applied: Equatable {
+        var position: Int
+        var phase: Phase
+        var duration: Int?
+    }
+
+    init(app: AppModel, intent: PlayIntent, clock: any Clock<Duration> = ContinuousClock()) {
+        self.app = app
+        self.intent = intent
+        self.clock = clock
+        self.now = Self.stopwatch(clock)
+    }
+
+    private static func stopwatch<C: Clock>(_ clock: C) -> () -> Duration where C.Duration == Duration {
+        let origin = clock.now
+        return { origin.duration(to: clock.now) }
+    }
+
+    var session: PlayerSession { app.player }
+
+    // MARK: What shows
+
+    var next: MediaItem? { adjacent?.next }
+    var previous: MediaItem? { adjacent?.previous }
+
+    /// The marker a Skip applies to now (`PlaybackFlow.activeMarker`).
+    var activeMarker: Marker? {
+        PlaybackFlow.activeMarker(markers, positionMs: positionMs, hasNext: next != nil)
+    }
+
+    var skipMode: SkipMode { PlaybackFlow.skipMode(for: activeMarker, settings: app.settings) }
+
+    /// A Skip button for the active marker (*Intros and recaps* / *Credits* on Button).
+    var showsSkip: Bool { activeMarker != nil && skipMode == .button }
+
+    /// The Up Next rule (`PlaybackFlow.showsNextUp`); drives the countdown.
+    var showsNextUp: Bool {
+        PlaybackFlow.showsNextUp(positionMs: positionMs, durationMs: timeline.durationMs, markers: markers, hasNext: next != nil, dismissed: nextDismissed, settings: app.settings)
+    }
+
+    /// The Up Next card gives way to a Skip button.
+    var nextUpVisible: Bool { showsNextUp && !showsSkip }
+
+    /// The controls show: the timer, or not playing, or a panel open.
+    var chromeVisible: Bool { chrome || phase != .playing || menuOpen || episodesOpen }
+
+    var skipButtonVisible: Bool { showsSkip && (!skipExpired || chromeVisible) }
+
+    /// The Skip of a preroll: always offered, 12 s on its own, then with the controls.
+    var prerollSkipVisible: Bool { intent.preroll != nil && error == nil && (!skipExpired || chromeVisible) }
+
+    /// Seconds the Next Episode button takes to fill (*Countdown*).
+    var countdownTotal: Int { app.settings.playback.autoplayCountdownSecs }
+
+    /// The timeline's position now, moving between the engine's reports.
+    func shownPositionMs() -> Int { timeline.position(now: now()) }
+
+    // MARK: Lifecycle
+
+    /// Opens the playback: prerolls first at a fresh start of a title (the
+    /// server gets 3 s to name them), then the title. Once.
+    func start() {
+        guard !closed, watch == nil else { return }
+        observe()
+        poke()
+        launch()
+    }
+
+    /// Leaves the player: the title stops (its Stop report is sent) and
+    /// Home reads again with the progress made (P4).
+    func leave() {
+        guard !closed else { return }
+        commitProgress()
+        generation += 1
+        cancelTitleTasks()
+        hideTask?.cancel()
+        watch?.cancel()
+        if let playing, session.nowPlaying.item == playing { session.stop() }
+        closed = true
+        onClose()
+    }
+
+    /// The title ended: the next preroll (or the title after the last one),
+    /// else the next episode with *Play next episode automatically*, else out.
+    /// Once per title.
+    func handleEnded() {
+        guard !finished, !closed else { return }
+        finished = true
+        if intent.preroll != nil {
+            advancePreroll()
+        } else if next != nil && app.settings.playback.autoplayNext {
+            playNext()
+        } else {
+            leave()
+        }
+    }
+
+    // MARK: Actions
+
+    /// Shows the controls; they hide after 3.5 s of playback with no panel open.
+    func poke() {
+        chrome = true
+        hideTask?.cancel()
+        hideTask = Task { [weak self, clock] in
+            do { try await clock.sleep(for: PlaybackFlow.hideAfter) } catch { return }
+            guard let self, self.phase == .playing, !self.menuOpen, !self.episodesOpen else { return }
+            self.chrome = false
+        }
+    }
+
+    /// Seeks; the timeline jumps at once.
+    func seek(to ms: Int) {
+        timeline.seek(to: ms, now: now())
+        positionMs = Self.second(timeline.basePos)
+        send(.seekAbsolute(ms: ms))
+        evaluate()
+    }
+
+    /// ±10 s (`PlaybackFlow.seekStepMs`) or any step, from the position shown.
+    func seek(by deltaMs: Int) {
+        timeline.seek(to: shownPositionMs() + deltaMs, now: now())
+        positionMs = Self.second(timeline.basePos)
+        send(.seekRelative(ms: deltaMs))
+        evaluate()
+    }
+
+    func togglePause() {
+        send(.togglePause)
+    }
+
+    func playNext() {
+        guard let next else { return }
+        switchTo(next.id)
+    }
+
+    func playPrevious() {
+        guard let previous else { return }
+        switchTo(previous.id)
+    }
+
+    /// A preroll is over (or skipped): the next clip, then the title itself.
+    func advancePreroll() {
+        guard let chain = intent.preroll else { return }
+        if let clip = chain.rest.first {
+            restart(PlayIntent(item: clip, startMs: 0, lookForPrerolls: false, preroll: PrerollChain(main: chain.main, rest: Array(chain.rest.dropFirst()))))
+        } else {
+            switchTo(chain.main)
+        }
+    }
+
+    /// Plays another item in this player (an episode picked, the next one),
+    /// without looking for prerolls.
+    func switchTo(_ item: ItemRef, startMs: Int = 0) {
+        restart(PlayIntent(item: item, startMs: startMs, lookForPrerolls: false))
+    }
+
+    /// View Credits: the card and its countdown go.
+    func dismissNextUp() {
+        countdownTask?.cancel()
+        countdown = nil
+        nextDismissed = true
+    }
+
+    /// Network limit: saved, then the title restarts where it is with the
+    /// same version and tracks; a failure says so in a toast.
+    func pickQuality(_ bitrate: Int?) async {
+        guard bitrate != app.settings.playback.maxBitrate else { return }
+        app.settings.playback.maxBitrate = bitrate
+        guard let playing, playing == intent.item, session.nowPlaying.item == playing else { return }
+        let mine = generation
+        do {
+            try await session.reload(settings: app.settings)
+        } catch {
+            guard mine == generation else { return }
+            app.show(errorText(error))
+        }
+    }
+
+    /// Display resolution: saved and applied live (client-side scaling;
+    /// nothing is reloaded or asked of the server).
+    func pickDisplayLimit(_ height: Int) {
+        app.settings.video.maxResolution = height
+        session.applySettings(app.settings)
+    }
+
+    /// A subtitle by the server's stream index (`nil`: off), as the menu
+    /// lists them; the session relaunches on mpv when the system player
+    /// cannot show it.
+    func pickSubtitle(streamIndex: Int?) {
+        do { try session.selectSubtitle(streamIndex: streamIndex) } catch { app.show(errorText(error)) }
+    }
+
+    // MARK: Playing a title
+
+    private func launch() {
+        let mine = generation
+        playTask = Task { [weak self] in await self?.run(mine) }
+    }
+
+    private func run(_ mine: Int) async {
+        let intent = self.intent
+        let provider: any PlaybackProvider
+        do {
+            provider = try await app.catalog.playbackProvider(intent.item.server)
+        } catch {
+            guard mine == generation else { return }
+            return fail(error)
+        }
+        guard mine == generation else { return }
+        if intent.lookForPrerolls && intent.preroll == nil && intent.startMs == 0 {
+            // The server's prerolls (cinema intros) lead into the title.
+            let found = await Self.prerolls(of: intent.item, from: provider, within: PlaybackFlow.prerollLookup, clock: clock)
+            guard mine == generation else { return }
+            if let clip = found.first {
+                return restart(PlayIntent(item: clip, startMs: 0, lookForPrerolls: false, preroll: PrerollChain(main: intent.item, rest: Array(found.dropFirst()))))
+            }
+        }
+        loadDetails(intent, provider: provider, mine)
+        let request = PlayRequest(item: intent.item, startMs: intent.startMs > 0 ? intent.startMs : nil, silent: intent.preroll != nil)
+        listening = true
+        playing = intent.item
+        do {
+            try await session.play(request, provider: provider, settings: app.settings, displayID: displayID)
+        } catch {
+            guard mine == generation else { return }
+            fail(error)
+        }
+    }
+
+    /// The title could not start. A preroll that cannot play never stands in
+    /// the way of the title.
+    private func fail(_ error: any Error) {
+        if intent.preroll != nil {
+            guard !finished else { return }
+            finished = true
+            return advancePreroll()
+        }
+        self.error = Redact.tokens(errorText(error))
+        phase = .error
+        chrome = true
+    }
+
+    /// The title, its markers and its neighbours, each as it arrives. A
+    /// preroll has neither markers nor episodes.
+    private func loadDetails(_ intent: PlayIntent, provider: any PlaybackProvider, _ mine: Int) {
+        let catalog = app.catalog
+        let id = intent.item
+        detailTasks = [
+            Task { [weak self] in
+                guard let item = try? await catalog.item(id), let self, mine == self.generation else { return }
+                self.item = item
+            },
+        ]
+        guard intent.preroll == nil else { return }
+        detailTasks += [
+            Task { [weak self] in
+                let markers = (try? await provider.markers(id)) ?? []
+                guard let self, mine == self.generation else { return }
+                self.markers = markers
+                self.evaluate()
+            },
+            Task { [weak self] in
+                let adjacent = try? await catalog.adjacent(id)
+                guard let self, mine == self.generation else { return }
+                self.adjacent = adjacent
+                self.evaluate()
+            },
+        ]
+    }
+
+    /// The prerolls the server names within `limit`, else none (a lookup
+    /// that fails or is late never holds the title back). The lookup left
+    /// behind is cancelled, never waited for.
+    private static func prerolls(of item: ItemRef, from provider: any PlaybackProvider, within limit: Duration, clock: any Clock<Duration>) async -> [ItemRef] {
+        let once = Once()
+        var tasks: [Task<Void, Never>] = []
+        let found = await withCheckedContinuation { (continuation: CheckedContinuation<[ItemRef], Never>) in
+            once.arm(continuation)
+            tasks = [
+                Task { once.finish((try? await provider.prerolls(item)) ?? []) },
+                Task {
+                    try? await clock.sleep(for: limit)
+                    once.finish([])
+                },
+            ]
+        }
+        for task in tasks { task.cancel() }
+        return found
+    }
+
+    /// Resumes a continuation with the first answer only.
+    private final class Once: Sendable {
+        private let continuation = Mutex<CheckedContinuation<[ItemRef], Never>?>(nil)
+        func arm(_ c: CheckedContinuation<[ItemRef], Never>) { continuation.withLock { $0 = c } }
+        func finish(_ value: [ItemRef]) {
+            let c = continuation.withLock { c -> CheckedContinuation<[ItemRef], Never>? in
+                defer { c = nil }
+                return c
+            }
+            c?.resume(returning: value)
+        }
+    }
+
+    /// Another item in place: what the last one showed goes, the window stays.
+    private func restart(_ next: PlayIntent) {
+        guard !closed else { return }
+        commitProgress()
+        generation += 1
+        cancelTitleTasks()
+        intent = next
+        listening = false
+        finished = false
+        committed = false
+        lastPositionMs = nil
+        lastApplied = nil
+        skipKey = nil
+        autoSkipped = nil
+        markers = []
+        adjacent = nil
+        item = nil
+        error = nil
+        phase = .loading
+        started = false
+        timeline = PlaybackClock()
+        positionMs = 0
+        countdown = nil
+        nextDismissed = false
+        skipExpired = false
+        scrubMs = nil
+        menuOpen = false
+        episodesOpen = false
+        poke()
+        launch()
+    }
+
+    private func cancelTitleTasks() {
+        for task in detailTasks { task.cancel() }
+        detailTasks = []
+        countdownTask?.cancel()
+        countdownTask = nil
+        skipTask?.cancel()
+        skipTask = nil
+    }
+
+    /// Tells the app what the server now has for the title just left, so
+    /// every card follows and Home reads again (P4): watched at its end, else
+    /// the resume point. Not for a preroll, a title that never started, or
+    /// with *Report progress to servers* off (the server learnt nothing).
+    private func commitProgress() {
+        guard !committed, started, intent.preroll == nil, app.settings.privacy.reportProgress else { return }
+        committed = true
+        let patch = phase == .ended ? FlagOverride(played: true, positionMs: 0) : FlagOverride(positionMs: lastPositionMs ?? positionMs)
+        app.commit(patch, of: intent.item)
+    }
+
+    private func send(_ command: PlayerCommand) {
+        guard let playing, playing == intent.item, session.nowPlaying.item == playing else { return }
+        try? session.command(command)
+    }
+
+    // MARK: Following the session
+
+    private func observe() {
+        let session = self.session
+        watch = Task { [weak self] in
+            for await snapshot in Observations({ @MainActor in session.snapshot }) {
+                guard let self, !self.closed else { return }
+                self.apply(snapshot)
+            }
+        }
+    }
+
+    /// One snapshot of the session for this title.
+    func apply(_ snapshot: PlayerSnapshot) {
+        guard !closed, listening, snapshot.item == intent.item, snapshot.phase != .idle else { return }
+        let applied = Applied(position: snapshot.positionMs, phase: snapshot.phase, duration: snapshot.durationMs)
+        if applied != lastApplied {
+            lastApplied = applied
+            timeline.apply(state: snapshot, now: now())
+        }
+        if snapshot.phase != phase {
+            phase = snapshot.phase
+            // Paused or loading keeps the controls up.
+            if phase == .playing { poke() } else { chrome = true }
+        }
+        if phase == .playing { started = true }
+        if started && [.playing, .paused, .buffering].contains(phase) { lastPositionMs = snapshot.positionMs }
+        if phase == .error {
+            if intent.preroll != nil {
+                guard !finished else { return }
+                finished = true
+                return advancePreroll()
+            }
+            if error == nil { error = snapshot.error }
+        }
+        positionMs = Self.second(timeline.basePos)
+        evaluate()
+        if phase == .ended { handleEnded() }
+    }
+
+    /// Skip buttons, automatic skips and the countdown, for the position now.
+    private func evaluate() {
+        guard !closed else { return }
+        let marker = activeMarker
+        let mode = PlaybackFlow.skipMode(for: marker, settings: app.settings)
+        // Skip buttons stay up 12 s, then go until the controls come back.
+        let key: String? =
+            if intent.preroll != nil { "preroll" } else if let marker, mode == .button { "\(marker.kind.rawValue):\(marker.startMs)" } else { nil }
+        if key != skipKey {
+            skipKey = key
+            skipExpired = false
+            skipTask?.cancel()
+            skipTask = nil
+            if let key {
+                let mine = generation
+                skipTask = Task { [weak self, clock] in
+                    do { try await clock.sleep(for: PlaybackFlow.skipShown) } catch { return }
+                    guard let self, mine == self.generation, self.skipKey == key else { return }
+                    self.skipExpired = true
+                }
+            }
+        }
+        if let marker, mode == .auto {
+            if autoSkipped != marker {
+                autoSkipped = marker
+                return seek(to: marker.endMs)
+            }
+        } else {
+            autoSkipped = nil
+        }
+        if showsNextUp && app.settings.playback.autoplayNext && countdown == nil { startCountdown() }
+    }
+
+    /// Next Episode fills over *Countdown* seconds; when it is full, the next episode starts.
+    private func startCountdown() {
+        countdown = app.settings.playback.autoplayCountdownSecs
+        let mine = generation
+        countdownTask?.cancel()
+        countdownTask = Task { [weak self, clock] in
+            while let left = self?.countdownLeft(mine) {
+                if left <= 0 {
+                    self?.countdownDone(mine)
+                    return
+                }
+                do { try await clock.sleep(for: .seconds(1)) } catch { return }
+                self?.countdownTick(mine)
+            }
+        }
+    }
+
+    private func countdownLeft(_ mine: Int) -> Int? {
+        mine == generation ? countdown : nil
+    }
+
+    private func countdownTick(_ mine: Int) {
+        guard mine == generation, let left = countdown else { return }
+        countdown = left - 1
+    }
+
+    private func countdownDone(_ mine: Int) {
+        guard mine == generation else { return }
+        countdown = nil
+        playNext()
+    }
+
+    private static func second(_ ms: Int) -> Int { max(0, ms) / 1000 * 1000 }
+}

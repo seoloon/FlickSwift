@@ -1,7 +1,39 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ (Atmos/DTS:X objects not reproduced)" : {
+
+    },
+    "%@ Mb/s" : {
+
+    },
+    "%@ decoded" : {
+
+    },
     "%@ left" : {
+
+    },
+    "%@ mixed down to %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ mixed down to %2$@"
+          }
+        }
+      }
+    },
+    "%@ passed through to %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ passed through to %2$@"
+          }
+        }
+      }
+    },
+    "%@ sent to the display" : {
 
     },
     "%@ · signed in as %@%@" : {
@@ -46,7 +78,16 @@
     "0 turns motion off. The system's reduced-motion setting always wins." : {
 
     },
+    "1080p high" : {
+
+    },
+    "1080p low" : {
+
+    },
     "192.168.1.20:8096 or https://jellyfin.example.com" : {
+
+    },
+    "4K high" : {
 
     },
     "About" : {
@@ -116,6 +157,9 @@
     "Artwork colour in background" : {
 
     },
+    "As the file is · %@p" : {
+
+    },
     "Audio" : {
 
     },
@@ -150,6 +194,9 @@
 
     },
     "Choose the servers to add:" : {
+
+    },
+    "Chosen by the server's transcoder" : {
 
     },
     "Clear artwork cache" : {
@@ -203,6 +250,12 @@
     "Details refresh after" : {
 
     },
+    "Direct Play" : {
+
+    },
+    "Direct Stream" : {
+
+    },
     "Direct play is not possible on this device." : {
 
     },
@@ -210,6 +263,9 @@
 
     },
     "Display" : {
+
+    },
+    "Dolby Vision processed locally, output as %@" : {
 
     },
     "Ends at %@" : {
@@ -260,6 +316,9 @@
     "Guest star" : {
 
     },
+    "HDR converted to SDR (%@)" : {
+
+    },
     "Home" : {
 
     },
@@ -290,6 +349,9 @@
     "Loading…" : {
 
     },
+    "Local Decode" : {
+
+    },
     "Look" : {
 
     },
@@ -303,6 +365,9 @@
 
     },
     "Mark as watched" : {
+
+    },
+    "Maximum" : {
 
     },
     "Media Info" : {
@@ -357,6 +422,9 @@
         }
       }
     },
+    "No audio" : {
+
+    },
     "No connected server has this library. It may have been removed, or its server is offline." : {
 
     },
@@ -364,6 +432,9 @@
 
     },
     "No libraries yet. Connect a server in Servers." : {
+
+    },
+    "No limit" : {
 
     },
     "No reachable address from this network" : {
@@ -402,10 +473,16 @@
     "Online · %lld ms" : {
 
     },
+    "Only changes how the picture is drawn on this computer, to ease the graphics card; the processor works more. It does not change what is downloaded: for that, use the network limit." : {
+
+    },
     "Open" : {
 
     },
     "Open Plex Sign-In" : {
+
+    },
+    "Original" : {
 
     },
     "Other" : {
@@ -433,6 +510,9 @@
 
     },
     "Rating" : {
+
+    },
+    "Re-encoded to Dolby Digital for %@" : {
 
     },
     "Recently Added" : {
@@ -484,6 +564,9 @@
     "Seasons" : {
 
     },
+    "Server Transcode" : {
+
+    },
     "Server address" : {
 
     },
@@ -508,6 +591,15 @@
     "Sign in again" : {
 
     },
+    "Skip Credits" : {
+
+    },
+    "Skip Intro" : {
+
+    },
+    "Skip Recap" : {
+
+    },
     "Some servers did not answer: %@" : {
 
     },
@@ -527,6 +619,9 @@
 
     },
     "Subtitles" : {
+
+    },
+    "System player (AVPlayer)" : {
 
     },
     "TV Show Genres" : {
@@ -550,7 +645,19 @@
     "The licence text could not be loaded." : {
 
     },
+    "The original file is streamed untouched and played as-is." : {
+
+    },
+    "The original file is streamed untouched; this device converts it for your screen or speakers." : {
+
+    },
     "The server did not answer. Check the address and try again." : {
+
+    },
+    "The server re-encodes the video or audio before sending it." : {
+
+    },
+    "The server repackages the file without re-encoding. Quality is unchanged." : {
 
     },
     "Titles" : {

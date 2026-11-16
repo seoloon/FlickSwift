@@ -5,6 +5,8 @@ import FlickCore
 import FlickNet
 import FlickStorage
 import FlickCatalog
+import FlickCapabilities
+import FlickPlayer
 
 /// A short message shown at the bottom of the screen (the desktop's toasts).
 struct Toast: Identifiable, Equatable, Sendable {
@@ -65,6 +67,9 @@ public final class AppModel {
     public let catalog: Catalog
     public let images: ImageLoader
     public let ambient: AmbientState
+    /// What this device can play (displays, audio routes, decoders), probed
+    /// on first use and again when they change.
+    public let capabilities: CapabilityManager
 
     /// Every server's libraries: Movies and TV Shows only show when one exists.
     public private(set) var libraries: [ServerLibraries] = []
@@ -88,11 +93,20 @@ public final class AppModel {
     @ObservationIgnored private var appliedNetwork: NetworkSettings
     @ObservationIgnored private var reverting = false
     @ObservationIgnored private let log = Logger(subsystem: "com.seoloon.flick", category: "app")
+    @ObservationIgnored private let makeSession: @MainActor (AppModel) -> PlayerSession
+    @ObservationIgnored private var session: PlayerSession?
 
     /// Builds everything under `paths`. A broken cache database or image
     /// folder degrades to memory / temporary storage instead of failing.
-    /// `makeProvider` replaces the real Jellyfin/Plex providers (tests).
-    public init(paths: Paths, secrets: any SecretsBackend = KeychainBackend(), makeProvider: ServerRegistry.MakeProvider? = nil) throws {
+    /// `makeProvider` replaces the real Jellyfin/Plex providers, `makeSession`
+    /// the real playback session (tests).
+    public init(
+        paths: Paths,
+        secrets: any SecretsBackend = KeychainBackend(),
+        makeProvider: ServerRegistry.MakeProvider? = nil,
+        capabilities: CapabilityManager = CapabilityManager(),
+        makeSession: (@MainActor (AppModel) -> PlayerSession)? = nil
+    ) throws {
         let store = try Store(paths: paths)
         var settings = store.loadSettings()
         let log = Logger(subsystem: "com.seoloon.flick", category: "app")
@@ -126,6 +140,24 @@ public final class AppModel {
         self.images = images
         self.registry = ServerRegistry(store: store, secrets: secrets, catalog: catalog, http: http, version: Self.version, makeProvider: makeProvider)
         self.ambient = AmbientState(images: images)
+        self.capabilities = capabilities
+        self.makeSession = makeSession ?? Self.systemSession
+    }
+
+    /// The app's one playback session (D8), built on first use: a playback
+    /// started in another window (macOS) stops the one before.
+    public var player: PlayerSession {
+        if let session { return session }
+        let made = makeSession(self)
+        session = made
+        return made
+    }
+
+    /// The real engines (mpv, AVPlayer) over this app's capabilities and
+    /// catalogue: the catalogue forgets an item once its Stop report is sent.
+    private static func systemSession(_ app: AppModel) -> PlayerSession {
+        let engines = SystemEngineFactory(capabilities: app.capabilities) { [weak app] in app?.settings ?? Settings() }
+        return PlayerSession(engines: engines, capabilities: app.capabilities, catalog: app.catalog)
     }
 
     /// The model of the running app (one per process: every window shares
