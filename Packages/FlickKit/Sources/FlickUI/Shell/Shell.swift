@@ -43,7 +43,12 @@ private struct PlayerLayer: ViewModifier {
 
     func body(content: Content) -> some View {
         #if os(macOS)
-        content.overlay {
+        // The shell under the player is out of reach: Tab and VoiceOver would
+        // land on it, and its buttons navigate (closing the player).
+        content
+            .disabled(router.player != nil)
+            .accessibilityHidden(router.player != nil)
+            .overlay {
             if let intent = router.player {
                 PlayerScreen(intent: intent).id(intent)
             }

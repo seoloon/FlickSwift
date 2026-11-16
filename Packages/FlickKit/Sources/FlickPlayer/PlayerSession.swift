@@ -206,6 +206,12 @@ public final class PlayerSession {
         engine?.apply(settings: settings, playing: current?.decision.audio, pip: on)
     }
 
+    /// The version the current title was decided for (`snapshot.decision`):
+    /// the player menu lists its subtitle streams. `nil` when nothing plays.
+    public var source: MediaSource? {
+        current?.offer.source
+    }
+
     /// Measured values for Technical Details (`player_stats`).
     public func stats() -> LiveStats {
         engine?.stats() ?? LiveStats()

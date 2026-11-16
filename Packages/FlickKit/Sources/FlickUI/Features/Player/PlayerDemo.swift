@@ -50,6 +50,30 @@ enum PlayerDemo {
         #endif
     }
 
+    /// `-FlickDemoPlayerMenu <root|audio|subtitles|video|resolution|quality|info|details>`:
+    /// the player menu opens on that page once the title plays (captures);
+    /// `details` is Playback Info with Technical Details open.
+    @MainActor static func openMenu(_ model: PlayerModel) async {
+        guard let page = argument("-FlickDemoPlayerMenu") else { return }
+        for _ in 0..<600 where model.phase != .playing {
+            do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
+        }
+        model.menuOpen = true
+        model.menuPage = switch page {
+        case "audio": .audio
+        case "subtitles": .subtitles
+        case "video": .video
+        case "resolution": .resolution
+        case "quality": .quality
+        case "info", "details": .info
+        default: .root
+        }
+        log.info("demo menu: \(page, privacy: .public)")
+    }
+
+    /// Playback Info opens with Technical Details (`-FlickDemoPlayerMenu details`).
+    static var menuDetails: Bool { argument("-FlickDemoPlayerMenu") == "details" }
+
     #if os(macOS)
     @MainActor private static func snapshots(app: AppModel, into dir: URL) async {
         let session = app.player

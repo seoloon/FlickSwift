@@ -492,6 +492,45 @@ import FlickTestSupport
         #expect(f.model.closed)
     }
 
+    /// The player menu (`PlayerMenu.tsx`): Back or Left on a page returns
+    /// to the root; Back on the root closes the menu, which opens again on
+    /// its root.
+    @Test func playerMenuBackAndLeftReturnToTheRoot() async throws {
+        let f = try fixture()
+        await started(f)
+        await play(f, at: 100_000)
+        f.model.menuOpen = true
+        f.model.menuPage = .audio
+        let sent = f.engine.commands.count
+        #expect(f.model.handle(.move(.left), onTimeline: true) == .handled)
+        #expect(f.model.menuPage == .root && f.model.menuOpen)
+        #expect(f.engine.commands.count == sent, "Left on a page never seeks")
+        f.model.menuPage = .info
+        #expect(f.model.handle(.back, onTimeline: false) == .handled)
+        #expect(f.model.menuPage == .root && f.model.menuOpen)
+        #expect(f.model.handle(.move(.left), onTimeline: false) == .ignored, "on the root, Left moves focus")
+        f.model.menuPage = .quality
+        f.model.menuOpen = false
+        #expect(f.model.menuPage == .root, "a menu opened again starts on its root")
+    }
+
+    /// *Volume Boost* and *Boost* are saved and applied to the engine at once;
+    /// audio and video tracks go to the engine by its id.
+    @Test func playerMenuBoostAppliesLive() async throws {
+        let f = try fixture()
+        await started(f)
+        await play(f, at: 0)
+        let applied = f.engine.applies.count
+        f.model.setBoost(true)
+        f.model.setBoostPercent(400)
+        #expect(f.app.settings.audio.volumeBoost)
+        #expect(f.app.settings.audio.volumeBoostPercent == 300, "clamped to 110–300")
+        #expect(f.engine.applies.count == applied + 2)
+        #expect(f.engine.applies.last?.audio.volumeBoostPercent == 300)
+        f.model.selectTrack(.audio, engineID: 2)
+        #expect(f.engine.commands.last == .selectTrack(.audio, engineID: 2))
+    }
+
     @Test func seekStepsTenSecondsAndJumpsAtOnce() async throws {
         let f = try fixture()
         await started(f)

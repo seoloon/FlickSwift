@@ -55,6 +55,9 @@ struct PlayerScreen: View {
         #endif
         model = made
         made.start()
+        #if DEBUG
+        Task { await PlayerDemo.openMenu(made) }
+        #endif
     }
 
     /// Back, the end of the title or another page: the title stops (Stop report).
@@ -80,6 +83,8 @@ private struct PlayerContent: View {
     }()
 
     private var visible: Bool { model.chromeVisible }
+    /// The window's height: the menu's lists scroll past 40 % of it.
+    @State private var height: CGFloat = 800
 
     var body: some View {
         ZStack {
@@ -104,6 +109,7 @@ private struct PlayerContent: View {
             model.poke()
         }
         #endif
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
         .modifier(PlayerKeys(model: model, focus: $focus, keys: $keys))
         .defaultFocus($focus, .timeline)
         .onAppear { focus = .timeline }
@@ -195,6 +201,7 @@ private struct PlayerContent: View {
             }
             .flickAnimation(.easeInOut(duration: 0.3), value: visible)
             PlayerBottomBar(model: model, focus: $focus, keys: keys, visible: visible)
+                .overlay(alignment: .topTrailing) { menu }
                 .padding(.horizontal, 32)
                 .padding(.bottom, 20)
                 .opacity(visible ? 1 : 0)
@@ -204,6 +211,23 @@ private struct PlayerContent: View {
                 .accessibilityHidden(!visible)
         }
         .disabled(model.error != nil)
+    }
+}
+
+extension PlayerContent {
+    /// The player menu, 4 pt above the bar on the right (`PlayerMenu`): it
+    /// grows from its bottom-right corner.
+    @ViewBuilder fileprivate var menu: some View {
+        ZStack {
+            if model.menuOpen {
+                PlayerMenu(model: model, listHeight: height * 0.4)
+                    .transition(.asymmetric(
+                        insertion: .opacity.combined(with: .scale(scale: 0.94, anchor: .bottomTrailing)).combined(with: .offset(y: 12)),
+                        removal: .opacity.combined(with: .scale(scale: 0.96, anchor: .bottomTrailing)).combined(with: .offset(y: 8))))
+            }
+        }
+        .alignmentGuide(.top) { $0[.bottom] + 4 }
+        .flickAnimation(Motion.panel, value: model.menuOpen)
     }
 }
 

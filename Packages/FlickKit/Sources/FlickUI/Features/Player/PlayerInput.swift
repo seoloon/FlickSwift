@@ -40,6 +40,11 @@ extension PlayerModel {
             }
         }
         if menuOpen {
+            // Back or Left on a page returns to the root, on the row it came from.
+            if menuPage != .root && (key == .back || key == .move(.left)) {
+                menuPage = .root
+                return .handled
+            }
             switch key {
             case .back: menuOpen = false; return .focusTimeline
             case .playPause: togglePause(); return .handled

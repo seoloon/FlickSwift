@@ -4,6 +4,7 @@ import Synchronization
 import FlickCore
 import FlickNet
 import FlickCatalog
+import FlickPlayback
 import FlickPlayer
 
 extension PlaybackFlow {
@@ -38,8 +39,15 @@ final class PlayerModel {
     /// The controls, as the timer leaves them (see `chromeVisible`).
     private(set) var chrome = true
     var menuOpen = false {
-        didSet { if oldValue && !menuOpen { poke() } }
+        didSet {
+            guard oldValue && !menuOpen else { return }
+            // A menu opened again starts on its root page (the desktop remounts it).
+            menuPage = .root
+            poke()
+        }
     }
+    /// The player menu's page; Back or Left on another page returns to the root.
+    var menuPage: PlayerMenu.Page = .root
     var episodesOpen = false {
         didSet { if oldValue && !episodesOpen { poke() } }
     }
@@ -309,6 +317,49 @@ final class PlayerModel {
     func pickSubtitle(streamIndex: Int?) {
         guard ownsSession else { return }
         do { try session.selectSubtitle(streamIndex: streamIndex) } catch { app.show(errorText(error)) }
+    }
+
+    // MARK: Player menu
+
+    /// An audio or video track by the engine's id (the session picks
+    /// subtitles by server stream only: `pickSubtitle`).
+    func selectTrack(_ kind: TrackType, engineID: Int?) {
+        send(.selectTrack(kind, engineID: engineID))
+    }
+
+    /// *Volume Boost*: saved and applied live (mpv's audio filter).
+    func setBoost(_ on: Bool) {
+        app.settings.audio.volumeBoost = on
+        session.applySettings(app.settings)
+    }
+
+    /// *Boost*, 110–300 %: saved and applied live.
+    func setBoostPercent(_ percent: Int) {
+        app.settings.audio.volumeBoostPercent = min(300, max(110, percent))
+        session.applySettings(app.settings)
+    }
+
+    /// The server's subtitle streams of the version playing, as the menu
+    /// lists them (empty for another title).
+    var subtitleStreams: [SubtitleStream] {
+        snapshot == nil ? [] : session.source?.subtitles ?? []
+    }
+
+    /// The server stream of the subtitle shown now (`nil`: off), in the
+    /// session's own numbering (`PlayerSession.resumeRequest`).
+    var subtitleStream: Int? {
+        guard snapshot != nil, case .index(let index)? = session.resumeRequest()?.subtitle else { return nil }
+        return index
+    }
+
+    /// Reads the engine's measures now, then every second on the injected
+    /// clock, until the task is cancelled (Playback Info closes). Another
+    /// title's measures are never shown.
+    func sampleStats(_ each: (LiveStats) -> Void) async {
+        while !Task.isCancelled {
+            each(snapshot == nil ? LiveStats() : session.stats())
+            do { try await clock.sleep(for: .seconds(1)) } catch { return }
+        }
     }
 
     // MARK: Playing a title

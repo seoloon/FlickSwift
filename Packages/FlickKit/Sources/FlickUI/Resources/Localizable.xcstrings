@@ -20,6 +20,16 @@
     "%@ decoded" : {
 
     },
+    "%@ fps · display %@ Hz · dropped %@ / decoder %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ fps · display %2$@ Hz · dropped %3$@ / decoder %4$@"
+          }
+        }
+      }
+    },
     "%@ left" : {
 
     },
@@ -46,6 +56,16 @@
     "%@ sent to the display" : {
 
     },
+    "%@ · %lld %%" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$lld %%"
+          }
+        }
+      }
+    },
     "%@ · signed in as %@%@" : {
       "localizations" : {
         "en" : {
@@ -55,6 +75,9 @@
           }
         }
       }
+    },
+    "%lld %%" : {
+
     },
     "%lld ch" : {
 
@@ -98,6 +121,9 @@
 
     },
     "4K high" : {
+
+    },
+    "A/V sync" : {
 
     },
     "About" : {
@@ -155,6 +181,9 @@
     "Appearance" : {
 
     },
+    "Applied engine options" : {
+
+    },
     "Approve the request in your browser. If asked, the code is" : {
 
     },
@@ -173,6 +202,12 @@
     "Audio" : {
 
     },
+    "Audio in" : {
+
+    },
+    "Audio out" : {
+
+    },
     "Audio, subtitles and playback info" : {
 
     },
@@ -185,7 +220,13 @@
     "Back 10 seconds" : {
 
     },
+    "Bitrate" : {
+
+    },
     "Blur behind the sidebar and panels. Costs GPU time on large or 4K screens." : {
+
+    },
+    "Boost" : {
 
     },
     "Cache" : {
@@ -260,6 +301,12 @@
     "Crew" : {
 
     },
+    "Decision steps" : {
+
+    },
+    "Decoding" : {
+
+    },
     "Density" : {
 
     },
@@ -284,6 +331,9 @@
     "Display" : {
 
     },
+    "Display resolution" : {
+
+    },
     "Dolby Vision processed locally, output as %@" : {
 
     },
@@ -299,10 +349,16 @@
     "Expand Sidebar" : {
 
     },
+    "External" : {
+
+    },
     "Featured" : {
 
     },
     "Featured titles" : {
+
+    },
+    "Fewer Details" : {
 
     },
     "File" : {
@@ -323,7 +379,13 @@
     "For home servers with their own certificate. Applies to every server while enabled." : {
 
     },
+    "Forced" : {
+
+    },
     "Forward 10 seconds" : {
+
+    },
+    "Frames" : {
 
     },
     "Frosted glass" : {
@@ -333,6 +395,12 @@
 
     },
     "Go to series" : {
+
+    },
+    "Graphics card" : {
+
+    },
+    "Graphics card (%@)" : {
 
     },
     "Guest star" : {
@@ -359,6 +427,9 @@
     "Licences" : {
 
     },
+    "Limits what the server sends, so it uses less bandwidth. To only ease the graphics card, use Display resolution." : {
+
+    },
     "Live TV" : {
 
     },
@@ -377,6 +448,9 @@
     "Look" : {
 
     },
+    "Louder than 100 %, without clipping." : {
+
+    },
     "MIT licence" : {
 
     },
@@ -390,6 +464,9 @@
 
     },
     "Maximum" : {
+
+    },
+    "Measured now" : {
 
     },
     "Media Info" : {
@@ -428,7 +505,13 @@
     "Needed for resume points and watched status on your other devices." : {
 
     },
+    "Negotiating with the server…" : {
+
+    },
     "Network & Cache" : {
+
+    },
+    "Network limit" : {
 
     },
     "Network settings not applied: %@" : {
@@ -468,7 +551,16 @@
     "No servers yet." : {
 
     },
+    "No tracks." : {
+
+    },
     "Not available" : {
+
+    },
+    "Not available while your receiver decodes the sound." : {
+
+    },
+    "Not available with the system player." : {
 
     },
     "Nothing here yet" : {
@@ -528,22 +620,40 @@
     "Photos" : {
 
     },
+    "Picture" : {
+
+    },
     "Play" : {
+
+    },
+    "Playback Info" : {
 
     },
     "Playback arrives with the player, in the next update." : {
 
     },
+    "Playback settings" : {
+
+    },
     "Playback stopped" : {
 
     },
+    "Player" : {
+
+    },
     "Position" : {
+
+    },
+    "Presenter" : {
 
     },
     "Previous episode" : {
 
     },
     "Privacy" : {
+
+    },
+    "Processor (software)" : {
 
     },
     "Producer" : {
@@ -595,6 +705,9 @@
         }
       }
     },
+    "SDH" : {
+
+    },
     "Search" : {
 
     },
@@ -602,6 +715,9 @@
 
     },
     "Seasons" : {
+
+    },
+    "Server" : {
 
     },
     "Server Transcode" : {
@@ -649,6 +765,9 @@
     "Sort" : {
 
     },
+    "Sound" : {
+
+    },
     "Start Again" : {
 
     },
@@ -674,6 +793,9 @@
 
     },
     "TV shows" : {
+
+    },
+    "Technical Details" : {
 
     },
     "The cache could not be cleared: %@" : {
@@ -707,6 +829,9 @@
 
     },
     "Titles, people, collections" : {
+
+    },
+    "Track %lld" : {
 
     },
     "Try again" : {
@@ -748,10 +873,19 @@
     "Video" : {
 
     },
+    "Video in" : {
+
+    },
+    "Video out" : {
+
+    },
     "View" : {
 
     },
     "Volume" : {
+
+    },
+    "Volume Boost" : {
 
     },
     "Waiting for Plex" : {
@@ -798,6 +932,19 @@
     },
     "movies" : {
 
+    },
+    "stream %@" : {
+
+    },
+    "video %@ · audio %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "video %1$@ · audio %2$@"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
