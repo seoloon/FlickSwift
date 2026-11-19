@@ -13,6 +13,9 @@ final class Current {
     let displayID: String?
     let purpose: PlaybackPurpose
     let offer: SourceOffer
+    /// What the decision was made from: Picture in Picture replays it for
+    /// another purpose (`pictureInPictureRoute`).
+    let input: DecisionInput
     let playSessionID: String?
     var decision: PlaybackDecision
     let delivery: DeliveryKind
@@ -39,7 +42,7 @@ final class Current {
     var nativeFailureHandled = false
     var lastReport: Duration
 
-    init(provider: any PlaybackProvider, request: PlayRequest, requestedSettings: Settings, settings: Settings, displayID: String?, purpose: PlaybackPurpose, offer: SourceOffer, playSessionID: String?, decision: PlaybackDecision, target: StreamTarget, display: DisplayCapabilities?, device: AudioDevice?, sourceAudioChannels: Int, spatialAudio: Bool, startMs: Int, nativeFailure: DecisionReason?, lastReport: Duration) {
+    init(provider: any PlaybackProvider, request: PlayRequest, requestedSettings: Settings, settings: Settings, displayID: String?, purpose: PlaybackPurpose, offer: SourceOffer, input: DecisionInput, playSessionID: String?, decision: PlaybackDecision, target: StreamTarget, display: DisplayCapabilities?, device: AudioDevice?, sourceAudioChannels: Int, spatialAudio: Bool, startMs: Int, nativeFailure: DecisionReason?, lastReport: Duration) {
         self.provider = provider
         self.request = request
         self.requestedSettings = requestedSettings
@@ -47,6 +50,7 @@ final class Current {
         self.displayID = displayID
         self.purpose = purpose
         self.offer = offer
+        self.input = input
         self.playSessionID = playSessionID
         self.decision = decision
         self.delivery =

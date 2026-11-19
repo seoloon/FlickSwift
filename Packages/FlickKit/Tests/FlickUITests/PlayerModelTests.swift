@@ -1,6 +1,7 @@
 import Testing
 import Foundation
 import QuartzCore
+import AVKit
 import FlickCore
 import FlickCatalog
 import FlickStorage
@@ -612,7 +613,8 @@ import AppKit
         #expect(!f.model.fullscreen, "always full screen elsewhere (D13)")
         f.model.fullscreen = true
         #endif
-        f.model.pipActive = true
+        f.model.miniPlayer = true
+        #expect(f.model.pipActive)
         await play(f, at: 600_000)
         await until("adjacent") { f.model.next != nil }
         f.model.playNext()
@@ -624,6 +626,33 @@ import AppKit
         f.model.fullscreen = false
         f.model.switchTo(f.main)
         #expect(!f.model.fullscreen, "left full screen stays left: Fullscreen on play is for the opening only")
+    }
+
+    /// The mini player (macOS's Picture in Picture button): Up Next and Skip
+    /// give way, subtitles are enlarged (`set_pip`), the keys drive the
+    /// transport and Back returns to the full player, never out of it.
+    @Test func miniPlayerEnlargesSubtitlesAndBackReturnsToTheFullPlayer() async throws {
+        let f = try fixture(kind: .episode, withNext: true, markers: [Marker(kind: .intro, startMs: 0, endMs: 60_000)])
+        await started(f)
+        await play(f, at: 10_000)
+        await until("skip") { f.model.skipButtonVisible }
+        f.model.menuOpen = true
+        f.model.miniPlayer = true
+        #expect(f.model.pipActive && !f.model.menuOpen)
+        #expect(!f.model.skipButtonVisible)
+        #expect(f.engine.pips.last == true)
+        #expect(f.model.handle(.move(.right), onTimeline: false) == .handled)
+        #expect(f.engine.commands.last == .seekRelative(ms: PlaybackFlow.seekStepMs))
+        #expect(f.model.handle(.move(.up), onTimeline: false) == .ignored, "no menu in the mini player")
+        #expect(!f.model.menuOpen)
+        #expect(f.model.handle(.back, onTimeline: false) == .focusTimeline)
+        #expect(!f.model.miniPlayer && !f.model.closed)
+        #expect(f.engine.pips.last == false)
+        // Leaving from the mini player gives the subtitles back too.
+        f.model.miniPlayer = true
+        f.model.leave()
+        #expect(f.engine.pips.last == false)
+        #expect(f.model.closed)
     }
 
     /// Back closes the Episodes panel and gives focus to its button
@@ -653,7 +682,9 @@ final class ScriptedEngine: PlayerEngine {
     let kind: EngineKind
     let events: AsyncStream<EngineEvent>
     let videoLayer = CALayer()
-    var pictureInPicture: PictureInPictureSource? { nil }
+    /// The system player's: a real `AVPlayerLayer` content source, as
+    /// `AVPlayerEngine` gives; mpv has none.
+    let pictureInPicture: PictureInPictureSource?
     var appliedOptions: [AppliedOption] { [] }
     private let continuation: AsyncStream<EngineEvent>.Continuation
     private let fails: () -> Bool
@@ -665,6 +696,7 @@ final class ScriptedEngine: PlayerEngine {
     init(kind: EngineKind, fails: @escaping () -> Bool) {
         self.kind = kind
         self.fails = fails
+        pictureInPicture = kind == .native ? PictureInPictureSource(AVPictureInPictureController.ContentSource(playerLayer: AVPlayerLayer())) : nil
         (events, continuation) = AsyncStream.makeStream(of: EngineEvent.self)
     }
 
@@ -682,7 +714,12 @@ final class ScriptedEngine: PlayerEngine {
         commands.append(command)
     }
 
-    func apply(settings: Settings, playing: AudioOutputPlan?, pip: Bool) { applies.append(settings) }
+    /// The `pip` flag of each `apply` (subtitles ×2.2 in Picture in Picture).
+    private(set) var pips: [Bool] = []
+    func apply(settings: Settings, playing: AudioOutputPlan?, pip: Bool) {
+        applies.append(settings)
+        pips.append(pip)
+    }
     func correctVideoOutput(_ plan: VideoOutputPlan, display: DisplayCapabilities?) {}
     func fallBackToPCM(exclusive: Bool) {}
     func stats() -> LiveStats { LiveStats() }
@@ -715,12 +752,25 @@ struct SilentAudioSession: PlaybackAudioSession {
 }
 
 #if os(macOS)
-/// A window for `WindowFullscreen`: counts toggles; the test sets the state.
+/// A window for `WindowFullscreen` and `MiniPlayerWindow`: counts toggles;
+/// the test sets the state.
 @MainActor
-final class FakeFullscreenWindow: FullscreenWindow {
+final class FakeFullscreenWindow: MiniPlayerHost {
+    static let initialMinSize = CGSize(width: 480, height: 320)
     var full = false
     private(set) var toggles = 0
     var isFullScreen: Bool { full }
     func toggleFullScreen() { toggles += 1 }
+
+    var frame = CGRect(x: 0, y: 0, width: 1440, height: 900)
+    var screenFrame: CGRect?
+    var level: NSWindow.Level = .normal
+    var minSize = initialMinSize
+    var showsWindowButtons = true
+    var isZoomed = false
+    private(set) var fronted = 0
+    func place(_ frame: CGRect) { self.frame = frame }
+    func zoom() { isZoomed.toggle() }
+    func bringToFront() { fronted += 1 }
 }
 #endif

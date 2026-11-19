@@ -32,8 +32,10 @@ extension PlayerModel {
     /// the timeline (focused by default), left / right step 10 s, select
     /// pauses and up opens the menu. Back closes an open panel (the Episodes
     /// panel gives focus to its button), else leaves full screen (Escape on
-    /// macOS), else leaves the player.
+    /// macOS), else leaves the player. In the mini player (macOS) only the
+    /// transport answers, and Back returns to the full player.
     func handle(_ key: PlayerKey, onTimeline: Bool) -> PlayerKeyResult {
+        if miniPlayer { return handleInMiniPlayer(key) }
         let wasHidden = !chrome
         poke()
         if episodesOpen {
@@ -85,5 +87,26 @@ extension PlayerModel {
             leave()
             return .handled
         }
+    }
+
+    /// The desktop's keys in Picture in Picture: play / pause and select
+    /// pause, left / right and the seek keys step, Back returns to the full player.
+    private func handleInMiniPlayer(_ key: PlayerKey) -> PlayerKeyResult {
+        switch key {
+        case .playPause, .activate:
+            togglePause()
+        case .seek(let ms):
+            seek(by: ms)
+        case .move(.left):
+            seek(by: -PlaybackFlow.seekStepMs)
+        case .move(.right):
+            seek(by: PlaybackFlow.seekStepMs)
+        case .back:
+            exitMiniPlayer()
+            return .focusTimeline
+        case .move:
+            return .ignored
+        }
+        return .handled
     }
 }

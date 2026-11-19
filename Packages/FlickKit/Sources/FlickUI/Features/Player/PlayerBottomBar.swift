@@ -162,8 +162,8 @@ struct PlayerBottomBar: View {
         #endif
     }
 
-    /// AirPlay (task 18), Episodes, the menu, Picture in Picture (task 17)
-    /// and full screen (macOS: elsewhere the player is always full screen, D13).
+    /// AirPlay (task 18), Episodes, the menu, Picture in Picture and full
+    /// screen (macOS: elsewhere the player is always full screen, D13).
     private var options: some View {
         HStack(spacing: 4) {
             if model.item?.episode?.series != nil {
@@ -179,6 +179,7 @@ struct PlayerBottomBar: View {
                 model.episodesOpen = false
                 model.menuOpen.toggle()
             }
+            pictureInPicture
             #if os(macOS)
             FlickButton(icon: model.fullscreen ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
                         variant: .ghost, size: .iconSmall, label: model.fullscreen ? L("Exit full screen") : L("Full screen")) {
@@ -186,6 +187,28 @@ struct PlayerBottomBar: View {
             }
             #endif
         }
+    }
+
+    /// Picture in Picture (`window_pip`): the mini player on macOS, which
+    /// works with any engine (D15); elsewhere the system's, disabled with
+    /// the reason when the file cannot go there, absent from a device
+    /// without Picture in Picture.
+    @ViewBuilder private var pictureInPicture: some View {
+        #if os(macOS)
+        FlickButton(icon: "pip.enter", variant: .ghost, size: .iconSmall, label: L("Picture in Picture")) {
+            model.pictureInPicture()
+        }
+        #else
+        // A device without Picture in Picture shows no button: it would
+        // promise something the system never does.
+        if model.pip.supported {
+            let possible = model.pip.isPossible || model.systemPiP
+            toggle(icon: model.systemPiP ? "pip.exit" : "pip.enter", label: possible ? L("Picture in Picture") : model.pip.buttonLabel, on: model.systemPiP) {
+                model.pictureInPicture()
+            }
+            .disabled(!possible)
+        }
+        #endif
     }
 
     /// A ghost button that stays lit while its panel is open.

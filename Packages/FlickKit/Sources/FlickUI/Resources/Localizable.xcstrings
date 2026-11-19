@@ -220,6 +220,9 @@
     "Back 10 seconds" : {
 
     },
+    "Back to the full player" : {
+
+    },
     "Bitrate" : {
 
     },
@@ -644,6 +647,12 @@
     "Picture" : {
 
     },
+    "Picture in Picture" : {
+
+    },
+    "Picture in Picture is not available for this file" : {
+
+    },
     "Play" : {
 
     },
@@ -799,6 +808,9 @@
 
     },
     "Stereo" : {
+
+    },
+    "Stop" : {
 
     },
     "Subtitles" : {

@@ -368,6 +368,7 @@ public final class PlayerSession {
             displayID: displayID,
             purpose: purpose,
             offer: offer,
+            input: input,
             playSessionID: info.playSessionID,
             decision: decision,
             target: target,

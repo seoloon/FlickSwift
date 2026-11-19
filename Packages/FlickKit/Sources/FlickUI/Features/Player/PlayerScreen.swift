@@ -48,7 +48,11 @@ struct PlayerScreen: View {
 
     private func open() {
         guard model == nil else { return }
+        #if DEBUG
+        let made = PlayerModel(app: app, intent: intent, pip: PlayerDemo.pictureInPicture(app.player))
+        #else
         let made = PlayerModel(app: app, intent: intent)
+        #endif
         // Only while this playback is the router's: a screen replaced by
         // another playback never closes the new one as it goes.
         made.onClose = { [router, intent] in if router.player == intent { router.closePlayer() } }
@@ -91,19 +95,33 @@ private struct PlayerContent: View {
     private var visible: Bool { model.chromeVisible }
     /// The window's height: the menu's lists scroll past 40 % of it.
     @State private var height: CGFloat = 800
+    /// The pointer is over the window (the mini player's overlay shows).
+    @State private var hovering = false
 
     var body: some View {
         ZStack {
             picture
+            #if os(macOS)
+            if model.miniPlayer {
+                PiPOverlay(model: model, visible: hovering || model.phase == .paused)
+            } else {
+                scrims
+                prompts
+                chrome
+            }
+            #else
             scrims
             prompts
             chrome
+            #endif
             if let error = model.error { ErrorScreen(message: error) { model.leave() } }
         }
         .foregroundStyle(.white)
         #if os(macOS)
         .ignoresSafeArea()
-        .pointerVisibility(visible ? .automatic : .hidden)
+        // The mini player never hides the pointer (the desktop's `!pip`).
+        .pointerVisibility(visible || model.miniPlayer ? .automatic : .hidden)
+        .onHover { hovering = $0 }
         #endif
         .contentShape(Rectangle())
         .onTapGesture {
@@ -149,18 +167,30 @@ private struct PlayerContent: View {
             .ignoresSafeArea()
             .accessibilityHidden(true)
         #if os(macOS)
-        // A double click on the picture (not on a control) toggles full
-        // screen; each click still shows the controls, at once.
-        Color.clear
-            .contentShape(Rectangle())
-            .ignoresSafeArea()
-            .gesture(TapGesture(count: 2)
-                .onEnded { if !model.pipActive { model.toggleFullscreen() } }
-                .simultaneously(with: TapGesture().onEnded {
-                    model.poke()
-                    if focus == nil { focus = .timeline }
-                }))
-            .accessibilityHidden(true)
+        if model.miniPlayer {
+            // The mini player is its own drag handle; a double click returns
+            // to the full player (`pipMouseDown`).
+            Color.clear
+                .contentShape(Rectangle())
+                .ignoresSafeArea()
+                .gesture(WindowDragGesture())
+                .simultaneousGesture(TapGesture(count: 2).onEnded { model.exitMiniPlayer() })
+                .allowsWindowActivationEvents(true)
+                .accessibilityHidden(true)
+        } else {
+            // A double click on the picture (not on a control) toggles full
+            // screen; each click still shows the controls, at once.
+            Color.clear
+                .contentShape(Rectangle())
+                .ignoresSafeArea()
+                .gesture(TapGesture(count: 2)
+                    .onEnded { if !model.pipActive { model.toggleFullscreen() } }
+                    .simultaneously(with: TapGesture().onEnded {
+                        model.poke()
+                        if focus == nil { focus = .timeline }
+                    }))
+                .accessibilityHidden(true)
+        }
         #endif
         // Before the first frame, the artwork stands in for the video.
         ZStack {

@@ -28,6 +28,15 @@ import AppKit
 /// on (in the demo's throwaway settings), and 7 s after the title plays
 /// Back is pressed twice (leaves full screen, then the player), with the
 /// window's state logged at each step.
+///
+/// `-FlickDemoPlayerPiP` (task 17), once the title plays. macOS: the mini
+/// player opens; 2 s later the window is logged and captured
+/// (`mini-playing.png`), then paused so the overlay shows
+/// (`mini-paused.png`), then back to the full player (`mini-back.png`), in
+/// the `-FlickDemoPlayerSnapshots` folder. Elsewhere: system Picture in
+/// Picture through the player's button, with what the system answers logged
+/// (supported, route, active). `-FlickDemoPlayerPiPIgnoreSupport`: see
+/// `pictureInPicture(_:)`.
 enum PlayerDemo {
     private static let log = Logger(subsystem: "com.seoloon.flick", category: "demo")
 
@@ -78,6 +87,7 @@ enum PlayerDemo {
         #if os(macOS)
         if ProcessInfo.processInfo.arguments.contains("-FlickDemoPlayerFullscreen") { return await fullscreenTour(model) }
         #endif
+        if ProcessInfo.processInfo.arguments.contains("-FlickDemoPlayerPiP") { return await pictureInPictureTour(model) }
         guard page != nil || at != nil else { return }
         for _ in 0..<600 where model.phase != .playing || model.timeline.durationMs == nil {
             do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
@@ -102,6 +112,54 @@ enum PlayerDemo {
         default: .root
         }
         log.info("demo menu: \(page, privacy: .public)")
+    }
+
+    /// `-FlickDemoPlayerPiPIgnoreSupport`: the PiP controller does not ask
+    /// `isPictureInPictureSupported` first (it says no on the iPhone
+    /// simulator), so the relaunch on the system player and what AVKit then
+    /// answers can be watched there. Never in a release build.
+    @MainActor static func pictureInPicture(_ session: PlayerSession) -> PiPController? {
+        guard ProcessInfo.processInfo.arguments.contains("-FlickDemoPlayerPiPIgnoreSupport") else { return nil }
+        log.info("demo pip: isPictureInPictureSupported=\(SystemPictureInPictureController.isSupported), ignored")
+        return PiPController(session: session, supported: true)
+    }
+
+    /// `-FlickDemoPlayerPiP`: the mini player (macOS) or system Picture in Picture.
+    @MainActor private static func pictureInPictureTour(_ model: PlayerModel) async {
+        for _ in 0..<600 where model.phase != .playing {
+            do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
+        }
+        do { try await Task.sleep(for: .seconds(1)) } catch { return }
+        #if os(macOS)
+        func window() -> String {
+            guard let w = NSApp.windows.first(where: { $0.isVisible }) else { return "-" }
+            return "frame \(Int(w.frame.minX)),\(Int(w.frame.minY)) \(Int(w.frame.width))x\(Int(w.frame.height)) level \(w.level.rawValue) screen \(w.screen.map { "\(Int($0.visibleFrame.width))x\(Int($0.visibleFrame.height))" } ?? "-")"
+        }
+        let dir = argument("-FlickDemoPlayerSnapshots").map { URL(fileURLWithPath: $0) }
+        log.info("demo pip: full player, \(window(), privacy: .public)")
+        model.pictureInPicture()
+        do { try await Task.sleep(for: .seconds(2)) } catch { return }
+        log.info("demo pip: mini player=\(model.miniPlayer), \(window(), privacy: .public)")
+        if let dir { snapshot(dir.appendingPathComponent("mini-playing.png"), session: model.session) }
+        model.togglePause()
+        do { try await Task.sleep(for: .seconds(1)) } catch { return }
+        if let dir { snapshot(dir.appendingPathComponent("mini-paused.png"), session: model.session) }
+        log.info("demo pip: system PiP possible=\(model.pip.isPossible) route=\(String(describing: model.pip.route), privacy: .public)")
+        model.togglePause()
+        _ = model.handle(.back, onTimeline: true)
+        do { try await Task.sleep(for: .seconds(2)) } catch { return }
+        log.info("demo pip: back, mini player=\(model.miniPlayer), closed=\(model.closed), \(window(), privacy: .public)")
+        if let dir { snapshot(dir.appendingPathComponent("mini-back.png"), session: model.session) }
+        #else
+        log.info("demo pip: supported=\(SystemPictureInPictureController.isSupported) route=\(String(describing: model.pip.route), privacy: .public) engine=\(model.session.engine?.kind.rawValue ?? "-", privacy: .public)")
+        model.pictureInPicture()
+        for second in 1...12 {
+            do { try await Task.sleep(for: .seconds(1)) } catch { return }
+            // The controls stay up for the captures (the button's state).
+            model.poke()
+            log.info("demo pip: +\(second) s active=\(model.pip.isActive) engine=\(model.session.engine?.kind.rawValue ?? "-", privacy: .public) phase=\(model.phase.rawValue, privacy: .public) position=\(model.positionMs)")
+        }
+        #endif
     }
 
     /// Playback Info opens with Technical Details (`-FlickDemoPlayerMenu details`).

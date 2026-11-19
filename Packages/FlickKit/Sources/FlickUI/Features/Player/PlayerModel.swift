@@ -82,9 +82,27 @@ final class PlayerModel {
     /// follows it both ways). Elsewhere the player is always full screen
     /// (D13). Kept from one episode to the next (the desktop's `handoff`).
     var fullscreen = false
-    /// Picture in Picture is on (task 17 drives it). Kept from one episode
-    /// to the next, like `fullscreen`.
-    var pipActive = false
+    /// macOS: the window is the mini player (`MiniPlayerWindow`, the
+    /// desktop's `window_pip`). Kept from one episode to the next, like
+    /// `fullscreen`.
+    var miniPlayer = false {
+        didSet {
+            guard miniPlayer != oldValue else { return }
+            if miniPlayer {
+                menuOpen = false
+                episodesOpen = false
+            }
+            pictureInPictureChanged()
+        }
+    }
+    /// The system's Picture in Picture shows the picture (`PiPController`).
+    /// Kept from one episode to the next: the next one plays for it.
+    private(set) var systemPiP = false
+    /// Picture in Picture of either kind: no Up Next or Skip, and subtitles
+    /// enlarged (`MPVOptions.pipSubtitleScale`).
+    var pipActive: Bool { miniPlayer || systemPiP }
+    /// System Picture in Picture for this player.
+    @ObservationIgnored let pip: PiPController
     /// Called once when the player is left.
     @ObservationIgnored var onClose: @MainActor () -> Void = {}
 
@@ -123,11 +141,15 @@ final class PlayerModel {
         var duration: Int?
     }
 
-    init(app: AppModel, intent: PlayIntent, clock: any Clock<Duration> = ContinuousClock()) {
+    /// `pip`: system Picture in Picture (default: the system's, over the app's session).
+    init(app: AppModel, intent: PlayIntent, clock: any Clock<Duration> = ContinuousClock(), pip: PiPController? = nil) {
         self.app = app
         self.intent = intent
         self.clock = clock
         self.now = Self.stopwatch(clock)
+        self.pip = pip ?? PiPController(session: app.player)
+        self.pip.onActiveChange = { [weak self] on in self?.systemPictureInPictureChanged(on) }
+        self.pip.onRestore = { [weak self] in self?.restoreFromPictureInPicture() }
     }
 
     private static func stopwatch<C: Clock>(_ clock: C) -> () -> Duration where C.Duration == Duration {
@@ -200,6 +222,8 @@ final class PlayerModel {
         cancelTitleTasks()
         hideTask?.cancel()
         watch?.cancel()
+        pip.close()
+        if pipActive && ownsSession { session.setPictureInPicture(false) }
         if let playing, session.nowPlaying.item == playing { session.stop() }
         closed = true
         onClose()
@@ -257,6 +281,60 @@ final class PlayerModel {
     func toggleFullscreen() {
         poke()
         fullscreen.toggle()
+    }
+
+    // MARK: Picture in Picture
+
+    /// The bar's Picture in Picture button: the mini player on macOS (any
+    /// engine, D15), the system's elsewhere.
+    func pictureInPicture() {
+        #if os(macOS)
+        miniPlayer = true
+        #else
+        if systemPiP { pip.stop() } else { startSystemPictureInPicture() }
+        #endif
+    }
+
+    /// The desktop's `setPipMode(false)`: double click, Back or "Back to the
+    /// full player"; the window takes its size, place and state again.
+    func exitMiniPlayer() {
+        guard miniPlayer else { return }
+        miniPlayer = false
+        poke()
+    }
+
+    /// System Picture in Picture (`PiPController.start`): directly, or once
+    /// the title is relaunched on the system player; a failure says so in a toast.
+    func startSystemPictureInPicture() {
+        guard ownsSession else { return }
+        let mine = generation
+        Task { [weak self] in
+            guard let self else { return }
+            do { try await self.pip.start() } catch {
+                guard mine == self.generation, !self.closed else { return }
+                self.app.show(errorText(error))
+            }
+        }
+    }
+
+    private func systemPictureInPictureChanged(_ on: Bool) {
+        guard systemPiP != on else { return }
+        systemPiP = on
+        pictureInPictureChanged()
+    }
+
+    /// The PiP window's "back to the app": the full player again.
+    private func restoreFromPictureInPicture() {
+        #if os(macOS)
+        exitMiniPlayer()
+        #endif
+        poke()
+    }
+
+    /// Subtitles follow the picture's size (`set_pip` in `window_pip`).
+    private func pictureInPictureChanged() {
+        guard ownsSession else { return }
+        session.setPictureInPicture(pipActive)
     }
 
     /// The volume, 0–100 as the bar shows it; turning it up unmutes.
@@ -414,7 +492,9 @@ final class PlayerModel {
         playing = intent.item
         loadStartMs = intent.startMs
         do {
-            try await session.play(request, provider: provider, settings: app.settings, displayID: displayID)
+            // Under system Picture in Picture the next title plays for it, on
+            // the system player when it can (its layer is what PiP shows).
+            try await session.play(request, provider: provider, settings: app.settings, displayID: displayID, purpose: systemPiP ? .pictureInPicture : .local)
         } catch {
             guard mine == generation else { return }
             fail(error)
@@ -496,7 +576,8 @@ final class PlayerModel {
     }
 
     /// Another item in place: what the last one showed goes, the window
-    /// stays (`fullscreen` and `pipActive` are left as they are: `handoff`).
+    /// stays (`fullscreen`, `miniPlayer` and `systemPiP` are left as they
+    /// are: `handoff`).
     private func restart(_ next: PlayIntent) {
         guard !closed else { return }
         commitProgress()

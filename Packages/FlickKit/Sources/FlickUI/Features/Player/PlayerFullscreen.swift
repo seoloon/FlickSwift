@@ -10,9 +10,10 @@ import UIKit
 /// play* in `PlayerView.tsx`; D13).
 ///
 /// - macOS: the window is full screen while `PlayerModel.fullscreen` says
-///   so, for this playback only. Leaving full screen by the green button
-///   (or any other way) sets the flag back, so the button and double click
-///   stay right. When the player closes, the window returns to what it was
+///   so, for this playback only; it is the mini player while
+///   `PlayerModel.miniPlayer` says so (`MiniPlayerWindow`). Leaving full
+///   screen by the green button (or any other way) sets the flag back, so
+///   the button and double click stay right. When the player closes, the window returns to what it was
 ///   when the player opened. The episodes that follow keep the window as it
 ///   is (`handoff`): the player stays on screen between them.
 /// - iPhone: the player is always full screen and forced into landscape
@@ -24,13 +25,23 @@ struct PlayerFullscreen: ViewModifier {
     let model: PlayerModel
 
     #if os(macOS)
-    @State private var window = WindowFullscreen()
+    /// The mini player, which owns the window's full screen.
+    @State private var mini = MiniPlayerWindow(fullscreen: WindowFullscreen())
 
     func body(content: Content) -> some View {
         content
-            .background(WindowReader { window.attach($0, model: model) })
-            .onChange(of: model.fullscreen) { _, on in window.apply(on) }
-            .onDisappear { window.restore() }
+            .background(WindowReader { window in
+                mini.fullscreen.attach(window, model: model)
+                mini.attach(window, model: model)
+            })
+            .onChange(of: model.fullscreen) { _, on in mini.fullscreen.apply(on) }
+            .onChange(of: model.miniPlayer) { _, on in mini.apply(on) }
+            // Out of the mini player first (frame and level back), then
+            // full screen as it was when the player opened (the desktop's order).
+            .onDisappear {
+                mini.restore()
+                mini.fullscreen.restore()
+            }
     }
     #elseif os(iOS)
     @State private var lock = LandscapeLock()
@@ -225,8 +236,11 @@ final class LandscapeLock {
         // During the cover's presentation iOS can answer that the controller
         // does not support the mask yet; the lock above still rotates the
         // scene once the supported orientations are read again.
-        scene.requestGeometryUpdate(.iOS(interfaceOrientations: mask)) { error in
-            log.info("orientation \(mask.rawValue) request: \(error.localizedDescription, privacy: .public)")
+        // UIKit calls the error handler off the main thread: it must not be
+        // main-actor isolated, or Swift traps there (seen in task 17's runs).
+        let raw = mask.rawValue
+        scene.requestGeometryUpdate(.iOS(interfaceOrientations: mask)) { @Sendable error in
+            log.info("orientation \(raw) request: \(error.localizedDescription, privacy: .public)")
         }
     }
 }

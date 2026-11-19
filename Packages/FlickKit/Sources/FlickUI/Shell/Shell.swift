@@ -48,6 +48,12 @@ private struct PlayerLayer: ViewModifier {
         content
             .disabled(router.player != nil)
             .accessibilityHidden(router.player != nil)
+            // Under the player the shell gives up its minimum size, so the
+            // window can shrink into the mini player (`MiniPlayerWindow`);
+            // what overflows is hidden by the player.
+            .frame(minWidth: router.player == nil ? nil : 0, maxWidth: router.player == nil ? nil : .infinity,
+                   minHeight: router.player == nil ? nil : 0, maxHeight: router.player == nil ? nil : .infinity)
+            .clipped()
             .overlay {
             if let intent = router.player {
                 PlayerScreen(intent: intent).id(intent)
