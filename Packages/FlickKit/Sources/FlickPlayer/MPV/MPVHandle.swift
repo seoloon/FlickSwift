@@ -186,7 +186,7 @@ final class MPVHandle: MPVClient, @unchecked Sendable {
             }
             return .endFile(reason: reason, error: end.error < 0 ? String(cString: mpv_error_string(end.error)) : nil)
         case MPV_EVENT_VIDEO_RECONFIG:
-            return .videoReconfig(gamma: property("video-params/gamma")?.asString)
+            return .videoReconfig(gamma: property("video-params/gamma")?.asString, shape: MPVResizeSync.Shape(videoOutParams: property("video-out-params")))
         case MPV_EVENT_AUDIO_RECONFIG:
             return .audioReconfig
         case MPV_EVENT_PLAYBACK_RESTART:

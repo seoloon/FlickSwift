@@ -1,6 +1,7 @@
 import Foundation
 import Metal
 import QuartzCore
+import Synchronization
 
 /// The layer mpv renders into (passed as `wid`, drawn by MoltenVK).
 ///
@@ -21,6 +22,11 @@ import QuartzCore
 /// setter MoltenVK uses therefore runs on the main thread, synchronously.
 /// Consequence for the engine: the main thread must never wait on mpv's `vo`
 /// thread (no blocking mpv call on the main thread), or the two deadlock.
+///
+/// Added by Task 16's fix round (R-T16-2): mpv reads `drawableSize` only when
+/// its VO is configured, so each change of it is reported
+/// (`onDrawableSizeChange`) and `MPVEngine` makes the VO read it again
+/// (`MPVResizeSync`).
 ///
 /// `@unchecked Sendable`: mpv's threads use the layer by design; every change
 /// they make is funnelled to the main thread here.
@@ -44,7 +50,11 @@ public final class MPVMetalLayer: CAMetalLayer, @unchecked Sendable {
         get { super.drawableSize }
         set {
             guard Int(newValue.width) > 1 && Int(newValue.height) > 1 else { return }
-            Self.onMain { self.setSuperDrawableSize(newValue) }
+            Self.onMain {
+                let old = self.drawableSize
+                self.setSuperDrawableSize(newValue)
+                if self.drawableSize != old { self.onDrawableSizeChange?() }
+            }
         }
     }
 
@@ -134,4 +144,25 @@ public final class MPVMetalLayer: CAMetalLayer, @unchecked Sendable {
     private func setSuperEDR(_ value: Bool) { super.wantsExtendedDynamicRangeContent = value }
     private func setSuperEDRMetadata(_ value: CAEDRMetadata?) { super.edrMetadata = value }
     #endif
+
+    deinit {
+        Self.sizeObservers.withLock { $0[ObjectIdentifier(self)] = nil }
+    }
+}
+
+extension MPVMetalLayer {
+    /// Called on the main thread, without waiting, when `drawableSize` takes
+    /// a new value (from the view hosting the layer, or MoltenVK). Set by
+    /// `MPVEngine` before mpv draws.
+    var onDrawableSizeChange: (@Sendable () -> Void)? {
+        get { Self.sizeObservers.withLock { $0[ObjectIdentifier(self)] } }
+        set { Self.sizeObservers.withLock { $0[ObjectIdentifier(self)] = newValue } }
+    }
+
+    /// Kept outside the instances, in an extension: declared in the class
+    /// body (stored or computed), the hook made Swift 6.4's region analysis
+    /// reject `self` in `setNeedsDisplay`'s main-queue closure ("sending
+    /// 'self' risks causing data races"), though the class is `Sendable`.
+    /// Each layer's entry goes with it (`deinit`).
+    fileprivate static let sizeObservers = Mutex<[ObjectIdentifier: @Sendable () -> Void]>([:])
 }

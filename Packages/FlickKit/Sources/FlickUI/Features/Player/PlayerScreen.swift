@@ -60,8 +60,7 @@ struct PlayerScreen: View {
         app.player.displayCriteria = target
         #endif
         model = made
-        // iPhone: once the window is landscape (`PlayerFullscreen`).
-        if !PlayerFullscreen.startsPlayback { made.start() }
+        made.start()
         #if DEBUG
         Task { await PlayerDemo.openMenu(made) }
         #endif

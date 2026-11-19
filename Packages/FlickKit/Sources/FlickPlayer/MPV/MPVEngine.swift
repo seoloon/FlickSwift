@@ -39,6 +39,13 @@ import UIKit
 /// The view hosting `videoLayer` keeps its `drawableSize` in pixels; on iOS
 /// and tvOS it sets `contentScaleFactor = traitCollection.displayScale`
 /// (a `CAMetalLayer`-backed view keeps 1 otherwise: spike).
+///
+/// ## Resizes (R-T16-2)
+/// mpv reads the layer's size only when its VO is configured. Each change
+/// of `drawableSize` (`MPVMetalLayer.onDrawableSizeChange`) reaches the
+/// queue, where `MPVResizeSync` makes the VO configure itself again through
+/// `video-aspect-override` (see there for why there is no other way in this
+/// build).
 @MainActor
 public final class MPVEngine: PlayerEngine {
     public let kind = EngineKind.mpv
@@ -78,13 +85,23 @@ public final class MPVEngine: PlayerEngine {
         (events, worker) = Self.makeWorker()
         let worker = self.worker
         worker.queue.async { worker.attach(client) }
+        followLayerSize()
         observeAppLifecycle()
     }
 
     private init(layer: MPVMetalLayer) {
         metalLayer = layer
         (events, worker) = Self.makeWorker()
+        followLayerSize()
         observeAppLifecycle()
+    }
+
+    /// Each new size of the drawable reaches the queue (R-T16-2).
+    private func followLayerSize() {
+        metalLayer.onDrawableSizeChange = { [weak worker] in
+            guard let worker else { return }
+            worker.queue.async { worker.surfaceResized() }
+        }
     }
 
     private static func makeWorker() -> (AsyncStream<EngineEvent>, MPVWorker) {
@@ -261,6 +278,14 @@ public final class MPVEngine: PlayerEngine {
         await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in worker.queue.async { c.resume() } }
     }
 
+    /// A property read on the engine's queue (real cores only; never on main).
+    func property(_ name: String) async -> MPVNode? {
+        let worker = self.worker
+        return await withCheckedContinuation { (c: CheckedContinuation<MPVNode?, Never>) in
+            worker.queue.async { c.resume(returning: worker.read(name)) }
+        }
+    }
+
     // MARK: - Helpers
 
     private func ensureRunning() throws(FlickError) {
@@ -316,6 +341,8 @@ final class MPVWorker: @unchecked Sendable {
     private var layer: MPVMetalLayer?
     private var finished = false
     private var closed = false
+    /// The VO follows the layer's size (R-T16-2).
+    private var resize = MPVResizeSync()
 
     /// The `decoder-list` check runs for the first core of the process that
     /// has somewhere to send its note.
@@ -332,6 +359,9 @@ final class MPVWorker: @unchecked Sendable {
         dispatchPrecondition(condition: .onQueue(queue))
         self.layer = layer
         guard !closed else { return }
+        // A `video-aspect-override` among the user's extra options is what
+        // a resize cycle gives back.
+        resize = MPVResizeSync(restore: options.last { MPVOptions.optionBase($0.0) == "video-aspect-override" }?.1 ?? "no")
         do {
             let handle = try MPVHandle.create(options: options)
             try handle.initialize()
@@ -367,7 +397,29 @@ final class MPVWorker: @unchecked Sendable {
 
     private func drain() {
         guard let client, !finished else { return }
-        loop.drain(client) { deliver($0) }
+        loop.drain(client, raw: { event in
+            switch event {
+            case .videoReconfig(_, let shape):
+                setAspect(resize.reconfigured(shape))
+            case .propertyChange("pause", let value) where resize.needsRefresh(paused: value.asBool == true):
+                send(["seek", "0", "relative+exact"], label: "seek (redraw for a resize)")
+            default:
+                break
+            }
+        }, emit: { deliver($0) })
+    }
+
+    // MARK: Resizes (R-T16-2)
+
+    /// The layer's drawable changed size: the VO reads it again.
+    func surfaceResized() {
+        dispatchPrecondition(condition: .onQueue(queue))
+        guard !closed else { return }
+        setAspect(resize.resized())
+    }
+
+    private func setAspect(_ values: [String]) {
+        for value in values { perform(.set("video-aspect-override", .string(value))) }
     }
 
     private func deliver(_ event: EngineEvent) {
@@ -400,6 +452,9 @@ final class MPVWorker: @unchecked Sendable {
             deliver(.endFileError("the video engine failed to start: \(why)"))
             return
         }
+        // A resize cycle under way gives `video-aspect-override` back first:
+        // the option outlives the file.
+        setAspect(resize.reset())
         for (name, value) in request.properties { perform(.set(name, value)) }
         // `pause` is global: it survives `stop` and `loadfile` (desktop).
         perform(.set("pause", .flag(false)))
@@ -431,6 +486,12 @@ final class MPVWorker: @unchecked Sendable {
         }
     }
 
+    /// Testing: a synchronous read on the queue (`MPVHandle` only).
+    func read(_ name: String) -> MPVNode? {
+        dispatchPrecondition(condition: .onQueue(queue))
+        return (client as? MPVHandle)?.property(name)
+    }
+
     func requestStats() {
         guard let client else {
             live.statsRequestsFailed(MPVStats.properties.count)
@@ -445,6 +506,7 @@ final class MPVWorker: @unchecked Sendable {
 
     func stopFile() {
         loop.dropPendingSubtitles()
+        setAspect(resize.reset())
         send(["stop"], label: "stop")
     }
 

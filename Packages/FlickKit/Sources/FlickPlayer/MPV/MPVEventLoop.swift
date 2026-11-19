@@ -10,7 +10,8 @@ enum MPVEndReason: Sendable, Equatable {
 }
 
 /// One libmpv event, decoded. Port of `Event` in `DESK/crates/mpv/src/event.rs`;
-/// `videoReconfig` carries the stream's `video-params/gamma`, read with it.
+/// `videoReconfig` carries the stream's `video-params/gamma` and the VO's
+/// frame shape (`video-out-params`, for `MPVResizeSync`), both read with it.
 enum MPVRawEvent: Sendable, Equatable {
     case shutdown
     case log(prefix: String, level: String, text: String)
@@ -18,7 +19,7 @@ enum MPVRawEvent: Sendable, Equatable {
     case startFile(entryID: Int? = nil)
     case fileLoaded
     case endFile(reason: MPVEndReason, error: String?)
-    case videoReconfig(gamma: String?)
+    case videoReconfig(gamma: String?, shape: MPVResizeSync.Shape? = nil)
     case audioReconfig
     case playbackRestart
     case propertyChange(name: String, value: MPVNode)
@@ -122,9 +123,12 @@ final class MPVEventLoop: @unchecked Sendable {
         loadedSubtitles = []
     }
 
-    func drain(_ source: any MPVEventSource, emit: (EngineEvent) -> Void) {
-        while let raw = source.nextEvent() {
-            for event in convert(raw) { emit(event) }
+    /// Converts every queued event; `raw` sees each one first (the worker's
+    /// resize sync reads `videoReconfig`).
+    func drain(_ source: any MPVEventSource, raw: (MPVRawEvent) -> Void = { _ in }, emit: (EngineEvent) -> Void) {
+        while let event = source.nextEvent() {
+            raw(event)
+            for converted in convert(event) { emit(converted) }
         }
     }
 
@@ -175,7 +179,7 @@ final class MPVEventLoop: @unchecked Sendable {
             case .eof: return endOnce()
             case .stop, .quit, .redirect, .unknown: return []
             }
-        case .videoReconfig(let gamma):
+        case .videoReconfig(let gamma, _):
             return gamma.map { [.videoReconfig(gamma: $0)] } ?? []
         case .audioReconfig, .other:
             return []

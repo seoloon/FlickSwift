@@ -68,6 +68,8 @@ struct VolumeControl: View {
 
     @State private var draft = VolumeDraft()
     @State private var hovering = false
+    /// The timer giving the draft up; each change replaces it (M5).
+    @State private var settling: Task<Void, Never>?
 
     private var shown: Int { draft.shown(engine: volume, muted: muted) }
     private var focused: Bool { focus.wrappedValue == .volume }
@@ -80,6 +82,10 @@ struct VolumeControl: View {
                         label: muted ? L("Unmute") : L("Mute")) { setMuted(!muted) }
             #endif
             slider
+        }
+        .onDisappear {
+            settling?.cancel()
+            settling = nil
         }
     }
 
@@ -142,7 +148,8 @@ struct VolumeControl: View {
     /// when it goes up); the draft is given up 700 ms after the last change.
     private func change(_ value: Int) {
         if let send = draft.change(to: value, at: .now) { setVolume(send) }
-        Task {
+        settling?.cancel()
+        settling = Task {
             do { try await Task.sleep(for: VolumeDraft.hold) } catch { return }
             draft.settle(at: .now)
         }

@@ -7,6 +7,9 @@ import FlickStorage
 import FlickPlayback
 import FlickCapabilities
 import FlickTestSupport
+#if os(macOS)
+import AppKit
+#endif
 @testable import FlickPlayer
 @testable import FlickUI
 
@@ -547,6 +550,55 @@ import FlickTestSupport
 
     // MARK: Window (handoff, full screen)
 
+    /// M4: the Skip button goes with the error screen ("Playback stopped").
+    @Test func skipIsHiddenUnderTheErrorScreen() async throws {
+        let intro = Marker(kind: .intro, startMs: 10_000, endMs: 40_000)
+        let f = try fixture(markers: [intro]) { $0.playback.skipIntro = .button }
+        await started(f)
+        await play(f, at: 1_000)
+        await until("markers") { f.model.markers == [intro] }
+        f.engine.emit(.position(ms: 12_000))
+        await until("skip button") { f.model.skipButtonVisible }
+        f.engine.emit(.endFileError("boom"))
+        await until("error") { f.model.error != nil }
+        #expect(f.model.showsSkip, "the marker is still active")
+        #expect(!f.model.skipButtonVisible)
+        f.model.poke()
+        #expect(!f.model.skipButtonVisible, "not with the controls either")
+    }
+
+    #if os(macOS)
+    /// M3: the player closes while the window is going full screen. AppKit
+    /// would ignore a toggle then, so the window is given back once the
+    /// change ends, by an object that outlives the screen meanwhile.
+    @Test func closingDuringAFullScreenChangeGivesTheWindowBackOnceItEnds() async throws {
+        let f = try fixture()
+        let window = FakeFullscreenWindow()
+        var screen: WindowFullscreen? = WindowFullscreen()
+        weak let owned = screen
+        f.model.fullscreen = true
+        screen?.attach(window, model: f.model)
+        #expect(window.toggles == 1, "Fullscreen on play")
+        screen?.restore()
+        #expect(window.toggles == 1, "nothing while the change is under way")
+        screen = nil
+        #expect(owned != nil, "kept until the change ends")
+        window.full = true
+        NotificationCenter.default.post(name: NSWindow.didEnterFullScreenNotification, object: window)
+        await until("given back") { window.toggles == 2 }
+        #expect(owned == nil, "released once done")
+
+        // No change under way: the window is given back at once.
+        let g = try fixture()
+        let other = FakeFullscreenWindow()
+        let direct = WindowFullscreen()
+        direct.attach(other, model: g.model)
+        other.full = true
+        direct.restore()
+        #expect(other.toggles == 1)
+    }
+    #endif
+
     /// The desktop's `handoff`: the next episode plays in place, so the
     /// window stays full screen and Picture in Picture stays on. *Fullscreen
     /// on play* (macOS, D13) asks once, when the playback opens, not again
@@ -661,3 +713,14 @@ struct SilentAudioSession: PlaybackAudioSession {
     func activate() async {}
     func deactivate() async {}
 }
+
+#if os(macOS)
+/// A window for `WindowFullscreen`: counts toggles; the test sets the state.
+@MainActor
+final class FakeFullscreenWindow: FullscreenWindow {
+    var full = false
+    private(set) var toggles = 0
+    var isFullScreen: Bool { full }
+    func toggleFullScreen() { toggles += 1 }
+}
+#endif

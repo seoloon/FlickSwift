@@ -1,5 +1,6 @@
 import Foundation
 import Synchronization
+import QuartzCore
 import Testing
 import FlickCore
 import FlickCapabilities
@@ -492,6 +493,38 @@ extension MPVEngineTests {
             #expect(client.calls.allSatisfy { !$0.onMain })
         }
 
+        /// R-T16-2: a new drawable size reaches the core off main as a nudged
+        /// `video-aspect-override`, given back once the VO shows it; a pause
+        /// during the cycle asks for a redraw; the next load gives the option
+        /// back first.
+        @Test @MainActor func aLayerResizeReconfiguresTheVideoOutputOffMain() async throws {
+            let client = FakeClient()
+            let engine = MPVEngine(client: client)
+            let aspects = { client.calls.filter { $0.name == "video-aspect-override" }.map(\.value) }
+            let full = MPVNode.map(["w": .int64(1920), "h": .int64(1080), "dw": .int64(1920), "dh": .int64(1080), "par": .double(1)])
+            let nudged = MPVNode.map(["w": .int64(1920), "h": .int64(1080), "dw": .int64(1921), "dh": .int64(1080), "par": .double(1921.0 / 1920)])
+            client.push([.videoReconfig(gamma: "bt.1886", shape: MPVResizeSync.Shape(videoOutParams: full))])
+            engine.metalLayer.drawableSize = CGSize(width: 1000, height: 1600)
+            engine.metalLayer.drawableSize = CGSize(width: 1000, height: 1600)
+            await engine.idle()
+            #expect(aspects() == [.string(String(format: "%.9f", 1921.0 / 1080))], "one cycle for one new size")
+            client.push([.propertyChange(name: "pause", value: .flag(true))])
+            await engine.idle()
+            #expect(client.calls.contains { $0.name == "seek 0 relative+exact" }, "paused mid-cycle: a redraw")
+            client.push([.videoReconfig(gamma: "bt.1886", shape: MPVResizeSync.Shape(videoOutParams: nudged))])
+            await engine.idle()
+            #expect(aspects().last == .string("no"), "given back")
+            engine.metalLayer.drawableSize = CGSize(width: 1600, height: 900)
+            await engine.idle()
+            #expect(aspects().count == 2, "waits for the give-back to show")
+            try engine.load(EngineLoad(target: StreamTarget(url: URL(string: "https://srv/v.mkv")!), startMs: 0, decision: decision(), settings: Settings()))
+            await engine.idle()
+            #expect(aspects().last == .string("no"), "the next file starts from mpv's own aspect")
+            #expect(client.calls.allSatisfy { !$0.onMain })
+            engine.shutdown()
+            await engine.idle()
+        }
+
         /// `decoder-list` vs `Probes.softwareVideoCodecs`: what mpv lacks becomes a
         /// capability note.
         @Test func decoderListMismatchBecomesANote() {
@@ -610,6 +643,70 @@ extension MPVEngineTests {
             }
             let gammas = events.compactMap { if case .videoReconfig(let g) = $0 { g } else { nil } }
             #expect(gammas.first == "pq", "\(gammas)")
+        }
+
+        /// The picture follows its layer (R-T16-2): mpv's moltenvk context
+        /// reads the layer's size only when the VO is configured, so a later
+        /// resize (a rotation, a window resized or going full screen) must
+        /// make the engine configure it again, playing and paused. Real VO
+        /// (`gpu-next` on MoltenVK) into the engine's offscreen layer;
+        /// `osd-dimensions` is mpv's view of its output size. The picture
+        /// has its own aspect again afterwards and the title never stopped.
+        @Test(.enabled(if: mpvTests)) @MainActor func theVideoOutputFollowsALayerResize() async throws {
+            let dir = try await makeSampleMedia()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            var settings = Settings()
+            settings.advanced.extraMPVOptions = [MPVOption(name: "ao", value: "null"), MPVOption(name: "loop-file", value: "inf")]
+            let engine = MPVEngine(settings: settings)
+            let out = Collected()
+            let consumer = Task { for await event in engine.events { out.append(event) } }
+            func resize(_ w: Int, _ h: Int) {
+                engine.metalLayer.contentsScale = 1
+                engine.metalLayer.frame = CGRect(x: 0, y: 0, width: w, height: h)
+                engine.metalLayer.drawableSize = CGSize(width: w, height: h)
+            }
+            func output() async -> [Int] {
+                let dims = await engine.property("osd-dimensions")
+                return [dims?["w"]?.asInt ?? 0, dims?["h"]?.asInt ?? 0]
+            }
+            /// The VO's display width and pixel aspect.
+            func shape() async -> [Double] {
+                let params = await engine.property("video-out-params")
+                return [Double(params?["dw"]?.asInt ?? 0), params?["par"]?.asDouble ?? 0]
+            }
+            /// Polls until `ok` or 10 s; returns the last value read.
+            func wait<T: Sendable>(_ read: () async -> T, until ok: (T) -> Bool) async throws -> T {
+                let deadline = ContinuousClock.now + .seconds(10)
+                var value = await read()
+                while !ok(value), ContinuousClock.now < deadline {
+                    try await Task.sleep(for: .milliseconds(50))
+                    value = await read()
+                }
+                return value
+            }
+
+            resize(640, 360)
+            try engine.load(EngineLoad(target: StreamTarget(url: dir.appending(path: "sdr-h264.mp4")), startMs: 0, decision: decision(), settings: settings))
+            #expect(try await wait(output) { $0 == [640, 360] } == [640, 360], "at load")
+
+            resize(1000, 1600)
+            #expect(try await wait(output) { $0 == [1000, 1600] } == [1000, 1600], "after a resize while playing")
+            #expect(try await wait(shape) { $0 == [1920, 1] } == [1920, 1], "the picture's own aspect again")
+            // A live resize: sizes in a burst, the last one wins.
+            for (w, h) in [(800, 600), (1200, 700), (1024, 768)] { resize(w, h) }
+            #expect(try await wait(output) { $0 == [1024, 768] } == [1024, 768], "after a burst of resizes")
+
+            try engine.send(.setPause(true))
+            #expect(try await wait({ engine.liveTiming()?.paused }) { $0 == true } == true)
+            for (w, h) in [(1600, 900), (900, 1600)] {
+                resize(w, h)
+                #expect(try await wait(output) { $0 == [w, h] } == [w, h], "after a resize while paused")
+            }
+            #expect(try await wait(shape) { $0 == [1920, 1] } == [1920, 1], "the picture's own aspect again")
+
+            engine.shutdown()
+            await consumer.value
+            #expect(!out.all.contains { if case .endFileError = $0 { true } else { false } }, "\(out.all)")
         }
 
         /// A core that never opens a file still starts and shuts down cleanly, and

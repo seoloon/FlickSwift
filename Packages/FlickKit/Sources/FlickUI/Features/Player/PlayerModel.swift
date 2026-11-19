@@ -163,7 +163,8 @@ final class PlayerModel {
     /// The controls show: the timer, or not playing, or a panel open.
     var chromeVisible: Bool { chrome || phase != .playing || menuOpen || episodesOpen }
 
-    var skipButtonVisible: Bool { showsSkip && !pipActive && (!skipExpired || chromeVisible) }
+    /// Not under the error screen (M4), as the preroll's Skip.
+    var skipButtonVisible: Bool { showsSkip && error == nil && !pipActive && (!skipExpired || chromeVisible) }
 
     /// The Skip of a preroll: always offered, 12 s on its own, then with the controls.
     var prerollSkipVisible: Bool { intent.preroll != nil && error == nil && !pipActive && (!skipExpired || chromeVisible) }
