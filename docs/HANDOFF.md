@@ -1,6 +1,6 @@
 # Flick Swift — Passation de session
 
-> Rédigé le 2026-11-15 à la fin de la session qui a mené le chantier 1.
+> Rédigé le 2026-11-15 à la fin du chantier 1, mis à jour le 2026-11-20 à la fin du chantier 2.
 > À lire en entier avant de toucher au dépôt. Ce document dit où on en est,
 > ce qui a été décidé, les règles à respecter et quoi faire ensuite.
 
@@ -48,7 +48,7 @@ L'auteur parle français. Les réponses se font en français, le code et les com
 ## 3. État du dépôt
 
 - **Chantier 1 fusionné dans `main`** le 2026-11-15 (avance rapide jusqu'à `7d2d92a`, après relecture finale et une vague de corrections relue). La branche `chantier-1-socle` est supprimée.
-- **Chantier 2** : branche `chantier-2-lecteur`, partie de `main`.
+- **Chantier 2 terminé** sur la branche `chantier-2-lecteur` (partie de `main` à `7d2d92a`, tête `d6a8944`) : 21 tâches du plan + la tâche 21a (touches multimédia, écran verrouillé, Centre de contrôle) ajoutée par le contrôleur, chacune relue ; relecture finale de toute la branche + une vague de corrections relue. **Pas encore fusionné dans `main`** : la fusion attend l'accord de l'auteur.
 - **Aucun push** n'a été fait (le dépôt n'a pas de remote).
 - `FlickSwift.xcodeproj/xcuserdata/.../xcschememanagement.plist` est modifié localement par l'auteur. On le laisse hors de tout commit.
 - `.env.local`, ignoré par git, contient l'adresse, l'utilisateur et le mot de passe du **serveur Jellyfin de test** (Seoflix, Jellyfin 12.1). Ces valeurs ne doivent jamais être affichées ni commitées.
@@ -68,6 +68,14 @@ L'auteur parle français. Les réponses se font en français, le code et les com
 | `FlickTestSupport` | `StubURLProtocol` routé par client, `FakeProvider` |
 
 Tests : 338, tous verts (après la vague de corrections de la relecture finale). Les trois SDK compilent sans avertissement.
+
+### Ce que le chantier 2 ajoute
+
+- `FlickPlayback` (moteur de décision porté du desktop, choix d'engin D4, AirPlay D7), `FlickCapabilities`, lecture Jellyfin et Plex.
+- `FlickPlayer` : engin mpv sur MPVKit (LGPL, rendu MoltenVK dans un `CAMetalLayer`, suit les changements de taille), engin AVPlayer, `PlayerSession` (réconciliation, rapports, bascules PiP / AirPlay / repli, propriétaire par jeton de lecture), TLS vérifié pour mpv (GnuTLS : magasin système sur macOS, `cacert.pem` Mozilla embarqué sur iOS / tvOS).
+- `FlickUI` : écran du lecteur, menu et Playback Info, épisodes, Up Next, Skip, plein écran, PiP système et mini-lecteur macOS, AirPlay, Now Playing, réglages Playback / Audio / Video & HDR / Subtitles, polices et licences, Play / Resume branchés partout.
+- Tests : 637 verts (`FLICK_MPV_TESTS=1`, tests live à part ; tests live Jellyfin verts le 2026-11-20, un seul tour en écriture). Les trois SDK compilent sans avertissement ; aucun fichier GPL ; aucun entitlement JIT.
+- Journal complet (toutes les décisions prises en autonomie, avec leur coût si elles sont fausses, et les points mineurs reportés) : `.superpowers/sdd/2026-11-15-chantier-2-lecteur/progress.md`, gardé jusqu'à la fusion. Liste de vérifications de l'auteur : `task-21-report.md` du même dossier, reprise au §5.
 
 ## 4. Règles apprises en cours de route (à suivre)
 
@@ -113,15 +121,26 @@ Tests : 338, tous verts (après la vague de corrections de la relecture finale).
 
 Réglé le 2026-11-15 : place disque, compte Jellyfin débloqué, D11 et D12 acceptés tels que proposés par le plan, signature ad hoc locale autorisée pour la seule tâche 1 Step 6 (D19).
 
-1. À la soumission App Store : justifier `NSAllowsArbitraryLoads` (serveurs multimédias fournis par l'utilisateur, souvent en HTTP sur le réseau local).
-2. Plus tard, sur ses appareils : juger le rendu (verre, focus, animations), puis le HDR / Dolby Vision, le PiP, l'AirPlay et le passthrough une fois le lecteur fait.
+1. À la soumission App Store : justifier `NSAllowsArbitraryLoads` (serveurs multimédias fournis par l'utilisateur, souvent en HTTP sur le réseau local). Avant la soumission aussi : identifiant SPDX de uavs3d et textes de licence face aux versions exactes de MPVKit.
+2. **Décider** (fin du chantier 2) :
+   - fusionner `chantier-2-lecteur` dans `main` ;
+   - autoriser ou non la signature ad hoc locale pour refaire la lecture sous bac à sable (R-T21-1) ;
+   - autoriser ou non une lecture réelle sur Seoflix depuis l'app (R-T21-2 : saisie des identifiants dans l'app, points de reprise déplacés) ;
+   - PiP automatique en quittant l'app : seulement si AVPlayer lit déjà (R-T17-1), ou AVPlayer par défaut sur iPhone pour les fichiers éligibles ;
+   - une compilation FFmpeg sur mesure plus tard pour le nivellement du volume, le limiteur et le réencodage AC3 (R-T1-1) ;
+   - masquer ou non les réglages passthrough inertes sur iOS / tvOS.
+3. Sur ses appareils (liste détaillée dans `task-21-report.md`) :
+   - Apple TV : HDR10 / HLG / Dolby Vision, *Match frame rate and dynamic range*, focus et télécommande (un seul Play / Pause par appui), PiP tvOS ;
+   - iPhone / iPad : HDR / EDR, PiP système, AirPlay réel et HomePod, rotation, écran verrouillé et Centre de contrôle ;
+   - Mac : HDR10 sur écran XDR, redimensionnement en direct, plein écran, mini-lecteur, AirPlay pendant une lecture mpv, touches multimédia, **HTTPS mpv dans l'app signée et sandboxée** (bloquant avant publication) ;
+   - ampli : passthrough AC3 / E-AC3 / DTS / TrueHD, Atmos par AVPlayer, repli PCM ;
+   - Seoflix dans l'app : MKV avec PGS / ASS, épisode avec Up Next et Skip Intro, changement de qualité, point de reprise mis à jour.
+4. Peut supprimer `~/Library/Developer/Xcode/DerivedData/FlickKit-alugggzgjlttnlauejufttcjhvcv` (2 Go, créé par erreur pendant la vague finale).
 
 ## 6. Prochaines étapes, dans l'ordre
 
-1. **Chantier 2 (lecteur)**, sur la branche `chantier-2-lecteur`, avec `superpowers:subagent-driven-development`. Le plan est relu ; reprendre selon `.superpowers/sdd/2026-11-15-chantier-2-lecteur/progress.md`.
-   - La tâche 1 est le spike MPVKit (HDR, PiP, bac à sable). Si mpv bloque, **s'arrêter et en parler à l'auteur** (D20).
-   - Ajout du contrôleur au plan : session audio `AVAudioSession` en `.playback` / `.moviePlayback` (PiP, AirPlay, arrière-plan) aux tâches 12 / 14.
-   - En fin de chantier : TestFlight (icône, numéro de version, voir §2).
+1. **Clôture du chantier 2** : fusion dans `main` après accord de l'auteur (§5.2), puis TestFlight (icône de l'app, numéro de version ; l'ami crée la fiche App Store Connect ou fait l'envoi, voir §2). Ensuite seulement, supprimer `.superpowers/sdd/2026-11-15-chantier-2-lecteur/`.
+   - Reporté au chantier 3 : une copie lue entre le Start et la réponse au Stop compte comme fraîche (règle `lastPlayed >= since`) ; noter aussi ses limites au registre.
 2. **Chantiers 3 à 5** : pas encore de plan. Pour chacun : relire la spec §7 et les lignes du registre de ce chantier, écrire le plan (`superpowers:writing-plans`), puis l'exécuter de la même façon.
    - 3 : profils et PIN, favoris et Watchlist, pages personnes TMDB, réglages TMDB.
    - 4 : Flick Frame, intro, focus, manettes, vraie interface tvOS.
