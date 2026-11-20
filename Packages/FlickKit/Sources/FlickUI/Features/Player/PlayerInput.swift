@@ -2,13 +2,15 @@ import FlickPlayer
 
 /// A key or remote button, as the player reads it: the actions of
 /// `DESK/ui/src/nav/input.ts` (Space and the play / pause button, arrows and
-/// swipes, Return and select, Escape and Menu, the media seek keys).
+/// swipes, Return and select, Escape and Menu). The media keys
+/// (`MediaPlayPause`, `MediaFastForward`, `MediaRewind`) come through the
+/// system's command center instead, with the lock screen and Control
+/// Center (`NowPlaying`).
 enum PlayerKey: Hashable, Sendable {
     case playPause
     case activate
     case back
     case move(Direction)
-    case seek(ms: Int)
 
     enum Direction: Hashable, Sendable { case up, down, left, right }
 }
@@ -61,9 +63,6 @@ extension PlayerModel {
         case .playPause:
             togglePause()
             return .handled
-        case .seek(let ms):
-            seek(by: ms)
-            return .handled
         case .move(let direction):
             if (wasHidden || onTimeline) && (direction == .left || direction == .right) {
                 seek(by: direction == .left ? -PlaybackFlow.seekStepMs : PlaybackFlow.seekStepMs)
@@ -90,13 +89,11 @@ extension PlayerModel {
     }
 
     /// The desktop's keys in Picture in Picture: play / pause and select
-    /// pause, left / right and the seek keys step, Back returns to the full player.
+    /// pause, left / right step, Back returns to the full player.
     private func handleInMiniPlayer(_ key: PlayerKey) -> PlayerKeyResult {
         switch key {
         case .playPause, .activate:
             togglePause()
-        case .seek(let ms):
-            seek(by: ms)
         case .move(.left):
             seek(by: -PlaybackFlow.seekStepMs)
         case .move(.right):

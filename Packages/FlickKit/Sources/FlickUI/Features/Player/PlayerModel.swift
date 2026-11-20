@@ -105,6 +105,8 @@ final class PlayerModel {
     @ObservationIgnored let pip: PiPController
     /// The AirPlay route for this player (task 18).
     @ObservationIgnored let airPlay: AirPlayCoordinator
+    /// Media keys, the lock screen and Control Center (task 21a).
+    @ObservationIgnored let nowPlaying: NowPlaying
     /// Called once when the player is left.
     @ObservationIgnored var onClose: @MainActor () -> Void = {}
 
@@ -145,11 +147,16 @@ final class PlayerModel {
 
     /// `pip`: system Picture in Picture (default: the system's, over the
     /// app's session). `airPlay`: the AirPlay route (default: the system's).
-    init(app: AppModel, intent: PlayIntent, clock: any Clock<Duration> = ContinuousClock(), pip: PiPController? = nil, airPlay: AirPlayCoordinator? = nil) {
+    /// `nowPlaying`: the app's Now Playing (default: the system's).
+    init(app: AppModel, intent: PlayIntent, clock: any Clock<Duration> = ContinuousClock(), pip: PiPController? = nil, airPlay: AirPlayCoordinator? = nil, nowPlaying: NowPlayingCenter? = nil) {
         self.app = app
         self.intent = intent
         self.clock = clock
-        self.now = Self.stopwatch(clock)
+        let now = Self.stopwatch(clock)
+        self.now = now
+        self.nowPlaying = NowPlaying(center: nowPlaying ?? .shared, now: now) { [images = app.images] in
+            await NowPlaying.artwork($0, from: images)
+        }
         self.pip = pip ?? PiPController(session: app.player)
         self.airPlay = airPlay ?? AirPlayCoordinator(session: app.player, routes: SystemAirPlayRoutes())
         self.pip.onActiveChange = { [weak self] on in self?.systemPictureInPictureChanged(on) }
@@ -164,6 +171,7 @@ final class PlayerModel {
             guard let self, !self.closed, !self.displaced else { return }
             self.app.show(errorText(error))
         }
+        self.nowPlaying.model = self
     }
 
     private static func stopwatch<C: Clock>(_ clock: C) -> () -> Duration where C.Duration == Duration {
@@ -231,6 +239,7 @@ final class PlayerModel {
         observe()
         // The route is followed from here on, for this player only.
         airPlay.follow()
+        nowPlaying.follow()
         poke()
         launch()
     }
@@ -246,6 +255,7 @@ final class PlayerModel {
         watch?.cancel()
         pip.close()
         airPlay.close()
+        nowPlaying.close()
         if pipActive && ownsSession { session.setPictureInPicture(false) }
         if let playing, session.nowPlaying.item == playing { session.stop() }
         closed = true
@@ -619,10 +629,12 @@ final class PlayerModel {
         finished = false
         loadStarted = false
         loadStartMs = 0
-        // Displaced, this player plays again: its PiP and AirPlay follow the session again.
+        // Displaced, this player plays again: its PiP, AirPlay and Now
+        // Playing follow the session again.
         if displaced {
             pip.follow()
             airPlay.follow()
+            nowPlaying.follow()
         }
         displaced = false
         committed = false
@@ -664,9 +676,10 @@ final class PlayerModel {
         chrome = true
         // The session is another window's now: no PiP controller here on its
         // title's layer, and nothing possible from this player; nor does it
-        // follow the AirPlay route.
+        // follow the AirPlay route, nor answer the media keys.
         pip.close()
         airPlay.close()
+        nowPlaying.close()
     }
 
     private func cancelTitleTasks() {
