@@ -152,6 +152,26 @@ private func descriptor(_ name: String, remote: String? = nil, user: String = "u
         #expect(rig.registry.restored)
     }
 
+    @Test func onlyLoadableConnectionsLoadAndMembersFilterTheList() async throws {
+        let a = descriptor("A"), b = descriptor("B")
+        let rig = try Rig(servers: [a, b])
+        try Secrets.storeToken("a", for: a.id, in: rig.backend)
+        try Secrets.storeToken("b", for: b.id, in: rig.backend)
+        rig.registry.setLoadable { $0.id == a.id }
+        rig.registry.setMembers { $0.id == b.id }
+        await rig.registry.restore()
+        #expect(await rig.catalog.providers.map(\.descriptor.id) == [a.id])
+
+        try await rig.registry.setEnabled(b.id, true)
+        #expect(await rig.catalog.providers.map(\.descriptor.id) == [a.id], "turning on does not load what may not load")
+        let c = try await rig.registry.register(descriptor("C"), token: "c")
+        #expect(await rig.catalog.providers.map(\.descriptor.id) == [a.id])
+        #expect(rig.registry.entries.map(\.connected) == [true, false, false])
+
+        #expect(rig.registry.entries(all: false).map(\.server.id) == [b.id])
+        #expect(rig.registry.entries(all: true).map(\.server.id) == [a.id, b.id, c.id])
+    }
+
     // MARK: Failure paths: `entries` always says what the catalogue holds.
 
     @Test func aProviderThatCannotBeBuiltIsListedAsNotConnected() async throws {

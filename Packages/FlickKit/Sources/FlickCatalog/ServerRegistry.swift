@@ -37,8 +37,11 @@ public struct PlexServerChoice: Hashable, Sendable {
 /// providers of the `Catalog`. Port of the server part of
 /// `DESK/app/src/state.rs` and of `commands/servers.rs`.
 ///
-/// Profiles come in chantier 3: until then every connection that is not
-/// turned off is loaded.
+/// The registry knows no profiles (D2): the profile layer tells it which
+/// connections may load (`setLoadable`), which ones the Servers screen lists
+/// (`setMembers`) and hooks into sign-ins, removals and changes (`onAttach`,
+/// `onRemove`, `onChange`). Without them every connection that is not
+/// turned off loads.
 @MainActor @Observable
 public final class ServerRegistry {
     /// Keychain slot of the plex.tv account token (adds more servers without a new PIN).
@@ -68,6 +71,15 @@ public final class ServerRegistry {
     @ObservationIgnored private let injected: MakeProvider?
     @ObservationIgnored private let version: String
     @ObservationIgnored private let log = Logger(subsystem: "com.seoloon.flick", category: "provider")
+
+    @ObservationIgnored private var loadable: @MainActor (ServerDescriptor) -> Bool = { _ in true }
+    @ObservationIgnored private var isMember: @MainActor (ServerDescriptor) -> Bool = { _ in true }
+    /// A connection was registered with `attach` (it may join the active profile).
+    @ObservationIgnored public var onAttach: (@MainActor (ServerID) throws(FlickError) -> Void)?
+    /// A connection was removed (no profile may keep referring to it).
+    @ObservationIgnored public var onRemove: (@MainActor (ServerID) throws(FlickError) -> Void)?
+    /// The stored connections changed (`entries` was rebuilt).
+    @ObservationIgnored public var onChange: (@MainActor () -> Void)?
 
     /// `makeProvider` replaces the real Jellyfin/Plex providers (tests).
     public init(
@@ -146,12 +158,38 @@ public final class ServerRegistry {
 
     private func rebuild() {
         entries = servers.map { ServerEntry(server: $0, connected: live.contains($0.id), status: statuses[$0.id]) }
+        onChange?()
+    }
+
+    // MARK: Profiles
+
+    /// Which connections the catalogue may hold (the desktop's `wanted`):
+    /// `restore`, `register` and `setEnabled` load only these. Set it before
+    /// the first `restore`.
+    public func setLoadable(_ filter: @escaping @MainActor (ServerDescriptor) -> Bool) {
+        loadable = filter
+    }
+
+    /// Which connections belong to whoever uses the app now, turned-off ones
+    /// included (the desktop's `active_members`): `entries(all: false)`.
+    public func setMembers(_ filter: @escaping @MainActor (ServerDescriptor) -> Bool) {
+        isMember = filter
+    }
+
+    /// Every stored connection (`servers.json`), loaded or not.
+    public var descriptors: [ServerDescriptor] { servers }
+
+    /// The Servers screen's list (`servers_list`): the active profile's
+    /// connections, or every one with `all`.
+    public func entries(all: Bool) -> [ServerEntry] {
+        all ? entries : entries.filter { isMember($0.server) }
     }
 
     // MARK: Lifecycle
 
-    /// Connects the stored connections that are not turned off. A missing
-    /// token is not an error: the server is listed as needing sign-in.
+    /// Connects the stored connections that are not turned off and may load
+    /// (`setLoadable`). A missing token is not an error: the server is listed
+    /// as needing sign-in.
     public func restore() async {
         var providers: [any MediaProvider] = []
         for d in servers {
@@ -159,6 +197,7 @@ public final class ServerRegistry {
                 log.info("server \(d.name, privacy: .public) disabled; not connecting")
                 continue
             }
+            if !loadable(d) { continue }
             do {
                 guard let token = try Secrets.loadToken(for: d.id, in: secrets) else {
                     log.warning("server \(d.name, privacy: .public): no stored token; sign-in required")
@@ -187,15 +226,20 @@ public final class ServerRegistry {
     /// The network policy new providers are built with (for inspection).
     public var httpConfiguration: URLSessionConfiguration { http.configuration }
 
-    /// Persists a new or updated connection and its token and connects it.
-    /// Signing in again as the same user on the same server keeps the
-    /// connection's id (caches refer to it). The address is stored without
-    /// any `user:password@` part (`servers.json` never holds a secret).
+    /// Persists a new or updated connection and its token and connects it
+    /// when it may load. Signing in again as the same user on the same
+    /// server keeps the connection's id (profiles and caches refer to it).
+    /// The address is stored without any `user:password@` part
+    /// (`servers.json` never holds a secret).
+    ///
+    /// `attach`: the connection may join the active profile (`onAttach`). A
+    /// profile switch signing a member in while the previous profile is
+    /// still active passes `false`.
     ///
     /// The mutators rebuild `entries` on every way out, a failed one
     /// included: the list always says what the catalogue holds.
     @discardableResult
-    public func register(_ descriptor: ServerDescriptor, token: String) async throws -> ServerDescriptor {
+    public func register(_ descriptor: ServerDescriptor, token: String, attach: Bool = true) async throws -> ServerDescriptor {
         defer { rebuild() }
         var d = descriptor
         d.baseURL = d.baseURL.withoutUserInfo
@@ -208,7 +252,8 @@ public final class ServerRegistry {
         updated.append(d)
         try store.saveServers(updated)
         servers = updated
-        if d.disabled {
+        if attach { try onAttach?(d.id) }
+        if d.disabled || !loadable(d) {
             await catalog.remove(d.id)
             live.remove(d.id)
         } else {
@@ -220,8 +265,9 @@ public final class ServerRegistry {
         return d
     }
 
-    /// Forgets a connection: its token, its entry, then its provider. What
-    /// is stored changes first, so a failure leaves it loaded and listed.
+    /// Forgets a connection: its token, its entry, its provider, then every
+    /// profile's reference to it (`onRemove`). What is stored changes first,
+    /// so a failure leaves it loaded and listed.
     public func remove(_ id: ServerID) async throws {
         defer { rebuild() }
         try Secrets.deleteToken(for: id, in: secrets)
@@ -231,10 +277,11 @@ public final class ServerRegistry {
         await catalog.remove(id)
         live.remove(id)
         statuses[id] = nil
+        try onRemove?(id)
     }
 
     /// Turns a server on or off. Off keeps it and its token but takes it out
-    /// of the catalogue; on reconnects it with the stored token.
+    /// of the catalogue; on reconnects it with the stored token, when it may load.
     public func setEnabled(_ id: ServerID, _ enabled: Bool) async throws {
         defer { rebuild() }
         guard let index = servers.firstIndex(where: { $0.id == id }) else {
@@ -245,11 +292,11 @@ public final class ServerRegistry {
         try store.saveServers(updated)
         servers = updated
         let d = updated[index]
-        if enabled, let token = try Secrets.loadToken(for: id, in: secrets) {
+        if enabled, loadable(d), let token = try Secrets.loadToken(for: id, in: secrets) {
             await catalog.add(try buildProvider(d, token: token))
             live.insert(id)
         } else {
-            if enabled { log.warning("server \(d.name, privacy: .public) enabled without a stored token; sign-in required") }
+            if enabled, loadable(d) { log.warning("server \(d.name, privacy: .public) enabled without a stored token; sign-in required") }
             await catalog.remove(id)
             live.remove(id)
         }

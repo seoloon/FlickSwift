@@ -16,9 +16,9 @@ Une ligne par commande enregistrée dans `generate_handler!`. Le client Swift n'
 
 | Desktop | Élément | Chantier | Statut | Swift |
 |---|---|---|---|---|
-| `DESK/app/src/commands/servers.rs` | `servers_list` | 1 | ported | `Packages/FlickKit/Sources/FlickCatalog/ServerRegistry.swift`, `Packages/FlickKit/Tests/FlickCatalogTests/ServerRegistryTests.swift` (`entries`; the `all` filter and active-profile members: chantier 3) |
+| `DESK/app/src/commands/servers.rs` | `servers_list` | 1 | ported | `Packages/FlickKit/Sources/FlickCatalog/ServerRegistry.swift`, `Packages/FlickKit/Tests/FlickCatalogTests/ServerRegistryTests.swift` (`entries` ; `entries(all:)` filtre par les membres du profil actif via `setMembers`, comme `active_members`), `Packages/FlickKit/Sources/FlickCatalog/ProfileService.swift` |
 | `DESK/app/src/commands/servers.rs` | `server_status` | 1 | ported | `Packages/FlickKit/Sources/FlickCatalog/ServerRegistry.swift`, `Packages/FlickKit/Tests/FlickCatalogTests/ServerRegistryTests.swift` (`refreshStatus`) |
-| `DESK/app/src/commands/servers.rs` | `server_remove` | 1 | ported | `Packages/FlickKit/Sources/FlickCatalog/ServerRegistry.swift`, `Packages/FlickKit/Tests/FlickCatalogTests/ServerRegistryTests.swift` (`remove`; profile cleanup: chantier 3) |
+| `DESK/app/src/commands/servers.rs` | `server_remove` | 1 | ported | `Packages/FlickKit/Sources/FlickCatalog/ServerRegistry.swift`, `Packages/FlickKit/Tests/FlickCatalogTests/ServerRegistryTests.swift` (`remove` ; nettoyage des profils par `onRemove`), `Packages/FlickKit/Tests/FlickCatalogTests/ProfileServiceTests.swift` (`removingAServerCleansEveryProfile`) |
 | `DESK/app/src/commands/servers.rs` | `server_set_enabled` | 1 | ported | `Packages/FlickKit/Sources/FlickCatalog/ServerRegistry.swift`, `Packages/FlickKit/Tests/FlickCatalogTests/ServerRegistryTests.swift` (`setEnabled`) |
 | `DESK/app/src/commands/servers.rs` | `jellyfin_probe` | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Servers/`, `Packages/FlickKit/Tests/FlickUITests/AddJellyfinFlowTests.swift` (`AddJellyfinModel`; Quick Connect every 3 s, Plex PIN every 2.5 s, as the desktop) |
 | `DESK/app/src/commands/servers.rs` | `jellyfin_login` | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Servers/`, `Packages/FlickKit/Tests/FlickUITests/AddJellyfinFlowTests.swift` (`AddJellyfinModel`; Quick Connect every 3 s, Plex PIN every 2.5 s, as the desktop) |
@@ -27,18 +27,18 @@ Une ligne par commande enregistrée dans `generate_handler!`. Le client Swift n'
 | `DESK/app/src/commands/servers.rs` | `plex_pin_start` | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Servers/AddPlexFlow.swift`, `Packages/FlickKit/Tests/FlickUITests/AddPlexFlowTests.swift` (`AddPlexModel`) |
 | `DESK/app/src/commands/servers.rs` | `plex_pin_poll` | 1 | ported | `Packages/FlickKit/Sources/FlickCatalog/ServerRegistry.swift`, `Packages/FlickKit/Tests/FlickCatalogTests/ServerRegistryTests.swift` (`pollPlexPin`) |
 | `DESK/app/src/commands/servers.rs` | `plex_add_servers` | 1 | ported | `Packages/FlickKit/Sources/FlickCatalog/ServerRegistry.swift`, `Packages/FlickKit/Tests/FlickCatalogTests/ServerRegistryTests.swift` (`addPlexServers`; Plex Home member PIN gating and `homeMember` registration: todo chantier 3) |
-| `DESK/app/src/commands/profiles.rs` | `profiles_state` | 3 | todo |  |
+| `DESK/app/src/commands/profiles.rs` | `profiles_state` | 3 | ported | `Packages/FlickKit/Sources/FlickCatalog/ProfileService.swift`, `Packages/FlickKit/Tests/FlickCatalogTests/ProfileServiceTests.swift` (`state`, recalculé après chaque changement et à chaque changement du registre) |
 | `DESK/app/src/commands/profiles.rs` | `profiles_discover` | 3 | todo |  |
-| `DESK/app/src/commands/profiles.rs` | `profiles_configure` | 3 | todo |  |
-| `DESK/app/src/commands/profiles.rs` | `profile_check_pin` | 3 | todo |  |
+| `DESK/app/src/commands/profiles.rs` | `profiles_configure` | 3 | ported | `Packages/FlickKit/Sources/FlickCatalog/ProfileService.swift`, `Packages/FlickKit/Tests/FlickCatalogTests/ProfileServiceTests.swift` (`configure` ; premier profil des modes A / C nommé selon D3) |
+| `DESK/app/src/commands/profiles.rs` | `profile_check_pin` | 3 | ported | `Packages/FlickKit/Sources/FlickCatalog/ProfileService.swift`, `Packages/FlickKit/Tests/FlickCatalogTests/ProfileServiceTests.swift` (`checkPIN` : une `PinGuard` par profil partagée par tous les points d'entrée, vérifications une à la fois, hachage hors de l'acteur principal) |
 | `DESK/app/src/commands/profiles.rs` | `profile_switch` | 3 | todo |  |
-| `DESK/app/src/commands/profiles.rs` | `profile_create` | 3 | todo |  |
-| `DESK/app/src/commands/profiles.rs` | `profile_update` | 3 | todo |  |
-| `DESK/app/src/commands/profiles.rs` | `profile_set_pin` | 3 | todo |  |
-| `DESK/app/src/commands/profiles.rs` | `profile_detach` | 3 | todo |  |
-| `DESK/app/src/commands/profiles.rs` | `profile_merge` | 3 | todo |  |
-| `DESK/app/src/commands/profiles.rs` | `profile_unmerge` | 3 | todo |  |
-| `DESK/app/src/commands/profiles.rs` | `profile_delete` | 3 | todo |  |
+| `DESK/app/src/commands/profiles.rs` | `profile_create` | 3 | ported | `Packages/FlickKit/Sources/FlickCatalog/ProfileService.swift`, `Packages/FlickKit/Tests/FlickCatalogTests/ProfileServiceTests.swift` (`create`) |
+| `DESK/app/src/commands/profiles.rs` | `profile_update` | 3 | ported | `Packages/FlickKit/Sources/FlickCatalog/ProfileService.swift`, `Packages/FlickKit/Tests/FlickCatalogTests/ProfileServiceTests.swift` (`update`, `ProfileEdit` ; PIN du propriétaire pour lier une connexion protégée) |
+| `DESK/app/src/commands/profiles.rs` | `profile_set_pin` | 3 | ported | `Packages/FlickKit/Sources/FlickCatalog/ProfileService.swift`, `Packages/FlickKit/Tests/FlickCatalogTests/ProfileServiceTests.swift` (`setPIN`) |
+| `DESK/app/src/commands/profiles.rs` | `profile_detach` | 3 | ported | `Packages/FlickKit/Sources/FlickCatalog/ProfileService.swift`, `Packages/FlickKit/Tests/FlickCatalogTests/ProfileServiceTests.swift` (`detach`) |
+| `DESK/app/src/commands/profiles.rs` | `profile_merge` | 3 | ported | `Packages/FlickKit/Sources/FlickCatalog/ProfileService.swift`, `Packages/FlickKit/Tests/FlickCatalogTests/ProfileServiceTests.swift` (`merge`, transitive) |
+| `DESK/app/src/commands/profiles.rs` | `profile_unmerge` | 3 | ported | `Packages/FlickKit/Sources/FlickCatalog/ProfileService.swift`, `Packages/FlickKit/Tests/FlickCatalogTests/ProfileServiceTests.swift` (`unmerge`) |
+| `DESK/app/src/commands/profiles.rs` | `profile_delete` | 3 | ported | `Packages/FlickKit/Sources/FlickCatalog/ProfileService.swift`, `Packages/FlickKit/Tests/FlickCatalogTests/ProfileServiceTests.swift` (`delete` : renvoie les connexions orphelines ; un profil dérivé se masque) |
 | `DESK/app/src/commands/catalog.rs` | `home` | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Home/HomeView.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Home/HomeModel.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Home/Featured.swift`, `Packages/FlickKit/Tests/FlickUITests/HomeModelTests.swift` (côté UI ; Play / Resume du carrousel lancent la lecture, tâche 20) |
 | `DESK/app/src/commands/catalog.rs` | `libraries` | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Library/LibrariesView.swift` (UI side) |
 | `DESK/app/src/commands/catalog.rs` | `items` | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Library/LibraryGridModel.swift` (UI side) |
@@ -101,7 +101,7 @@ Une ligne par commande enregistrée dans `generate_handler!`. Le client Swift n'
 | `DESK/app/src/commands/playback.rs` | `player_stats` | 2 | ported (`PlayerSession.stats()`) | `Packages/FlickKit/Sources/FlickPlayer/PlayerSession.swift` |
 | `DESK/app/src/commands/playback.rs` | `player_viewport` | 2 | adapted (la vidéo est placée par l'app, plus de rectangle CSS ; « présentation gérée par l'app », spec §5) |  |
 | `DESK/app/src/commands/system.rs` | `settings_get` | 1 | ported | `Packages/FlickKit/Sources/FlickStorage/Store.swift` (`loadSettings`), `Packages/FlickKit/Sources/FlickUI/Shell/AppModel.swift` (`settings`) |
-| `DESK/app/src/commands/system.rs` | `settings_set` | 1 | ported | `Packages/FlickKit/Sources/FlickStorage/Store.swift` (`saveSettings`), `Packages/FlickKit/Sources/FlickUI/Shell/AppModel.swift` (`settings` didSet) |
+| `DESK/app/src/commands/system.rs` | `settings_set` | 1 | ported | `Packages/FlickKit/Sources/FlickStorage/Store.swift` (`saveSettings`), `Packages/FlickKit/Sources/FlickUI/Shell/AppModel.swift` (`settings` didSet) ; partage profil / réglages communs (D6) : `Packages/FlickKit/Sources/FlickCatalog/ProfileService.swift` (`saveSettings`, `updatePrefs`, `effectiveSettings`), `Packages/FlickKit/Tests/FlickCatalogTests/ProfileServiceTests.swift` (`settingsEditedUnderAProfileSplitBetweenStoreAndProfile`) ; branchement dans `AppModel` : tâche 7 |
 | `DESK/app/src/commands/system.rs` | `capabilities` | 2 | ported | `Packages/FlickKit/Sources/FlickCapabilities/CapabilityManager.swift` (`refresh: true` → `refresh()`, otherwise `report()`), `Packages/FlickKit/Tests/FlickCapabilitiesTests/CapabilityManagerTests.swift` |
 | `DESK/app/src/commands/system.rs` | `about` | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Settings/SettingsSections.swift` (`AboutRows`) |
 | `DESK/app/src/commands/system.rs` | `diagnostics` | 5 | todo |  |
