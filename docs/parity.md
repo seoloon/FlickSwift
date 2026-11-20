@@ -462,7 +462,7 @@ Un fichier de tests = une ligne. Les tests sont portés en Swift Testing par le 
 | `DESK/crates/core/src/error.rs` | crates/core/src/error.rs (4 tests) | 1 | ported | `Packages/FlickKit/Sources/FlickCore/FlickError.swift`, `Packages/FlickKit/Tests/FlickCoreTests/FlickErrorTests.swift` |
 | `DESK/crates/core/src/ids.rs` | crates/core/src/ids.rs (2 tests) | 1 | ported | `Packages/FlickKit/Sources/FlickCore/IDs.swift`, `Packages/FlickKit/Tests/FlickCoreTests/IDsTests.swift` |
 | `DESK/crates/core/src/media.rs` | crates/core/src/media.rs (2 tests) | 1 | ported | `Packages/FlickKit/Sources/FlickCore/Media.swift`, `Packages/FlickKit/Tests/FlickCoreTests/MediaTests.swift` |
-| `DESK/crates/core/src/profile.rs` | crates/core/src/profile.rs (3 tests) | 3 | todo |  |
+| `DESK/crates/core/src/profile.rs` | crates/core/src/profile.rs (3 tests) | 3 | ported | `Packages/FlickKit/Sources/FlickCore/Profile.swift`; `Packages/FlickKit/Tests/FlickCoreTests/ProfileTests.swift` |
 | `DESK/crates/core/src/server.rs` | crates/core/src/server.rs (2 tests) | 1 | ported | `Packages/FlickKit/Sources/FlickCore/Server.swift`, `Packages/FlickKit/Tests/FlickCoreTests/ServerTests.swift` |
 | `DESK/crates/core/src/settings.rs` | crates/core/src/settings.rs (5 tests) | 1 | ported | `Packages/FlickKit/Sources/FlickCore/Settings.swift`, `Packages/FlickKit/Tests/FlickCoreTests/SettingsTests.swift` |
 | `DESK/crates/core/src/stream.rs` | crates/core/src/stream.rs (3 tests) | 1 | ported | `Packages/FlickKit/Sources/FlickCore/Stream.swift`, `Packages/FlickKit/Tests/FlickCoreTests/StreamTests.swift` |
