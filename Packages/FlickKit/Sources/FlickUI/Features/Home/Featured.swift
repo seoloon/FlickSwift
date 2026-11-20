@@ -33,10 +33,12 @@ final class SlideClock {
 /// Full-bleed featured carousel (`Featured` of `Home.tsx`). It advances on
 /// its own until it is looked at (pointer over it, or keyboard / remote
 /// focus on it); with focus, left / right past the first / last button pages
-/// through it. On touch, swipe sideways.
+/// through it. On touch, swipe sideways. Play / Resume start the title over
+/// Home; Details (and View, for what does not play) open its page.
 struct Featured: View {
     var items: [MediaItem]
 
+    @Environment(AppModel.self) private var app: AppModel?
     @Environment(Router.self) private var router: Router?
     @Environment(AmbientState.self) private var ambient: AmbientState?
     @Environment(\.metrics) private var metrics
@@ -52,7 +54,11 @@ struct Featured: View {
 
     private enum Control: Hashable { case play, details }
 
-    private var item: MediaItem { items[index % items.count] }
+    /// The current slide, as the person last left it (a playback, a toggle).
+    private var item: MediaItem {
+        let listed = items[index % items.count]
+        return app?.overridden(listed) ?? listed
+    }
     private var pausedByViewer: Bool { hover || focus != nil }
     /// Also held while another screen is on top or the app is in the background.
     private var paused: Bool { pausedByViewer || !enabled || scenePhase != .active }
@@ -65,12 +71,11 @@ struct Featured: View {
 
     var body: some View {
         let item = item
-        let resuming = item.user.positionMs > 0
         ZStack(alignment: .bottomLeading) {
             HeroBackdrop(image: item.images.backdrop).ignoresSafeArea(edges: .top)
             VStack(alignment: .leading, spacing: 20) {
                 slide(item)
-                controls(item, resuming: resuming)
+                controls(item)
             }
             .padding(.horizontal, metrics.gutter)
             .padding(.bottom, metrics.gutter > 40 ? 64 : 28)
@@ -128,28 +133,31 @@ struct Featured: View {
 
     // MARK: Controls
 
-    private func controls(_ item: MediaItem, resuming: Bool) -> some View {
+    private func controls(_ item: MediaItem) -> some View {
         // Wide: buttons left, dots right. Narrow: dots under the buttons.
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 24) {
-                buttons(item, resuming: resuming)
+                buttons(item)
                 Spacer(minLength: 0)
                 dots
             }
             VStack(alignment: .leading, spacing: 20) {
-                buttons(item, resuming: resuming)
+                buttons(item)
                 dots
             }
         }
     }
 
-    private func buttons(_ item: MediaItem, resuming: Bool) -> some View {
+    private func buttons(_ item: MediaItem) -> some View {
         let open: () -> Void = { router?.go(.item(item.id, section: router?.section ?? "")) }
+        // The page's first play button: Resume or Play, as *Resume* has it (D11).
+        let play = DetailView.playButtons(item: item, resume: app?.settings.playback.resume ?? .ask).first
         return HStack(spacing: 12) {
-            // Playback arrives with chantier 2: until then both open the detail page.
-            if item.kind.isPlayable {
-                FlickButton(Self.playLabel(item, resuming: resuming), icon: "play", iconFilled: true, variant: .primary, size: .lg, action: open)
-                    .focused($focus, equals: .play)
+            if let play {
+                FlickButton(play.label, icon: "play", iconFilled: true, variant: .primary, size: .lg) {
+                    if let router { DetailView.press(play, router: router) }
+                }
+                .focused($focus, equals: .play)
             } else {
                 FlickButton(L("View"), icon: "plus", variant: .primary, size: .lg, action: open)
                     .focused($focus, equals: .play)
@@ -167,12 +175,6 @@ struct Featured: View {
             }
         }
         #endif
-    }
-
-    static func playLabel(_ item: MediaItem, resuming: Bool) -> String {
-        guard resuming else { return L("Play") }
-        let left = Format.remaining(item)
-        return left.isEmpty ? L("Resume") : L("Resume · \(left)")
     }
 
     @ViewBuilder private var dots: some View {

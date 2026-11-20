@@ -3,7 +3,9 @@ import FlickCore
 
 /// A series' seasons and the episodes of the open one. Port of `Seasons` in
 /// `Detail.tsx`: a season picker when there are several, then the episodes
-/// as a shelf of 16:9 cards (with their progress).
+/// as a shelf of 16:9 cards (with their progress). A card opens the
+/// episode's page; its menu plays, resumes or starts it over (`ItemMenu`),
+/// as on the desktop.
 struct EpisodeList: View {
     var model: DetailModel
     @Environment(\.metrics) private var metrics

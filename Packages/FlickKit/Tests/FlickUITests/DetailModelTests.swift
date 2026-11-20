@@ -153,6 +153,25 @@ import FlickTestSupport
         #expect(f.model.episodes(season: ItemRef(server: server.id, key: "s3")) == nil)
     }
 
+    /// Task 20: once a player over the page is left, the page loads again
+    /// (`DetailView.Reload`), and the open season's episodes are read again
+    /// with it: the one just watched shows its new progress. (The fake
+    /// answers every `children` read with the same list.)
+    @Test func aReloadReadsTheOpenSeasonsEpisodesAgain() async throws {
+        let server = FakeProvider.makeDescriptor(name: "home")
+        func season(position: Int) -> MediaItem {
+            MediaItem(id: ItemRef(server: server.id, key: "s1"), kind: .season, title: "Season 1", user: UserState(positionMs: position, unplayedCount: 3))
+        }
+        let f = try await fixture(item: { MediaItem(id: $0, kind: .series, title: "Severance") }, children: [season(position: 0)], descriptor: server)
+        await f.model.load()
+        let open = try #require(f.model.currentSeason)
+        #expect(f.model.episodes(season: open)?.first?.user.positionMs == 0)
+
+        f.provider.configure { $0.children = [season(position: 600_000)] }
+        await f.model.load()
+        #expect(f.model.episodes(season: open)?.first?.user.positionMs == 600_000, "read again, not kept from the first load")
+    }
+
     @Test func similarTitlesFailingDoesNotBreakThePage() async throws {
         // The provider has no `similar`: the page still shows.
         let f = try await fixture { Self.movie($0) }

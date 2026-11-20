@@ -6,10 +6,12 @@ import FlickCatalog
 /// seasons or children, cast, similar titles and the file's technical
 /// details. Port of `Detail` in `Detail.tsx`.
 ///
-/// Play / Resume wait for the player (chantier 2); the cast is not a link
-/// until chantier 3.
+/// Play / Resume open the player over the page (`Router.play`), as the
+/// *Resume* setting has them (D11); the page reads the title again once the
+/// player is left (`Reload`). The cast is not a link until chantier 3.
 struct DetailView: View {
     @Environment(AppModel.self) private var app
+    @Environment(Router.self) private var router
     @Environment(AmbientState.self) private var ambient
     @Environment(\.metrics) private var metrics
     @Environment(\.animationIntensity) private var intensity
@@ -44,7 +46,10 @@ struct DetailView: View {
                 .padding(.leading, metrics.gutter)
         }
         .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { topInset = $0 }
-        .task(id: attempt) { await model.load() }
+        // Again after Try again, and whenever the app changed what the
+        // server holds for the person (a toggle, a playback left): the page
+        // stays alive under the player and shows the progress made (P4).
+        .task(id: Reload(attempt: attempt, generation: app.homeGeneration)) { await model.load() }
         .onChange(of: model.item, initial: true) { _, item in ambient.show(item) }
     }
 
@@ -127,17 +132,13 @@ struct DetailView: View {
     }
 
     private func actions(_ item: MediaItem) -> some View {
-        let resuming = item.user.positionMs > 0
-        return FlowLayout(spacing: 12, lineSpacing: 12) {
-            if item.kind.isPlayable {
-                // Playback arrives with chantier 2.
-                FlickButton(Featured.playLabel(item, resuming: resuming), icon: "play", iconFilled: true, variant: .primary, size: .lg) {
-                    app.show(L("Playback arrives with the player, in the next update."))
-                }
-                if resuming {
-                    FlickButton(L("Start Over"), icon: "arrow.counterclockwise", size: .lg, label: L("Start over")) {
-                        app.show(L("Playback arrives with the player, in the next update."))
-                    }
+        FlowLayout(spacing: 12, lineSpacing: 12) {
+            ForEach(Self.playButtons(item: item, resume: app.settings.playback.resume), id: \.role) { button in
+                switch button.role {
+                case .play, .resume:
+                    FlickButton(button.label, icon: "play", iconFilled: true, variant: .primary, size: .lg) { Self.press(button, router: router) }
+                case .startOver:
+                    FlickButton(button.label, icon: "arrow.counterclockwise", size: .lg, label: L("Start over")) { Self.press(button, router: router) }
                 }
             }
             FlickButton(icon: item.user.played ? "checkmark.circle" : "checkmark", iconFilled: item.user.played, size: .iconLarge,
@@ -160,6 +161,55 @@ struct DetailView: View {
         } else {
             CenteredSpinner()
         }
+    }
+}
+
+// MARK: - Play / Resume (D11)
+
+extension DetailView {
+    /// A play button of the page: what it says and the playback it opens.
+    struct PlayButton: Hashable, Sendable {
+        enum Role: Hashable, Sendable { case play, resume, startOver }
+        var role: Role
+        var label: String
+        var intent: PlayIntent
+    }
+
+    /// What the page's task depends on: Try again, and `homeGeneration`.
+    struct Reload: Hashable, Sendable {
+        var attempt: Int
+        var generation: Int
+    }
+
+    /// The page's play buttons for `item` under the *Resume* setting (D11),
+    /// with the desktop's labels (`Detail.tsx`): "Resume · <time left>" from
+    /// the resume point, "Start Over" from 0, "Play" from 0.
+    /// - *Ask*: Resume and Start Over;
+    /// - *Always resume*: Resume only;
+    /// - *Always start over*: Play from 0 (Resume stays in the item menu).
+    ///
+    /// A title that was not started (or was watched: its resume point is
+    /// cleared) has Play only; a series, a season or a collection none.
+    /// Every start looks for prerolls (the player only plays them from 0).
+    static func playButtons(item: MediaItem, resume: ResumeBehavior) -> [PlayButton] {
+        guard item.kind.isPlayable else { return [] }
+        let fromStart = PlayIntent(item: item.id, startMs: 0, lookForPrerolls: true)
+        guard item.user.positionMs > 0, resume != .startOver else { return [PlayButton(role: .play, label: L("Play"), intent: fromStart)] }
+        let resuming = PlayButton(role: .resume, label: resumeLabel(item),
+                                  intent: PlayIntent(item: item.id, startMs: item.user.positionMs, lookForPrerolls: true))
+        guard resume == .ask else { return [resuming] }
+        return [resuming, PlayButton(role: .startOver, label: L("Start Over"), intent: fromStart)]
+    }
+
+    /// "Resume · 1 h 20 left"; "Resume" under a minute left.
+    static func resumeLabel(_ item: MediaItem) -> String {
+        let left = Format.remaining(item)
+        return left.isEmpty ? L("Resume") : L("Resume · \(left)")
+    }
+
+    /// Opens the player over the page (`playPath`).
+    static func press(_ button: PlayButton, router: Router) {
+        router.play(button.intent)
     }
 }
 

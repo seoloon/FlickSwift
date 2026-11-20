@@ -76,8 +76,11 @@ final class DetailModel {
 
     /// Paints the cached copy, replaces it with the server's, then reads
     /// what hangs off it. A failure to read similar titles is not one.
+    /// Called again once the person changed something from the app (a
+    /// playback left, a toggle): the open season's episodes are read again too.
     func load() async {
         guard let catalog else { return }
+        let reloading = childrenLoaded
         if item == nil, let cached = await catalog.cachedItem(id) { adopt(cached) }
         do {
             adopt(try await catalog.item(id))
@@ -92,7 +95,7 @@ final class DetailModel {
         switch kind {
         case .series:
             seasons = (try? await catalog.children(id, kind: .series)) ?? seasons
-            await loadEpisodes()
+            await loadEpisodes(force: reloading)
         case .season, .collection, .playlist:
             if let list = try? await catalog.children(id, kind: kind) { children = list }
         default: break

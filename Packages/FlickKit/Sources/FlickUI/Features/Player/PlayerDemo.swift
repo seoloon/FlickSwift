@@ -37,6 +37,12 @@ import AppKit
 /// Picture through the player's button, with what the system answers logged
 /// (supported, route, active). `-FlickDemoPlayerPiPIgnoreSupport`: see
 /// `pictureInPicture(_:)`. `-FlickDemoPlayerAirPlay`: see `airPlay(_:)`.
+///
+/// `-FlickDemoPlayerResume <seconds>` (task 20): the movie was left that far
+/// in. Its page opens instead of the player; 6 s later the page's first play
+/// button ("Resume · …" with the default *Resume* setting) is pressed, as
+/// `DetailView` presses it. With `-FlickDemoPlayerResumeBack <seconds>`, Back
+/// leaves the player that long after it plays: the page shows the progress made.
 enum PlayerDemo {
     private static let log = Logger(subsystem: "com.seoloon.flick", category: "demo")
 
@@ -55,7 +61,8 @@ enum PlayerDemo {
         }
         let provider: DemoPlaybackProvider
         do {
-            provider = try await DemoPlaybackProvider(file: URL(fileURLWithPath: path), series: ProcessInfo.processInfo.arguments.contains("-FlickDemoPlayerSeries"))
+            provider = try await DemoPlaybackProvider(file: URL(fileURLWithPath: path), series: ProcessInfo.processInfo.arguments.contains("-FlickDemoPlayerSeries"),
+                                                      resumeMs: (argument("-FlickDemoPlayerResume").flatMap(Int.init) ?? 0) * 1000)
         } catch {
             log.error("demo file unusable: \(String(describing: error), privacy: .public)")
             return app.show("Demo file unusable: \(error.localizedDescription)")
@@ -71,10 +78,30 @@ enum PlayerDemo {
         }
         #endif
         log.info("demo player: \(provider.item.title, privacy: .public), \(provider.item.sources.first?.video.first.map { "\($0.codec) \($0.width)x\($0.height) \($0.range)" } ?? "no video", privacy: .public)")
+        if provider.item.user.positionMs > 0 { return await resumeTour(app: app, router: router, item: provider.item) }
         router.play(PlayIntent(item: provider.item.id, lookForPrerolls: false))
         #if os(macOS)
         if let dir = argument("-FlickDemoPlayerSnapshots") { await snapshots(app: app, into: URL(fileURLWithPath: dir)) }
         #endif
+    }
+
+    /// `-FlickDemoPlayerResume`: the page, then its first play button, then
+    /// (`-FlickDemoPlayerResumeBack`) Back once the title has played a while.
+    @MainActor private static func resumeTour(app: AppModel, router: Router, item: MediaItem) async {
+        router.go(.item(item.id, section: router.section))
+        do { try await Task.sleep(for: .seconds(6)) } catch { return }
+        guard let button = DetailView.playButtons(item: app.overridden(item), resume: app.settings.playback.resume).first else { return }
+        log.info("demo resume: pressing \(button.label, privacy: .public), start \(button.intent.startMs) ms")
+        DetailView.press(button, router: router)
+        guard let back = argument("-FlickDemoPlayerResumeBack").flatMap(Int.init) else { return }
+        let session = app.player
+        for _ in 0..<600 where session.snapshot.phase != .playing {
+            do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
+        }
+        log.info("demo resume: playing at \(session.snapshot.positionMs) ms")
+        do { try await Task.sleep(for: .seconds(back)) } catch { return }
+        log.info("demo resume: Back at \(session.snapshot.positionMs) ms")
+        router.back()
     }
 
     /// `-FlickDemoPlayerMenu <root|audio|subtitles|video|resolution|quality|info|details|episodes>`:
@@ -261,7 +288,8 @@ final class DemoPlaybackProvider: PlaybackProvider, Sendable {
     private let episodes: [ItemRef: [MediaItem]]
     private let durationMs: Int
 
-    init(file: URL, series: Bool = false) async throws {
+    /// `resumeMs`: how far in the movie was left (its resume point).
+    init(file: URL, series: Bool = false, resumeMs: Int = 0) async throws {
         self.file = file
         let descriptor = ServerDescriptor(id: ServerID(), kind: .jellyfin, name: "Demo", remoteID: "demo",
                                           baseURL: URL(string: "http://demo.invalid/")!, user: UserProfile(id: "demo", name: "Demo"))
@@ -271,7 +299,7 @@ final class DemoPlaybackProvider: PlaybackProvider, Sendable {
         let ref = { (key: String) in ItemRef(server: descriptor.id, key: key) }
         guard series else {
             item = MediaItem(id: ref("demo"), kind: .movie, title: file.deletingPathExtension().lastPathComponent, year: 2026,
-                             runtimeMs: source.durationMs, sources: [source])
+                             runtimeMs: source.durationMs, user: UserState(positionMs: resumeMs), sources: [source])
             seasons = []
             episodes = [:]
             return
