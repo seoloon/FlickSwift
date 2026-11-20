@@ -20,6 +20,8 @@ let package = Package(
         .package(url: "https://github.com/groue/GRDB.swift", from: "7.0.0"),
         // LGPL variant only: product "MPVKit", never its GPL twin. Pre-release tag, hence `exact:` (D20).
         .package(url: "https://github.com/mpvkit/MPVKit", exact: "1.1.0-n9.0.2"),
+        // Argon2id for profile PINs (ISC), D1. Pinned exactly like MPVKit.
+        .package(url: "https://github.com/jedisct1/swift-sodium", exact: "0.11.0"),
     ],
     targets: [
         .target(name: "FlickTestSupport", dependencies: ["FlickCore", "FlickNet"], path: "Sources/FlickTestSupport"),
@@ -27,7 +29,7 @@ let package = Package(
         .testTarget(name: "FlickCoreTests", dependencies: ["FlickCore", "FlickTestSupport"]),
         .target(name: "FlickNet", dependencies: ["FlickCore"]),
         .testTarget(name: "FlickNetTests", dependencies: ["FlickNet", "FlickTestSupport"]),
-        .target(name: "FlickStorage", dependencies: ["FlickCore", "FlickNet", .product(name: "GRDB", package: "GRDB.swift")]),
+        .target(name: "FlickStorage", dependencies: ["FlickCore", "FlickNet", .product(name: "GRDB", package: "GRDB.swift"), .product(name: "Sodium", package: "swift-sodium")]),
         .testTarget(name: "FlickStorageTests", dependencies: ["FlickStorage", "FlickCore", "FlickTestSupport"]),
         .target(name: "FlickProviders", dependencies: ["FlickCore", "FlickNet", "FlickStorage"]),
         .testTarget(name: "FlickProvidersTests", dependencies: ["FlickProviders", "FlickCore", "FlickNet", "FlickTestSupport"], resources: [.copy("Fixtures")]),

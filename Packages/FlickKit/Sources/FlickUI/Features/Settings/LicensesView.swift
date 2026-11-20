@@ -25,6 +25,8 @@ struct LicensesView: View {
         [
             Entry(title: "Flick", note: "MPL-2.0", file: "MPL-2.0"),
             Entry(title: "GRDB.swift", note: L("MIT licence"), file: "GRDB-MIT"),
+            Entry(title: "swift-sodium", note: L("ISC · Argon2id hashing of profile PINs"), file: "swift-sodium"),
+            Entry(title: "libsodium", note: L("ISC · the library behind swift-sodium"), file: "libsodium"),
             Entry(title: "MPVKit", note: L("LGPL-3.0 · MPVKit's LGPL build; also Nettle and GMP (LGPL-3.0-or-later)"), file: "LesserGeneralPublic-3.0"),
             Entry(title: L("GNU Lesser General Public License 2.1"),
                   note: L("LGPL-2.1-or-later · mpv, FFmpeg, libplacebo, libbluray, GnuTLS, FriBidi"), file: "LesserGeneralPublic-2.1"),

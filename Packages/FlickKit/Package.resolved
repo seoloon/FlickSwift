@@ -1,5 +1,5 @@
 {
-  "originHash" : "81e777b896ab78a23ece5483b1dd610f0509ff3110466586a42a4f4d5d98748d",
+  "originHash" : "751e277071973f9ab29e59acaca9db38345c8403b184801883bbeb6684fc0f61",
   "pins" : [
     {
       "identity" : "grdb.swift",
@@ -17,6 +17,15 @@
       "state" : {
         "revision" : "98c3453e252922e3136422da3fbb2e341ed9edc8",
         "version" : "1.1.0-n9.0.2"
+      }
+    },
+    {
+      "identity" : "swift-sodium",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/jedisct1/swift-sodium",
+      "state" : {
+        "revision" : "cfd195c76882aa9b997560ca7cb95d72fbf5db00",
+        "version" : "0.11.0"
       }
     }
   ],
