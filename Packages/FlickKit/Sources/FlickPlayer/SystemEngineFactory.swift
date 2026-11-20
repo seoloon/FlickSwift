@@ -27,7 +27,12 @@ public struct SystemEngineFactory: EngineFactory {
                 Task { await capabilities.add(notes: notes) }
             })
         case .native:
+            #if os(macOS)
+            // The player the AirPlay picker routes (`AirPlayHost`).
+            return AVPlayerEngine(settings: settings(), player: AirPlayHost.player)
+            #else
             return AVPlayerEngine(settings: settings())
+            #endif
         }
     }
 }

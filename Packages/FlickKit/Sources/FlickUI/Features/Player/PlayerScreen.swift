@@ -49,7 +49,7 @@ struct PlayerScreen: View {
     private func open() {
         guard model == nil else { return }
         #if DEBUG
-        let made = PlayerModel(app: app, intent: intent, pip: PlayerDemo.pictureInPicture(app.player))
+        let made = PlayerModel(app: app, intent: intent, pip: PlayerDemo.pictureInPicture(app.player), airPlay: PlayerDemo.airPlay(app.player))
         #else
         let made = PlayerModel(app: app, intent: intent)
         #endif
@@ -105,11 +105,13 @@ private struct PlayerContent: View {
             if model.miniPlayer {
                 PiPOverlay(model: model, visible: hovering || model.phase == .paused)
             } else {
+                if let route = model.casting { CastingOverlay(route: route, item: model.item) }
                 scrims
                 prompts
                 chrome
             }
             #else
+            if let route = model.casting { CastingOverlay(route: route, item: model.item) }
             scrims
             prompts
             chrome
@@ -346,6 +348,49 @@ extension PlayerContent {
         }
         .alignmentGuide(.top) { $0[.bottom] + 4 }
         .flickAnimation(Motion.panel, value: model.episodesOpen)
+    }
+}
+
+/// The video is on an AirPlay receiver: the desktop's `CastOverlay` (its
+/// icon in a circle, "Casting to …", the title and its subtitle) over a
+/// black ground at 90 %. The bar under it keeps the transport and the
+/// timeline (the desktop's overlay draws its own).
+private struct CastingOverlay: View {
+    var route: AirPlayRoute
+    var item: MediaItem?
+
+    var body: some View {
+        ZStack {
+            Color.black.opacity(0.9).ignoresSafeArea()
+            VStack(spacing: 24) {
+                Image(systemName: "airplayvideo")
+                    .font(.system(size: 28))
+                    .frame(width: 64, height: 64)
+                    .background(Circle().fill(.white.opacity(0.1)))
+                    .accessibilityHidden(true)
+                VStack(spacing: 4) {
+                    Text(route.name.map { L("Casting to \($0)") } ?? L("Casting to an AirPlay device"))
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.6))
+                    if let item {
+                        Text(item.episode.flatMap(\.seriesTitle) ?? item.title)
+                            .font(.system(size: 24, weight: .bold))
+                            .tracking(-0.5)
+                        if let subtitle = PlayerBottomBar.subtitle(item) {
+                            Text(subtitle)
+                                .font(.system(size: 15))
+                                .foregroundStyle(.white.opacity(0.6))
+                        }
+                    }
+                }
+                .multilineTextAlignment(.center)
+            }
+            .frame(maxWidth: 544)
+            .padding(32)
+            .accessibilityElement(children: .combine)
+        }
+        .allowsHitTesting(false)
+        .transition(.opacity)
     }
 }
 

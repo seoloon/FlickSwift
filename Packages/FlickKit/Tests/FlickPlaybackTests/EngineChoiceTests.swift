@@ -339,6 +339,44 @@ func avPlayerIneligibleFilesStayOnMPVAndSayWhy(_ t: IneligibleCase) throws {
     #expect(movText.subtitles == .local(index: 3, external: false))
 }
 
+/// Task 5 minors (T18): the receiver fetches and decodes the stream, so
+/// this device's decoders and its multichannel route say nothing about it.
+@Test func airPlayLeavesThisDevicesDecodersAndAtmosRouteOut() throws {
+    let o = mp4(video(.h264, 1920, 1080, 8, .sdr), [audio(1, .eac3, 6, "en", .dolbyAtmos)])
+    let c = caps(.unsupported, [atmosTV], os: .iOS, dolbyVision: nil)
+
+    let here = try decide(o, c, context())
+    #expect(engineReasons(here).map(\.code) == [ReasonCode.engineNativeAtmos])
+    #expect(here.hardwareDecode == true)
+    #expect(has(here, ReasonCode.hwdec))
+
+    let airPlay = try decide(o, c, context(.automatic, mpvWithoutHDR, .airPlay))
+    #expect(airPlay.engine == .native)
+    #expect(engineReasons(airPlay).map(\.code) == [ReasonCode.engineNativeAirPlay])
+    #expect(airPlay.hardwareDecode == nil)
+    #expect(!has(airPlay, ReasonCode.hwdec))
+    #expect(!airPlay.reasons.contains { $0.message.contains("Living Room TV") }, "\(airPlay.reasons)")
+    if case .bitstream = airPlay.audio { Issue.record("Atmos to this device's route on AirPlay: \(airPlay.audio)") }
+
+    // CPU decoding here is not the receiver's either.
+    var noGPU = c
+    noGPU.video.hardwareDecoders = []
+    let software = try decide(o, noGPU, context(.automatic, mpvWithoutHDR, .airPlay))
+    #expect(!has(software, ReasonCode.swdec))
+}
+
+/// Task 5 minor (T18): only the container fails and the server refuses a
+/// remux: a server stream with nothing re-encoded is asked.
+@Test func airPlayContainerOnlyWithRemuxRefusedAsksACopyingServerStream() throws {
+    let c = caps(.unsupported, [spk], dolbyVision: nil)
+    var noRemux = Settings()
+    noRemux.playback.allowDirectStream = false
+    let d = try decide(mkv(video(.h264, 1920, 1080, 8, .sdr), [aac]), c, noRemux, context(.automatic, mpvWithoutHDR, .airPlay))
+    #expect(d.delivery == .transcode(video: nil, audio: nil, maxBitrate: nil, maxWidth: nil, audioChannels: nil, burnSubtitle: nil))
+    #expect(reason(d, ReasonCode.airPlayServerHLS)?.message == "MKV container is not supported by the system player; the server sends an HLS stream for AirPlay (video copied, audio copied)")
+    #expect(d.label == .serverTranscode)
+}
+
 // MARK: - Cross-scenario guarantee
 
 /// Every decision of `DecideTests` (the 27 desktop scenarios and the two

@@ -167,6 +167,10 @@ enum EngineChoice {
             )
             throw Unplayable(reasons: decision.reasons + reasons + log.reasons)
         }
+        // Only the container, and the server refuses a remux (Direct Stream
+        // off for this user or in settings): a server stream with nothing
+        // re-encoded asked (`.transcode(nil, nil, …)`, streams copied into
+        // HLS); a server that will not copy them re-encodes as it decides.
         let video = videoOK ? (burn != nil ? videoCodec : nil) : .h264
         return transcode(video: video, audio: audioOK ? nil : .aac, maxBitrate: nil, maxWidth: nil, audioChannels: nil)
     }

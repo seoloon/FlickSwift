@@ -103,6 +103,8 @@ final class PlayerModel {
     var pipActive: Bool { miniPlayer || systemPiP }
     /// System Picture in Picture for this player.
     @ObservationIgnored let pip: PiPController
+    /// The AirPlay route for this player (task 18).
+    @ObservationIgnored let airPlay: AirPlayCoordinator
     /// Called once when the player is left.
     @ObservationIgnored var onClose: @MainActor () -> Void = {}
 
@@ -141,16 +143,23 @@ final class PlayerModel {
         var duration: Int?
     }
 
-    /// `pip`: system Picture in Picture (default: the system's, over the app's session).
-    init(app: AppModel, intent: PlayIntent, clock: any Clock<Duration> = ContinuousClock(), pip: PiPController? = nil) {
+    /// `pip`: system Picture in Picture (default: the system's, over the
+    /// app's session). `airPlay`: the AirPlay route (default: the system's).
+    init(app: AppModel, intent: PlayIntent, clock: any Clock<Duration> = ContinuousClock(), pip: PiPController? = nil, airPlay: AirPlayCoordinator? = nil) {
         self.app = app
         self.intent = intent
         self.clock = clock
         self.now = Self.stopwatch(clock)
         self.pip = pip ?? PiPController(session: app.player)
+        self.airPlay = airPlay ?? AirPlayCoordinator(session: app.player, routes: SystemAirPlayRoutes())
         self.pip.onActiveChange = { [weak self] on in self?.systemPictureInPictureChanged(on) }
         self.pip.onRestore = { [weak self] in self?.restoreFromPictureInPicture() }
         self.pip.onFailure = { [weak self] error in
+            guard let self, !self.closed, !self.displaced else { return }
+            self.app.show(errorText(error))
+        }
+        self.airPlay.isOwner = { [weak self] in self?.ownsSession ?? false }
+        self.airPlay.onFailure = { [weak self] error in
             guard let self, !self.closed, !self.displaced else { return }
             self.app.show(errorText(error))
         }
@@ -179,15 +188,21 @@ final class PlayerModel {
     var showsSkip: Bool { activeMarker != nil && skipMode == .button }
 
     /// The Up Next rule (`PlaybackFlow.showsNextUp`); drives the countdown.
+    /// Not while casting: the receiver plays to the end, then the next
+    /// episode goes to it (the desktop's `!cast.active`).
     var showsNextUp: Bool {
-        PlaybackFlow.showsNextUp(positionMs: positionMs, durationMs: timeline.durationMs, markers: markers, hasNext: next != nil, dismissed: nextDismissed, settings: app.settings)
+        casting == nil && PlaybackFlow.showsNextUp(positionMs: positionMs, durationMs: timeline.durationMs, markers: markers, hasNext: next != nil, dismissed: nextDismissed, settings: app.settings)
     }
 
     /// The Up Next card gives way to a Skip button; none in Picture in Picture.
     var nextUpVisible: Bool { showsNextUp && !showsSkip && !pipActive }
 
     /// The controls show: the timer, or not playing, or a panel open.
-    var chromeVisible: Bool { chrome || phase != .playing || menuOpen || episodesOpen }
+    /// While casting the controls stay, as the desktop's cast overlay.
+    var chromeVisible: Bool { chrome || phase != .playing || menuOpen || episodesOpen || casting != nil }
+
+    /// The AirPlay receiver showing the video (`AirPlayCoordinator.casting`).
+    var casting: AirPlayRoute? { displaced ? nil : airPlay.casting }
 
     /// Not under the error screen (M4), as the preroll's Skip.
     var skipButtonVisible: Bool { showsSkip && error == nil && !pipActive && (!skipExpired || chromeVisible) }
@@ -227,6 +242,7 @@ final class PlayerModel {
         hideTask?.cancel()
         watch?.cancel()
         pip.close()
+        airPlay.close()
         if pipActive && ownsSession { session.setPictureInPicture(false) }
         if let playing, session.nowPlaying.item == playing { session.stop() }
         closed = true
@@ -495,10 +511,19 @@ final class PlayerModel {
         listening = true
         playing = intent.item
         loadStartMs = intent.startMs
+        // Under system Picture in Picture the next title plays for it, on
+        // the system player when it can (its layer is what PiP shows). With
+        // an AirPlay receiver chosen it plays there; one that cannot take it
+        // says so, and the title plays here.
+        let here: PlaybackPurpose = systemPiP ? .pictureInPicture : .local
+        let purpose = airPlay.purpose(else: here, silent: request.silent)
         do {
-            // Under system Picture in Picture the next title plays for it, on
-            // the system player when it can (its layer is what PiP shows).
-            try await session.play(request, provider: provider, settings: app.settings, displayID: displayID, purpose: systemPiP ? .pictureInPicture : .local)
+            if purpose == .airPlay {
+                let outcome = try await session.play(request, provider: provider, settings: app.settings, displayID: displayID, purpose: .airPlay, resumingFor: here)
+                if let failure = outcome.failure, mine == generation { airPlay.receiverRefused(failure) }
+            } else {
+                try await session.play(request, provider: provider, settings: app.settings, displayID: displayID, purpose: purpose)
+            }
         } catch {
             guard mine == generation else { return }
             fail(error)
@@ -592,8 +617,11 @@ final class PlayerModel {
         finished = false
         loadStarted = false
         loadStartMs = 0
-        // Displaced, this player plays again: its PiP follows the session again.
-        if displaced { pip.follow() }
+        // Displaced, this player plays again: its PiP and AirPlay follow the session again.
+        if displaced {
+            pip.follow()
+            airPlay.follow()
+        }
         displaced = false
         committed = false
         lastPositionMs = nil
@@ -633,8 +661,10 @@ final class PlayerModel {
         phase = .idle
         chrome = true
         // The session is another window's now: no PiP controller here on its
-        // title's layer, and nothing possible from this player.
+        // title's layer, and nothing possible from this player; nor does it
+        // follow the AirPlay route.
         pip.close()
+        airPlay.close()
     }
 
     private func cancelTitleTasks() {
@@ -667,7 +697,7 @@ final class PlayerModel {
     }
 
     /// The session plays the title this model asked for: commands may go to it.
-    private var ownsSession: Bool {
+    var ownsSession: Bool {
         guard let playing, playing == intent.item else { return false }
         return session.nowPlaying.item == playing
     }

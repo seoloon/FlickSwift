@@ -162,10 +162,16 @@ struct PlayerBottomBar: View {
         #endif
     }
 
-    /// AirPlay (task 18), Episodes, the menu, Picture in Picture and full
+    /// AirPlay (`RoutePickerButton`), Episodes, the menu, Picture in Picture and full
     /// screen (macOS: elsewhere the player is always full screen, D13).
     private var options: some View {
         HStack(spacing: 4) {
+            #if !os(tvOS)
+            // The desktop's Cast button, absent from a preroll (D16: none on tvOS).
+            if model.intent.preroll == nil {
+                RoutePickerButton()
+            }
+            #endif
             if model.item?.episode?.series != nil {
                 toggle(icon: "list.bullet.rectangle", label: L("Episodes"), on: model.episodesOpen) {
                     model.menuOpen = false

@@ -68,10 +68,14 @@ public final class AVPlayerEngine: PlayerEngine {
     /// case, where the format appears only after `readyToPlay`.
     var videoProbe: NativeMedia.VideoProbe = { await NativeMedia.video($0, item: $1) }
 
-    public init(settings: Settings) {
+    /// `player`: the AVPlayer to play on. On macOS the app passes its one
+    /// routed player (`AirPlayHost.player`), so an AirPlay route chosen in
+    /// the picker stays through a relaunch; one engine uses it at a time
+    /// (the session shuts the last one down first).
+    public init(settings: Settings, player: AVPlayer = AVPlayer()) {
         (events, continuation) = AsyncStream.makeStream(of: EngineEvent.self)
         self.settings = settings
-        player = AVPlayer()
+        self.player = player
         player.allowsExternalPlayback = true
         // The decision picks the tracks, not the system's language preferences.
         player.appliesMediaSelectionCriteriaAutomatically = false

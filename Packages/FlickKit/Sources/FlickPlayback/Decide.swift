@@ -123,7 +123,9 @@ public enum DecisionEngine {
                 if let a = audio {
                     if transcodingAudio {
                         .serverDetermined
-                    } else if engine == .native, let route = EngineChoice.nativeAtmosRoute(a, device: device, os: caps.system.os, settings: settings) {
+                    } else if engine == .native, input.engine.purpose != .airPlay,
+                              let route = EngineChoice.nativeAtmosRoute(a, device: device, os: caps.system.os, settings: settings) {
+                        // Not on AirPlay: this device's route is not the receiver's.
                         nativeAtmos(route, log: &log)
                     } else if engine == .native {
                         nativeAudio(a, device: device, settings: settings, ac3Encoder: input.engine.mpv.ac3Encoder, log: &log)
@@ -154,7 +156,11 @@ public enum DecisionEngine {
             default: nil
             }
         func decision(_ out: LocalOutputs, _ engine: EngineKind, _ engineReasons: [DecisionReason]) -> PlaybackDecision {
-            PlaybackDecision(
+            // AirPlay: the receiver fetches and decodes the stream, so this
+            // device's decoders say nothing about it (Task 5 minor, T18).
+            let receiverDecodes = engine == .native && input.engine.purpose == .airPlay
+            let localDecode: Set<String> = [ReasonCode.hwdec, ReasonCode.swdec, ReasonCode.hwdecDisabled, ReasonCode.hwdecUnknown]
+            return PlaybackDecision(
                 label: out.label,
                 sourceID: source.id,
                 delivery: out.delivery,
@@ -163,9 +169,9 @@ public enum DecisionEngine {
                 video: out.video,
                 audio: out.audio,
                 subtitles: out.subtitles,
-                hardwareDecode: hardwareDecode,
+                hardwareDecode: receiverDecodes ? nil : hardwareDecode,
                 engine: engine,
-                reasons: log.reasons + out.reasons + engineReasons
+                reasons: (receiverDecodes ? log.reasons.filter { !localDecode.contains($0.code) } : log.reasons) + out.reasons + engineReasons
             )
         }
 

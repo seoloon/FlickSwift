@@ -238,7 +238,16 @@
     "Cancel" : {
 
     },
+    "Cast" : {
+
+    },
     "Cast & Crew" : {
+
+    },
+    "Casting to %@" : {
+
+    },
+    "Casting to an AirPlay device" : {
 
     },
     "Certificate checks are off. Connections could be intercepted on untrusted networks." : {

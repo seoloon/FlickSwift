@@ -36,7 +36,7 @@ import AppKit
 /// the `-FlickDemoPlayerSnapshots` folder. Elsewhere: system Picture in
 /// Picture through the player's button, with what the system answers logged
 /// (supported, route, active). `-FlickDemoPlayerPiPIgnoreSupport`: see
-/// `pictureInPicture(_:)`.
+/// `pictureInPicture(_:)`. `-FlickDemoPlayerAirPlay`: see `airPlay(_:)`.
 enum PlayerDemo {
     private static let log = Logger(subsystem: "com.seoloon.flick", category: "demo")
 
@@ -122,6 +122,45 @@ enum PlayerDemo {
         guard ProcessInfo.processInfo.arguments.contains("-FlickDemoPlayerPiPIgnoreSupport") else { return nil }
         log.info("demo pip: isPictureInPictureSupported=\(SystemPictureInPictureController.isSupported), ignored")
         return PiPController(session: session, supported: true)
+    }
+
+    /// `-FlickDemoPlayerAirPlay <name>` (task 18): a simulated AirPlay route
+    /// named `name` is chosen 4 s after the player opens, and the system
+    /// player's video counts as on the receiver: the title is relaunched
+    /// for it, and the player says "Casting to <name>". With
+    /// `-FlickDemoPlayerAirPlayFor <seconds>`, the route goes back to this
+    /// device after that long. No real receiver is involved.
+    @MainActor static func airPlay(_ session: PlayerSession) -> AirPlayCoordinator? {
+        guard let name = argument("-FlickDemoPlayerAirPlay") else { return nil }
+        let routes = DemoAirPlayRoutes()
+        let leaveAfter = argument("-FlickDemoPlayerAirPlayFor").flatMap(Int.init)
+        Task { @MainActor in
+            do { try await Task.sleep(for: .seconds(4)) } catch { return }
+            log.info("demo airplay: route \(name, privacy: .public) chosen")
+            routes.route = AirPlayRoute(name: name)
+            guard let leaveAfter else { return }
+            do { try await Task.sleep(for: .seconds(leaveAfter)) } catch { return }
+            log.info("demo airplay: route back to this device")
+            routes.route = nil
+        }
+        return AirPlayCoordinator(session: session, routes: routes)
+    }
+
+    /// A route set by the demo; the system player's video is "on the
+    /// receiver" whenever the route is chosen and the engine is AVPlayer.
+    @MainActor private final class DemoAirPlayRoutes: AirPlayRouteSource {
+        var route: AirPlayRoute? {
+            didSet { onChange?() }
+        }
+        var videoOnReceiver: Bool { route != nil && native }
+        var onChange: (@MainActor () -> Void)?
+        private var native = false
+
+        func watch(_ engine: (any PlayerEngine)?) {
+            native = engine?.kind == .native
+            log.info("demo airplay: engine \(engine?.kind.rawValue ?? "none", privacy: .public)")
+            onChange?()
+        }
     }
 
     /// `-FlickDemoPlayerPiP`: the mini player (macOS) or system Picture in Picture.
