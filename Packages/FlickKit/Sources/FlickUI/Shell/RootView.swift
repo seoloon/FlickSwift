@@ -20,6 +20,7 @@ public struct RootView: View {
             .environment(app.ambient)
             .environment(app.registry)
             .environment(\.imageLoader, app.images)
+            .environment(\.profileAvatars, app.profileAvatars)
             .environment(\.frostedGlass, appearance.blur)
             .environment(\.animationIntensity, appearance.animationIntensity)
             .foregroundStyle(.white)

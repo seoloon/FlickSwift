@@ -107,6 +107,15 @@ public final class AppModel {
     public let profiles: ProfileService
     public let catalog: Catalog
     public let images: ImageLoader
+
+    /// Profile pictures for `ProfileAvatar`: the server's, through the image
+    /// cache and the network policy; `nil` bytes = initials.
+    public var profileAvatars: ProfileAvatarSource {
+        ProfileAvatarSource { [profiles, images] card in
+            guard let url = await profiles.avatarURL(for: card.id) else { return nil }
+            return try? await images.avatar(url)
+        }
+    }
     public let ambient: AmbientState
     /// What this device can play (displays, audio routes, decoders), probed
     /// on first use and again when they change.

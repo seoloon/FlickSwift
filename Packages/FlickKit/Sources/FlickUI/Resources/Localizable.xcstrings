@@ -642,6 +642,9 @@
     "Graphics decoders on this computer: %@" : {
 
     },
+    "Graphics decoders on this device: %@" : {
+
+    },
     "Guest star" : {
 
     },
@@ -966,6 +969,9 @@
 
     },
     "Only changes how the picture is drawn on this computer, to ease the graphics card; the processor works more. It does not change what is downloaded: for that, use the network limit." : {
+
+    },
+    "Only changes how the picture is drawn on this device, to ease the graphics card; the processor works more. It does not change what is downloaded: for that, use the network limit." : {
 
     },
     "Only signs and foreign dialogue." : {
@@ -1415,6 +1421,9 @@
 
     },
     "What to do when this computer would decode a stream on the processor." : {
+
+    },
+    "What to do when this device would decode a stream on the processor." : {
 
     },
     "When flagged" : {

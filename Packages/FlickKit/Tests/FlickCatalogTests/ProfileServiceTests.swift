@@ -301,6 +301,18 @@ private func isLocked(_ error: FlickError?) -> Bool {
         #expect(rig.card(named: "Kid")?.color == "#3ecf8e")
     }
 
+    @Test func avatarURLIsTheServerPictureUnlessTheStyleIsInitials() async throws {
+        var a = server("A", user: "Alice")
+        a.user.avatar = URL(string: "http://a.local/Users/alice/Images/Primary?tag=t")!
+        let kid = try manual("Kid", [a])
+        let rig = try Rig(servers: [a], config: config(.local, [kid]))
+        #expect(rig.profiles.avatarURL(for: kid.id) == a.user.avatar)
+        #expect(rig.card(named: "Kid")?.avatarKey != nil)
+        try await rig.profiles.update(kid.id, edit: ProfileEdit(avatar: .initials), pin: nil, ownerPin: nil)
+        #expect(rig.profiles.avatarURL(for: kid.id) == nil)
+        #expect(rig.profiles.avatarURL(for: ProfileID()) == nil)
+    }
+
     @Test func mergeIsTransitiveAndUnmergeRestoresThePeople() async throws {
         let a = server("A", user: "Alice"), b = server("B", user: "Ally"), c = server("C", user: "Al")
         let rig = try Rig(servers: [a, b, c], config: config(.serverUsers))

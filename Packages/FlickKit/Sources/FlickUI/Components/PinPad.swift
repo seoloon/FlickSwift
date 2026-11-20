@@ -23,6 +23,8 @@ struct PinPad: View {
     @State private var locked = 0
     @State private var shakes = 0
     @FocusState private var focused: Bool
+    /// tvOS: the key under the Siri Remote's focus; starts on "5" like the desktop.
+    @FocusState private var focusedKey: String?
 
     private var blocked: Bool { busy || locked > 0 }
 
@@ -55,7 +57,7 @@ struct PinPad: View {
         #if !os(iOS)
         .onExitCommand { onCancel?() }
         #endif
-        .onAppear { focused = !isTV }
+        .onAppear { if isTV { focusedKey = "5" } else { focused = true } }
         .task(id: locked) {
             guard locked > 0 else { return }
             try? await Task.sleep(for: .seconds(1))
@@ -98,14 +100,14 @@ struct PinPad: View {
                 GridRow {
                     ForEach(1...3, id: \.self) { col in
                         let digit = String(row * 3 + col)
-                        PinKey(label: digit, disabled: blocked) { add(digit) }
+                        PinKey(label: digit, dimmed: blocked, focus: $focusedKey) { add(digit) }
                     }
                 }
             }
             GridRow {
                 Color.clear.frame(width: 72, height: 72)
-                PinKey(label: "0", disabled: blocked) { add("0") }
-                PinKey(label: L("Delete"), icon: "delete.left", disabled: blocked, action: erase)
+                PinKey(label: "0", dimmed: blocked, focus: $focusedKey) { add("0") }
+                PinKey(label: L("Delete"), icon: "delete.left", dimmed: blocked, focus: $focusedKey, action: erase)
             }
         }
     }
@@ -137,7 +139,10 @@ struct PinPad: View {
 private struct PinKey: View {
     var label: String
     var icon: String?
-    var disabled: Bool
+    /// Dimmed while a check runs or the pad is locked. Never `.disabled`: on tvOS a
+    /// disabled button leaves the focus chain and the remote loses its place.
+    var dimmed: Bool
+    var focus: FocusState<String?>.Binding
     var action: () -> Void
 
     var body: some View {
@@ -156,8 +161,8 @@ private struct PinKey: View {
         }
         .buttonStyle(FlickPressStyle(pressedScale: 0.92))
         .flickFocusable()
-        .disabled(disabled)
-        .opacity(disabled ? 0.4 : 1)
+        .focused(focus, equals: label)
+        .opacity(dimmed ? 0.4 : 1)
         .accessibilityLabel(label)
     }
 }

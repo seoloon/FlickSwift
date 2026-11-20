@@ -53,6 +53,22 @@ public actor ImageLoader {
         return try await task.value
     }
 
+    /// A profile's picture from its public URL (no credentials sent), cached
+    /// on disk under `avatarCacheKey`.
+    public func avatar(_ url: URL) async throws -> Data {
+        let key = avatarCacheKey(url)
+        if let hit = await cache.get(key) { return hit }
+        if let running = inflight[key] { return try await running.value }
+        let task = Task { [cache, http] () throws -> Data in
+            let (bytes, _) = try await http.data(for: URLRequest(url: url), limit: ImageLoader.maxBytes)
+            try? await cache.put(key, data: bytes)
+            return bytes
+        }
+        inflight[key] = task
+        defer { inflight[key] = nil }
+        return try await task.value
+    }
+
     /// The palette of an image's smallest rendition, memoised.
     public func palette(_ image: ImageRef) async throws -> Palette {
         if let known = palettes[image] { return known }

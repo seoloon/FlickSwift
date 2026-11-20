@@ -87,3 +87,16 @@ private func setup(url: String, headers: [String: String] = [:]) async throws ->
     #expect(a.base == b.base)
     #expect(session.requests.count == 1)
 }
+
+@Test func avatarIsFetchedWithoutCredentialsThenServedFromTheCache() async throws {
+    let cache = try tempCache()
+    let catalog = Catalog(cache: try MetadataCache(path: nil), ttlSecs: 60)
+    let (client, session) = HTTPClient.recordingStub { _ in (200, [:], Data([7, 7, 7])) }
+    let loader = ImageLoader(cache: cache, catalog: catalog, http: client)
+    let url = URL(string: "http://home.local/Users/u/Images/Primary?tag=t")!
+    #expect(try await loader.avatar(url) == Data([7, 7, 7]))
+    #expect(try await loader.avatar(url) == Data([7, 7, 7]))
+    #expect(session.requests.count == 1)
+    #expect(session.requests[0].value(forHTTPHeaderField: "Authorization") == nil)
+    #expect(await cache.get(avatarCacheKey(url)) == Data([7, 7, 7]))
+}

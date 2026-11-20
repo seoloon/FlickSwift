@@ -167,6 +167,12 @@ public final class ProfileService {
         return out
     }
 
+    /// The profile's server picture, when its style is "server" and one of
+    /// its accounts has one; `nil` = initials.
+    public func avatarURL(for id: ProfileID) -> URL? {
+        resolved(id).flatMap(Profiles.avatar(of:))
+    }
+
     private func resolved(_ id: ProfileID) -> Profiles.Resolved? {
         resolved().first { $0.profile.id == id }
     }
