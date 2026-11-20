@@ -158,8 +158,11 @@ public final class PlayerSession {
     /// come back in provider numbering (container index, or the URL of an
     /// external subtitle); a server stream only holds the requested tracks.
     /// Before the title started, the position is the requested start; a
-    /// preroll stays silent; a paused title restarts paused.
-    public func resumeRequest() -> PlayRequest? {
+    /// preroll stays silent. The title restarts playing, as the desktop's
+    /// `player_reload` does (a quality or subtitle reload, the mpv fallback);
+    /// `keepingPause` (a purpose switch: Picture in Picture, AirPlay, which
+    /// the desktop does not have) restarts a paused title paused (R-T18-4).
+    public func resumeRequest(keepingPause: Bool = false) -> PlayRequest? {
         guard let s = current else { return nil }
         let decidedSubtitle: TrackRequest =
             switch s.decision.subtitles {
@@ -185,7 +188,7 @@ public final class PlayerSession {
             audio: audio,
             subtitle: subtitle,
             silent: s.request.silent,
-            startPaused: s.started ? snapshot.phase == .paused : s.request.startPaused
+            startPaused: keepingPause && (s.started ? snapshot.phase == .paused : s.request.startPaused)
         )
     }
 

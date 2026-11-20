@@ -767,6 +767,26 @@ private func has(_ d: PlaybackDecision?, _ code: String) -> Int {
         #expect(f.session.snapshot.phase == .playing)
     }
 
+    /// A quality change reloads a paused title playing, as the desktop's
+    /// `player_reload` does (R-T18-4): only a purpose switch keeps it paused.
+    @Test func aQualityReloadWhilePausedPlays() async throws {
+        let f = try Fixture()
+        try await f.play()
+        await f.start()
+        await f.emit(.position(ms: 30_000), .paused(true))
+        #expect(f.session.snapshot.phase == .paused)
+        var settings = Settings()
+        settings.playback.maxBitrate = 4_000_000
+        try await f.session.reload(settings: settings)
+        await f.settle()
+        #expect(f.engine.loads.last?.startMs == 30_000)
+        await f.emit(.fileLoaded, .playbackRestart)
+        #expect(f.engine.commands.last == .setPause(false))
+        #expect(f.session.snapshot.phase == .playing)
+        #expect(f.reports.last?.kind == .start)
+        #expect(f.reports.last?.state == .playing)
+    }
+
     // MARK: Display criteria (tvOS, D12)
 
     @Test func displayCriteriaFollowBothEnginesOnTVOSAndClearOnStop() async throws {

@@ -13,8 +13,9 @@ public struct PlayRequest: Hashable, Sendable {
     public var subtitle: TrackRequest
     /// Prerolls: played, never reported to the server.
     public var silent: Bool
-    /// The title starts paused (a relaunch of a paused title: a purpose
-    /// switch, a quality change). Otherwise a title always starts playing.
+    /// The title starts paused (a paused title moved to another purpose:
+    /// Picture in Picture, AirPlay). Otherwise a title always starts playing,
+    /// reloads included (R-T18-4).
     public var startPaused: Bool
 
     public init(item: ItemRef, sourceID: String? = nil, startMs: Int? = nil, audio: TrackRequest = .auto, subtitle: TrackRequest = .auto, silent: Bool = false, startPaused: Bool = false) {

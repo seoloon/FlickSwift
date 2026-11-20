@@ -74,7 +74,7 @@ extension PlayerSession {
             // preroll) makes mpv pause for `keep-open`, which can land after
             // the unpause done before `loadfile`. What the engine said, not the
             // phase (the desktop reads mpv's `pause`).
-            // A relaunch of a paused title (`startPaused`) stays paused.
+            // A paused title moved to another purpose (`startPaused`) stays paused.
             var paused = enginePaused
             if paused != s.request.startPaused {
                 do {

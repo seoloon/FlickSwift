@@ -23,7 +23,7 @@ extension PlayerSession {
     /// for the fallback instead, and `failure` says why.
     @discardableResult
     public func switchPurpose(_ purpose: PlaybackPurpose, resumingFor fallback: PlaybackPurpose?) async throws(FlickError) -> PurposeSwitch {
-        guard let s = current, let request = resumeRequest() else { throw Self.nothingPlaying }
+        guard let s = current, let request = resumeRequest(keepingPause: true) else { throw Self.nothingPlaying }
         return try await start(request, provider: s.provider, settings: s.requestedSettings, displayID: s.displayID, purpose: purpose, resumingFor: fallback, nativeFailure: s.nativeFailure)
     }
 
