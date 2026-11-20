@@ -277,8 +277,6 @@ import Synchronization
         #expect(options.map(\.value) == ["", "Inter", "Roboto", "Montserrat", "Poppins", "Futura"], "the default once; a typed family stays")
     }
 
-    /// Every licence listed has its text in the bundle, and no bundled file
-    /// name says GPL (the LGPL-only check over Flick.app).
     /// R-F-1: the root certificates mpv verifies servers against on iOS
     /// and tvOS ship with the app, and the Licences screen lists them.
     @Test func theBundledRootCertificatesShipWithTheirLicence() throws {
@@ -290,6 +288,8 @@ import Synchronization
         #expect(entry.note.hasPrefix("MPL-2.0"))
     }
 
+    /// Every licence listed has its text in the bundle, and no bundled file
+    /// name says GPL (the LGPL-only check over Flick.app).
     @Test func everyLicenceTextIsBundled() {
         for entry in LicensesView.entries {
             if let file = entry.file {

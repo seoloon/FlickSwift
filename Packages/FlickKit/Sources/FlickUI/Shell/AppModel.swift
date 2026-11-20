@@ -68,10 +68,12 @@ struct PlaybackPatch: Hashable, Sendable {
     /// The fields this device's playback set (a toggle since takes its own back).
     var fields: FlagOverride
     /// When the playback started (wall clock): data the server stamps as
-    /// played at or after it already counts this playback.
+    /// played at or after it counts this playback, once read after `answeredAt`.
     var since: Date
-    /// The Stop report is answered: from then on, fresh data wins.
-    var reported = false
+    /// When the Stop report was answered; nil until then. Only a copy read
+    /// after it replaces this patch (`AppModel.overridden`).
+    var answeredAt: Date?
+    var reported: Bool { answeredAt != nil }
     /// Bumped by each playback of the item: an older wait changes nothing.
     var generation: Int
 }
@@ -429,12 +431,16 @@ public final class AppModel {
     ///
     /// What a playback set (`commitPlayback`) masks the server's values until
     /// its Stop report is answered, so no card flashes the old resume point.
-    /// After that, data the server stamps as played since that playback
-    /// started (a read after the report, another device later) shows as it
-    /// is; older data (a grid loaded before) still shows the playback's values.
+    /// After that, a copy read from the server after that answer
+    /// (`MediaItem.readAt`) that the server stamps as played since the playback
+    /// started (another device later) shows as it is. A copy read before the
+    /// answer, even one read mid-playback, or one without a read time (a hand-built
+    /// item), still shows the playback's values.
     func overridden(_ item: MediaItem) -> MediaItem {
         guard var patch = overrides[item.id] else { return item }
-        if let made = playbackPatches[item.id], made.reported, let played = item.user.lastPlayed, played >= made.since {
+        if let made = playbackPatches[item.id], let answered = made.answeredAt,
+           let read = item.readAt, read > answered,
+           let played = item.user.lastPlayed, played >= made.since {
             patch = patch.removing(made.fields)
         }
         var copy = item
@@ -493,14 +499,14 @@ public final class AppModel {
         }
     }
 
-    /// The server answered the Stop report of `id`'s playback: the screens
-    /// read again, and its fresh values win (`overridden`).
+    /// The server answered the Stop report of `id`'s playback (now): the screens
+    /// read again, and copies read after this moment win (`overridden`).
     /// The screens read again even when a toggle since took every field
     /// back: the server's resume point changed all the same.
-    private func playbackReported(_ id: ItemRef, generation: Int) {
+    func playbackReported(_ id: ItemRef, generation: Int) {
         settling[id] = nil
         if var made = playbackPatches[id], made.generation == generation {
-            made.reported = true
+            made.answeredAt = Date()
             playbackPatches[id] = made
         }
         homeGeneration &+= 1

@@ -56,6 +56,29 @@ import FlickTestSupport
         #expect(later.user.favorite == true, "the earlier favourite stays")
     }
 
+    /// A playback starts at T0 and its Stop report is answered at T2. A copy
+    /// read at T1, between the two, already carries `lastPlayed >= T0` but not
+    /// the Stop: only a copy read after T2 replaces the playback's values.
+    @Test func aCopyReadBeforeTheStopAnswerIsNotFresh() async throws {
+        let app = try model()
+        let id = ItemRef(server: ServerID(), key: "1")
+        let t0 = Date()
+        app.commitPlayback(FlagOverride(positionMs: 600_000), of: id, since: t0)
+        func copy(readAt: Date?) -> MediaItem {
+            var item = Self.movie(id, user: UserState(positionMs: 100_000, lastPlayed: t0.addingTimeInterval(1)))
+            item.readAt = readAt
+            return item
+        }
+        let t1 = t0
+        #expect(app.overridden(copy(readAt: t1)).user.positionMs == 600_000, "before the answer")
+
+        app.playbackReported(id, generation: app.playbackPatches[id]!.generation)
+        let t2 = app.playbackPatches[id]!.answeredAt!
+        #expect(app.overridden(copy(readAt: t1)).user.positionMs == 600_000, "read mid-playback is still stale after the answer")
+        #expect(app.overridden(copy(readAt: nil)).user.positionMs == 600_000, "an unstamped copy is never fresh")
+        #expect(app.overridden(copy(readAt: t2.addingTimeInterval(1))).user.positionMs == 100_000, "read after the answer wins")
+    }
+
     /// Home stays alive under a title's page: a toggle must make it read again.
     @Test func aToggleMakesHomeReload() async throws {
         let app = try model()

@@ -7,9 +7,8 @@ import FlickPlayback
 /// output (macOS); on iOS and tvOS mpv decodes every track and the system
 /// player sends Dolby to the receiver on its own. The passthrough group is the
 /// Mac's; the Apple TV shows what it does for a receiver, and the iPhone and
-/// iPad nothing. *Volume levelling* and the
-/// re-encode need FFmpeg filters and an encoder this MPVKit build lacks
-/// (R-T1-1): shown, off and disabled.
+/// iPad nothing. *Volume levelling* and the re-encode need FFmpeg filters and
+/// an encoder this MPVKit build lacks (R-T1-1): shown, off and disabled.
 struct AudioRows: View {
     @Environment(AppModel.self) private var app
     @State private var caps: CapabilityReport?
@@ -107,29 +106,35 @@ struct AudioRows: View {
 
         let passthroughRows = Self.passthroughRows(for: os)
         if !passthroughRows.isEmpty {
-            SettingsGroup(Self.passthroughTitle(for: os), content: {
-                ForEach(passthroughRows, id: \.self) { row in
-                    switch row {
-                    case .enable:
-                        ToggleRow(L("Enable passthrough"), isOn: $app.settings.audio.passthrough)
-                    case .format(let format):
-                        ToggleRow(Self.formatName(format),
-                                  hint: device?.passthrough.supports(format) == true ? L("Accepted by this device") : L("Not accepted by this device"),
-                                  isOn: formatBinding(format))
-                            .disabled(!a.passthrough)
-                    case .reencode:
-                        ToggleRow(L("Re-encode surround to Dolby Digital"), hint: L("Not available in this build."), isOn: Binding(
-                            get: { Self.reencodeAvailable && app.settings.audio.ac3Reencode },
-                            set: { Self.setReencode($0, in: &app.settings.audio) }
-                        ))
-                        .disabled(!Self.reencodeAvailable)
-                    case .receiverNote:
-                        ReceiverNote(route: device ?? caps?.audio.devices.first)
-                    }
-                }
-            }, note: {
-                if os == .macOS { Text(passthroughNote) }
-            })
+            if os == .macOS {
+                SettingsGroup(Self.passthroughTitle(for: os), content: { passthroughContent(passthroughRows) }, note: { Text(passthroughNote) })
+            } else {
+                SettingsGroup(Self.passthroughTitle(for: os)) { passthroughContent(passthroughRows) }
+            }
+        }
+    }
+
+    @ViewBuilder private func passthroughContent(_ rows: [PassthroughRow]) -> some View {
+        @Bindable var app = app
+        let a = app.settings.audio
+        ForEach(rows, id: \.self) { row in
+            switch row {
+            case .enable:
+                ToggleRow(L("Enable passthrough"), isOn: $app.settings.audio.passthrough)
+            case .format(let format):
+                ToggleRow(Self.formatName(format),
+                          hint: device?.passthrough.supports(format) == true ? L("Accepted by this device") : L("Not accepted by this device"),
+                          isOn: formatBinding(format))
+                    .disabled(!a.passthrough)
+            case .reencode:
+                ToggleRow(L("Re-encode surround to Dolby Digital"), hint: L("Not available in this build."), isOn: Binding(
+                    get: { Self.reencodeAvailable && app.settings.audio.ac3Reencode },
+                    set: { Self.setReencode($0, in: &app.settings.audio) }
+                ))
+                .disabled(!Self.reencodeAvailable)
+            case .receiverNote:
+                ReceiverNote(route: device ?? caps?.audio.devices.first)
+            }
         }
     }
 

@@ -438,8 +438,10 @@ import AppKit
         f.provider.delay = .milliseconds(150)
         f.model.leave()
         #expect(f.app.homeGeneration == 1, "Home reads at once")
-        func shown(_ position: Int, playedAt: Date?) -> Int {
-            f.app.overridden(MediaItem(id: f.main, kind: .movie, title: "Title", user: UserState(positionMs: position, lastPlayed: playedAt))).user.positionMs
+        func shown(_ position: Int, playedAt: Date?, readAt: Date? = Date()) -> Int {
+            var item = MediaItem(id: f.main, kind: .movie, title: "Title", user: UserState(positionMs: position, lastPlayed: playedAt))
+            item.readAt = readAt
+            return f.app.overridden(item).user.positionMs
         }
         #expect(shown(900_000, playedAt: Date()) == 600_000, "until the server answers, this playback's point shows")
 
@@ -464,7 +466,9 @@ import AppKit
         await f.app.toggle(.played, of: listed)
         await f.app.player.idle()
         await until("read again after the report") { f.app.homeGeneration == 3 }
-        let fresh = f.app.overridden(MediaItem(id: f.main, kind: .movie, title: "Title", user: UserState(played: false, positionMs: 900_000, lastPlayed: Date())))
+        var copy = MediaItem(id: f.main, kind: .movie, title: "Title", user: UserState(played: false, positionMs: 900_000, lastPlayed: Date()))
+        copy.readAt = Date()
+        let fresh = f.app.overridden(copy)
         #expect(fresh.user.played == true, "the toggle stays")
         #expect(fresh.user.positionMs == 0, "and its cleared resume point")
     }

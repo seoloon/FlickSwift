@@ -698,6 +698,20 @@ private func has(_ d: PlaybackDecision?, _ code: String) -> Int {
         #expect(f.session.snapshot.error == nil)
     }
 
+    /// A cancelled `reported(_:)` leaves at once and its waiter is dropped,
+    /// not kept until the next wake.
+    @Test func aCancelledReportWaiterIsRemovedAtOnce() async throws {
+        let f = try Fixture()
+        _ = try await f.play()
+        let waiting = Task { await f.session.reported(f.item) }
+        for _ in 0..<2000 where f.session.reportWaiters.isEmpty { await Task.yield() }
+        #expect(f.session.reportWaiters.count == 1)
+        waiting.cancel()
+        await waiting.value
+        for _ in 0..<2000 where !f.session.reportWaiters.isEmpty { await Task.yield() }
+        #expect(f.session.reportWaiters.isEmpty)
+    }
+
     /// Review M3: the system player failing on AirPlay has no fallback (D4:
     /// AirPlay keeps it even with *Always mpv*): an error, no relaunch.
     @Test func aSystemPlayerFailureOnAirPlayIsAnError() async throws {

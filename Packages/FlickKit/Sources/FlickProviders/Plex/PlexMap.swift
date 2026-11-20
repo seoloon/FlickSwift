@@ -77,6 +77,7 @@ enum PlexMap {
     static func item(server: ServerID, _ m: PlexMetadata) -> MediaItem {
         let k = kind(m.type)
         var item = MediaItem(id: ItemRef(server: server, key: m.ratingKey), kind: k, title: m.title)
+        item.readAt = Date()
         item.sortTitle = m.titleSort
         item.originalTitle = m.originalTitle
         item.originalLanguage = TextRules.guessOriginalLanguage(m.originalTitle, countries: m.countries.map(\.tag))

@@ -79,7 +79,8 @@ public final class PlayerSession {
     /// not forgotten yet), with the latest `forgetWhenReported` for each.
     @ObservationIgnored var forgetting: [ItemRef: Int] = [:]
     /// `reported(_:)` calls waiting for a title to stop or a report to land.
-    @ObservationIgnored var reportWaiters: [CheckedContinuation<Void, Never>] = []
+    @ObservationIgnored var reportWaiters: [Int: CheckedContinuation<Void, Never>] = [:]
+    @ObservationIgnored private var nextWaiter = 0
     /// What the engine last said of its pause (`paused` events of the current
     /// engine, title or not): the desktop reads mpv's `pause` at the start.
     @ObservationIgnored var enginePaused = false
@@ -539,11 +540,24 @@ public final class PlayerSession {
     /// reports sent for it are answered, its cached detail forgotten: the
     /// server then has what this device played of it, and a fresh read
     /// shows it (`AppModel` lets the server's values win from then on, R-T13-1).
-    /// Returns at once when the session has nothing pending for it.
+    /// Returns at once when the session has nothing pending for it, and when
+    /// the calling task is cancelled (its waiter is dropped at once).
     public func reported(_ item: ItemRef) async {
-        while holds(item) {
-            await withCheckedContinuation { reportWaiters.append($0) }
+        while holds(item), !Task.isCancelled {
+            nextWaiter += 1
+            let id = nextWaiter
+            await withTaskCancellationHandler {
+                await withCheckedContinuation { (waiter: CheckedContinuation<Void, Never>) in
+                    if Task.isCancelled { waiter.resume() } else { reportWaiters[id] = waiter }
+                }
+            } onCancel: {
+                Task { @MainActor in self.dropReportWaiter(id) }
+            }
         }
+    }
+
+    private func dropReportWaiter(_ id: Int) {
+        reportWaiters.removeValue(forKey: id)?.resume()
     }
 
     /// The session still has `item`: loading, playing, or its report in flight.
@@ -555,8 +569,8 @@ public final class PlayerSession {
 
     func wakeReportWaiters() {
         let waiters = reportWaiters
-        reportWaiters = []
-        for waiter in waiters { waiter.resume() }
+        reportWaiters = [:]
+        for waiter in waiters.values { waiter.resume() }
     }
 
     /// Runs `body` in a task kept in `work` until it is done.

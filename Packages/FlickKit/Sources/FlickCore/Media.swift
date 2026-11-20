@@ -264,6 +264,10 @@ public struct MediaItem: Hashable, Codable, Sendable {
     public var sources: [MediaSource]
     /// The same title on other servers (merged by external ids).
     public var alternates: [ItemRef]
+    /// When the app read this copy from its server (stamped by the providers,
+    /// kept by the caches). `AppModel` lets a playback override yield only to a
+    /// copy read after the Stop answer. Not part of the public initialiser.
+    public var readAt: Date?
 
     /// Every field but the first three is optional, as providers fill them in later.
     public init(
@@ -323,7 +327,7 @@ public struct MediaItem: Hashable, Codable, Sendable {
     enum CodingKeys: String, CodingKey {
         case id, kind, title, sortTitle, originalTitle, originalLanguage, tagline, overview, year, premiereDate
         case runtimeMs, officialRating, communityRating, criticRating, genres, studios, credits, images, user
-        case episode, externalIds, childCount, addedAt, sources, alternates
+        case episode, externalIds, childCount, addedAt, sources, alternates, readAt
     }
 
     /// Like the desktop: `alternates` may be missing (older caches) and is left out when empty.
@@ -356,6 +360,7 @@ public struct MediaItem: Hashable, Codable, Sendable {
             sources: try c.decode([MediaSource].self, forKey: .sources),
             alternates: try c.decodeIfPresent([ItemRef].self, forKey: .alternates) ?? []
         )
+        readAt = try c.decodeIfPresent(Date.self, forKey: .readAt)
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -385,6 +390,7 @@ public struct MediaItem: Hashable, Codable, Sendable {
         try c.encodeIfPresent(addedAt, forKey: .addedAt)
         try c.encode(sources, forKey: .sources)
         if !alternates.isEmpty { try c.encode(alternates, forKey: .alternates) }
+        try c.encodeIfPresent(readAt, forKey: .readAt)
     }
 }
 

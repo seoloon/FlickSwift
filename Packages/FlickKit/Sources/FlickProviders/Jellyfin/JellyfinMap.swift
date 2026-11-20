@@ -126,6 +126,7 @@ enum JellyfinMap {
     static func item(server: ServerID, _ dto: BaseItemDto) -> MediaItem {
         let k = kind(dto.type)
         var item = MediaItem(id: ItemRef(server: server, key: dto.id), kind: k, title: dto.name ?? "")
+        item.readAt = Date()
         item.sortTitle = dto.sortName
         item.originalTitle = dto.originalTitle.flatMap { $0 == dto.name ? nil : $0 }
         item.originalLanguage = TextRules.guessOriginalLanguage(dto.originalTitle, countries: dto.productionLocations)
