@@ -513,7 +513,7 @@ Un fichier de tests = une ligne. Les tests sont portés en Swift Testing par le 
 | `DESK/crates/storage/src/images.rs` | crates/storage/src/images.rs (4 tests) | 1 | ported | `Packages/FlickKit/Sources/FlickStorage/ImageCache.swift` |
 | `DESK/crates/storage/src/lib.rs` | crates/storage/src/lib.rs (5 tests) | 1 | ported | `Packages/FlickKit/Sources/FlickStorage/{Store,Paths,JSONStore}.swift` |
 | `DESK/crates/storage/src/pin.rs` | crates/storage/src/pin.rs (12 tests) | 3 | ported (Argon2id par swift-sodium 0.11.0, D1 ; PHC `m=19456,t=2,p=1` ; 3 tests ajoutés : paramètres, hash externe, attente d'au moins 1 s) | `Packages/FlickKit/Sources/FlickStorage/Pin.swift` ; `Packages/FlickKit/Tests/FlickStorageTests/PinTests.swift` |
-| `DESK/crates/storage/src/profiles.rs` | crates/storage/src/profiles.rs (17 tests) | 3 | todo |  |
+| `DESK/crates/storage/src/profiles.rs` | crates/storage/src/profiles.rs (17 tests) | 3 | ported (+ `profilesDocumentRoundtripsThroughTheStore`, dossier et UserDefaults) | `Packages/FlickKit/Sources/FlickStorage/Profiles.swift` ; `Packages/FlickKit/Tests/FlickStorageTests/ProfilesTests.swift` |
 | `DESK/crates/storage/src/secrets.rs` | crates/storage/src/secrets.rs (2 tests) | 1 | adapted (Keychain, one item per key, no vault) | `Packages/FlickKit/Sources/FlickStorage/Secrets.swift` |
 | `DESK/ui/src/lib/intro.test.ts` | ui/src/lib/intro.test.ts (3 tests) | 4 | todo |  |
 | `DESK/ui/src/lib/history.test.ts` | ui/src/lib/history.test.ts (1 test) | 1 | ported | `Packages/FlickKit/Tests/FlickUITests/NavigationTests.swift` (`hasAppHistoryIsTrueOnlyPastTheFirstInAppEntry`) |

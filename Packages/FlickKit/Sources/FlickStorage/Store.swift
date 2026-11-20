@@ -14,7 +14,7 @@ public struct Identity: Hashable, Codable, Sendable {
     }
 }
 
-/// Small documents (`settings.json`, `servers.json`, `identity.json`): JSON
+/// Small documents (`settings.json`, `servers.json`, `profiles.json`, `identity.json`): JSON
 /// files written atomically, or `UserDefaults` values on tvOS (`Paths.Documents`).
 /// A document that cannot be decoded is kept aside (`<name>.corrupt-<timestamp>`)
 /// and replaced by the defaults; one that cannot be read right now is left
@@ -27,6 +27,7 @@ public final class Store: Sendable {
     private static let settingsName = "settings.json"
     private static let serversName = "servers.json"
     private static let identityName = "identity.json"
+    private static let profilesName = "profiles.json"
 
     public init(paths: Paths) throws {
         self.paths = paths
@@ -66,6 +67,14 @@ public final class Store: Sendable {
 
     public func saveServers(_ servers: [ServerDescriptor]) throws {
         try write(servers, to: Self.serversName)
+    }
+
+    public func loadProfiles() -> ProfilesConfig {
+        loadOrDefault(Self.profilesName, default: ProfilesConfig())
+    }
+
+    public func saveProfiles(_ config: ProfilesConfig) throws {
+        try write(config, to: Self.profilesName)
     }
 
     /// The installation identity. It is generated once, only when the document
