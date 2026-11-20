@@ -29,6 +29,8 @@ public struct RootView: View {
             // The profile in use changed: this window goes back to Home (its
             // pages are built afresh by `RouteStack`), the player included.
             .onChange(of: app.profileEpoch) { router.go(.home) }
+            // No player across a switch: it closes as the screen fades out.
+            .onChange(of: app.switchPhase) { _, phase in if phase == .leaving { router.closePlayer() } }
             // "Who's watching?" replaces the app (Task 9 draws it over the
             // shell): no player stays open under it.
             .onChange(of: app.showsPicker, initial: true) { _, shown in if shown { router.closePlayer() } }

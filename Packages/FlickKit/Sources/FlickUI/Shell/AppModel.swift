@@ -389,6 +389,10 @@ public final class AppModel {
     /// PIN, busy) brings the screen back as it was and throws.
     public func switchProfile(_ id: ProfileID, pin: String?, plexPin: String?) async throws(FlickError) -> SwitchOutcome {
         switchPhase = .leaving
+        // No player stays open across a switch: the title playing stops now,
+        // its Stop report going to the previous profile's server, and every
+        // window closes its player (`RootView`).
+        session?.stop()
         let fade = Task { try? await Task.sleep(for: Self.switchLeave) }
         let outcome: SwitchOutcome
         do {
@@ -600,12 +604,13 @@ public final class AppModel {
     func toggle(_ flag: ItemFlag, of listed: MediaItem) async {
         let item = overridden(listed)
         let patch = FlagOverride.toggling(flag, of: item.user)
+        let epoch = profileEpoch
         do {
             switch flag {
             case .played: try await catalog.setPlayed(item.id, patch.played ?? false)
             case .favorite: try await catalog.setFavorite(item.id, patch.favorite ?? false)
             }
-            commit(patch, of: item.id)
+            commit(patch, of: item.id, epoch: epoch)
         } catch {
             show((error as? FlickError)?.message ?? error.localizedDescription)
         }
@@ -614,7 +619,10 @@ public final class AppModel {
     /// Records what the server now has for `id`, so every card showing it
     /// follows, and has Home read again. A toggle's fields are the person's
     /// from then on, whatever a playback set before (chantier 1 semantics).
-    func commit(_ patch: FlagOverride, of id: ItemRef) {
+    /// `epoch`: the `profileEpoch` the change was made under; an answer
+    /// arriving once another profile is in use is dropped.
+    func commit(_ patch: FlagOverride, of id: ItemRef, epoch: Int? = nil) {
+        if let epoch, epoch != profileEpoch { return }
         overrides[id] = (overrides[id] ?? FlagOverride()).merging(patch)
         if var made = playbackPatches[id] {
             made.fields = made.fields.removing(patch)
@@ -628,8 +636,11 @@ public final class AppModel {
     /// session has the item's Stop report answered (`PlayerSession.reported`),
     /// Home and the title's page read again, and the server's values win
     /// over this patch for data stamped since (`overridden`): progress made
-    /// later on another device shows (R-T13-1).
-    func commitPlayback(_ patch: FlagOverride, of id: ItemRef, since: Date) {
+    /// later on another device shows (R-T13-1). `epoch`: the `profileEpoch`
+    /// the playback started under; a playback of a previous profile (its
+    /// window closing after the switch) leaves nothing here.
+    func commitPlayback(_ patch: FlagOverride, of id: ItemRef, since: Date, epoch: Int? = nil) {
+        if let epoch, epoch != profileEpoch { return }
         overrides[id] = (overrides[id] ?? FlagOverride()).merging(patch)
         let generation = (playbackPatches[id]?.generation ?? 0) &+ 1
         let fields = (playbackPatches[id]?.fields ?? FlagOverride()).merging(patch)

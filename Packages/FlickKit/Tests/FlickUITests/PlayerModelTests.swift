@@ -501,6 +501,69 @@ import AppKit
         #expect(f.provider.reports.last?.kind == .stop, "sent all the same")
     }
 
+    // MARK: Profiles (task 7, review 1)
+
+    /// A title of Ann's plays when the app switches to Ben (from another
+    /// window, D4): it stops with its Stop report to Ann's server, and what
+    /// it leaves, even once its window closes after the switch, never lands
+    /// in Ben's flags or patches (Review Focus 3).
+    @Test func aSwitchWhileATitlePlaysLeavesNothingOfItInTheNewProfile() async throws {
+        let base = try fixture()
+        let other = FakeProvider.makeDescriptor(name: "Other")
+        var ann = Profile(name: "Ann", color: Profiles.colors[0], origin: .manual)
+        ann.connections = [base.provider.descriptor.id]
+        var ben = Profile(name: "Ben", color: Profiles.colors[1], origin: .manual)
+        ben.connections = [other.id]
+        var config = ProfilesConfig()
+        (config.enabled, config.mode, config.askOnStartup, config.lastProfile, config.profiles) = (true, .local, false, ann.id, [ann, ben])
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("flick-player-\(UUID().uuidString)")
+        let store = try Store(paths: Paths(root: root))
+        try store.saveServers([base.provider.descriptor, other])
+        try store.saveProfiles(config)
+        let secrets = MemoryBackend()
+        for d in [base.provider.descriptor, other] { try Secrets.storeToken("t", for: d.id, in: secrets) }
+        let (provider, engines, clock, report) = (base.provider, ScriptedEngines(), ManualClock(), Self.report())
+        let app = try AppModel(
+            paths: Paths(root: root), secrets: secrets,
+            makeProvider: { d, _, _ in d.id == provider.descriptor.id ? provider : FakeProvider(descriptor: d) },
+            capabilities: CapabilityManager(probe: { report }),
+            makeSession: { app in
+                PlayerSession(engines: engines, capabilities: app.capabilities, clock: clock, catalog: app.catalog, audioSession: SilentAudioSession())
+            }
+        )
+        await app.start()
+        #expect(app.profiles.activeID == ann.id)
+        let model = PlayerModel(app: app, intent: PlayIntent(item: base.main, startMs: 0, lookForPrerolls: false), clock: clock)
+        let f = Fixture(app: app, model: model, provider: provider, engines: engines, clock: clock, main: base.main)
+        model.start()
+        await play(f, at: 300_000)
+
+        _ = try await app.switchProfile(ben.id, pin: nil, plexPin: nil)
+        let stop = try #require(provider.reports.last)
+        #expect(stop.kind == .stop, "stopped as the switch began, on Ann's server")
+        #expect(stop.positionMs == 300_000)
+
+        // The window's player closes once the switch is through.
+        model.leave()
+        await settle()
+        #expect(app.overrides.isEmpty)
+        #expect(app.playbackPatches.isEmpty)
+    }
+
+    /// A toggle sent under Ann that the server answers once Ben is in is
+    /// not recorded for Ben.
+    @Test func aToggleAnsweredAfterASwitchIsDropped() async throws {
+        let f = try fixture()
+        await f.app.catalog.add(f.provider)
+        let item = MediaItem(id: f.main, kind: .movie, title: "Title")
+        f.provider.delay = .milliseconds(300)
+        let toggle = Task { await f.app.toggle(.favorite, of: item) }
+        await until("toggle sent") { f.provider.callCount("setFavorite") == 1 }
+        await f.app.resetForProfile()
+        await toggle.value
+        #expect(f.app.overrides.isEmpty)
+    }
+
     // MARK: Another window (D8)
 
     /// Window B takes the one session over while A's Up Next counts down:

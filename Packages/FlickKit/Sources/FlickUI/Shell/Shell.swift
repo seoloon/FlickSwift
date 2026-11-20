@@ -322,10 +322,12 @@ private struct DetailRoute: View {
     }
 
     private var model: DetailModel {
-        DetailModel(id: id, catalog: app.catalog,
+        // A toggle answered once another profile is in use is dropped.
+        let epoch = app.profileEpoch
+        return DetailModel(id: id, catalog: app.catalog,
                     servers: { app.servers.filter { $0.connected && !$0.server.disabled }.map(\.server) },
                     overlay: { app.overridden($0) },
-                    commit: { app.commit($1, of: $0) })
+                    commit: { app.commit($1, of: $0, epoch: epoch) })
     }
 }
 

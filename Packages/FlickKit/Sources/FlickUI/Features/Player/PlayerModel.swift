@@ -135,6 +135,8 @@ final class PlayerModel {
     /// When this title was asked of the session (wall clock): the server
     /// stamps this playback after it (`AppModel.commitPlayback`).
     @ObservationIgnored private var askedAt = Date()
+    /// The profile in use when this player opened (`AppModel.profileEpoch`).
+    @ObservationIgnored private let profileEpoch: Int
     @ObservationIgnored private var lastPositionMs: Int?
     @ObservationIgnored private var lastApplied: Applied?
     @ObservationIgnored private var skipKey: String?
@@ -159,6 +161,7 @@ final class PlayerModel {
     init(app: AppModel, intent: PlayIntent, clock: any Clock<Duration> = ContinuousClock(), pip: PiPController? = nil, airPlay: AirPlayCoordinator? = nil, nowPlaying: NowPlayingCenter? = nil) {
         self.app = app
         self.intent = intent
+        self.profileEpoch = app.profileEpoch
         self.clock = clock
         let now = Self.stopwatch(clock)
         self.now = now
@@ -715,7 +718,7 @@ final class PlayerModel {
         // title counts as watched, next episode or not (R-T13-1).
         let watched = phase == .ended || PlaybackFlow.nextUpStart(durationMs: timeline.durationMs, markers: markers).map { position >= $0 } == true
         let patch = watched ? FlagOverride(played: true, positionMs: 0) : FlagOverride(positionMs: position)
-        app.commitPlayback(patch, of: intent.item, since: askedAt)
+        app.commitPlayback(patch, of: intent.item, since: askedAt, epoch: profileEpoch)
     }
 
     private func send(_ command: PlayerCommand) {
