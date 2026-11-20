@@ -60,7 +60,15 @@ public final class ServerRegistry {
     /// catalogue is empty: screens wait for this before loading.
     public private(set) var restored = false
 
-    @ObservationIgnored private var servers: [ServerDescriptor]
+    @ObservationIgnored private var servers: [ServerDescriptor] {
+        didSet { revision &+= 1 }
+    }
+    /// Moves on every change of the stored connections: what the profile
+    /// layer computed from `descriptors` is stale once it has moved.
+    @ObservationIgnored private(set) var revision = 0
+    /// The restore running or queued last: restores run one after the other,
+    /// so a late one never overwrites what a newer one loaded.
+    @ObservationIgnored private var restoring: Task<Void, Never>?
     @ObservationIgnored private var live: Set<ServerID> = []
     @ObservationIgnored private var statuses: [ServerID: ServerStatus] = [:]
 
@@ -189,8 +197,19 @@ public final class ServerRegistry {
 
     /// Connects the stored connections that are not turned off and may load
     /// (`setLoadable`). A missing token is not an error: the server is listed
-    /// as needing sign-in.
+    /// as needing sign-in. Overlapping calls run in turn, each with the
+    /// filter as it is when its turn comes, so the last call wins.
     public func restore() async {
+        let previous = restoring
+        let turn = Task { @MainActor in
+            await previous?.value
+            await self.restoreNow()
+        }
+        restoring = turn
+        await turn.value
+    }
+
+    private func restoreNow() async {
         var providers: [any MediaProvider] = []
         for d in servers {
             if d.disabled {
@@ -337,8 +356,16 @@ public final class ServerRegistry {
         return try await plexAuth().account(token: token)
     }
 
+    /// The plex.tv account token kept from the last sign-in, if any.
+    func plexAccountToken() -> String? {
+        do { return try Secrets.load(key: Self.plexAccountKey, in: secrets) } catch {
+            log.warning("plex.tv account token unreadable: \(String(describing: error), privacy: .public)")
+            return nil
+        }
+    }
+
     /// Without it the person only loses Plex favourites.
-    private func storePlexUserToken(_ userID: String, _ token: String) {
+    func storePlexUserToken(_ userID: String, _ token: String) {
         do {
             try Secrets.store(token, key: Self.plexUserKey(userID), in: secrets)
         } catch {
@@ -349,19 +376,48 @@ public final class ServerRegistry {
     /// Connects the chosen Plex servers for `account`, each with the access
     /// token plex.tv gives for it.
     public func addPlexServers(machineIDs: [String], account: PlexAccount) async throws -> [ServerDescriptor] {
-        let auth = try plexAuth()
         // Before the connections, so their providers get the Watchlist.
         storePlexUserToken(account.userID, account.token)
+        let user = UserProfile(id: account.userID, name: account.username, avatar: account.avatar)
+        return try await registerPlex(token: account.token, user: user, homeMember: false) { machineIDs.contains($0.machineID) }
+    }
+
+    /// Connects a Plex Home member reached by a profile switch to the servers
+    /// `keep` selects, with the access tokens plex.tv gives that member
+    /// (`token` is the member's own). These connections are marked
+    /// `homeMember` and do not join the profile still active (`attach: false`).
+    func addPlexMemberServers(token: String, user: UserProfile, keep: (DiscoveredServer) -> Bool) async throws -> [ServerDescriptor] {
+        try await registerPlex(token: token, user: user, homeMember: true, keep: keep)
+    }
+
+    /// Registers `user`'s connections to the Plex servers `keep` selects
+    /// (port of `register_plex`): the account's own join the active profile,
+    /// a Home member's do not.
+    private func registerPlex(
+        token: String, user: UserProfile, homeMember: Bool, keep: (DiscoveredServer) -> Bool
+    ) async throws -> [ServerDescriptor] {
         var added: [ServerDescriptor] = []
-        for server in try await auth.discover(accountToken: account.token) where machineIDs.contains(server.machineID) {
+        for server in try await plexAuth().discover(accountToken: token) where keep(server) {
             let base = try PlexAuth.requireReachable(server)
+            var who = user
+            who.isAdmin = server.owned
             let d = ServerDescriptor(
                 id: ServerID(), kind: .plex, name: server.name, remoteID: server.machineID, baseURL: base,
                 alternateURLs: Array(server.reachable.dropFirst()), version: server.version,
-                user: UserProfile(id: account.userID, name: account.username, avatar: account.avatar, isAdmin: server.owned)
+                user: who, homeMember: homeMember
             )
-            added.append(try await register(d, token: server.accessToken))
+            added.append(try await register(d, token: server.accessToken, attach: !homeMember))
         }
         return added
+    }
+
+    // MARK: Jellyfin
+
+    /// The connection a Jellyfin sign-in makes (port of `jellyfin_descriptor`).
+    static func jellyfinDescriptor(_ session: JellyfinSession) -> ServerDescriptor {
+        ServerDescriptor(
+            id: ServerID(), kind: .jellyfin, name: session.serverName, remoteID: session.serverID, baseURL: session.baseURL,
+            version: session.version, user: UserProfile(id: session.userID, name: session.userName, isAdmin: session.isAdmin)
+        )
     }
 }

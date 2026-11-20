@@ -172,6 +172,23 @@ private func descriptor(_ name: String, remote: String? = nil, user: String = "u
         #expect(rig.registry.entries(all: true).map(\.server.id) == [a.id, b.id, c.id])
     }
 
+    @Test func overlappingRestoresEndWithTheLastOne() async throws {
+        let a = descriptor("A"), b = descriptor("B")
+        let rig = try Rig(servers: [a, b])
+        try Secrets.storeToken("a", for: a.id, in: rig.backend)
+        try Secrets.storeToken("b", for: b.id, in: rig.backend)
+        rig.registry.setLoadable { $0.id == a.id }
+        let early = Task { @MainActor in await rig.registry.restore() }
+        // The first restore is on its way when the filter changes.
+        await Task.yield()
+        rig.registry.setLoadable { $0.id == b.id }
+        let late = Task { @MainActor in await rig.registry.restore() }
+        await early.value
+        await late.value
+        #expect(await rig.catalog.providers.map(\.descriptor.id) == [b.id])
+        #expect(rig.registry.entries.map(\.connected) == [false, true])
+    }
+
     // MARK: Failure paths: `entries` always says what the catalogue holds.
 
     @Test func aProviderThatCannotBeBuiltIsListedAsNotConnected() async throws {

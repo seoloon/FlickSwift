@@ -2,6 +2,7 @@ import Foundation
 import Observation
 import OSLog
 import FlickCore
+import FlickProviders
 import FlickStorage
 
 /// What a profile edit changes; `nil` leaves a field as it is.
@@ -23,6 +24,16 @@ public struct ProfileEdit: Hashable, Sendable {
     }
 }
 
+/// What a profile switch could not do (the switch itself went through).
+public struct SwitchOutcome: Hashable, Sendable {
+    /// Servers of the profile that could not be connected, sorted, once each.
+    public var failed: [String]
+
+    public init(failed: [String]) {
+        self.failed = failed
+    }
+}
+
 /// Multi-user profiles: `profiles.json`, the active profile, PIN checks,
 /// edits, merges and which connections the `ServerRegistry` loads. Port of
 /// DESK `app/src/commands/profiles.rs` and of the profile part of
@@ -37,10 +48,14 @@ public final class ProfileService {
     /// What the picker and the Profiles settings show.
     public private(set) var state: ProfilesState
     /// The profile in use (multi-user on); `nil` until someone is picked.
-    public private(set) var activeID: ProfileID?
+    public private(set) var activeID: ProfileID? {
+        didSet { filters = nil }
+    }
 
     /// `profiles.json`: multi-user mode, profiles, last discovery.
-    @ObservationIgnored private var config: ProfilesConfig
+    @ObservationIgnored private var config: ProfilesConfig {
+        didSet { filters = nil }
+    }
     /// Failed PIN attempts, per profile, for this run.
     @ObservationIgnored private var guards: [ProfileID: PinGuard] = [:]
     /// Failed PIN attempts on changes that could bypass PINs (turning
@@ -49,7 +64,24 @@ public final class ProfileService {
     /// Connections whose server did not answer the last discovery.
     @ObservationIgnored var offline: Set<ServerID> = []
     /// Connections of protected Plex members plex.tv verified in this run.
-    @ObservationIgnored var verifiedPlex: Set<ServerID> = []
+    @ObservationIgnored var verifiedPlex: Set<ServerID> = [] {
+        didSet { filters = nil }
+    }
+
+    /// What the registry's filters read: computed once, dropped when the
+    /// profiles, the active profile, the Plex checks or the stored
+    /// connections (`ServerRegistry.revision`) change. Views list the
+    /// connections on every render; that must not resolve profiles each time.
+    private struct Filters {
+        var revision: Int
+        var loadable: Set<ServerID>
+        /// `nil` = multi-user off (every connection is a member).
+        var members: Set<ServerID>?
+    }
+    @ObservationIgnored private var filters: Filters?
+
+    /// One profile switch at a time (`profBusy`).
+    @ObservationIgnored private var switching = false
 
     /// One PIN check at a time, like the desktop's guard lock held across
     /// the hash: guesses sent together cannot outrun the lockout.
@@ -60,8 +92,10 @@ public final class ProfileService {
     @ObservationIgnored private let registry: ServerRegistry
     /// The shared settings, as `settings.json` holds them (no profile's prefs).
     @ObservationIgnored private let settings: () -> Settings
-    /// What waits on servers (discovery) are timed with.
+    /// What waits on servers (discovery) and PIN lockouts are timed with.
     @ObservationIgnored let clock: any Clock<Duration>
+    /// `clock`'s now, as the instants `PinGuard` counts in.
+    @ObservationIgnored private let now: () -> ContinuousClock.Instant
     @ObservationIgnored private let log = Logger(subsystem: "com.seoloon.flick", category: "provider")
 
     /// Installs the registry's profile hooks (which connections load, which
@@ -72,14 +106,22 @@ public final class ProfileService {
         self.registry = registry
         self.settings = settings
         self.clock = clock
+        now = Self.instants(of: clock)
         config = store.loadProfiles()
         state = ProfilesState(enabled: false, mode: .serverUsers, askOnStartup: true, profiles: [], anyLocked: false)
-        registry.setLoadable { [weak self] d in self?.loadableIDs().contains(d.id) ?? true }
-        registry.setMembers { [weak self] d in self?.activeMembers()?.contains(d.id) ?? true }
+        registry.setLoadable { [weak self] d in self?.currentFilters().loadable.contains(d.id) ?? true }
+        registry.setMembers { [weak self] d in self?.currentFilters().members?.contains(d.id) ?? true }
         registry.onAttach = { [weak self] id throws(FlickError) in try self?.attachToActive(id) }
         registry.onRemove = { [weak self] id throws(FlickError) in try self?.connectionRemoved(id) }
         registry.onChange = { [weak self] in self?.refresh() }
         refresh()
+    }
+
+    /// Reads `clock` as `ContinuousClock` instants: lockouts move with an
+    /// injected clock.
+    private static func instants<C: Clock>(of clock: C) -> () -> ContinuousClock.Instant where C.Duration == Duration {
+        let (base, start) = (ContinuousClock.now, clock.now)
+        return { base + start.duration(to: clock.now) }
     }
 
     /// The first profile of modes A/C (D3): the account's first name on
@@ -115,9 +157,10 @@ public final class ProfileService {
     /// The profiles of the current mode. Derived profiles appearing for the
     /// first time are saved.
     private func resolved() -> [Profiles.Resolved] {
-        let before = config.profiles.count
-        let out = Profiles.resolve(&config, servers: registry.descriptors) { PersonalSettings(settings: settings()) }
-        if config.profiles.count != before {
+        var next = config
+        let out = Profiles.resolve(&next, servers: registry.descriptors) { PersonalSettings(settings: settings()) }
+        if next.profiles.count != config.profiles.count {
+            config = next
             do { try save() } catch { log.warning("profiles not saved: \(error.message, privacy: .public)") }
         }
         return out
@@ -150,6 +193,13 @@ public final class ProfileService {
         Set(Profiles.loadable(
             servers: registry.descriptors, discovered: config.discovered, wanted: activeConnections(),
             verified: verifiedPlex, multiUser: config.enabled))
+    }
+
+    private func currentFilters() -> Filters {
+        if let filters, filters.revision == registry.revision { return filters }
+        let fresh = Filters(revision: registry.revision, loadable: loadableIDs(), members: activeMembers())
+        filters = fresh
+        return fresh
     }
 
     private func save() throws(FlickError) {
@@ -202,7 +252,7 @@ public final class ProfileService {
         try await oneAtATime { () async throws(FlickError) in
             guard let profile = config.profiles.first(where: { $0.id == id }) else { throw Self.notFound() }
             guard let hash = profile.pin else { return }
-            let now = ContinuousClock.now
+            let now = now()
             let (updated, error) = await Self.offMain(guards[id] ?? PinGuard()) { g throws(FlickError) in
                 try PIN.checkPIN(hash: hash, given: pin, guard: &g, now: now)
             }
@@ -218,15 +268,16 @@ public final class ProfileService {
     /// it off or changing mode needs one protected profile's PIN.
     public func configure(enabled: Bool, mode: ProfileMode, askOnStartup: Bool, pin: String?) async throws(FlickError) {
         defer { refresh() }
-        let before = config
-        let (wasEnabled, oldMode) = (before.enabled, before.mode)
-        try await oneAtATime { () async throws(FlickError) in
-            let now = ContinuousClock.now
+        // Read behind the checks sent before this one: they may change the mode.
+        let (wasEnabled, oldMode) = try await oneAtATime { () async throws(FlickError) -> (Bool, ProfileMode) in
+            let before = config
+            let now = now()
             let (updated, error) = await Self.offMain(configGuard) { g throws(FlickError) in
                 try PIN.authorizeConfigChangeGuarded(before, enabled: enabled, mode: mode, pin: pin, guard: &g, now: now)
             }
             configGuard = updated
             if let error { throw error }
+            return (before.enabled, before.mode)
         }
         config.enabled = enabled
         config.mode = mode
@@ -408,6 +459,223 @@ public final class ProfileService {
             log.warning("last profile not resumed: \(error.message, privacy: .public)")
             return false
         }
+    }
+
+    // MARK: Discovery
+
+    /// Per server: a slow one never holds the picker.
+    static let discoveryTimeout: Duration = .seconds(3)
+
+    /// Lists server users (mode B): Jellyfin sign-in screens and the Plex
+    /// Home, Jellyfin and Plex together, each physical server asked once. A
+    /// server that does not answer in time keeps its last list and shows
+    /// offline (`profiles_discover`).
+    public func discover() async -> ProfilesState {
+        let servers = registry.descriptors
+        let previous = config.discovered
+        var seen = Set<String>()
+        let jellyfins = servers.filter { $0.kind == .jellyfin && seen.insert($0.remoteID).inserted }
+        seen = []
+        let plexes = servers.filter { $0.kind == .plex && seen.insert($0.remoteID).inserted }
+        // No token is treated like a failed probe: the last list is kept and
+        // the group shows offline, rather than silently dropping (and losing
+        // the `protected` flag of) every Plex Home member.
+        let plexToken = plexes.isEmpty ? nil : registry.plexAccountToken()
+        let jellyfin = try? registry.jellyfinAuth()
+        let plex = try? registry.plexAuth()
+        let (timeout, clock) = (Self.discoveryTimeout, clock)
+
+        async let jellyfinLists = Self.inParallel(jellyfins.map(\.baseURL)) { base in
+            await Self.within(timeout, on: clock) { () async throws(FlickError) -> [JellyfinPublicUser] in
+                guard let jellyfin else { throw .unauthorized }
+                return try await jellyfin.publicUsers(base: base)
+            }
+        }
+        async let plexMembers: [HomeMember]? = {
+            guard let plexToken, let plex else { return nil }
+            return await Self.within(timeout, on: clock) { () async throws(FlickError) -> [HomeMember] in
+                try await plex.homeUsers(accountToken: plexToken)
+            }
+        }()
+        let (lists, members) = await (jellyfinLists, plexMembers)
+
+        var found: [DiscoveredUser] = []
+        var offline: Set<ServerID> = []
+        var kept: Set<ServerID> = []
+        for (home, users) in zip(jellyfins, lists) {
+            guard let users else {
+                log.info("user discovery failed on \(home.name, privacy: .public); keeping the last list")
+                kept.insert(home.id)
+                offline.formUnion(servers.filter { $0.kind == home.kind && $0.remoteID == home.remoteID }.map(\.id))
+                continue
+            }
+            found += users.map { u in
+                DiscoveredUser(
+                    server: home.id, kind: .jellyfin, remoteUserID: u.id, name: u.name, avatar: u.avatar,
+                    hasPassword: u.hasPassword, protected: false)
+            }
+        }
+        if !plexes.isEmpty {
+            if let members {
+                for home in plexes {
+                    found += members.map { m in
+                        DiscoveredUser(
+                            server: home.id, kind: .plex, remoteUserID: m.id, switchID: m.uuid, name: m.name, avatar: m.avatar,
+                            hasPassword: false, protected: m.protected)
+                    }
+                }
+            } else {
+                log.info("Plex Home discovery failed; keeping the last list")
+                kept.formUnion(plexes.map(\.id))
+                let machines = Set(plexes.map(\.remoteID))
+                offline.formUnion(servers.filter { $0.kind == .plex && machines.contains($0.remoteID) }.map(\.id))
+            }
+        }
+
+        config.discovered = found + previous.filter { kept.contains($0.server) }
+        do { try save() } catch { log.warning("discovered users not saved: \(error.message, privacy: .public)") }
+        self.offline = offline
+        refresh()
+        return state
+    }
+
+    /// `body`'s answer, or `nil` when it fails or `timeout` passes first (it
+    /// is then cancelled).
+    nonisolated private static func within<T: Sendable>(
+        _ timeout: Duration, on clock: any Clock<Duration>, _ body: @escaping @Sendable () async throws(FlickError) -> T
+    ) async -> T? {
+        await withTaskGroup(of: T?.self) { group in
+            group.addTask { try? await body() }
+            group.addTask {
+                try? await clock.sleep(for: timeout)
+                return nil
+            }
+            defer { group.cancelAll() }
+            return await group.next() ?? nil
+        }
+    }
+
+    /// `body` on every input at once, answers in input order.
+    nonisolated private static func inParallel<Input: Sendable, Output: Sendable>(
+        _ inputs: [Input], _ body: @escaping @Sendable (Input) async -> Output
+    ) async -> [Output] {
+        await withTaskGroup(of: (Int, Output).self) { group in
+            for (i, input) in inputs.enumerated() {
+                group.addTask { (i, await body(input)) }
+            }
+            var out = [Output?](repeating: nil, count: inputs.count)
+            for await (i, value) in group { out[i] = value }
+            return out.compactMap { $0 }
+        }
+    }
+
+    // MARK: Switching
+
+    /// Switches to `id` (`profile_switch`): its PIN, then whatever its
+    /// accounts need first, then `activate`. Plex Home members not signed in
+    /// yet, and protected ones every time, go through plex.tv (`plexPin` is
+    /// their Plex PIN); Jellyfin users without a password sign in with an
+    /// empty one. One switch at a time.
+    public func switchTo(_ id: ProfileID, pin: String?, plexPin: String?) async throws(FlickError) -> SwitchOutcome {
+        guard !switching else { throw .invalid(FlickCode.profBusy.tag("A profile switch is already in progress.")) }
+        switching = true
+        defer {
+            switching = false
+            refresh()
+        }
+        try await checkPIN(id, pin)
+        guard let resolved = resolved(id) else { throw Self.notFound() }
+        let configuredPlex = Set(registry.descriptors.filter { $0.kind == .plex }.map(\.remoteID))
+        var failed: [String] = []
+        // The Plex PIN is asked at every change: what the previous profile had
+        // verified is replaced (not merged) once this switch goes through.
+        var verified: Set<ServerID> = []
+
+        for account in resolved.accounts {
+            guard let user = account.discovered else { continue }
+            switch user.kind {
+            // Plex Home: members not signed in yet, and protected ones every
+            // time (plex.tv checks their PIN; unverified ones never load, see
+            // `Profiles.loadable`).
+            case .plex where account.connection == nil || user.protected:
+                guard let uuid = user.switchID else {
+                    if user.protected { failed.append(account.serverName) }
+                    continue
+                }
+                var memberPin: String?
+                if user.protected {
+                    // Skipped: unavailable, and plex.tv is not asked.
+                    guard let plexPin else {
+                        failed.append(account.serverName)
+                        continue
+                    }
+                    memberPin = plexPin
+                }
+                guard let token = registry.plexAccountToken(), let auth = try? registry.plexAuth() else {
+                    failed.append(account.serverName)
+                    continue
+                }
+                let memberToken: String
+                do {
+                    memberToken = try await auth.switchUser(accountToken: token, uuid: uuid, pin: memberPin)
+                } catch {
+                    // plex.tv refuses the switch: a wrong PIN, unless the
+                    // account's own sign-in has expired.
+                    if user.protected, error == .unauthorized || Self.isForbidden(error) {
+                        do {
+                            _ = try await auth.account(token: token)
+                        } catch {
+                            log.warning("plex.tv sign-in expired (\(account.serverName, privacy: .public)): \(error.message, privacy: .public)")
+                            failed.append(account.serverName)
+                            continue
+                        }
+                        throw .wrongPin
+                    }
+                    log.warning("Plex switch failed (\(account.serverName, privacy: .public)): \(error.message, privacy: .public)")
+                    failed.append(account.serverName)
+                    continue
+                }
+                if let connection = account.connection { verified.insert(connection.id) }
+                registry.storePlexUserToken(user.remoteUserID, memberToken)
+                let who = UserProfile(id: user.remoteUserID, name: user.name, avatar: user.avatar)
+                do {
+                    let added = try await registry.addPlexMemberServers(token: memberToken, user: who) { configuredPlex.contains($0.machineID) }
+                    verified.formUnion(added.map(\.id))
+                } catch {
+                    log.warning("Plex member not connected (\(account.serverName, privacy: .public)): \(Self.describe(error), privacy: .public)")
+                    failed.append(account.serverName)
+                }
+            // Jellyfin users without a password sign in on first use.
+            case .jellyfin where account.connection == nil && !user.hasPassword:
+                let session: JellyfinSession
+                do {
+                    session = try await registry.jellyfinAuth().login(base: account.baseURL, username: user.name, password: "")
+                } catch {
+                    log.warning("Jellyfin sign-in failed (\(account.serverName, privacy: .public)): \(Self.describe(error), privacy: .public)")
+                    failed.append(account.serverName)
+                    continue
+                }
+                do {
+                    try await registry.register(ServerRegistry.jellyfinDescriptor(session), token: session.token, attach: false)
+                } catch {
+                    throw (error as? FlickError) ?? .storage(FlickCode.stoFile.tag("Flick could not keep the connection (\(error))."))
+                }
+            default:
+                break
+            }
+        }
+
+        verifiedPlex = verified
+        failed += try await activate(id)
+        return SwitchOutcome(failed: Array(Set(failed)).sorted())
+    }
+
+    private static func isForbidden(_ error: FlickError) -> Bool {
+        if case .forbidden = error { true } else { false }
+    }
+
+    private static func describe(_ error: any Error) -> String {
+        (error as? FlickError)?.message ?? String(describing: error)
     }
 
     // MARK: Settings

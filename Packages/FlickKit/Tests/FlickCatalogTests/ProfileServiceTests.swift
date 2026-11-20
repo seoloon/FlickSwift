@@ -16,7 +16,7 @@ private struct Rig {
     let profiles: ProfileService
 
     /// `servers` are stored with a token each; `config` is `profiles.json` at launch.
-    init(servers: [ServerDescriptor] = [], config: ProfilesConfig = ProfilesConfig()) throws {
+    init(servers: [ServerDescriptor] = [], config: ProfilesConfig = ProfilesConfig(), clock: any Clock<Duration> = ContinuousClock()) throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("flick-\(UUID().uuidString)")
         let store = try Store(paths: Paths(root: dir))
         try store.saveServers(servers)
@@ -29,7 +29,7 @@ private struct Rig {
             http: HTTPClient.stubbed { _ in (404, [:], Data()) },
             makeProvider: { d, _, _ in FakeProvider(descriptor: d) }
         )
-        profiles = ProfileService(store: store, registry: registry, settings: { store.loadSettings() })
+        profiles = ProfileService(store: store, registry: registry, settings: { store.loadSettings() }, clock: clock)
     }
 
     var loaded: [ServerID] {
@@ -204,7 +204,9 @@ private func isLocked(_ error: FlickError?) -> Bool {
         #expect(await failure { try await p.merge(from: open.id, into: ann.id, pin: nil, intoPin: "0000") } == .pinLocked(30))
         #expect(isLocked(await failure { try await p.unmerge(ann.id, pin: "1234") }), "the right PIN waits too")
         #expect(isLocked(await failure { _ = try await p.delete(ann.id, pin: "1234") }))
+        #expect(isLocked(await failure { _ = try await p.switchTo(ann.id, pin: "1234", plexPin: nil) }))
         #expect(rig.profile(ann.id)?.name == "Ann", "nothing changed")
+        #expect(p.activeID == nil)
 
         // Another profile has its own guard.
         try await p.checkPIN(bob.id, "5678")
@@ -223,6 +225,42 @@ private func isLocked(_ error: FlickError?) -> Bool {
         for guess in guesses { errors.append(await guess.value) }
         #expect(errors.filter { $0 == .wrongPin }.count == 4)
         #expect(errors.filter(isLocked).count == 4, "the 5th guess locks, whatever arrives together")
+    }
+
+    @Test func theLockoutRunsOnTheServicesClock() async throws {
+        let clock = ManualClock()
+        let ann = try manual("Ann", [], pin: "1234")
+        let rig = try Rig(config: config(.local, [ann]), clock: clock)
+        for _ in 0..<4 {
+            #expect(await failure { try await rig.profiles.checkPIN(ann.id, "0000") } == .wrongPin)
+        }
+        #expect(await failure { try await rig.profiles.checkPIN(ann.id, "0000") } == .pinLocked(30))
+        clock.advance(by: .seconds(29))
+        #expect(await failure { try await rig.profiles.checkPIN(ann.id, "1234") } == .pinLocked(1))
+        clock.advance(by: .seconds(1))
+        try await rig.profiles.checkPIN(ann.id, "1234")
+    }
+
+    @Test func aQueuedModeChangeIsCheckedAgainstTheModeBeforeIt() async throws {
+        let ann = try manual("Ann", [], pin: "1234")
+        let rig = try Rig(config: config(.local, [ann]))
+        let p = rig.profiles
+        // Sent together: the second one waits behind the first one's PIN check.
+        let toLinked = Task { @MainActor in await failure { try await p.configure(enabled: true, mode: .linked, askOnStartup: true, pin: "1234") } }
+        let backToLocal = Task { @MainActor in await failure { try await p.configure(enabled: true, mode: .local, askOnStartup: true, pin: nil) } }
+        #expect(await toLinked.value == nil)
+        #expect(await backToLocal.value == .wrongPin, "leaving linked needs the PIN too")
+        #expect(p.state.mode == .linked)
+    }
+
+    @Test func aConnectionAddedWithMultiUserOffLoadsAtOnce() async throws {
+        let a = server("A")
+        let rig = try Rig(servers: [a])
+        await rig.registry.restore()
+        #expect(rig.registry.entries(all: false).map(\.server.id) == [a.id])
+        let b = try await rig.registry.register(server("B"), token: "t")
+        #expect(Set(await rig.loaded) == [a.id, b.id])
+        #expect(rig.registry.entries(all: false).map(\.server.id) == [a.id, b.id])
     }
 
     @Test func linkingALockedProfilesConnectionNeedsTheOwnersPin() async throws {

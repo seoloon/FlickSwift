@@ -2,9 +2,17 @@ import Foundation
 import FlickCore
 import FlickNet
 
-/// What a stub answers: status, headers, body. Throw a `URLError` to simulate a transport failure.
+/// What a stub answers: status, headers, body. Throw a `URLError` to simulate a transport failure,
+/// `StubNoAnswer` for a server that never answers.
 /// A 3xx with a `Location` header is a redirect, followed like a real one.
 public typealias StubHandler = @Sendable (URLRequest) throws -> (Int, [String: String], Data)
+
+/// Thrown by a handler: the server never answers. The request only ends when
+/// its task is cancelled (or the client's timeout fires), without blocking
+/// the thread the stubs run on.
+public struct StubNoAnswer: Error {
+    public init() {}
+}
 
 /// One stubbed network, private to the client it makes. Swift Testing runs
 /// tests in parallel, so there is no global handler: each client carries an
@@ -93,6 +101,8 @@ public final class StubURLProtocol: URLProtocol {
             client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
             client?.urlProtocol(self, didLoad: body)
             client?.urlProtocolDidFinishLoading(self)
+        } catch is StubNoAnswer {
+            return
         } catch {
             client?.urlProtocol(self, didFailWithError: error)
         }
