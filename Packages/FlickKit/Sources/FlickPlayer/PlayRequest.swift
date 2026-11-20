@@ -1,5 +1,17 @@
+import Foundation
 import FlickCore
 import FlickPlayback
+
+/// Who started the title on the app's one session (D8): each player screen
+/// has its own, and every start it asks for carries it (relaunches,
+/// fallbacks, purpose switches and episode switches keep it). The session
+/// belongs to the last one (`PlayerSession.owner`), so two windows on the
+/// same title never both think they own it.
+public struct PlaybackOwner: Hashable, Sendable {
+    private let id = UUID()
+
+    public init() {}
+}
 
 /// What to play. Port of `PlayRequest` in `DESK/crates/player/src/lib.rs`;
 /// the item is required here (the desktop's "There is nothing to play."

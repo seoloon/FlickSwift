@@ -1,5 +1,7 @@
 import Testing
 import Foundation
+import Observation
+import Synchronization
 import AVFoundation
 import FlickCore
 import FlickPlayback
@@ -209,6 +211,28 @@ import AppKit
         #expect(!f.pip.isStarting)
         #expect(f.pip.isActive)
         #expect(f.pip.route == .engine)
+    }
+
+    /// Review minor 4: the route is worked out once per change of what it
+    /// depends on, not on every position tick, and a view reading it is not
+    /// invalidated by the position.
+    @Test func theRouteIsNotDecidedAgainOnPositionTicks() async throws {
+        let f = fixture(Self.mp4())
+        try await play(f, at: 60_000)
+        #expect(f.pip.route == .nativeRelaunch)
+        let decisions = f.session.pictureInPictureDecisions
+        #expect(decisions >= 1)
+        let changed = Mutex(false)
+        withObservationTracking { _ = f.pip.route } onChange: { changed.withLock { $0 = true } }
+        for second in 61...80 { f.engine.emit(.position(ms: second * 1000)) }
+        await until("ticks handled") { f.session.snapshot.positionMs == 80_000 }
+        for _ in 0..<10 { _ = f.pip.route; _ = f.pip.isPossible; _ = f.pip.buttonLabel }
+        #expect(f.session.pictureInPictureDecisions == decisions, "no decision per tick or per read")
+        #expect(!changed.withLock { $0 }, "the button does not follow the position")
+        #expect(f.pip.route == .nativeRelaunch)
+        f.session.stop()
+        #expect(f.pip.route == .unavailable)
+        #expect(changed.withLock { $0 }, "a stop changes it")
     }
 
     /// D15: mpv plays a file the system player cannot open (MKV here, and

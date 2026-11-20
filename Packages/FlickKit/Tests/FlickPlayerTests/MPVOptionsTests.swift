@@ -300,4 +300,49 @@ private let stereo = AudioOutputPlan.pcm(sourceChannels: 2, outputChannels: 2, d
         #expect(get(MPVOptions.runtime(s, playing: stereo, pip: true), "volume") == nil)
         #expect(get(MPVOptions.runtime(s, playing: stereo, pip: true), "sub-scale") == .double(1.5 * 2.2))
     }
+
+    // MARK: Network (R-F-1, R-F-2)
+
+    private func network(_ n: NetworkSettings, _ anchors: URL?) -> [String: MPVNode] {
+        Dictionary(MPVOptions.network(n, trustAnchors: anchors).map { ($0.name, $0.value) }, uniquingKeysWith: { $1 })
+    }
+
+    /// mpv verifies certificates (its default is not to) unless *Allow
+    /// invalid certificates* is on; the bundled roots go with verification only.
+    @Test func certificatesAreVerifiedUnlessInvalidOnesAreAllowed() {
+        let roots = URL(filePath: "/app/Certificates/cacert.pem")
+        var n = NetworkSettings()
+        #expect(network(n, nil)["tls-verify"] == .flag(true))
+        #expect(network(n, nil)["tls-ca-file"] == nil, "macOS: the system's trust settings")
+        #expect(network(n, roots)["tls-ca-file"] == .string("/app/Certificates/cacert.pem"))
+        n.allowInvalidCertificates = true
+        #expect(network(n, roots)["tls-verify"] == .flag(false), "the explicit opt-in")
+        #expect(network(n, roots)["tls-ca-file"] == nil)
+        #if os(macOS)
+        #expect(MPVOptions.trustAnchors(bundled: roots) == nil)
+        #else
+        #expect(MPVOptions.trustAnchors(bundled: roots) == roots)
+        #endif
+    }
+
+    /// Only an `http://` proxy (or one without a scheme) reaches mpv; FFmpeg
+    /// has no SOCKS or HTTPS proxy. Always set, so a reused engine never
+    /// keeps an older one; credentials never show and are masked in logs.
+    @Test func onlyHTTPProxiesReachMPV() {
+        func proxy(_ p: String?) -> MPVNode? {
+            var n = NetworkSettings()
+            n.proxy = p
+            return network(n, nil)["http-proxy"]
+        }
+        #expect(proxy(nil) == .string(""))
+        #expect(proxy("http://proxy.lan:3128") == .string("http://proxy.lan:3128"))
+        #expect(proxy("proxy.lan:3128") == .string("http://proxy.lan:3128"))
+        #expect(proxy("socks5://proxy.lan:1080") == .string(""))
+        #expect(proxy("https://proxy.lan:443") == .string(""))
+        #expect(proxy("http://me:s3cret@proxy.lan:3128") == .string("http://me:s3cret@proxy.lan:3128"))
+        #expect(MPVOptions.shownProxy("http://me:s3cret@proxy.lan:3128") == "http://<redacted>@proxy.lan:3128")
+        #expect(MPVOptions.shownProxy("http://proxy.lan:3128") == "http://proxy.lan:3128")
+        #expect(MPVOptions.proxySecrets("http://me:s3cret@proxy.lan:3128").contains("s3cret"))
+        #expect(MPVOptions.proxySecrets("http://proxy.lan:3128").isEmpty)
+    }
 }

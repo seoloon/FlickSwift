@@ -27,9 +27,10 @@ extension PlaybackFlow {
 /// tasks 14–16 draw it.
 ///
 /// It plays through the app's one `PlayerSession` (D8) and follows its
-/// snapshot. Snapshots of another item are ignored: on macOS a playback
-/// started in another window takes the session over, and this model then
-/// neither reacts to that title nor stops it when it closes. Switching to
+/// snapshot. Every start it asks for carries its own `PlaybackOwner`: on
+/// macOS a playback started in another window (the same title included)
+/// takes the session over, and this model then neither reacts to that title
+/// nor stops it when it closes. Switching to
 /// another item (next episode, prerolls) happens in place, so the window
 /// (fullscreen, Picture in Picture) stays as it is (the desktop's `handoff`).
 /// Every wait runs on the injected clock.
@@ -119,6 +120,9 @@ final class PlayerModel {
     @ObservationIgnored private var listening = false
     /// The item this model last asked the session to play.
     @ObservationIgnored private var playing: ItemRef?
+    /// This player's token on the session (D8): it owns the session while
+    /// the session's `owner` is this one.
+    @ObservationIgnored let owner = PlaybackOwner()
     /// The end (or a failing preroll) was handled for this title.
     @ObservationIgnored private var finished = false
     /// This load reached playing or paused: its position is the title's,
@@ -128,6 +132,9 @@ final class PlayerModel {
     /// that does not start at 0 still shows the session's 0.
     @ObservationIgnored private var loadStartMs = 0
     @ObservationIgnored private var committed = false
+    /// When this title was asked of the session (wall clock): the server
+    /// stamps this playback after it (`AppModel.commitPlayback`).
+    @ObservationIgnored private var askedAt = Date()
     @ObservationIgnored private var lastPositionMs: Int?
     @ObservationIgnored private var lastApplied: Applied?
     @ObservationIgnored private var skipKey: String?
@@ -258,7 +265,9 @@ final class PlayerModel {
         airPlay.close()
         nowPlaying.close()
         if pipActive && ownsSession { session.setPictureInPicture(false) }
-        if let playing, session.nowPlaying.item == playing { session.stop() }
+        // Only this player's title: one another window started (the same
+        // title included) plays on.
+        if session.owner == owner { session.stop() }
         closed = true
         onClose()
     }
@@ -523,6 +532,7 @@ final class PlayerModel {
         let request = PlayRequest(item: intent.item, startMs: intent.startMs > 0 ? intent.startMs : nil, silent: intent.preroll != nil)
         listening = true
         playing = intent.item
+        askedAt = Date()
         loadStartMs = intent.startMs
         // Under system Picture in Picture the next title plays for it, on
         // the system player when it can (its layer is what PiP shows). With
@@ -532,10 +542,10 @@ final class PlayerModel {
         let purpose = airPlay.purpose(else: here, silent: request.silent)
         do {
             if purpose == .airPlay {
-                let outcome = try await session.play(request, provider: provider, settings: app.settings, displayID: displayID, purpose: .airPlay, resumingFor: here)
+                let outcome = try await session.play(request, provider: provider, settings: app.settings, displayID: displayID, purpose: .airPlay, resumingFor: here, owner: owner)
                 if let failure = outcome.failure, mine == generation { airPlay.receiverRefused(failure) }
             } else {
-                try await session.play(request, provider: provider, settings: app.settings, displayID: displayID, purpose: purpose)
+                try await session.play(request, provider: provider, settings: app.settings, displayID: displayID, purpose: purpose, owner: owner)
             }
         } catch {
             guard mine == generation else { return }
@@ -693,7 +703,8 @@ final class PlayerModel {
     }
 
     /// Tells the app what the server now has for the title just left, so
-    /// every card follows and Home reads again (P4): watched once Up Next's
+    /// every card follows and Home reads again (P4), then again once the
+    /// server answered the Stop report (R-T13-1): watched once Up Next's
     /// start is reached, else the resume point. Not for a preroll, a title that never started, or
     /// with *Report progress to servers* off (the server learnt nothing).
     private func commitProgress() {
@@ -704,7 +715,7 @@ final class PlayerModel {
         // title counts as watched, next episode or not (R-T13-1).
         let watched = phase == .ended || PlaybackFlow.nextUpStart(durationMs: timeline.durationMs, markers: markers).map { position >= $0 } == true
         let patch = watched ? FlagOverride(played: true, positionMs: 0) : FlagOverride(positionMs: position)
-        app.commit(patch, of: intent.item)
+        app.commitPlayback(patch, of: intent.item, since: askedAt)
     }
 
     private func send(_ command: PlayerCommand) {
@@ -716,10 +727,11 @@ final class PlayerModel {
     /// shows, else in the window.
     private var herePurpose: PlaybackPurpose { systemPiP ? .pictureInPicture : .local }
 
-    /// The session plays the title this model asked for: commands may go to it.
+    /// The session plays the title this model asked for, started by this
+    /// player (its `owner`): commands may go to it.
     var ownsSession: Bool {
         guard let playing, playing == intent.item else { return false }
-        return session.nowPlaying.item == playing
+        return session.owner == owner && session.nowPlaying.item == playing
     }
 
     // MARK: Following the session
@@ -727,7 +739,9 @@ final class PlayerModel {
     private func observe() {
         let session = self.session
         watch = Task { [weak self] in
-            for await snapshot in Observations({ @MainActor in session.snapshot }) {
+            // The owner too: another window starting the same title may
+            // leave the snapshot as it was.
+            for await (snapshot, _) in Observations({ @MainActor in (session.snapshot, session.owner) }) {
                 guard let self, !self.closed else { return }
                 self.apply(snapshot)
             }
@@ -737,9 +751,9 @@ final class PlayerModel {
     /// One snapshot of the session for this title.
     func apply(_ snapshot: PlayerSnapshot) {
         guard !closed, listening else { return }
-        // Read live, not from the snapshot (it may be one change behind): the
-        // session now plays another window's title.
-        if let current = session.nowPlaying.item, current != playing { return displace() }
+        // Read live, not from the snapshot (it may be one change behind):
+        // another window started a title (this one included) on the session.
+        if session.owner != owner { return displace() }
         guard snapshot.item == intent.item, snapshot.phase != .idle else { return }
         // The AirPlay receiver failed: the coordinator brings the title back
         // here at once (toast FLK-CAST-005), so no "Playback stopped".

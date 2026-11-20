@@ -722,6 +722,9 @@
     "MIT licence" : {
 
     },
+    "MPL-2.0 · the root certificates mpv checks servers against on iOS and tvOS (curl's extract of Mozilla's certdata.txt); the licence text is Flick's, above" : {
+
+    },
     "MPVKit" : {
 
     },
@@ -774,6 +777,9 @@
 
     },
     "Movies" : {
+
+    },
+    "Mozilla CA certificates" : {
 
     },
     "Music" : {

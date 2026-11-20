@@ -441,6 +441,55 @@ extension MPVEngineTests {
             #expect(client.calls.count == 4, "nothing after shutdown")
         }
 
+        /// R-F-1 / R-F-2: every load verifies certificates before its auth
+        /// headers go out, with the engine's roots where it has them (iOS,
+        /// tvOS), and sets the proxy; Technical Details never shows the
+        /// proxy's credentials.
+        @Test @MainActor func loadsVerifyCertificatesAndHideProxyCredentials() async throws {
+            let client = FakeClient()
+            let roots = URL(filePath: "/app/Certificates/cacert.pem")
+            let engine = MPVEngine(client: client, trustAnchors: roots)
+            var settings = Settings()
+            settings.network.proxy = "http://me:s3cret@proxy.lan:3128"
+            try engine.load(EngineLoad(target: StreamTarget(url: URL(string: "https://srv/v.mkv")!, headers: ["X-Emby-Token": "t0k"]), startMs: 0, decision: decision(), settings: settings))
+            await engine.idle()
+            let names = client.calls.map(\.name)
+            let verify = try #require(names.firstIndex(of: "tls-verify"))
+            let load = try #require(names.firstIndex { $0.hasPrefix("loadfile") })
+            #expect(verify < load, "verification is set before the file opens")
+            #expect(client.calls[verify].value == .flag(true))
+            #if os(macOS)
+            #expect(!names.contains("tls-ca-file"), "macOS: the system's trust settings")
+            #else
+            #expect(client.calls.first { $0.name == "tls-ca-file" }?.value == .string("/app/Certificates/cacert.pem"))
+            #endif
+            #expect(engine.appliedOptions.first { $0.name == "tls-verify" }?.value == "yes")
+            #expect(engine.appliedOptions.first { $0.name == "http-proxy" }?.value == "http://<redacted>@proxy.lan:3128")
+            #expect(!engine.appliedOptions.contains { $0.value.contains("s3cret") })
+            engine.shutdown()
+        }
+
+        /// Review minor 2: an engine made while the app is in the background
+        /// (iOS, tvOS: the next episode while only audio plays) starts
+        /// without video, after the core is attached, and gets it back in
+        /// the foreground.
+        @Test @MainActor func anEngineMadeInTheBackgroundStartsWithoutVideo() async {
+            let client = FakeClient()
+            let engine = MPVEngine(client: client, inBackground: true)
+            await engine.idle()
+            #expect(client.calls.map { "\($0.op) \($0.name)" } == ["set vid"])
+            #expect(client.calls.map(\.value) == [.string("no")])
+            engine.enterForeground()
+            await engine.idle()
+            #expect(client.calls.last?.value == .string("auto"))
+            let foreground = FakeClient()
+            let other = MPVEngine(client: foreground)
+            await other.idle()
+            #expect(foreground.calls.isEmpty, "in the foreground, nothing")
+            engine.shutdown()
+            other.shutdown()
+        }
+
         /// The session's runtime corrections (`handle` in session.rs): the
         /// corrected video target, and the PCM fallback (`audio-spdif=`,
         /// `audio-exclusive`, `ao-reload`), off main; `appliedOptions` follows.
@@ -575,6 +624,110 @@ private func makeSampleMedia() async throws -> URL {
     return out.all
 }
 
+/// A local HTTPS server over `root` (R-F-1): `python3 -I` with Python's own
+/// `ssl`, on 127.0.0.1 and a free port, its certificate signed by a CA made
+/// for the test (so it is valid for 127.0.0.1, but trusted by nobody until
+/// that CA is given). Stopped by `stop()`.
+private final class LocalHTTPSServer: @unchecked Sendable {
+    let url: URL
+    let caFile: URL
+    private let process: Process
+
+    init(serving root: URL) async throws {
+        let dir = FileManager.default.temporaryDirectory.appending(path: "flick-tls-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        func path(_ name: String) -> String { dir.appending(path: name).path(percentEncoded: false) }
+        try Data("subjectAltName=IP:127.0.0.1\nbasicConstraints=CA:FALSE\n".utf8).write(to: dir.appending(path: "ext.cnf"))
+        try Data("basicConstraints=critical,CA:TRUE\nkeyUsage=critical,keyCertSign,cRLSign\n".utf8).write(to: dir.appending(path: "ca.cnf"))
+        for args in [
+            ["req", "-new", "-newkey", "rsa:2048", "-nodes", "-keyout", path("ca.key"), "-out", path("ca.csr"), "-subj", "/CN=Flick Test CA"],
+            ["x509", "-req", "-in", path("ca.csr"), "-signkey", path("ca.key"), "-out", path("ca.pem"), "-days", "2", "-extfile", path("ca.cnf")],
+            ["req", "-new", "-newkey", "rsa:2048", "-nodes", "-keyout", path("srv.key"), "-out", path("srv.csr"), "-subj", "/CN=127.0.0.1"],
+            ["x509", "-req", "-in", path("srv.csr"), "-CA", path("ca.pem"), "-CAkey", path("ca.key"), "-CAcreateserial", "-out", path("srv.pem"), "-days", "2", "-extfile", path("ext.cnf")],
+        ] {
+            let status = try await Self.run("/usr/bin/openssl", args)
+            try #require(status == 0, "openssl \(args[0]) failed")
+        }
+        let script = dir.appending(path: "serve.py")
+        try Data(Self.script.utf8).write(to: script)
+        let process = Process()
+        process.executableURL = URL(filePath: "/usr/bin/python3")
+        process.arguments = ["-I", script.path(percentEncoded: false), path("srv.pem"), path("srv.key"), root.path(percentEncoded: false)]
+        let out = Pipe()
+        process.standardOutput = out
+        process.standardError = FileHandle.nullDevice
+        try process.run()
+        // The first line is the port.
+        let port: Int = try await withCheckedThrowingContinuation { c in
+            DispatchQueue.global().async {
+                var line = Data()
+                while let byte = try? out.fileHandleForReading.read(upToCount: 1), let b = byte.first, b != 10 { line.append(b) }
+                if let port = Int(String(decoding: line, as: UTF8.self)) { c.resume(returning: port) } else { c.resume(throwing: CocoaError(.fileReadCorruptFile)) }
+            }
+        }
+        self.process = process
+        self.url = URL(string: "https://127.0.0.1:\(port)/")!
+        self.caFile = dir.appending(path: "ca.pem")
+    }
+
+    func stop() {
+        process.terminate()
+        process.waitUntilExit()
+    }
+
+    private static func run(_ tool: String, _ args: [String]) async throws -> Int32 {
+        let process = Process()
+        process.executableURL = URL(filePath: tool)
+        process.arguments = args
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        return try await withCheckedThrowingContinuation { c in
+            process.terminationHandler = { c.resume(returning: $0.terminationStatus) }
+            do { try process.run() } catch { c.resume(throwing: error) }
+        }
+    }
+
+    private static let script = """
+        import functools, http.server, ssl, sys
+        cert, key, root = sys.argv[1], sys.argv[2], sys.argv[3]
+        class Quiet(http.server.SimpleHTTPRequestHandler):
+            def log_message(self, *args):
+                pass
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=root))
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        context.load_cert_chain(cert, key)
+        server.socket = context.wrap_socket(server.socket, server_side=True)
+        print(server.server_address[1], flush=True)
+        server.serve_forever()
+        """
+}
+
+/// Plays `url` on a real core (`vo=null`, `ao=null`) with `settings` (its
+/// network policy), until it starts playing or fails, or 30 s.
+@MainActor private func open(_ url: URL, settings given: Settings, extra: [MPVOption] = []) async throws -> [EngineEvent] {
+    var settings = given
+    settings.advanced.extraMPVOptions = [MPVOption(name: "vo", value: "null"), MPVOption(name: "ao", value: "null")] + extra
+    let engine = MPVEngine(settings: settings)
+    let out = Collected()
+    let consumer = Task { for await event in engine.events { out.append(event) } }
+    try engine.load(EngineLoad(target: StreamTarget(url: url, headers: ["X-Emby-Token": "secret-token"]), startMs: 0, decision: decision(), settings: settings))
+    let deadline = ContinuousClock.now + .seconds(30)
+    while ContinuousClock.now < deadline, !out.all.contains(where: { if case .endFileError = $0 { true } else if case .duration = $0 { true } else { false } }) {
+        try await Task.sleep(for: .milliseconds(50))
+    }
+    engine.shutdown()
+    await consumer.value
+    return out.all
+}
+
+private func opened(_ events: [EngineEvent]) -> Bool {
+    events.contains { if case .duration = $0 { true } else { false } } && !refused(events)
+}
+
+private func refused(_ events: [EngineEvent]) -> Bool {
+    events.contains { if case .endFileError = $0 { true } else { false } }
+}
+
 private func audioTrack(_ events: [EngineEvent]) -> Track? {
     events.compactMap { if case .tracks(let t) = $0 { t.first { $0.kind == .audio } } else { nil } }.last
 }
@@ -707,6 +860,32 @@ extension MPVEngineTests {
             engine.shutdown()
             await consumer.value
             #expect(!out.all.contains { if case .endFileError = $0 { true } else { false } }, "\(out.all)")
+        }
+
+        /// R-F-1: mpv checks the server's certificate before it sends the
+        /// auth headers, as `HTTPClient` does. A server whose certificate no
+        /// trusted CA signed is refused; *Allow invalid certificates* (the
+        /// explicit opt-in) plays it; the same server plays with
+        /// verification on once its CA is trusted (`tls-ca-file`, the
+        /// mechanism iOS and tvOS use with the bundled Mozilla roots).
+        @Test(.enabled(if: mpvTests)) @MainActor func httpsIsVerifiedUnlessInvalidCertificatesAreAllowed() async throws {
+            let dir = try await makeSampleMedia()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let server = try await LocalHTTPSServer(serving: dir)
+            defer { server.stop() }
+            let file = server.url.appending(path: "sdr-h264.mp4")
+
+            let verified = try await open(file, settings: Settings())
+            #expect(refused(verified), "an untrusted certificate is refused: \(verified)")
+            #expect(!verified.contains { if case .duration = $0 { true } else { false } })
+
+            var lax = Settings()
+            lax.network.allowInvalidCertificates = true
+            let allowed = try await open(file, settings: lax)
+            #expect(opened(allowed), "the opt-in plays it: \(allowed)")
+
+            let trusted = try await open(file, settings: Settings(), extra: [MPVOption(name: "tls-ca-file", value: server.caFile.path(percentEncoded: false))])
+            #expect(opened(trusted), "verified against a trusted CA, it plays: \(trusted)")
         }
 
         /// A core that never opens a file still starts and shuts down cleanly, and

@@ -60,6 +60,8 @@ public final class MPVEngine: PlayerEngine {
 
     private let worker: MPVWorker
     private let observers = TaskBag()
+    /// The roots mpv verifies HTTPS servers against (`nil`: the system's).
+    private var trustAnchors: URL?
     private var running = true
 
     /// Starts a core rendering into a new `MPVMetalLayer`, with the init
@@ -69,31 +71,38 @@ public final class MPVEngine: PlayerEngine {
     /// `decoder-list` check found (for `CapabilityManager.add(notes:)`). The
     /// check runs once per process, for the first engine given a callback:
     /// an engine without one (`nil`) leaves it to the next engine that has one.
-    public convenience init(settings: Settings, fontsDir: URL? = nil, capabilityNotes: (@Sendable ([String]) -> Void)? = nil) {
+    ///
+    /// `trustAnchors`: the bundled root certificates (FlickUI's), which mpv
+    /// verifies servers against where GnuTLS has no system store
+    /// (`MPVOptions.trustAnchors(bundled:)`, R-F-1).
+    public convenience init(settings: Settings, fontsDir: URL? = nil, trustAnchors: URL? = nil, capabilityNotes: (@Sendable ([String]) -> Void)? = nil) {
         self.init(layer: MPVMetalLayer())
+        self.trustAnchors = MPVOptions.trustAnchors(bundled: trustAnchors)
         let layer = metalLayer
         let wid = Int(bitPattern: Unmanaged.passUnretained(layer).toOpaque())
         let options = MPVOptions.initOptions(extra: settings.advanced.extraMPVOptions, fontsDir: fontsDir) + [("wid", String(wid))]
         let base = MPVOptions.base(settings)
         let worker = self.worker
         worker.queue.async { worker.start(options: options, base: base, layer: layer, capabilityNotes: capabilityNotes) }
+        observeAppLifecycle(inBackground: Self.appInBackground)
     }
 
     /// An engine on an existing client (tests inject a fake core).
-    init(client: any MPVClient) {
+    /// `inBackground`: the app is in the background as it is made.
+    init(client: any MPVClient, inBackground: Bool = false, trustAnchors: URL? = nil) {
         metalLayer = MPVMetalLayer()
+        self.trustAnchors = MPVOptions.trustAnchors(bundled: trustAnchors)
         (events, worker) = Self.makeWorker()
         let worker = self.worker
         worker.queue.async { worker.attach(client) }
         followLayerSize()
-        observeAppLifecycle()
+        observeAppLifecycle(inBackground: inBackground)
     }
 
     private init(layer: MPVMetalLayer) {
         metalLayer = layer
         (events, worker) = Self.makeWorker()
         followLayerSize()
-        observeAppLifecycle()
     }
 
     /// Each new size of the drawable reaches the queue (R-T16-2).
@@ -127,8 +136,16 @@ public final class MPVEngine: PlayerEngine {
         // avoids mpv's comma splitting (Jellyfin's header has commas).
         let headers = load.target.headers.sorted { $0.key < $1.key }.map { MPVNode.string("\($0.key): \($0.value)") }
         props.append(("http-header-fields", .array(headers)))
+        // Certificates checked before those headers go out (R-F-1), the proxy (R-F-2).
+        props.append(contentsOf: MPVOptions.network(load.settings.network, trustAnchors: trustAnchors))
         appliedOptions = props.map { name, value in
-            AppliedOption(name: name, value: name == "http-header-fields" ? "<redacted>" : Redact.tokens(Self.display(value)))
+            let shown =
+                switch name {
+                case "http-header-fields": "<redacted>"
+                case "http-proxy": MPVOptions.shownProxy(Self.display(value))
+                default: Redact.tokens(Self.display(value))
+                }
+            return AppliedOption(name: name, value: shown)
         }
         let request = MPVWorker.Load(
             properties: props,
@@ -136,7 +153,7 @@ public final class MPVEngine: PlayerEngine {
             // Server streams list the whole title from 0: the seek is ours.
             start: String(format: "start=%.3f", Double(load.startMs) / 1000),
             subtitles: load.target.externalSubtitles,
-            secrets: MPVEventLoop.secrets(fromHeaders: load.target.headers)
+            secrets: (MPVEventLoop.secrets(fromHeaders: load.target.headers) + MPVOptions.proxySecrets(load.settings.network.proxy)).sorted { $0.count > $1.count }
         )
         let worker = self.worker
         worker.queue.async { worker.load(request) }
@@ -254,7 +271,21 @@ public final class MPVEngine: PlayerEngine {
         worker.queue.async { worker.perform(.set("vid", .string("auto"))) }
     }
 
-    private func observeAppLifecycle() {
+    /// The app is in the background (iOS, tvOS): an engine made then (the
+    /// next episode while only audio plays, a fallback) starts without video.
+    private static var appInBackground: Bool {
+        #if os(iOS) || os(tvOS)
+        UIApplication.shared.applicationState == .background
+        #else
+        false
+        #endif
+    }
+
+    /// Follows the app to the background and back. Made in the background,
+    /// the engine starts there (`vid=no`, after the core's start on its
+    /// queue); the next foreground brings video back.
+    private func observeAppLifecycle(inBackground: Bool) {
+        if inBackground { enterBackground() }
         #if os(iOS) || os(tvOS)
         let center = NotificationCenter.default
         observers.add(Task { [weak self] in

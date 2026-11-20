@@ -6,6 +6,9 @@ struct FlickApp: App {
     #if os(iOS)
     /// The iPhone's landscape lock while the player is open.
     @UIApplicationDelegateAdaptor(FlickAppDelegate.self) private var delegate
+    #elseif os(macOS)
+    /// Quitting sends the Stop report of the title playing first.
+    @NSApplicationDelegateAdaptor(FlickMacAppDelegate.self) private var delegate
     #endif
 
     var body: some Scene {

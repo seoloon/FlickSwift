@@ -2,7 +2,8 @@ import SwiftUI
 
 /// The licences Flick ships under and with: its own (MPL-2.0), GRDB's, the
 /// playback engine's (MPVKit, LGPL build: mpv, FFmpeg and the libraries
-/// linked with them) and the bundled subtitle fonts', as text files of
+/// linked with them), the bundled subtitle fonts' and the bundled root
+/// certificates' (Mozilla's, MPL-2.0), as text files of
 /// FlickUI (`Resources/Licenses`; the fonts' sit beside them in
 /// `Resources/Fonts`). A licence text shared by several components shows
 /// once, under the components it covers; a text not available offline is
@@ -42,6 +43,9 @@ struct LicensesView: View {
             Entry(title: "libunibreak", note: "Zlib", file: "libunibreak"),
             Entry(title: "libdovi", note: "MIT", source: "https://github.com/quietvoid/dovi_tool"),
             Entry(title: "uavs3d", note: L("Licence of the project"), source: "https://github.com/uavs3/uavs3d"),
+            Entry(title: L("Mozilla CA certificates"),
+                  note: L("MPL-2.0 · the root certificates mpv checks servers against on iOS and tvOS (curl's extract of Mozilla's certdata.txt); the licence text is Flick's, above"),
+                  source: "https://curl.se/docs/caextract.html"),
         ] + SubtitleFonts.bundled.map { family in
             Entry(title: family, note: L("OFL-1.1 · subtitle font"), file: "Fonts/OFL-\(family.lowercased())")
         }

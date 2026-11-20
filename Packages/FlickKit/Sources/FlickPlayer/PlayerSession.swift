@@ -26,9 +26,25 @@ import FlickCatalog
 @MainActor
 @Observable
 public final class PlayerSession {
-    public internal(set) var snapshot = PlayerSnapshot()
+    public internal(set) var snapshot = PlayerSnapshot() {
+        didSet { refreshPictureInPictureRoute() }
+    }
     /// The engine of the current (or last) title; its layer is the picture.
-    public internal(set) var engine: (any PlayerEngine)?
+    public internal(set) var engine: (any PlayerEngine)? {
+        didSet { refreshPictureInPictureRoute() }
+    }
+    /// How Picture in Picture would happen now (`PictureInPicture.swift`):
+    /// worked out again only when what it depends on changes, never on a
+    /// position tick, so a view reading it does not follow the position.
+    public internal(set) var pictureInPictureRoute = PictureInPictureRoute.unavailable
+    /// What `pictureInPictureRoute` was worked out from.
+    @ObservationIgnored var pictureInPictureKey: PictureInPictureKey?
+    /// Decisions made for `pictureInPictureRoute` so far (tests).
+    @ObservationIgnored var pictureInPictureDecisions = 0
+    /// Who started the title loading or playing (or the last one): set by
+    /// every start, kept by the relaunches of that title. A player screen
+    /// owns the session while this is its own token (D8).
+    public internal(set) var owner: PlaybackOwner?
     /// The window side of *Match frame rate and dynamic range* (tvOS, D12);
     /// the player screen binds it (`WindowDisplayCriteria`).
     @ObservationIgnored public var displayCriteria: (any DisplayCriteriaTarget)?
@@ -43,7 +59,9 @@ public final class PlayerSession {
     @ObservationIgnored let reporter = ProgressReporter()
     @ObservationIgnored let log = Logger(subsystem: "com.seoloon.flick", category: "playback")
 
-    @ObservationIgnored var current: Current?
+    @ObservationIgnored var current: Current? {
+        didSet { refreshPictureInPictureRoute() }
+    }
     /// Bumped by every engine made: events of an engine that was replaced are dropped.
     @ObservationIgnored var engineToken = 0
     /// Bumped by every start and stop: a start that was overtaken stops there.
@@ -57,6 +75,11 @@ public final class PlayerSession {
     /// removes itself when it is done.
     @ObservationIgnored var work: [Int: Task<Void, Never>] = [:]
     @ObservationIgnored var nextWork = 0
+    /// Items whose Stop report is not answered yet (or whose cached detail is
+    /// not forgotten yet), with the latest `forgetWhenReported` for each.
+    @ObservationIgnored var forgetting: [ItemRef: Int] = [:]
+    /// `reported(_:)` calls waiting for a title to stop or a report to land.
+    @ObservationIgnored var reportWaiters: [CheckedContinuation<Void, Never>] = []
     /// What the engine last said of its pause (`paused` events of the current
     /// engine, title or not): the desktop reads mpv's `pause` at the start.
     @ObservationIgnored var enginePaused = false
@@ -95,9 +118,10 @@ public final class PlayerSession {
     /// (`sourceID`, else the first) → original language → `decide` →
     /// `stream` → the engine (reused when of the same kind) → `load`. The
     /// title playing before is stopped first (its Stop report is sent).
+    /// `owner`: the player screen asking (`owner`, D8).
     @discardableResult
-    public func play(_ request: PlayRequest, provider: any PlaybackProvider, settings: Settings, displayID: String?, purpose: PlaybackPurpose = .local) async throws(FlickError) -> PlaybackDecision {
-        try await start(request, provider: provider, settings: settings, displayID: displayID, purpose: purpose)
+    public func play(_ request: PlayRequest, provider: any PlaybackProvider, settings: Settings, displayID: String?, purpose: PlaybackPurpose = .local, owner: PlaybackOwner? = nil) async throws(FlickError) -> PlaybackDecision {
+        try await start(request, provider: provider, settings: settings, displayID: displayID, purpose: purpose, owner: owner)
     }
 
     /// Restarts the current title where it is with new settings (a quality
@@ -105,7 +129,7 @@ public final class PlayerSession {
     @discardableResult
     public func reload(settings: Settings) async throws(FlickError) -> PlaybackDecision {
         guard let s = current, let request = resumeRequest() else { throw Self.nothingPlaying }
-        return try await start(request, provider: s.provider, settings: settings, displayID: s.displayID, purpose: s.purpose, nativeFailure: s.nativeFailure)
+        return try await start(request, provider: s.provider, settings: settings, displayID: s.displayID, purpose: s.purpose, owner: s.owner, nativeFailure: s.nativeFailure)
     }
 
     /// `switchPurpose(_:resumingFor: nil)` (`PlayerSession+Purpose.swift`).
@@ -242,6 +266,7 @@ public final class PlayerSession {
         snapshot.phase = .idle
         if os == .tvOS { displayCriteria?.setDisplayCriteria(nil) }
         deactivateAudioSession()
+        wakeReportWaiters()
     }
 
     /// Stops playback, sends the final report and releases the engine.
@@ -249,6 +274,12 @@ public final class PlayerSession {
         stop()
         engine?.shutdown()
         engine = nil
+    }
+
+    /// Returns once every report sent so far is answered (failed ones
+    /// included): what quitting waits for, bounded (`AppModel.prepareToQuit`).
+    public func reportsAnswered() async {
+        await reporter.idle()
     }
 
     // MARK: - Start (`start` / `negotiate_and_load`)
@@ -268,11 +299,16 @@ public final class PlayerSession {
         settings requested: Settings,
         displayID: String?,
         purpose: PlaybackPurpose,
+        owner: PlaybackOwner?,
         nativeFailure: DecisionReason? = nil
     ) async throws(FlickError) -> PlaybackDecision {
+        // Loading, playing or failed, the title's state changed: whoever
+        // waits on `reported(_:)` looks again.
+        defer { wakeReportWaiters() }
         stopCurrent()
         generation += 1
         let mine = generation
+        self.owner = owner
         lastSettings = requested
         snapshot.phase = .loading
         snapshot.item = request.item
@@ -283,7 +319,7 @@ public final class PlayerSession {
         snapshot.volume = Double(requested.audio.volume)
         snapshot.muted = false
         do throws(FlickError) {
-            return try await negotiateAndLoad(request, provider: provider, settings: requested, displayID: displayID, purpose: purpose, nativeFailure: nativeFailure, generation: mine)
+            return try await negotiateAndLoad(request, provider: provider, settings: requested, displayID: displayID, purpose: purpose, owner: owner, nativeFailure: nativeFailure, generation: mine)
         } catch {
             guard mine == generation else { throw error }
             snapshot.phase = .error
@@ -299,6 +335,7 @@ public final class PlayerSession {
         settings requested: Settings,
         displayID: String?,
         purpose: PlaybackPurpose,
+        owner: PlaybackOwner?,
         nativeFailure: DecisionReason?,
         generation mine: Int
     ) async throws(FlickError) -> PlaybackDecision {
@@ -373,6 +410,7 @@ public final class PlayerSession {
             settings: settings,
             displayID: displayID,
             purpose: purpose,
+            owner: owner,
             offer: offer,
             input: input,
             playSessionID: info.playSessionID,
@@ -453,6 +491,7 @@ public final class PlayerSession {
             report(s, .stop, .stopped, position, duration)
             forgetWhenReported(s.request.item)
         }
+        wakeReportWaiters()
         return true
     }
 
@@ -480,14 +519,44 @@ public final class PlayerSession {
     }
 
     /// The item's cached detail is dropped once the reports sent so far are
-    /// answered: its resume point changed server-side (P4).
+    /// answered: its resume point changed server-side (P4). `reported(_:)`
+    /// waits for it.
     func forgetWhenReported(_ item: ItemRef) {
-        guard let catalog else { return }
         let reported = reporter.pending
-        track { _ in
+        let catalog = self.catalog
+        nextWork += 1
+        let mine = nextWork
+        forgetting[item] = mine
+        track { session in
             await reported?.value
-            await catalog.invalidateItem(item)
+            await catalog?.invalidateItem(item)
+            if session.forgetting[item] == mine { session.forgetting[item] = nil }
+            session.wakeReportWaiters()
         }
+    }
+
+    /// Returns once `item` is neither loading nor playing here and the Stop
+    /// reports sent for it are answered, its cached detail forgotten: the
+    /// server then has what this device played of it, and a fresh read
+    /// shows it (`AppModel` lets the server's values win from then on, R-T13-1).
+    /// Returns at once when the session has nothing pending for it.
+    public func reported(_ item: ItemRef) async {
+        while holds(item) {
+            await withCheckedContinuation { reportWaiters.append($0) }
+        }
+    }
+
+    /// The session still has `item`: loading, playing, or its report in flight.
+    private func holds(_ item: ItemRef) -> Bool {
+        if forgetting[item] != nil { return true }
+        if let s = current { return s.request.item == item }
+        return snapshot.item == item && snapshot.phase == .loading
+    }
+
+    func wakeReportWaiters() {
+        let waiters = reportWaiters
+        reportWaiters = []
+        for waiter in waiters { waiter.resume() }
     }
 
     /// Runs `body` in a task kept in `work` until it is done.
@@ -505,10 +574,10 @@ public final class PlayerSession {
     /// stop, a shutdown or another title came first: then it is dropped.
     func restartLater(_ request: PlayRequest, _ s: Current, settings: Settings? = nil, nativeFailure: DecisionReason?) {
         let mine = generation
-        let (provider, requested, displayID, purpose) = (s.provider, settings ?? s.requestedSettings, s.displayID, s.purpose)
+        let (provider, requested, displayID, purpose, owner) = (s.provider, settings ?? s.requestedSettings, s.displayID, s.purpose, s.owner)
         track { session in
             guard session.generation == mine else { return }
-            _ = try? await session.start(request, provider: provider, settings: requested, displayID: displayID, purpose: purpose, nativeFailure: nativeFailure)
+            _ = try? await session.start(request, provider: provider, settings: requested, displayID: displayID, purpose: purpose, owner: owner, nativeFailure: nativeFailure)
         }
     }
 

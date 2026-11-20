@@ -224,6 +224,74 @@ public enum MPVOptions {
         return p
     }
 
+    // MARK: - Network (R-F-1, R-F-2)
+
+    /// The network policy of a load, set with its per-file properties (the
+    /// auth headers travel on the same connection).
+    ///
+    /// - `tls-verify`: mpv (FFmpeg over GnuTLS in MPVKit 1.1.0-n9.0.2)
+    ///   checks the server's certificate and host name before it sends the
+    ///   auth headers, as `HTTPClient` does; mpv's own default is `no`. Only
+    ///   *Allow invalid certificates*, the explicit opt-in, turns it off.
+    /// - `tls-ca-file`: the roots to verify against (`trustAnchors`), where
+    ///   GnuTLS cannot read the system's (iOS, tvOS). On macOS it reads the
+    ///   system's trust settings itself (`nil` here).
+    /// - `http-proxy`: an `http://` proxy of the settings (or one without a
+    ///   scheme, `http` as `HTTPClient` reads it); FFmpeg tunnels HTTPS
+    ///   through it with `CONNECT`. FFmpeg has no SOCKS or HTTPS proxy, so
+    ///   with those mpv connects directly (adapted). Always set, empty when
+    ///   there is none, so a reused engine never keeps an older one.
+    ///
+    /// `timeoutSecs` is not applied: it is the API's *Request timeout*
+    /// (5–60 s), and FFmpeg's `timeout` bounds every read of the stream, so a
+    /// short one would cut a server transcode that takes a while to start
+    /// (mpv keeps its 60 s, as on the desktop).
+    public static func network(_ network: NetworkSettings, trustAnchors: URL?) -> PropertyList {
+        let verify = !network.allowInvalidCertificates
+        var p: PropertyList = [("tls-verify", .flag(verify))]
+        if verify, let trustAnchors {
+            p.append(("tls-ca-file", .string(trustAnchors.path(percentEncoded: false))))
+        }
+        p.append(("http-proxy", .string(httpProxy(network.proxy) ?? "")))
+        return p
+    }
+
+    /// The roots mpv verifies against on this platform, from the bundled
+    /// ones (`bundled`: Mozilla's, curl's `cacert.pem`, MPL-2.0, shipped by
+    /// FlickUI): used on iOS and tvOS, whose GnuTLS build has no system trust
+    /// store; `nil` on macOS, where GnuTLS reads the system's trust settings
+    /// (certificates the person trusted in Keychain Access included).
+    public static func trustAnchors(bundled: URL?) -> URL? {
+        #if os(macOS)
+        nil
+        #else
+        bundled
+        #endif
+    }
+
+    /// The proxy for mpv: an `http://` URL (`host:port` without a scheme
+    /// counts as one), else `nil`.
+    static func httpProxy(_ proxy: String?) -> String? {
+        guard let proxy = proxy?.trimmingCharacters(in: .whitespaces), !proxy.isEmpty else { return nil }
+        let text = proxy.contains("://") ? proxy : "http://\(proxy)"
+        guard let parts = URLComponents(string: text), parts.scheme?.lowercased() == "http", let host = parts.host, !host.isEmpty else { return nil }
+        return text
+    }
+
+    /// `http-proxy` as Technical Details shows it: without its credentials.
+    static func shownProxy(_ value: String) -> String {
+        guard var parts = URLComponents(string: value), parts.user != nil || parts.password != nil else { return value }
+        parts.user = nil
+        parts.password = nil
+        return (parts.string ?? "").replacingOccurrences(of: "://", with: "://<redacted>@")
+    }
+
+    /// What to mask in mpv's log lines for a proxy: its credentials.
+    static func proxySecrets(_ proxy: String?) -> [String] {
+        guard let value = httpProxy(proxy), let parts = URLComponents(string: value) else { return [] }
+        return [parts.percentEncodedPassword, parts.percentEncodedUser, parts.password, parts.user].compactMap { $0 }.filter { !$0.isEmpty }
+    }
+
     /// Swapchain colourspace. HDR passthrough is signalled explicitly from our
     /// display probe (`target-colorspace-hint`), with the display's peak.
     public static func videoTarget(_ plan: VideoOutputPlan, display: DisplayCapabilities?) -> PropertyList {

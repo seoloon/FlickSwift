@@ -374,6 +374,32 @@ import FlickTestSupport
         #expect(f.system.handler == nil)
     }
 
+    /// Review I1: B opens the title A plays. Only B answers the media
+    /// keys; A, displaced, answers nothing and closing it leaves B's.
+    @Test func aSecondWindowOnTheSameTitleOwnsNowPlaying() async throws {
+        let f = try fixture()
+        await started(f)
+        await play(f, at: 100_000)
+        await until("A published") { f.system.info?.title == "Series" }
+        let b = PlayerModel(app: f.app, intent: PlayIntent(item: f.main, startMs: 0, lookForPrerolls: false), clock: f.clock, nowPlaying: f.center)
+        b.start()
+        await until("B loads") { f.engine.loads.count == 2 }
+        await until("A displaced") { f.model.displaced }
+        f.engine.emit(.fileLoaded, .duration(ms: 1_800_000), .playbackRestart, .position(ms: 5_000))
+        await until("B playing") { b.phase == .playing && b.positionMs == 5_000 }
+        await until("B holds the center") { f.center.holds(b.nowPlaying) }
+        #expect(!f.center.holds(f.model.nowPlaying))
+        #expect(f.model.nowPlaying.perform(.togglePlayPause) == .noActionableNowPlayingItem, "A acts on nothing")
+        #expect(f.system.press(.skipForward(seconds: 10)) == .success)
+        #expect(b.positionMs == 15_000, "the command went to B (\(b.positionMs))")
+        f.model.leave()
+        await settle()
+        #expect(f.system.handler != nil, "closing A leaves B's commands")
+        #expect(f.app.player.snapshot.phase != .idle)
+        b.leave()
+        #expect(f.system.handler == nil)
+    }
+
     /// Leaving the player takes the commands and the info away.
     @Test func closingThePlayerClearsNowPlaying() async throws {
         let f = try fixture(next: true)

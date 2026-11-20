@@ -9,13 +9,17 @@ import FlickCapabilities
 public struct SystemEngineFactory: EngineFactory {
     private let capabilities: CapabilityManager
     private let fontsDir: URL?
+    private let trustAnchors: URL?
     private let settings: @MainActor () -> Settings
 
     /// `settings` is read when an engine is made: mpv takes its init
-    /// options and base properties from it.
-    public init(capabilities: CapabilityManager, fontsDir: URL? = nil, settings: @escaping @MainActor () -> Settings) {
+    /// options and base properties from it. `trustAnchors`: the bundled
+    /// root certificates mpv verifies servers against where it cannot read
+    /// the system's (iOS, tvOS; R-F-1).
+    public init(capabilities: CapabilityManager, fontsDir: URL? = nil, trustAnchors: URL? = nil, settings: @escaping @MainActor () -> Settings) {
         self.capabilities = capabilities
         self.fontsDir = fontsDir
+        self.trustAnchors = trustAnchors
         self.settings = settings
     }
 
@@ -23,7 +27,7 @@ public struct SystemEngineFactory: EngineFactory {
         switch kind {
         case .mpv:
             let capabilities = self.capabilities
-            return MPVEngine(settings: settings(), fontsDir: fontsDir, capabilityNotes: { notes in
+            return MPVEngine(settings: settings(), fontsDir: fontsDir, trustAnchors: trustAnchors, capabilityNotes: { notes in
                 Task { await capabilities.add(notes: notes) }
             })
         case .native:

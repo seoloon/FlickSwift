@@ -22,21 +22,50 @@ public enum PictureInPictureRoute: Hashable, Sendable {
     case unavailable
 }
 
+/// What the Picture in Picture route depends on: the start (`generation`:
+/// a new `Current` comes with a new one), the engine and whether it gives a
+/// content source, and the tracks a relaunch would keep. Not the position.
+struct PictureInPictureKey: Equatable {
+    var generation: Int
+    var playing: Bool
+    var engineToken: Int
+    var engineSource: Bool
+    var audio: TrackRequest?
+    var subtitle: TrackRequest?
+}
+
 extension PlayerSession {
-    /// The route Picture in Picture would take now: the decision of the
-    /// title replayed for `.pictureInPicture`, on the tracks playing, as
-    /// `switchPurpose` would make it. Observable through the snapshot's
-    /// decision and the engine.
-    public var pictureInPictureRoute: PictureInPictureRoute {
-        _ = snapshot.decision
+    /// Works `pictureInPictureRoute` out again when what it depends on
+    /// changed (`PictureInPictureKey`): the decision of the title replayed
+    /// for `.pictureInPicture`, on the tracks playing, as `switchPurpose`
+    /// would make it. Called on every change of the snapshot, the engine and
+    /// the current title; a position tick only compares the key.
+    func refreshPictureInPictureRoute() {
+        let resume = current == nil ? nil : resumeRequest()
+        let key = PictureInPictureKey(
+            generation: generation,
+            playing: current != nil,
+            engineToken: engineToken,
+            engineSource: engine?.pictureInPicture != nil,
+            audio: resume?.audio,
+            subtitle: resume?.subtitle
+        )
+        guard key != pictureInPictureKey else { return }
+        pictureInPictureKey = key
+        let route = decidePictureInPictureRoute(resume)
+        if route != pictureInPictureRoute { pictureInPictureRoute = route }
+    }
+
+    private func decidePictureInPictureRoute(_ resume: PlayRequest?) -> PictureInPictureRoute {
         guard let engine, let s = current else { return .unavailable }
         if engine.pictureInPicture != nil { return .engine }
         var input = s.input
         input.engine.purpose = .pictureInPicture
-        if let resume = resumeRequest() {
+        if let resume {
             input.audio = resume.audio
             input.subtitle = resume.subtitle
         }
+        pictureInPictureDecisions += 1
         guard let decision = try? DecisionEngine.decide(input), decision.engine == .native else { return .unavailable }
         return .nativeRelaunch
     }

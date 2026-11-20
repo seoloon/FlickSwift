@@ -421,6 +421,82 @@ import AppKit
         #expect(before.played == false && before.positionMs == 1_699_000, "before the credits: the resume point")
     }
 
+    // MARK: After the Stop report (R-T13-1, review I2)
+
+    /// Leaving masks the server with this playback's point at once (no card
+    /// flashes the old one), until the server answers the Stop report. Then
+    /// Home and the title's page read again (its cached detail is already
+    /// forgotten), and fresh data wins: progress made later on another
+    /// device shows. Data read before this playback (a grid loaded earlier)
+    /// still shows this playback's point.
+    @Test func theServerWinsOnceTheStopReportIsAnswered() async throws {
+        let f = try fixture()
+        await started(f)
+        await play(f, at: 600_000)
+        await until("detail cached") { f.model.item != nil }
+        let key = f.app.homeKey
+        f.provider.delay = .milliseconds(150)
+        f.model.leave()
+        #expect(f.app.homeGeneration == 1, "Home reads at once")
+        func shown(_ position: Int, playedAt: Date?) -> Int {
+            f.app.overridden(MediaItem(id: f.main, kind: .movie, title: "Title", user: UserState(positionMs: position, lastPlayed: playedAt))).user.positionMs
+        }
+        #expect(shown(900_000, playedAt: Date()) == 600_000, "until the server answers, this playback's point shows")
+
+        await f.app.player.idle()
+        await until("read again after the report") { f.app.homeGeneration == 2 }
+        #expect(f.app.homeKey != key)
+        #expect(await f.app.catalog.cachedItem(f.main) == nil, "the title's page reads it from the server")
+        #expect(shown(900_000, playedAt: Date()) == 900_000, "a fresh server value wins")
+        #expect(shown(100_000, playedAt: .distantPast) == 600_000, "data read before this playback still shows it")
+        #expect(shown(100_000, playedAt: nil) == 600_000)
+    }
+
+    /// A toggle after a playback is the person's (chantier 1): the report
+    /// landing later never takes it back.
+    @Test func aToggleAfterAPlaybackOutlivesItsReport() async throws {
+        let f = try fixture()
+        await started(f)
+        await play(f, at: 600_000)
+        f.provider.delay = .milliseconds(150)
+        f.model.leave()
+        let listed = MediaItem(id: f.main, kind: .movie, title: "Title", user: UserState(positionMs: 600_000))
+        await f.app.toggle(.played, of: listed)
+        await f.app.player.idle()
+        await until("read again after the report") { f.app.homeGeneration == 3 }
+        let fresh = f.app.overridden(MediaItem(id: f.main, kind: .movie, title: "Title", user: UserState(played: false, positionMs: 900_000, lastPlayed: Date())))
+        #expect(fresh.user.played == true, "the toggle stays")
+        #expect(fresh.user.positionMs == 0, "and its cleared resume point")
+    }
+
+    // MARK: Quitting (review minor 1)
+
+    /// Quitting stops the title and sends its Stop report (the desktop's
+    /// `shutdown` on window `Destroyed`), then waits for the answer.
+    @Test func quittingSendsTheStopReport() async throws {
+        let f = try fixture()
+        await started(f)
+        await play(f, at: 300_000)
+        await f.app.prepareToQuit()
+        let stop = try #require(f.provider.reports.last)
+        #expect(stop.kind == .stop)
+        #expect(stop.positionMs == 300_000)
+        #expect(f.app.player.engine == nil, "the engine is released")
+        #expect(f.app.player.snapshot.phase == .idle)
+    }
+
+    /// A server that never answers does not hold quitting: the wait is bounded.
+    @Test func quittingWaitsForTheReportOnlySoLong() async throws {
+        let f = try fixture()
+        await started(f)
+        await play(f, at: 300_000)
+        f.provider.delay = .seconds(3600)
+        let started = ContinuousClock.now
+        await f.app.prepareToQuit(within: .milliseconds(100))
+        #expect(ContinuousClock.now - started < .seconds(30))
+        #expect(f.provider.reports.last?.kind == .stop, "sent all the same")
+    }
+
     // MARK: Another window (D8)
 
     /// Window B takes the one session over while A's Up Next counts down:
@@ -455,7 +531,70 @@ import AppKit
         #expect(f.engine.loads.count == 2)
         f.model.leave()
         #expect(f.app.player.snapshot.phase == .playing, "leaving A does not stop B")
-        #expect(f.app.homeGeneration == 1, "A's progress is committed once")
+        #expect(f.app.playbackPatches[f.main]?.generation == 1, "A's progress is committed once")
+    }
+
+    /// Review I1: window B opens the title window A plays. B takes the
+    /// session over (ownership is by play, not by item): A is displaced
+    /// and shows no picture; only B's commands reach the engine; closing A
+    /// stops nothing and sends no report for B's playback.
+    @Test func aSecondWindowOnTheSameTitleTakesTheSessionOver() async throws {
+        let f = try fixture()
+        await started(f)
+        await play(f, at: 300_000)
+        #expect(f.model.ownsSession)
+        let b = PlayerModel(app: f.app, intent: PlayIntent(item: f.main, startMs: 0, lookForPrerolls: false), clock: f.clock)
+        b.start()
+        await until("B loads") { f.engine.loads.count == 2 }
+        await until("A displaced") { f.model.displaced }
+        #expect(!f.model.ownsSession)
+        #expect(f.model.snapshot == nil, "A shows nothing of B's playback")
+        #expect(f.app.player.owner == b.owner)
+        f.engine.emit(.fileLoaded, .duration(ms: 1_800_000), .playbackRestart, .position(ms: 0))
+        await until("B playing") { b.phase == .playing }
+        #expect(b.ownsSession)
+        #expect(!b.displaced)
+
+        let commands = f.engine.commands.count
+        f.model.togglePause()
+        f.model.seek(by: PlaybackFlow.seekStepMs)
+        f.model.pickSubtitle(streamIndex: nil)
+        #expect(f.engine.commands.count == commands, "nothing from A reaches B's playback")
+        b.togglePause()
+        #expect(f.engine.commands.count == commands + 1, "B's command does")
+
+        let stops = f.provider.reports.filter { $0.kind == .stop }.count
+        f.model.leave()
+        await settle()
+        #expect(f.app.player.current != nil, "closing A leaves B's playback")
+        #expect(f.app.player.snapshot.phase != .idle)
+        #expect(f.provider.reports.filter { $0.kind == .stop }.count == stops, "and sends no Stop for it")
+        #expect(b.ownsSession)
+        b.leave()
+        #expect(f.app.player.snapshot.phase == .idle)
+    }
+
+    // MARK: Settings while playing
+
+    /// T19 (fail closed): a refused network policy is reverted in the open
+    /// player too. Its values reached the session while they were shown
+    /// (mpv's buffer, the settings a relaunch starts from); after the
+    /// revert, the engine and the session have the policy in force again.
+    @Test func aRefusedNetworkPolicyIsRevertedInTheOpenPlayer() async throws {
+        let f = try fixture()
+        await started(f)
+        await play(f, at: 60_000)
+        let applied = f.app.settings.network
+        var bad = applied
+        bad.bufferMib = 400
+        bad.proxy = "ftp://nowhere"
+        f.app.settings.network = bad
+        #expect(f.engine.applies.last?.network.bufferMib == 400, "shown, so applied at once")
+        await f.app.settingsSettled()
+        #expect(f.app.settings.network == applied, "the settings show the policy in force")
+        #expect(f.engine.applies.last?.network == applied, "mpv has it again")
+        #expect(f.app.player.lastSettings?.network == applied)
+        #expect(f.app.player.current?.requestedSettings.network == applied, "a relaunch starts from it")
     }
 
     // MARK: Menu actions

@@ -24,13 +24,13 @@ extension PlayerSession {
     @discardableResult
     public func switchPurpose(_ purpose: PlaybackPurpose, resumingFor fallback: PlaybackPurpose?) async throws(FlickError) -> PurposeSwitch {
         guard let s = current, let request = resumeRequest(keepingPause: true) else { throw Self.nothingPlaying }
-        return try await start(request, provider: s.provider, settings: s.requestedSettings, displayID: s.displayID, purpose: purpose, resumingFor: fallback, nativeFailure: s.nativeFailure)
+        return try await start(request, provider: s.provider, settings: s.requestedSettings, displayID: s.displayID, purpose: purpose, resumingFor: fallback, owner: s.owner, nativeFailure: s.nativeFailure)
     }
 
     /// `play`, falling back the same way (a title that starts for AirPlay).
     @discardableResult
-    public func play(_ request: PlayRequest, provider: any PlaybackProvider, settings: Settings, displayID: String?, purpose: PlaybackPurpose, resumingFor fallback: PlaybackPurpose) async throws(FlickError) -> PurposeSwitch {
-        try await start(request, provider: provider, settings: settings, displayID: displayID, purpose: purpose, resumingFor: fallback, nativeFailure: nil)
+    public func play(_ request: PlayRequest, provider: any PlaybackProvider, settings: Settings, displayID: String?, purpose: PlaybackPurpose, resumingFor fallback: PlaybackPurpose, owner: PlaybackOwner? = nil) async throws(FlickError) -> PurposeSwitch {
+        try await start(request, provider: provider, settings: settings, displayID: displayID, purpose: purpose, resumingFor: fallback, owner: owner, nativeFailure: nil)
     }
 
     /// The codes of a title that cannot be decided for a purpose; any other
@@ -38,17 +38,17 @@ extension PlayerSession {
     /// and is not retried.
     static let undecidable: Set<String> = [FlickCode.playBlocked.id, FlickCode.plrNative.id]
 
-    private func start(_ request: PlayRequest, provider: any PlaybackProvider, settings: Settings, displayID: String?, purpose: PlaybackPurpose, resumingFor fallback: PlaybackPurpose?, nativeFailure: DecisionReason?) async throws(FlickError) -> PurposeSwitch {
+    private func start(_ request: PlayRequest, provider: any PlaybackProvider, settings: Settings, displayID: String?, purpose: PlaybackPurpose, resumingFor fallback: PlaybackPurpose?, owner: PlaybackOwner?, nativeFailure: DecisionReason?) async throws(FlickError) -> PurposeSwitch {
         // `start` counts itself once, at once.
         let mine = generation + 1
         do {
-            let decision = try await start(request, provider: provider, settings: settings, displayID: displayID, purpose: purpose, nativeFailure: nativeFailure)
+            let decision = try await start(request, provider: provider, settings: settings, displayID: displayID, purpose: purpose, owner: owner, nativeFailure: nativeFailure)
             return PurposeSwitch(decision: decision, failure: nil)
         } catch {
             // Stopped, or another title came first: nothing to resume.
             guard let fallback, fallback != purpose, generation == mine, Self.undecidable.contains(error.code) else { throw error }
             log.warning("could not start for \(String(describing: purpose), privacy: .public) (\(error.code, privacy: .public)); playing for \(String(describing: fallback), privacy: .public) instead")
-            let decision = try await start(request, provider: provider, settings: settings, displayID: displayID, purpose: fallback, nativeFailure: nativeFailure)
+            let decision = try await start(request, provider: provider, settings: settings, displayID: displayID, purpose: fallback, owner: owner, nativeFailure: nativeFailure)
             return PurposeSwitch(decision: decision, failure: error)
         }
     }

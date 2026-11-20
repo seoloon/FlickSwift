@@ -267,6 +267,17 @@ import Synchronization
 
     /// Every licence listed has its text in the bundle, and no bundled file
     /// name says GPL (the LGPL-only check over Flick.app).
+    /// R-F-1: the root certificates mpv verifies servers against on iOS
+    /// and tvOS ship with the app, and the Licences screen lists them.
+    @Test func theBundledRootCertificatesShipWithTheirLicence() throws {
+        let url = try #require(TrustAnchors.bundled)
+        let pem = try String(contentsOf: url, encoding: .utf8)
+        #expect(pem.components(separatedBy: "-----BEGIN CERTIFICATE-----").count > 100)
+        #expect(pem.contains("Mozilla"))
+        let entry = try #require(LicensesView.entries.first { $0.title == "Mozilla CA certificates" })
+        #expect(entry.note.hasPrefix("MPL-2.0"))
+    }
+
     @Test func everyLicenceTextIsBundled() {
         for entry in LicensesView.entries {
             if let file = entry.file {

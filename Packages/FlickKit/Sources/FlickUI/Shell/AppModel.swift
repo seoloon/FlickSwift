@@ -7,6 +7,11 @@ import FlickStorage
 import FlickCatalog
 import FlickCapabilities
 import FlickPlayer
+#if os(macOS)
+import AppKit
+#else
+import UIKit
+#endif
 
 /// A short message shown at the bottom of the screen (the desktop's toasts).
 struct Toast: Identifiable, Equatable, Sendable {
@@ -47,6 +52,28 @@ struct FlagOverride: Hashable, Sendable {
     func merging(_ newer: FlagOverride) -> FlagOverride {
         FlagOverride(played: newer.played ?? played, positionMs: newer.positionMs ?? positionMs, favorite: newer.favorite ?? favorite)
     }
+
+    /// This patch without the fields `other` sets.
+    func removing(_ other: FlagOverride) -> FlagOverride {
+        FlagOverride(played: other.played == nil ? played : nil, positionMs: other.positionMs == nil ? positionMs : nil, favorite: other.favorite == nil ? favorite : nil)
+    }
+
+    var isEmpty: Bool { played == nil && positionMs == nil && favorite == nil }
+}
+
+/// What a playback left in an item's override (`AppModel.commitPlayback`,
+/// R-T13-1): the fields it set, since when, and whether the server has
+/// answered its Stop report.
+struct PlaybackPatch: Hashable, Sendable {
+    /// The fields this device's playback set (a toggle since takes its own back).
+    var fields: FlagOverride
+    /// When the playback started (wall clock): data the server stamps as
+    /// played at or after it already counts this playback.
+    var since: Date
+    /// The Stop report is answered: from then on, fresh data wins.
+    var reported = false
+    /// Bumped by each playback of the item: an older wait changes nothing.
+    var generation: Int
 }
 
 /// The app's state, built once at launch from the real files: settings,
@@ -78,6 +105,9 @@ public final class AppModel {
     /// Watched / favourite as the person last left them, so every card
     /// showing an item updates at once (`lib/itemMenu.ts` overrides).
     private(set) var overrides: [ItemRef: FlagOverride] = [:]
+    /// The part of `overrides` a playback made (R-T13-1): it masks the
+    /// server only until the server has it (see `overridden`).
+    private(set) var playbackPatches: [ItemRef: PlaybackPatch] = [:]
     /// Bumped whenever what the servers hold for the person changes from the
     /// app (a toggle; in chantier 2, a playback report): Home, which stays
     /// alive under a title's page, reads again (the desktop invalidates
@@ -92,9 +122,12 @@ public final class AppModel {
     /// The network policy the live `HTTPClient` was built from: what the UI must show.
     @ObservationIgnored private var appliedNetwork: NetworkSettings
     @ObservationIgnored private var reverting = false
+    /// Each item's wait for its Stop report (`commitPlayback`).
+    @ObservationIgnored private var settling: [ItemRef: Task<Void, Never>] = [:]
     @ObservationIgnored private let log = Logger(subsystem: "com.seoloon.flick", category: "app")
     @ObservationIgnored private let makeSession: @MainActor (AppModel) -> PlayerSession
     @ObservationIgnored private var session: PlayerSession?
+    @ObservationIgnored private var terminationObserver: (any NSObjectProtocol)?
 
     /// Builds everything under `paths`. A broken cache database or image
     /// folder degrades to memory / temporary storage instead of failing.
@@ -144,6 +177,7 @@ public final class AppModel {
         self.makeSession = makeSession ?? Self.systemSession
         // The bundled subtitle fonts, for the Subtitles preview (D17).
         SubtitleFonts.registerBundled()
+        observeTermination()
     }
 
     /// The app's one playback session (D8), built on first use: a playback
@@ -155,11 +189,65 @@ public final class AppModel {
         return made
     }
 
+    // MARK: Quitting
+
+    /// How long quitting waits for the last Stop report: the desktop bounds
+    /// what it waits for on quit (its cast stop) at 3 s.
+    public nonisolated static let quitReportWait: Duration = .seconds(3)
+
+    /// The app is quitting: the title playing stops, its Stop report goes
+    /// out and the engine is released (the desktop's `player.shutdown()` on
+    /// window `Destroyed`). Returns once the reports sent are answered, or
+    /// after `within`, whichever comes first. macOS waits for it before it
+    /// quits (`FlickMacAppDelegate`).
+    public func prepareToQuit(within: Duration = AppModel.quitReportWait) async {
+        guard let session else { return }
+        session.shutdown()
+        // Whichever comes first; the report left behind is not waited for.
+        let latch = QuitLatch()
+        await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+            Task { @MainActor in
+                await session.reportsAnswered()
+                latch.fire(done)
+            }
+            Task { @MainActor in
+                try? await Task.sleep(for: within)
+                latch.fire(done)
+            }
+        }
+    }
+
+    /// Resumes `prepareToQuit` once.
+    @MainActor private final class QuitLatch {
+        private var fired = false
+        func fire(_ done: CheckedContinuation<Void, Never>) {
+            guard !fired else { return }
+            fired = true
+            done.resume()
+        }
+    }
+
+    /// The last moment before the process ends (every platform; on iOS and
+    /// tvOS the only one, best effort: the system gives no time to wait):
+    /// the title stops and its Stop report is sent.
+    private func observeTermination() {
+        #if os(macOS)
+        let name = NSApplication.willTerminateNotification
+        #else
+        let name = UIApplication.willTerminateNotification
+        #endif
+        terminationObserver = NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.session?.shutdown() }
+        }
+    }
+
     /// The real engines (mpv, AVPlayer) over this app's capabilities and
     /// catalogue: the catalogue forgets an item once its Stop report is sent.
     private static func systemSession(_ app: AppModel) -> PlayerSession {
         // The bundled subtitle fonts (D17): mpv's `sub-fonts-dir`.
-        let engines = SystemEngineFactory(capabilities: app.capabilities, fontsDir: SubtitleFonts.directory) { [weak app] in app?.settings ?? Settings() }
+        // and the bundled root certificates mpv verifies servers against on
+        // iOS and tvOS (R-F-1).
+        let engines = SystemEngineFactory(capabilities: app.capabilities, fontsDir: SubtitleFonts.directory, trustAnchors: TrustAnchors.bundled) { [weak app] in app?.settings ?? Settings() }
         return PlayerSession(engines: engines, capabilities: app.capabilities, catalog: app.catalog)
     }
 
@@ -291,6 +379,10 @@ public final class AppModel {
             reverting = true
             settings.network = appliedNetwork
             reverting = false
+            // The open player had the refused values (`apply(from:)`): it
+            // takes the policy in force again (mpv's buffer, the session's
+            // settings for a relaunch).
+            session?.applySettings(settings)
             show(L("Network settings not applied: \(error.message)"))
             return
         }
@@ -334,8 +426,17 @@ public final class AppModel {
     // MARK: Item flags (`lib/itemMenu.ts`)
 
     /// `item` with the watched / favourite state last set from the app.
+    ///
+    /// What a playback set (`commitPlayback`) masks the server's values until
+    /// its Stop report is answered, so no card flashes the old resume point.
+    /// After that, data the server stamps as played since that playback
+    /// started (a read after the report, another device later) shows as it
+    /// is; older data (a grid loaded before) still shows the playback's values.
     func overridden(_ item: MediaItem) -> MediaItem {
-        guard let patch = overrides[item.id] else { return item }
+        guard var patch = overrides[item.id] else { return item }
+        if let made = playbackPatches[item.id], made.reported, let played = item.user.lastPlayed, played >= made.since {
+            patch = patch.removing(made.fields)
+        }
         var copy = item
         copy.user = patch.applied(to: item.user)
         return copy
@@ -358,10 +459,58 @@ public final class AppModel {
     }
 
     /// Records what the server now has for `id`, so every card showing it
-    /// follows, and has Home read again.
+    /// follows, and has Home read again. A toggle's fields are the person's
+    /// from then on, whatever a playback set before (chantier 1 semantics).
     func commit(_ patch: FlagOverride, of id: ItemRef) {
         overrides[id] = (overrides[id] ?? FlagOverride()).merging(patch)
+        if var made = playbackPatches[id] {
+            made.fields = made.fields.removing(patch)
+            playbackPatches[id] = made.fields.isEmpty ? nil : made
+        }
         homeGeneration &+= 1
+    }
+
+    /// What a playback that started at `since` leaves for `id` (its resume
+    /// point, or watched), told to every card at once and to Home. Once the
+    /// session has the item's Stop report answered (`PlayerSession.reported`),
+    /// Home and the title's page read again, and the server's values win
+    /// over this patch for data stamped since (`overridden`): progress made
+    /// later on another device shows (R-T13-1).
+    func commitPlayback(_ patch: FlagOverride, of id: ItemRef, since: Date) {
+        overrides[id] = (overrides[id] ?? FlagOverride()).merging(patch)
+        let generation = (playbackPatches[id]?.generation ?? 0) &+ 1
+        let fields = (playbackPatches[id]?.fields ?? FlagOverride()).merging(patch)
+        // Since this playback: data stamped between an earlier one and this
+        // one does not know of this one.
+        playbackPatches[id] = PlaybackPatch(fields: fields, since: since, generation: generation)
+        homeGeneration &+= 1
+        guard let session else { return }
+        settling[id]?.cancel()
+        settling[id] = Task { [weak self] in
+            await session.reported(id)
+            guard !Task.isCancelled else { return }
+            self?.playbackReported(id, generation: generation)
+        }
+    }
+
+    /// The server answered the Stop report of `id`'s playback: the screens
+    /// read again, and its fresh values win (`overridden`).
+    /// The screens read again even when a toggle since took every field
+    /// back: the server's resume point changed all the same.
+    private func playbackReported(_ id: ItemRef, generation: Int) {
+        settling[id] = nil
+        if var made = playbackPatches[id], made.generation == generation {
+            made.reported = true
+            playbackPatches[id] = made
+        }
+        homeGeneration &+= 1
+    }
+
+    /// Waits for every playback patch's report to be handled (tests).
+    func playbackSettled() async {
+        while let task = settling.values.first {
+            await task.value
+        }
     }
 
     // MARK: Toasts

@@ -13,6 +13,9 @@ final class Current {
     let settings: Settings
     let displayID: String?
     let purpose: PlaybackPurpose
+    /// The player screen that started it (`PlayerSession.owner`): its
+    /// relaunches keep it.
+    let owner: PlaybackOwner?
     let offer: SourceOffer
     /// What the decision was made from: Picture in Picture replays it for
     /// another purpose (`pictureInPictureRoute`).
@@ -43,13 +46,14 @@ final class Current {
     var nativeFailureHandled = false
     var lastReport: Duration
 
-    init(provider: any PlaybackProvider, request: PlayRequest, requestedSettings: Settings, settings: Settings, displayID: String?, purpose: PlaybackPurpose, offer: SourceOffer, input: DecisionInput, playSessionID: String?, decision: PlaybackDecision, target: StreamTarget, display: DisplayCapabilities?, device: AudioDevice?, sourceAudioChannels: Int, spatialAudio: Bool, startMs: Int, nativeFailure: DecisionReason?, lastReport: Duration) {
+    init(provider: any PlaybackProvider, request: PlayRequest, requestedSettings: Settings, settings: Settings, displayID: String?, purpose: PlaybackPurpose, owner: PlaybackOwner?, offer: SourceOffer, input: DecisionInput, playSessionID: String?, decision: PlaybackDecision, target: StreamTarget, display: DisplayCapabilities?, device: AudioDevice?, sourceAudioChannels: Int, spatialAudio: Bool, startMs: Int, nativeFailure: DecisionReason?, lastReport: Duration) {
         self.provider = provider
         self.request = request
         self.requestedSettings = requestedSettings
         self.settings = settings
         self.displayID = displayID
         self.purpose = purpose
+        self.owner = owner
         self.offer = offer
         self.input = input
         self.playSessionID = playSessionID
