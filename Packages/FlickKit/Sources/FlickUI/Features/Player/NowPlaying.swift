@@ -160,8 +160,17 @@ final class NowPlayingCenter {
 ///
 /// - Play, pause, play / pause → the title's pause; skip forward / back
 ///   (`preferredIntervals = [10]`) → ±10 s; the lock screen's scrubber → a
-///   seek there; next / previous track → the neighbouring episode, offered
-///   only when there is one. During a preroll: play / pause only.
+///   seek there; next / previous track (the Mac's F9 / F7) → the
+///   neighbouring episode when there is one, else ±10 s, the desktop's
+///   `MediaFastForward` / `MediaRewind` step (R-T21a-2). During a preroll:
+///   play / pause only.
+/// - Offered by phase (`commands`): the title's commands while it plays,
+///   is paused or buffers; while it loads, or after it ended or failed,
+///   only next / previous to a neighbouring episode.
+/// - One press, one toggle (R-T21a-1): on tvOS a Siri Remote press reaches
+///   the player (`PlayerKey.playPause`) and may reach the command center
+///   too. A command-center play / pause within `samePressWithin` of the
+///   in-app one is dropped, and the other way round (`inAppPlayPause`).
 /// - A command it cannot act on says so: `.noActionableNowPlayingItem` for
 ///   another window's title or nothing playing, `.commandFailed` for a title
 ///   that is loading or a command it does not offer now.
@@ -172,6 +181,10 @@ final class NowPlayingCenter {
 /// - Artwork: the player's own placeholder picture (backdrop, else thumb,
 ///   else poster) at the size the player already fetched (`.hero`, so the
 ///   bytes are a cache hit), decoded small.
+///
+/// Without a center (the default of `PlayerModel`: tests, previews) it
+/// publishes nothing and answers nothing; the app's player screen passes
+/// the system's (`NowPlayingCenter.shared`).
 ///
 /// Nothing happens before `follow()` (the player's `start`). A player
 /// another window displaced, or one that closes, is `close`d: its targets
@@ -187,13 +200,17 @@ final class NowPlaying {
     static let driftMs = 2000
     /// The artwork's longest side once decoded: the lock screen's is small.
     nonisolated static let artworkPixels = 720
+    /// A play / pause from the command center and one from the player this
+    /// close together are one press (R-T21a-1).
+    static let samePressWithin = Duration.milliseconds(300)
 
     /// This player follows its model (see `follow` / `close`).
     private(set) var following = false
     /// The player; set once by it.
     weak var model: PlayerModel?
 
-    let center: NowPlayingCenter
+    /// The app's Now Playing; `nil`: none.
+    let center: NowPlayingCenter?
     private let now: () -> Duration
     private let loadArtwork: @Sendable (ImageRef) async -> CGImage?
     private var watch: Task<Void, Never>?
@@ -206,6 +223,10 @@ final class NowPlaying {
     private var artworkFor: ItemRef?
     private var artwork: CGImage?
     private var artworkTask: Task<Void, Never>?
+    /// When the player last acted on its own play / pause key, and when the
+    /// command center last did, on the player's clock (R-T21a-1).
+    private var lastInAppPlayPause: Duration?
+    private var lastRemotePlayPause: Duration?
 
     private struct Published {
         var info: NowPlayingInfo
@@ -220,9 +241,9 @@ final class NowPlaying {
         }
     }
 
-    /// `now`: the player's clock. `artwork`: decodes a picture of the title
-    /// (`nil`: none).
-    init(center: NowPlayingCenter, now: @escaping () -> Duration, artwork: @escaping @Sendable (ImageRef) async -> CGImage?) {
+    /// `center`: the app's Now Playing (`nil`: none). `now`: the player's
+    /// clock. `artwork`: decodes a picture of the title (`nil`: none).
+    init(center: NowPlayingCenter?, now: @escaping () -> Duration, artwork: @escaping @Sendable (ImageRef) async -> CGImage?) {
         self.center = center
         self.now = now
         self.loadArtwork = artwork
@@ -254,7 +275,7 @@ final class NowPlaying {
         shownItem = nil
         letGo()
         // Whether it was claimed or not: only the holder's release counts.
-        center.release(self)
+        center?.release(self)
     }
 
     // MARK: Following the player
@@ -284,7 +305,7 @@ final class NowPlaying {
     }
 
     private func refresh() {
-        guard following, let model else { return }
+        guard following, let model, let center else { return }
         guard !model.displaced, !model.closed else { return letGo() }
         if !claimed {
             // Claimed once the session plays this player's title.
@@ -312,7 +333,7 @@ final class NowPlaying {
         guard claimed else { return }
         claimed = false
         published = nil
-        center.release(self)
+        center?.release(self)
     }
 
     private func info(_ model: PlayerModel) -> NowPlayingInfo {
@@ -327,46 +348,86 @@ final class NowPlaying {
         )
     }
 
-    /// What the player offers now: play / pause always; during a preroll
-    /// nothing else; else the skips, the scrubber once the duration is
-    /// known, and next / previous when there is such an episode.
+    /// What a command will do now (M3). While the title plays, is paused
+    /// or buffers: play / pause; and, but for a preroll, the skips, next /
+    /// previous (an episode, else ±10 s) and the scrubber once the duration
+    /// is known. In any other phase: only next / previous to a neighbouring
+    /// episode, never during a preroll.
     private static func commands(_ model: PlayerModel) -> Set<RemoteCommandKind> {
-        var commands: Set<RemoteCommandKind> = [.play, .pause, .togglePlayPause]
+        let live = Self.live(model.phase)
+        var commands: Set<RemoteCommandKind> = live ? [.play, .pause, .togglePlayPause] : []
         guard model.intent.preroll == nil else { return commands }
-        commands.formUnion([.skipForward, .skipBackward])
-        if (model.timeline.durationMs ?? 0) > 0 { commands.insert(.changePlaybackPosition) }
+        if live {
+            commands.formUnion([.skipForward, .skipBackward, .nextTrack, .previousTrack])
+            if (model.timeline.durationMs ?? 0) > 0 { commands.insert(.changePlaybackPosition) }
+        }
         if model.next != nil { commands.insert(.nextTrack) }
         if model.previous != nil { commands.insert(.previousTrack) }
         return commands
+    }
+
+    /// The title is there to act on: playing, paused or buffering.
+    private static func live(_ phase: Phase) -> Bool {
+        phase == .playing || phase == .paused || phase == .buffering
+    }
+
+    /// Why a command not offered now cannot act: nothing to act on (no
+    /// title, ended, failed), else not now (loading, a preroll, no duration).
+    private static func refusal(_ model: PlayerModel) -> RemoteCommandStatus {
+        switch model.phase {
+        case .idle, .ended, .error: .noActionableNowPlayingItem
+        default: .commandFailed
+        }
+    }
+
+    /// The player's own play / pause key (`PlayerModel.handle`): `false`
+    /// when the command center acted on the same press already (R-T21a-1),
+    /// so the player does not toggle back.
+    func inAppPlayPause() -> Bool {
+        let at = now()
+        if let last = lastRemotePlayPause, at - last < Self.samePressWithin { return false }
+        lastInAppPlayPause = at
+        return true
+    }
+
+    /// A command-center play / pause that is the in-app press again.
+    private func samePress() -> Bool {
+        let at = now()
+        if let last = lastInAppPlayPause, at - last < Self.samePressWithin { return true }
+        lastRemotePlayPause = at
+        return false
     }
 
     // MARK: Commands
 
     /// A command from the system, for this player's title.
     func perform(_ command: RemoteCommand) -> RemoteCommandStatus {
-        guard following, let model, !model.closed, !model.displaced, model.ownsSession else { return .noActionableNowPlayingItem }
-        guard Self.commands(model).contains(command.kind) else { return .commandFailed }
+        guard following, center != nil, let model, !model.closed, !model.displaced, model.ownsSession else { return .noActionableNowPlayingItem }
+        guard Self.commands(model).contains(command.kind) else { return Self.refusal(model) }
+        switch command {
+        case .play, .pause, .togglePlayPause:
+            // Handled by the player already: nothing more, and it was done.
+            if samePress() { return .success }
+        default:
+            break
+        }
         let status = act(command, on: model)
         // What it changed shows at once (a seek's position).
         refresh()
         return status
     }
 
+    /// `command`, offered now (`commands`).
     private func act(_ command: RemoteCommand, on model: PlayerModel) -> RemoteCommandStatus {
         switch command {
-        case .nextTrack:
+        case .nextTrack where model.next != nil:
             model.playNext()
             return .success
-        case .previousTrack:
+        case .previousTrack where model.previous != nil:
             model.playPrevious()
             return .success
         default:
             break
-        }
-        switch model.phase {
-        case .playing, .paused, .buffering: break
-        case .loading: return .commandFailed
-        case .idle, .ended, .error: return .noActionableNowPlayingItem
         }
         // Every key shows the controls (the desktop's `onAction`).
         model.poke()
@@ -381,8 +442,11 @@ final class NowPlaying {
         case .changePlaybackPosition(let seconds):
             guard seconds.isFinite, seconds >= 0 else { return .commandFailed }
             model.seek(to: Self.ms(seconds))
-        case .nextTrack, .previousTrack:
-            break
+        case .nextTrack:
+            // No next episode: the desktop's `MediaFastForward` (R-T21a-2).
+            model.seek(by: PlaybackFlow.seekStepMs)
+        case .previousTrack:
+            model.seek(by: -PlaybackFlow.seekStepMs)
         }
         return .success
     }

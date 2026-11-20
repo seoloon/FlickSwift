@@ -140,7 +140,7 @@ import FlickTestSupport
         // system cannot extrapolate, published again.
         await until("title, playing, position") { f.system.info?.title == "Series" && f.system.info?.rate == 1 && f.system.info?.elapsedMs == 100_000 }
         #expect(NowPlaying.skipSeconds == 10, "the desktop's ±10 s (`MediaFastForward` / `MediaRewind`)")
-        #expect(f.system.enabled == [.play, .pause, .togglePlayPause, .skipForward, .skipBackward, .changePlaybackPosition])
+        #expect(f.system.enabled == Set(RemoteCommandKind.allCases), "track keys fall back to ±10 s (R-T21a-2)")
         let info = try #require(f.system.info)
         #expect(info.subtitle == "S1 E2 · Pilot")
         #expect(info.durationMs == 1_800_000)
@@ -199,31 +199,123 @@ import FlickTestSupport
 
     // MARK: Next / previous episode
 
-    /// Next / previous track play the neighbouring episode, and are
-    /// offered only when there is one.
+    /// Next track plays the next episode when there is one; previous,
+    /// with none before, steps back 10 s instead (R-T21a-2).
     @Test func nextTrackPlaysTheNextEpisodeOnlyWhenThereIsOne() async throws {
         let f = try fixture(next: true)
         await started(f)
         await play(f, at: 100_000)
         await until("neighbours") { f.model.next != nil }
-        await until("next offered") { f.system.enabled.contains(.nextTrack) }
-        #expect(!f.system.enabled.contains(.previousTrack))
-        #expect(f.system.press(.previousTrack) == .commandFailed)
+        #expect(f.model.previous == nil)
+        #expect(f.system.press(.previousTrack) == .success)
+        #expect(f.engine.commands.last == .seekRelative(ms: -10_000), "no episode before: −10 s")
         #expect(f.engine.loads.count == 1)
         #expect(f.system.press(.nextTrack) == .success)
         await until("next loads") { f.engine.loads.count == 2 }
         #expect(f.model.intent.item.key == "ep-3")
         f.model.leave()
+    }
 
-        let g = try fixture()
-        await started(g)
-        await play(g, at: 100_000)
-        await until("published") { g.system.info != nil }
+    /// R-T21a-2: a movie (or the last episode) has no neighbour: the Mac's
+    /// F7 / F9 (previous / next track) step ±10 s, the desktop's
+    /// `MediaRewind` / `MediaFastForward`, and stay offered while it plays.
+    @Test func trackKeysSkipTenSecondsWithoutAnAdjacentEpisode() async throws {
+        let f = try fixture()
+        await started(f)
+        await play(f, at: 100_000)
+        await until("published") { f.system.info?.rate == 1 && f.system.info?.elapsedMs == 100_000 }
         await settle()
-        #expect(!g.system.enabled.contains(.nextTrack))
-        #expect(g.system.press(.nextTrack) == .commandFailed)
-        #expect(g.engine.loads.count == 1)
-        g.model.leave()
+        #expect(f.model.next == nil && f.model.previous == nil)
+        #expect(f.system.enabled.isSuperset(of: [.nextTrack, .previousTrack]))
+        #expect(f.system.press(.nextTrack) == .success)
+        #expect(f.engine.commands.last == .seekRelative(ms: PlaybackFlow.seekStepMs))
+        #expect(f.model.positionMs == 110_000)
+        #expect(f.system.info?.elapsedMs == 110_000)
+        #expect(f.system.press(.previousTrack) == .success)
+        #expect(f.engine.commands.last == .seekRelative(ms: -PlaybackFlow.seekStepMs))
+        #expect(f.model.positionMs == 100_000)
+        #expect(f.engine.loads.count == 1, "no other title")
+        f.model.leave()
+    }
+
+    // MARK: One press, one toggle (R-T21a-1)
+
+    /// tvOS: one Siri Remote press reaches the player (`onPlayPauseCommand`
+    /// → `PlayerKey.playPause`) and may also reach the command center. The
+    /// command-center play / pause within 300 ms of the in-app one is
+    /// dropped (and the other way round); later ones act.
+    @Test func oneRemotePressTogglesOnce() async throws {
+        let f = try fixture()
+        await started(f)
+        await play(f, at: 100_000)
+        await until("published") { f.system.handler != nil && f.system.info?.rate == 1 }
+        func toggles() -> Int { f.engine.commands.filter { $0 == .togglePause || $0 == .setPause(true) || $0 == .setPause(false) }.count }
+
+        #expect(f.model.handle(.playPause, onTimeline: true) == .handled)
+        #expect(toggles() == 1)
+        #expect(f.system.press(.togglePlayPause) == .success, "the press was handled, once")
+        #expect(f.system.press(.pause) == .success)
+        #expect(f.system.press(.play) == .success)
+        #expect(toggles() == 1, "nothing more within 300 ms of the in-app press")
+        f.clock.advance(by: .milliseconds(299))
+        #expect(f.system.press(.togglePlayPause) == .success)
+        #expect(toggles() == 1)
+        f.clock.advance(by: .milliseconds(1))
+        #expect(f.system.press(.togglePlayPause) == .success)
+        #expect(toggles() == 2, "300 ms later it is another press")
+
+        // The command center first: the in-app press that follows is the same one.
+        f.clock.advance(by: .seconds(1))
+        #expect(f.system.press(.togglePlayPause) == .success)
+        #expect(toggles() == 3)
+        #expect(f.model.handle(.playPause, onTimeline: true) == .handled)
+        #expect(toggles() == 3)
+        f.clock.advance(by: .milliseconds(300))
+        #expect(f.model.handle(.playPause, onTimeline: true) == .handled)
+        #expect(toggles() == 4)
+        // Seeks are never dropped.
+        #expect(f.system.press(.skipForward(seconds: 10)) == .success)
+        #expect(f.engine.commands.last == .seekRelative(ms: 10_000))
+        f.model.leave()
+    }
+
+    // MARK: Commands by phase (M3)
+
+    /// What the lock screen offers is what a command will do: nothing while
+    /// the title loads or after it failed (no neighbour here), everything
+    /// once it plays.
+    @Test func theCommandsOfferedFollowThePhase() async throws {
+        let f = try fixture()
+        await started(f)
+        await until("claimed while loading") { f.system.handler != nil }
+        #expect(f.model.phase == .loading)
+        #expect(f.system.enabled.isEmpty)
+        #expect(f.system.press(.skipForward(seconds: 10)) == .commandFailed)
+        #expect(f.system.press(.togglePlayPause) == .commandFailed)
+        await play(f, at: 100_000)
+        await until("all offered") { f.system.enabled == Set(RemoteCommandKind.allCases) }
+        f.engine.emit(.endFileError("gone"))
+        await until("error") { f.model.phase == .error }
+        await until("none offered") { f.system.enabled.isEmpty }
+        #expect(f.system.press(.play) == .noActionableNowPlayingItem)
+        #expect(f.system.press(.nextTrack) == .noActionableNowPlayingItem)
+        f.model.leave()
+    }
+
+    // MARK: The system's center is the app's to give (M1)
+
+    /// A player made without a center (tests, previews) touches no Now
+    /// Playing; the app's player screen passes the system's.
+    @Test func aPlayerWithoutACenterTouchesNoNowPlaying() async throws {
+        let f = try fixture()
+        let bare = PlayerModel(app: f.app, intent: PlayIntent(item: f.main, startMs: 0, lookForPrerolls: false), clock: f.clock)
+        #expect(bare.nowPlaying.center == nil)
+        await f.app.catalog.add(f.provider)
+        bare.start()
+        await play(Fixture(app: f.app, model: bare, provider: f.provider, engines: f.engines, clock: f.clock, system: f.system, center: f.center, main: f.main), at: 1_000)
+        #expect(bare.nowPlaying.perform(.togglePlayPause) == .noActionableNowPlayingItem, "nothing claimed")
+        #expect(f.system.handler == nil && f.system.info == nil)
+        bare.leave()
     }
 
     /// A preroll: play / pause only, never a seek nor another episode.

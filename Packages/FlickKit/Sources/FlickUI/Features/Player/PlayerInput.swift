@@ -37,6 +37,8 @@ extension PlayerModel {
     /// macOS), else leaves the player. In the mini player (macOS) only the
     /// transport answers, and Back returns to the full player.
     func handle(_ key: PlayerKey, onTimeline: Bool) -> PlayerKeyResult {
+        // One Siri Remote press may also reach the command center (R-T21a-1).
+        if key == .playPause && !nowPlaying.inAppPlayPause() { return .handled }
         if miniPlayer { return handleInMiniPlayer(key) }
         let wasHidden = !chrome
         poke()

@@ -147,14 +147,15 @@ final class PlayerModel {
 
     /// `pip`: system Picture in Picture (default: the system's, over the
     /// app's session). `airPlay`: the AirPlay route (default: the system's).
-    /// `nowPlaying`: the app's Now Playing (default: the system's).
+    /// `nowPlaying`: the app's Now Playing (default: none; the player
+    /// screen passes the system's, `NowPlayingCenter.shared`).
     init(app: AppModel, intent: PlayIntent, clock: any Clock<Duration> = ContinuousClock(), pip: PiPController? = nil, airPlay: AirPlayCoordinator? = nil, nowPlaying: NowPlayingCenter? = nil) {
         self.app = app
         self.intent = intent
         self.clock = clock
         let now = Self.stopwatch(clock)
         self.now = now
-        self.nowPlaying = NowPlaying(center: nowPlaying ?? .shared, now: now) { [images = app.images] in
+        self.nowPlaying = NowPlaying(center: nowPlaying, now: now) { [images = app.images] in
             await NowPlaying.artwork($0, from: images)
         }
         self.pip = pip ?? PiPController(session: app.player)

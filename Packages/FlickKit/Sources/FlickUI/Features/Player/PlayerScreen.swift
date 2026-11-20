@@ -49,9 +49,9 @@ struct PlayerScreen: View {
     private func open() {
         guard model == nil else { return }
         #if DEBUG
-        let made = PlayerModel(app: app, intent: intent, pip: PlayerDemo.pictureInPicture(app.player), airPlay: PlayerDemo.airPlay(app.player))
+        let made = PlayerModel(app: app, intent: intent, pip: PlayerDemo.pictureInPicture(app.player), airPlay: PlayerDemo.airPlay(app.player), nowPlaying: .shared)
         #else
-        let made = PlayerModel(app: app, intent: intent)
+        let made = PlayerModel(app: app, intent: intent, nowPlaying: .shared)
         #endif
         // Only while this playback is the router's: a screen replaced by
         // another playback never closes the new one as it goes.
