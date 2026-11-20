@@ -6,9 +6,10 @@ import FlickPlayback
 final class Current {
     let provider: any PlaybackProvider
     let request: PlayRequest
-    /// The settings as given; `settings` is what plays (a silent request
-    /// does not report).
-    let requestedSettings: Settings
+    /// The settings as given, then as changed while playing
+    /// (`applySettings`): a relaunch of the title starts from them.
+    /// `settings` is what this start plays (a silent request does not report).
+    var requestedSettings: Settings
     let settings: Settings
     let displayID: String?
     let purpose: PlaybackPurpose

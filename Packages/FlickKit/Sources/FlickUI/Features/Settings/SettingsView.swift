@@ -1,16 +1,20 @@
 import SwiftUI
 
-/// The sections of Settings that exist in the foundation. The desktop's other
-/// sections (Playback, Audio, Video & HDR, Subtitles, Metadata, Flick Server,
-/// Profiles, Controls) arrive with their chantier; General only holds
-/// *Start in Flick Frame* (chantier 4) and Updates is dropped (spec §5).
-/// Ids and titles are the desktop's (`Settings.tsx`).
+/// The sections of Settings so far, in the desktop's order. The desktop's
+/// other sections (Metadata, Flick Server, Profiles, Controls) arrive with
+/// their chantier; General only holds *Start in Flick Frame* (chantier 4)
+/// and Updates is dropped (spec §5). Ids and titles are the desktop's
+/// (`Settings.tsx`).
 enum SettingsSection: String, CaseIterable, Hashable, Sendable {
-    case appearance, servers, network, privacy, advanced
+    case appearance, playback, audio, video, subtitles, servers, network, privacy, advanced
 
     var title: String {
         switch self {
         case .appearance: L("Appearance")
+        case .playback: L("Playback")
+        case .audio: L("Audio")
+        case .video: L("Video & HDR")
+        case .subtitles: L("Subtitles")
         case .servers: L("Servers")
         case .network: L("Network & Cache")
         case .privacy: L("Notifications & Privacy")
@@ -22,7 +26,7 @@ enum SettingsSection: String, CaseIterable, Hashable, Sendable {
     /// another (old links still land); `nil` for anything else.
     init?(param: String?) {
         guard let param else { return nil }
-        let moved = ["cache": "network", "performance": "appearance", "notifications": "privacy", "debug": "advanced"]
+        let moved = ["hdr": "video", "cache": "network", "performance": "appearance", "notifications": "privacy", "debug": "advanced"]
         self.init(rawValue: moved[param] ?? param)
     }
 }
@@ -107,6 +111,10 @@ struct SettingsView: View {
                 licences = true
             }
             if args.contains("-FlickDemoNoBlur") { app.settings.appearance.blur = false }
+            // `-FlickDemoSubtitleScale <v>`: the Subtitles preview at another size (captures).
+            if let i = args.firstIndex(of: "-FlickDemoSubtitleScale"), i + 1 < args.count, let scale = Double(args[i + 1]) {
+                app.settings.subtitles.scale = scale
+            }
         }
         #endif
     }
@@ -152,7 +160,7 @@ struct SettingsView: View {
             pane(for: selected, back: { if licences { licences = false } else { self.selected = nil } })
         } else {
             Page {
-                PageHeader(L("Settings"), lead: L("Servers, appearance and how Flick connects."))
+                PageHeader(L("Settings"), lead: L("Servers, playback, appearance and how Flick connects."))
                 SettingsGroup {
                     ForEach(visibleSections, id: \.self) { item in
                         LinkRow(item.title) { open(item) }
@@ -174,7 +182,7 @@ struct SettingsView: View {
             ServersView(pane: PaneConfig(title: item.title, back: back, wide: wide))
         } else {
             SettingsPane(PaneConfig(title: item.title, back: back, wide: wide)) {
-                SettingsRows(section: item, showLicences: { licences = true })
+                SettingsRows(section: item, showLicences: { licences = true }, open: { open($0) })
             }
         }
     }

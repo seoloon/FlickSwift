@@ -425,10 +425,10 @@ final class PlayerModel {
     }
 
     /// Display resolution: saved and applied live (client-side scaling;
-    /// nothing is reloaded or asked of the server).
+    /// nothing is reloaded or asked of the server). `AppModel` hands every
+    /// settings change to the session.
     func pickDisplayLimit(_ height: Int) {
         app.settings.video.maxResolution = height
-        session.applySettings(app.settings)
     }
 
     /// A subtitle by the server's stream index (`nil`: off), as the menu
@@ -447,16 +447,15 @@ final class PlayerModel {
         send(.selectTrack(kind, engineID: engineID))
     }
 
-    /// *Volume Boost*: saved and applied live (mpv's audio filter).
+    /// *Volume Boost*: saved and applied live (mpv's audio filter; `AppModel`
+    /// hands every settings change to the session).
     func setBoost(_ on: Bool) {
         app.settings.audio.volumeBoost = on
-        session.applySettings(app.settings)
     }
 
     /// *Boost*, 110–300 %: saved and applied live.
     func setBoostPercent(_ percent: Int) {
         app.settings.audio.volumeBoostPercent = min(300, max(110, percent))
-        session.applySettings(app.settings)
     }
 
     /// The server's subtitle streams of the version playing, as the menu

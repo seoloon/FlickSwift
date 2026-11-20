@@ -1,16 +1,23 @@
 import SwiftUI
 import FlickCore
+import FlickPlayer
 
 /// The rows of each section, word for word from `Settings.tsx`. Every change
 /// goes through `AppModel.settings`, which saves it and applies it at once.
 struct SettingsRows: View {
     var section: SettingsSection
     var showLicences: () -> Void
+    /// Opens another section (a row that points elsewhere).
+    var open: (SettingsSection) -> Void
     @Environment(AppModel.self) private var app
 
     var body: some View {
         switch section {
         case .appearance: AppearanceRows()
+        case .playback: PlaybackRows()
+        case .audio: AudioRows()
+        case .video: VideoRows()
+        case .subtitles: SubtitleRows(open: open)
         case .network: NetworkRows()
         case .privacy: PrivacyRows()
         case .advanced: AboutRows(showLicences: showLicences)
@@ -72,6 +79,8 @@ private struct NetworkRows: View {
         SettingsGroup(L("Connection")) {
             SliderRow(L("Parallel requests per server"), value: whole(\.network.concurrentRequests), in: 1...16, step: 1)
             SliderRow(L("Request timeout"), value: whole(\.network.timeoutSecs), in: 5...60, step: 1) { "\(Int($0)) s" }
+            // mpv's read-ahead (`demuxer-max-bytes`); the system player sizes its own buffer.
+            SliderRow(L("Playback buffer"), value: whole(\.network.bufferMib), in: 32...1024, step: 16) { "\(Int($0)) MiB" }
             // "IP version" is not shown: URLSession cannot restrict the IP family
             // (`network.ipFamily` stays in the settings, desktop format).
             ToggleRow(L("Accept self-signed certificates"),
@@ -130,6 +139,14 @@ private struct PrivacyRows: View {
 private struct AboutRows: View {
     var showLicences: () -> Void
     @Environment(AppModel.self) private var app
+    @State private var mpvVersion: String?
+
+    /// The desktop's `libmpv` row, adapted: MPVKit is linked into the app,
+    /// so its release, mpv's `mpv-version` and the client API.
+    private var engine: String {
+        let api = L("client API \(MPVInfo.clientAPI)")
+        return [MPVInfo.kitVersion, mpvVersion].compactMap(\.self).joined(separator: " · ") + " (\(api))"
+    }
 
     private var version: String {
         let info = Bundle.main.infoDictionary
@@ -141,6 +158,7 @@ private struct AboutRows: View {
     var body: some View {
         SettingsGroup(L("About")) {
             InfoRow(L("Version"), value: version)
+            InfoRow(L("MPVKit"), value: engine)
             InfoRow(L("Display"), value: Self.display)
             #if os(macOS)
             InfoRow(L("Settings"), value: app.store.paths.documentsLocation)
@@ -148,6 +166,7 @@ private struct AboutRows: View {
             #endif
             LinkRow(L("Licences"), action: showLicences)
         }
+        .task { mpvVersion = await MPVInfo.mpvVersion() }
     }
 
     /// The main screen's name and size, as the desktop shows its display.

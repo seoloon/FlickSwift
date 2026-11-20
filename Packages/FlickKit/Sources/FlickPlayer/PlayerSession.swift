@@ -192,10 +192,15 @@ public final class PlayerSession {
         )
     }
 
-    /// Settings that change while playing (styles, hwdec, volume…). While a
-    /// title plays, its volume and audio filters stay the session's.
+    /// Settings that change while playing (styles, hwdec, volume…), applied
+    /// to the engine at once; the rest (quality, passthrough, engine choice…)
+    /// waits for the next start, which also takes these for a relaunch of
+    /// this title (a purpose switch, a fallback). While a title plays, its
+    /// volume and audio filters stay the session's. `AppModel` calls it on
+    /// every settings change, as the desktop's `settings_set` does.
     public func applySettings(_ settings: Settings) {
         lastSettings = settings
+        current?.requestedSettings = settings
         engine?.apply(settings: settings, playing: current?.decision.audio, pip: pip)
     }
 

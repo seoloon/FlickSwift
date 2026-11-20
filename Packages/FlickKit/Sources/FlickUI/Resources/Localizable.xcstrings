@@ -17,6 +17,9 @@
     "%@ Mb/s" : {
 
     },
+    "%@ The player's menu only offers sizes the title can reach." : {
+
+    },
     "%@ decoded" : {
 
     },
@@ -120,6 +123,9 @@
     "192.168.1.20:8096 or https://jellyfin.example.com" : {
 
     },
+    "4K (no limit)" : {
+
+    },
     "4K high" : {
 
     },
@@ -130,6 +136,9 @@
 
     },
     "Accept self-signed certificates" : {
+
+    },
+    "Accepted by this device" : {
 
     },
     "Actor" : {
@@ -172,16 +181,52 @@
     "All" : {
 
     },
+    "Allow Direct Stream" : {
+
+    },
+    "Allow server transcoding" : {
+
+    },
     "Also on" : {
 
     },
+    "Always" : {
+
+    },
+    "Always convert to SDR" : {
+
+    },
+    "Always mpv" : {
+
+    },
+    "Always resume" : {
+
+    },
+    "Always start over" : {
+
+    },
+    "Amplifies quiet mixes past 100 %. Not applied to passthrough or to the system player." : {
+
+    },
     "Animations" : {
+
+    },
+    "Apache License 2.0" : {
+
+    },
+    "Apache-2.0 · MoltenVK, shaderc, OpenSSL" : {
 
     },
     "Appearance" : {
 
     },
     "Applied engine options" : {
+
+    },
+    "Applies to plain-text subtitles (SRT, WebVTT). Picture-based subtitles (Blu-ray, DVD) are shown as authored." : {
+
+    },
+    "Apply to styled subtitles" : {
 
     },
     "Approve the request in your browser. If asked, the code is" : {
@@ -199,6 +244,9 @@
     "As the file is · %@p" : {
 
     },
+    "Ask" : {
+
+    },
     "Audio" : {
 
     },
@@ -209,6 +257,15 @@
 
     },
     "Audio, subtitles and playback info" : {
+
+    },
+    "Automatic" : {
+
+    },
+    "Automatic (%@)" : {
+
+    },
+    "Automatic uses the system player when it plays a file better: Dolby Vision, Atmos, Picture in Picture, AirPlay." : {
 
     },
     "A–Z" : {
@@ -223,10 +280,25 @@
     "Back to the full player" : {
 
     },
+    "Background" : {
+
+    },
+    "Behaviour" : {
+
+    },
+    "Better tone mapping at a small GPU cost." : {
+
+    },
+    "Bit-perfect output. Other apps are silent while playing." : {
+
+    },
     "Bitrate" : {
 
     },
     "Blur behind the sidebar and panels. Costs GPU time on large or 4K screens." : {
+
+    },
+    "Bold" : {
 
     },
     "Boost" : {
@@ -259,10 +331,19 @@
     "Changes apply at once." : {
 
     },
+    "Channels" : {
+
+    },
     "Chapter %lld" : {
 
     },
+    "Check displays and audio again" : {
+
+    },
     "Checking…" : {
+
+    },
+    "Choose a subtitle language first." : {
 
     },
     "Choose the servers to add:" : {
@@ -271,7 +352,13 @@
     "Chosen by the server's transcoder" : {
 
     },
+    "Chosen in Playback, with the default audio." : {
+
+    },
     "Clear artwork cache" : {
+
+    },
+    "Clip" : {
 
     },
     "Close" : {
@@ -281,6 +368,9 @@
 
     },
     "Collapse Sidebar" : {
+
+    },
+    "Colour" : {
 
     },
     "Comfortable" : {
@@ -310,13 +400,37 @@
     "Could not load this library" : {
 
     },
+    "Countdown" : {
+
+    },
+    "Credits" : {
+
+    },
     "Crew" : {
+
+    },
+    "DTS-HD MA / DTS:X" : {
 
     },
     "Decision steps" : {
 
     },
+    "Decode on the processor" : {
+
+    },
     "Decoding" : {
+
+    },
+    "Default audio" : {
+
+    },
+    "Default subtitle language" : {
+
+    },
+    "Default subtitles" : {
+
+    },
+    "Deinterlacing" : {
 
     },
     "Density" : {
@@ -326,6 +440,9 @@
 
     },
     "Details refresh after" : {
+
+    },
+    "Device" : {
 
     },
     "Direct Play" : {
@@ -346,10 +463,31 @@
     "Display resolution" : {
 
     },
+    "Displays" : {
+
+    },
+    "Displays and audio checked again" : {
+
+    },
+    "Dolby Digital (AC3)" : {
+
+    },
+    "Dolby Digital Plus (E-AC3, incl. Atmos)" : {
+
+    },
+    "Dolby TrueHD (incl. Atmos)" : {
+
+    },
     "Dolby Vision processed locally, output as %@" : {
 
     },
+    "Enable passthrough" : {
+
+    },
     "Ends at %@" : {
+
+    },
+    "Engine" : {
 
     },
     "Episode" : {
@@ -364,6 +502,9 @@
     "Every server you add joins one library. Titles found on several servers appear once and play from the best source. Sign-in tokens are stored in the system keychain." : {
 
     },
+    "Exclusive mode" : {
+
+    },
     "Exit full screen" : {
 
     },
@@ -371,6 +512,9 @@
 
     },
     "External" : {
+
+    },
+    "FTL, used under the FreeType License · Portions of this software are copyright © The FreeType Project (www.freetype.org). All rights reserved." : {
 
     },
     "Featured" : {
@@ -397,13 +541,28 @@
     "Flick plays your Jellyfin and Plex libraries. Add as many servers as you like; they appear here as one collection." : {
 
     },
+    "Follow audio clock" : {
+
+    },
+    "Follow system" : {
+
+    },
+    "Font" : {
+
+    },
     "For home servers with their own certificate. Applies to every server while enabled." : {
 
     },
     "Forced" : {
 
     },
+    "Forced only" : {
+
+    },
     "Forward 10 seconds" : {
+
+    },
+    "Frame synchronisation" : {
 
     },
     "Frames" : {
@@ -413,6 +572,18 @@
 
     },
     "Full screen" : {
+
+    },
+    "Full text" : {
+
+    },
+    "Fullscreen on play" : {
+
+    },
+    "GNU Lesser General Public License 2.1" : {
+
+    },
+    "Go fullscreen whenever a playback starts." : {
 
     },
     "Go to season" : {
@@ -427,11 +598,51 @@
     "Graphics card (%@)" : {
 
     },
+    "Graphics decoders on this computer: %@" : {
+
+    },
+    "Graphics decoders on this device: %@" : {
+
+    },
     "Guest star" : {
+
+    },
+    "HDR" : {
+
+    },
+    "HDR capable, but off in the system settings" : {
 
     },
     "HDR converted to SDR (%@)" : {
 
+    },
+    "HDR is sent to the display only when the system itself runs in HDR. Dolby Vision is sent to the display only by the system player, on a display that supports it; otherwise it is processed locally and shown as HDR10 or SDR." : {
+
+    },
+    "HDR on" : {
+
+    },
+    "HDR on, peak %lld nits" : {
+
+    },
+    "HDR output" : {
+
+    },
+    "Hable" : {
+
+    },
+    "Hardware decoding" : {
+
+    },
+    "Hide %@ subtitles when the audio is already in %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Hide %1$@ subtitles when the audio is already in %2$@."
+          }
+        }
+      }
     },
     "Home" : {
 
@@ -439,13 +650,43 @@
     "Home Videos" : {
 
     },
+    "How HDR is converted for SDR screens." : {
+
+    },
+    "Intros and recaps" : {
+
+    },
+    "LGPL-2.1-or-later in this build · FFmpeg's licence notice" : {
+
+    },
+    "LGPL-2.1-or-later in this build · mpv's copyright notice" : {
+
+    },
+    "LGPL-2.1-or-later · mpv, FFmpeg, libplacebo, libbluray, GnuTLS, FriBidi" : {
+
+    },
+    "LGPL-3.0 · MPVKit's LGPL build; also Nettle and GMP (LGPL-3.0-or-later)" : {
+
+    },
+    "Languages" : {
+
+    },
     "Less" : {
+
+    },
+    "Let the server repackage files it will not send as-is." : {
 
     },
     "Libraries" : {
 
     },
     "Library not found" : {
+
+    },
+    "Licence of the project" : {
+
+    },
+    "Licence text" : {
 
     },
     "Licences" : {
@@ -475,7 +716,13 @@
     "Louder than 100 %." : {
 
     },
+    "Loudness (EBU R128)" : {
+
+    },
     "MIT licence" : {
+
+    },
+    "MPVKit" : {
 
     },
     "Main" : {
@@ -485,6 +732,15 @@
 
     },
     "Mark as watched" : {
+
+    },
+    "Match frame rate and dynamic range" : {
+
+    },
+    "Match to display" : {
+
+    },
+    "Match to display reduces judder when the refresh rate differs from the film's." : {
 
     },
     "Maximum" : {
@@ -511,6 +767,9 @@
     "Motion and effects" : {
 
     },
+    "Motion smoothing" : {
+
+    },
     "Movie Genres" : {
 
     },
@@ -526,7 +785,13 @@
     "Mute" : {
 
     },
+    "Möbius" : {
+
+    },
     "Needed for resume points and watched status on your other devices." : {
+
+    },
+    "Needs markers from the server (Plex, or Jellyfin with a segment plugin)." : {
 
     },
     "Negotiating with the server…" : {
@@ -541,10 +806,19 @@
     "Network settings not applied: %@" : {
 
     },
+    "Network: heavier files are converted by the server to this bitrate, at the resolution shown. Original keeps Direct Play. Also in the player's menu." : {
+
+    },
+    "Never" : {
+
+    },
     "Next Episode" : {
 
     },
     "Next episode" : {
+
+    },
+    "Night mode" : {
 
     },
     "No %@ in %@ on your servers." : {
@@ -584,7 +858,16 @@
     "No tracks." : {
 
     },
+    "None" : {
+
+    },
+    "Not accepted by this device" : {
+
+    },
     "Not available" : {
+
+    },
+    "Not available in this build." : {
 
     },
     "Not available while your receiver decodes the sound." : {
@@ -611,7 +894,13 @@
     "Now playing" : {
 
     },
+    "OFL-1.1 · subtitle font" : {
+
+    },
     "Off" : {
+
+    },
+    "Off (processor only)" : {
 
     },
     "On" : {
@@ -629,6 +918,12 @@
     "Only changes how the picture is drawn on this device, to ease the graphics card; the processor works more. It does not change what is downloaded: for that, use the network limit." : {
 
     },
+    "Only signs and foreign dialogue." : {
+
+    },
+    "Only when audio differs" : {
+
+    },
     "Open" : {
 
     },
@@ -641,7 +936,22 @@
     "Other" : {
 
     },
+    "Outline" : {
+
+    },
+    "Output" : {
+
+    },
+    "Override the look of ASS/SSA subtitles too." : {
+
+    },
+    "Pale blue" : {
+
+    },
     "Parallel requests per server" : {
+
+    },
+    "Passthrough to an AV receiver" : {
 
     },
     "Password" : {
@@ -677,10 +987,19 @@
     "Play" : {
 
     },
+    "Play next episode automatically" : {
+
+    },
+    "Playback" : {
+
+    },
     "Playback Info" : {
 
     },
     "Playback arrives with the player, in the next update." : {
+
+    },
+    "Playback buffer" : {
 
     },
     "Playback settings" : {
@@ -690,6 +1009,9 @@
 
     },
     "Player" : {
+
+    },
+    "Player engine" : {
 
     },
     "Position" : {
@@ -710,7 +1032,13 @@
     "Producer" : {
 
     },
+    "Quality" : {
+
+    },
     "Rating" : {
+
+    },
+    "Re-encode surround to Dolby Digital" : {
 
     },
     "Re-encoded to Dolby Digital for %@" : {
@@ -740,6 +1068,9 @@
     "Request timeout" : {
 
     },
+    "Requires Match to display. Some viewers dislike the look." : {
+
+    },
     "Resume" : {
 
     },
@@ -759,6 +1090,12 @@
     "SDH" : {
 
     },
+    "SDR display" : {
+
+    },
+    "Scene-by-scene brightness analysis" : {
+
+    },
     "Search" : {
 
     },
@@ -766,6 +1103,9 @@
 
     },
     "Seasons" : {
+
+    },
+    "Sends Dolby and DTS tracks untouched so your receiver decodes them. Atmos is only reproduced this way, in Dolby Digital Plus; Dolby TrueHD and DTS-HD cannot be sent from a Mac. Formats your device refused during the last check are marked; the player never forces them, and falls back to decoding if the receiver rejects a stream." : {
 
     },
     "Server" : {
@@ -783,7 +1123,7 @@
     "Servers" : {
 
     },
-    "Servers, appearance and how Flick connects." : {
+    "Servers, playback, appearance and how Flick connects." : {
 
     },
     "Settings" : {
@@ -792,10 +1132,19 @@
     "Shared with you" : {
 
     },
+    "Show a skip button" : {
+
+    },
+    "Shows on the last episode and on movies. With a next episode, the Up next card appears instead." : {
+
+    },
     "Sign In" : {
 
     },
     "Sign in again" : {
+
+    },
+    "Size" : {
 
     },
     "Skip" : {
@@ -810,6 +1159,9 @@
     "Skip Recap" : {
 
     },
+    "Skip automatically" : {
+
+    },
     "Some servers did not answer: %@" : {
 
     },
@@ -817,6 +1169,9 @@
 
     },
     "Sound" : {
+
+    },
+    "Spline" : {
 
     },
     "Start Again" : {
@@ -837,6 +1192,9 @@
     "Subtitles" : {
 
     },
+    "System default" : {
+
+    },
     "System player (AVPlayer)" : {
 
     },
@@ -850,6 +1208,9 @@
 
     },
     "Technical Details" : {
+
+    },
+    "The TV switches to each title's frame rate and dynamic range. Needs Match Content in the Apple TV's Video and Audio settings." : {
 
     },
     "The cache could not be cleared: %@" : {
@@ -879,7 +1240,20 @@
     "The server repackages the file without re-encoding. Quality is unchanged." : {
 
     },
+    "The system mixes to %lld channels (%@) on this device." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The system mixes to %1$lld channels (%2$@) on this device."
+          }
+        }
+      }
+    },
     "The title is no longer on the system player, so Picture in Picture cannot start." : {
+
+    },
+    "These switches apply to mpv, which decodes every track on this device: it cannot send Dolby or DTS untouched here. The system player sends Dolby Digital and Dolby Digital Plus (Atmos included) to your receiver on its own." : {
 
     },
     "Titles" : {
@@ -888,7 +1262,16 @@
     "Titles, people, collections" : {
 
     },
+    "Tone mapping" : {
+
+    },
     "Track %lld" : {
+
+    },
+    "Transcode 1080p+ on the server" : {
+
+    },
+    "Transcode 4K on the server" : {
 
     },
     "Try again" : {
@@ -901,6 +1284,9 @@
 
     },
     "Unknown" : {
+
+    },
+    "Unknown (%@)" : {
 
     },
     "Unmute" : {
@@ -918,6 +1304,9 @@
     "Use Quick Connect" : {
 
     },
+    "Used when a title offers the language; otherwise the file's own default track plays. You can always switch in the player." : {
+
+    },
     "Username" : {
 
     },
@@ -931,6 +1320,9 @@
 
     },
     "Video" : {
+
+    },
+    "Video & HDR" : {
 
     },
     "Video in" : {
@@ -951,6 +1343,12 @@
     "Volume Boost" : {
 
     },
+    "Volume boost" : {
+
+    },
+    "Volume levelling" : {
+
+    },
     "Waiting for Plex" : {
 
     },
@@ -960,13 +1358,40 @@
     "Watched" : {
 
     },
+    "We'll find her before nightfall,\nand then we all go home." : {
+
+    },
+    "What to do when this computer would decode a stream on the processor." : {
+
+    },
+    "What to do when this device would decode a stream on the processor." : {
+
+    },
+    "When flagged" : {
+
+    },
+    "When off, files this device cannot play are refused instead of converted." : {
+
+    },
+    "When the display is in HDR" : {
+
+    },
     "Where your movies and shows come from." : {
+
+    },
+    "White" : {
+
+    },
+    "Without a graphics decoder" : {
 
     },
     "Writer" : {
 
     },
     "Wrong password." : {
+
+    },
+    "Yellow" : {
 
     },
     "You sign in on plex.tv in your browser. Flick never sees your Plex password." : {
@@ -987,6 +1412,9 @@
     "Your settings could not be saved." : {
 
     },
+    "client API %@" : {
+
+    },
     "external" : {
 
     },
@@ -996,7 +1424,16 @@
     "movies" : {
 
     },
+    "none" : {
+
+    },
+    "not detectable on this platform yet" : {
+
+    },
     "stream %@" : {
+
+    },
+    "unknown layout" : {
 
     },
     "video %@ · audio %@" : {

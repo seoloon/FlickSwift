@@ -2,8 +2,11 @@ import Testing
 import Foundation
 import FlickCore
 import FlickStorage
+import FlickCapabilities
+import FlickPlayback
 import FlickTestSupport
 import Synchronization
+@testable import FlickPlayer
 @testable import FlickUI
 
 @MainActor @Suite struct SettingsTests {
@@ -23,16 +26,19 @@ import Synchronization
         #expect(try AppModel(paths: paths, secrets: MemoryBackend()).settings.appearance.blur == false)
     }
 
-    /// Only the foundation sections show; the later chantiers' sections are absent.
+    /// The sections of chantiers 1 and 2, in the desktop's order; the later
+    /// chantiers' sections are absent.
     @Test func laterChantiersSectionsAreAbsent() {
         let ids = SettingsSection.allCases.map(\.rawValue)
-        #expect(ids == ["appearance", "servers", "network", "privacy", "advanced"])
-        for later in ["playback", "audio", "video", "subtitles", "metadata", "flickserver", "profiles", "controls", "updates"] {
+        #expect(ids == ["appearance", "playback", "audio", "video", "subtitles", "servers", "network", "privacy", "advanced"])
+        #expect(SettingsSection.video.title == "Video & HDR")
+        for later in ["metadata", "flickserver", "profiles", "controls", "updates"] {
             #expect(SettingsSection(param: later) == nil)
         }
     }
 
     @Test func movedSectionsLandOnTheirNewHome() {
+        #expect(SettingsSection(param: "hdr") == .video)
         #expect(SettingsSection(param: "cache") == .network)
         #expect(SettingsSection(param: "notifications") == .privacy)
         #expect(SettingsSection(param: "performance") == .appearance)
@@ -99,4 +105,178 @@ import Synchronization
         #expect(app.registry.httpConfiguration.timeoutIntervalForRequest == before, "client unchanged")
         #expect(try Store(paths: paths).loadSettings().network.allowInvalidCertificates == true, "the reverted value is what is saved")
     }
+
+    // MARK: Playback, Audio, Video & HDR, Subtitles (task 19)
+
+    /// Port of `LanguageDefaults`: the subtitle row maps onto the engine's
+    /// modes. A language with *Only when audio differs* is `smart`, without
+    /// it `always`; choosing another language keeps that choice.
+    @Test func subtitleLanguageMapsOntoTheEngineModes() {
+        var s = SubtitleSettings()
+        #expect(s.mode == .smart && s.languages.isEmpty)
+        #expect(LanguageDefaults.subtitleValue(s) == "forced", "smart without a language reads as Forced only")
+        #expect(!LanguageDefaults.hasLanguage(s))
+
+        LanguageDefaults.choose("fr", in: &s)
+        #expect(s.mode == .smart)
+        #expect(s.languages == ["fr"])
+        #expect(LanguageDefaults.subtitleValue(s) == "fr")
+        #expect(LanguageDefaults.onlyWhenAudioDiffers(s))
+
+        LanguageDefaults.setOnlyWhenAudioDiffers(false, in: &s)
+        #expect(s.mode == .always)
+        #expect(!LanguageDefaults.onlyWhenAudioDiffers(s))
+        LanguageDefaults.choose("de", in: &s)
+        #expect(s.mode == .always, "another language keeps the choice")
+        #expect(s.languages == ["de"])
+
+        LanguageDefaults.choose("forced", in: &s)
+        #expect(s.mode == .forcedOnly)
+        #expect(LanguageDefaults.subtitleValue(s) == "forced")
+        #expect(!LanguageDefaults.hasLanguage(s))
+        LanguageDefaults.choose("de", in: &s)
+        #expect(s.mode == .smart, "on by default again")
+
+        LanguageDefaults.choose("off", in: &s)
+        #expect(s.mode == .off)
+        #expect(LanguageDefaults.subtitleValue(s) == "off")
+        #expect(!LanguageDefaults.onlyWhenAudioDiffers(s))
+
+        // Default audio: "" is the original language.
+        var p = PlaybackSettings()
+        #expect(LanguageDefaults.audioValue(p) == "")
+        LanguageDefaults.chooseAudio("ja", in: &p)
+        #expect(p.preferredAudioLanguages == ["ja"])
+        LanguageDefaults.chooseAudio("", in: &p)
+        #expect(p.preferredAudioLanguages.isEmpty)
+
+        // The eleven languages, each named in its own language.
+        #expect(LanguageDefaults.codes == ["fr", "en", "de", "es", "it", "pt", "nl", "ru", "ja", "ko", "zh"])
+        #expect(LanguageDefaults.nativeName("fr") == "Français")
+        #expect(LanguageDefaults.nativeName("de") == "Deutsch")
+        #expect(LanguageDefaults.nativeName("ja") == "日本語")
+    }
+
+    /// A settings change while a title plays reaches the real session's
+    /// engine at once (`PlayerSession.applySettings`), as the desktop's
+    /// `settings_set` calls `apply_settings`.
+    @Test func playbackSettingsApplyToThePlayingSessionLive() async throws {
+        let provider = FakeProvider()
+        let item = ItemRef(server: provider.descriptor.id, key: "film")
+        let source = MediaSource(
+            id: "src", container: "mkv", bitrate: 8_000_000, durationMs: 1_800_000,
+            video: [VideoStream(index: 0, codec: .h264, width: 1920, height: 1080, bitDepth: 8, frameRate: 24, range: .sdr, isDefault: true)],
+            audio: [AudioStream(index: 1, codec: .aac, channels: 2, sampleRate: 48_000, language: "eng", isDefault: true)]
+        )
+        provider.configure {
+            $0.playbackInfo = PlaybackInfo(item: item, offers: [SourceOffer(source: source, policy: .permissive)], playSessionID: "ps")
+            $0.stream = StreamTarget(url: URL(string: "https://srv/film.mkv")!, headers: [:], tokenizedURL: URL(string: "https://srv/film.mkv?api_key=x")!)
+            $0.item = MediaItem(id: item, kind: .movie, title: "Film")
+        }
+        let display = DisplayCapabilities(id: "1", name: "Display", isPrimary: true, width: 1920, height: 1080, hdr: .unsupported)
+        let speakers = AudioDevice(id: "spk", name: "Speakers", connection: .builtin, channels: 2, passthrough: .notSupportedByPlatform(reason: "test"))
+        let report = CapabilityReport(
+            system: SystemCapabilities(os: .macOS, osVersion: "test", arch: "arm64", cpuThreads: 8), displays: [display],
+            audio: AudioCapabilities(devices: [speakers], defaultDevice: "spk"),
+            video: VideoCapabilities(hardwareDecoders: [HardwareDecoder(codec: .h264, profile: "test", maxBitDepth: 8, api: "videotoolbox")], hardwareProbeOK: true, softwareCodecs: Probes.softwareVideoCodecs),
+            probedAt: Date(timeIntervalSince1970: 0)
+        )
+        let engines = ScriptedEngines()
+        let app = try AppModel(
+            paths: paths(), secrets: MemoryBackend(), capabilities: CapabilityManager(probe: { report }),
+            makeSession: { app in PlayerSession(engines: engines, capabilities: app.capabilities, catalog: app.catalog, audioSession: SilentAudioSession()) }
+        )
+        try await app.player.play(PlayRequest(item: item), provider: provider, settings: app.settings, displayID: "1")
+        let engine = try #require(engines.made.last)
+        engine.emit(.fileLoaded, .duration(ms: 1_800_000), .playbackRestart)
+        for _ in 0..<2000 where app.player.snapshot.phase != .playing { await Task.yield() }
+        #expect(app.player.snapshot.phase == .playing)
+
+        let before = engine.applies.count
+        app.settings.subtitles.scale = 1.4
+        #expect(engine.applies.count == before + 1, "applied at once, no reload")
+        #expect(engine.applies.last?.subtitles.scale == 1.4)
+        app.settings.video.toneMapping = .hable
+        #expect(engine.applies.last?.video.toneMapping == .hable)
+        app.settings.network.bufferMib = 512
+        #expect(engine.applies.last?.network.bufferMib == 512, "mpv's demuxer-max-bytes")
+        #expect(engine.loads.count == 1, "nothing was reloaded")
+        // The same value again changes nothing.
+        let count = engine.applies.count
+        app.settings.subtitles.scale = 1.4
+        #expect(engine.applies.count == count)
+    }
+
+    /// D12: tvOS shows *Match frame rate and dynamic range* where the other
+    /// platforms show *Frame synchronisation* and *Motion smoothing*.
+    @Test func tvOSShowsMatchDisplayInsteadOfFrameSync() {
+        #expect(VideoRows.rows(for: .tvOS) == [.hardwareDecoding, .deinterlacing, .displayResolution, .matchDisplay])
+        for os in [OSKind.macOS, .iOS] {
+            #expect(VideoRows.rows(for: os) == [.hardwareDecoding, .deinterlacing, .displayResolution, .frameSync, .motionSmoothing])
+        }
+    }
+
+    /// DTS and *Re-encode surround to Dolby Digital* need mpv's `coreaudio`
+    /// output: macOS only. *Device* and *Exclusive mode* too. The re-encode
+    /// and *Volume levelling* are not in this build (R-T1-1).
+    @Test func dtsPassthroughIsMacOnly() {
+        #expect(AudioRows.passthroughRows(for: .macOS) == [.enable, .format(.ac3), .format(.eac3), .format(.dts), .reencode])
+        for os in [OSKind.iOS, .tvOS] {
+            #expect(AudioRows.passthroughRows(for: os) == [.enable, .format(.ac3), .format(.eac3)])
+            #expect(AudioRows.outputRows(for: os) == [.channels, .volume, .volumeBoost, .boost, .levelling])
+        }
+        #expect(AudioRows.outputRows(for: .macOS) == [.device, .channels, .volume, .volumeBoost, .boost, .levelling, .exclusive])
+        #expect(!AudioRows.levellingAvailable && !AudioRows.reencodeAvailable)
+        var audio = AudioSettings()
+        AudioRows.setReencode(true, in: &audio)
+        #expect(!audio.ac3Reencode, "cannot be turned on in this build")
+        #expect(AudioRows.formatName(.eac3) == "Dolby Digital Plus (E-AC3, incl. Atmos)")
+    }
+
+    /// `SubtitlePreview`: a 21:9 frame measured in units of a 720-line
+    /// picture; the text follows *Size* and *Position* at once.
+    @Test func subtitlePreviewFollowsSizeAndPosition() {
+        let base = SubtitlePreview.Metrics(width: 2100, scale: 1, position: 100, outline: 1.6)
+        #expect(base.height == 900)
+        #expect(abs(base.unit(720) - 900) < 0.001)
+        #expect(abs(base.fontSize - 900 * 40 / 1.15 / 720) < 0.001)
+        #expect(abs(base.bottom - 900 * 22 / 720) < 0.001)
+        let bigger = SubtitlePreview.Metrics(width: 2100, scale: 2, position: 80, outline: 1.6)
+        #expect(abs(bigger.fontSize - 2 * base.fontSize) < 0.001)
+        #expect(abs(bigger.bottom - (900 * 0.2 + 900 * 22 / 720)) < 0.001)
+    }
+
+    /// D17: the four bundled fonts ship in one folder (mpv's `sub-fonts-dir`)
+    /// with their licences; iOS and tvOS offer them and Helvetica Neue.
+    @Test func bundledSubtitleFontsShipAndAreOffered() throws {
+        let dir = try #require(SubtitleFonts.directory)
+        let files = try FileManager.default.contentsOfDirectory(atPath: dir.path(percentEncoded: false))
+        for family in SubtitleFonts.bundled {
+            #expect(files.contains("\(family)-Regular.ttf") && files.contains("\(family)-Bold.ttf"), "\(family)")
+            #expect(files.contains("OFL-\(family.lowercased()).txt"), "\(family) licence")
+        }
+        #expect(SubtitleFonts.bundled == ["Inter", "Roboto", "Montserrat", "Poppins"])
+        let phone = SubtitleFonts.families(os: .iOS, installed: [])
+        #expect(phone == ["Inter", "Roboto", "Montserrat", "Poppins", "Helvetica Neue"])
+        let mac = SubtitleFonts.families(os: .macOS, installed: ["Arial", "Helvetica Neue", "Comic Sans MS", "Inter"])
+        #expect(mac == ["Inter", "Roboto", "Montserrat", "Poppins", "Arial", "Helvetica Neue"])
+        let options = SubtitleFonts.options(families: phone, current: "Futura")
+        #expect(options.first?.value == "" && options.first?.label == "Automatic (Helvetica Neue)")
+        #expect(options.map(\.value) == ["", "Inter", "Roboto", "Montserrat", "Poppins", "Futura"], "the default once; a typed family stays")
+    }
+
+    /// Every licence listed has its text in the bundle, and no bundled file
+    /// name says GPL (the LGPL-only check over Flick.app).
+    @Test func everyLicenceTextIsBundled() {
+        for entry in LicensesView.entries {
+            if let file = entry.file {
+                #expect(LicensesView.load(file) != nil, "\(entry.title)")
+                #expect(!file.contains("GPL"), "\(file)")
+            } else {
+                #expect(entry.source != nil, "\(entry.title): no text, so a source")
+            }
+        }
+        #expect(LicensesView.entries.map(\.title).contains("MPVKit"))
+    }
 }
+

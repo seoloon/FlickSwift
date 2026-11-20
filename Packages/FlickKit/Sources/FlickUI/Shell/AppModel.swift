@@ -142,6 +142,8 @@ public final class AppModel {
         self.ambient = AmbientState(images: images)
         self.capabilities = capabilities
         self.makeSession = makeSession ?? Self.systemSession
+        // The bundled subtitle fonts, for the Subtitles preview (D17).
+        SubtitleFonts.registerBundled()
     }
 
     /// The app's one playback session (D8), built on first use: a playback
@@ -156,7 +158,8 @@ public final class AppModel {
     /// The real engines (mpv, AVPlayer) over this app's capabilities and
     /// catalogue: the catalogue forgets an item once its Stop report is sent.
     private static func systemSession(_ app: AppModel) -> PlayerSession {
-        let engines = SystemEngineFactory(capabilities: app.capabilities) { [weak app] in app?.settings ?? Settings() }
+        // The bundled subtitle fonts (D17): mpv's `sub-fonts-dir`.
+        let engines = SystemEngineFactory(capabilities: app.capabilities, fontsDir: SubtitleFonts.directory) { [weak app] in app?.settings ?? Settings() }
         return PlayerSession(engines: engines, capabilities: app.capabilities, catalog: app.catalog)
     }
 
@@ -249,6 +252,10 @@ public final class AppModel {
     /// previous one, so the last value always wins. The network policy is
     /// applied once its changes pause (`networkDebounce`).
     private func apply(from old: Settings) {
+        // What can change while playing reaches the open player at once
+        // (styles, decoding, volume, buffer…), as the desktop's `settings_set`
+        // calls `apply_settings`; the rest is for the next start.
+        session?.applySettings(settings)
         if settings.network != old.network {
             pendingNetwork?.cancel()
             pendingNetwork = Task { [weak self] in
