@@ -26,6 +26,12 @@ public struct RootView: View {
             .tint(.white)
             .preferredColorScheme(.dark)
             .task { await app.start() }
+            // The profile in use changed: this window goes back to Home (its
+            // pages are built afresh by `RouteStack`), the player included.
+            .onChange(of: app.profileEpoch) { router.go(.home) }
+            // "Who's watching?" replaces the app (Task 9 draws it over the
+            // shell): no player stays open under it.
+            .onChange(of: app.showsPicker, initial: true) { _, shown in if shown { router.closePlayer() } }
             #if DEBUG
             .task {
                 let args = ProcessInfo.processInfo.arguments
@@ -59,5 +65,48 @@ public struct RootView: View {
             }
             #endif
             #endif
+    }
+}
+
+/// The screens' fade during a profile switch (`Shell.tsx` on
+/// `useProfileSwitch`): out in 200 ms while the profile changes, then the
+/// new profile's screen rises 10 pt and fades in; `finishSwitch` once it is
+/// there. A refused switch fades the screen back. Opacity only: a blur over
+/// the screens would take the glass panels' own blur away.
+struct ProfileSwitchFade: ViewModifier {
+    @Environment(AppModel.self) private var app
+    @Environment(\.animationIntensity) private var intensity
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var hidden = false
+    /// The screen about to fade in starts 10 pt lower.
+    @State private var low = false
+
+    /// `ease: [0.4, 0, 1, 1]` over `LEAVE_MS`.
+    private static let leave = Animation.timingCurve(0.4, 0, 1, 1, duration: 0.2)
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(hidden ? 0 : 1)
+            .offset(y: low ? 10 : 0)
+            .onChange(of: app.switchPhase) { _, phase in
+                let animation = Motion.reduced(phase == .leaving ? Self.leave : Motion.enter, intensity: intensity, reduceMotion: reduceMotion)
+                switch phase {
+                case .leaving:
+                    guard let animation else { return hidden = true }
+                    withAnimation(animation) { hidden = true } completion: { if app.switchPhase != .idle { low = true } }
+                case .entering:
+                    guard let animation else {
+                        (hidden, low) = (false, false)
+                        return app.finishSwitch()
+                    }
+                    withAnimation(animation) { (hidden, low) = (false, false) } completion: {
+                        if app.switchPhase == .entering { app.finishSwitch() }
+                    }
+                case .idle:
+                    // Refused, or another window finished first.
+                    guard hidden || low else { return }
+                    withAnimation(animation) { (hidden, low) = (false, false) }
+                }
+            }
     }
 }

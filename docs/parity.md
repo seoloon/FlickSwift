@@ -101,7 +101,7 @@ Une ligne par commande enregistrée dans `generate_handler!`. Le client Swift n'
 | `DESK/app/src/commands/playback.rs` | `player_stats` | 2 | ported (`PlayerSession.stats()`) | `Packages/FlickKit/Sources/FlickPlayer/PlayerSession.swift` |
 | `DESK/app/src/commands/playback.rs` | `player_viewport` | 2 | adapted (la vidéo est placée par l'app, plus de rectangle CSS ; « présentation gérée par l'app », spec §5) |  |
 | `DESK/app/src/commands/system.rs` | `settings_get` | 1 | ported | `Packages/FlickKit/Sources/FlickStorage/Store.swift` (`loadSettings`), `Packages/FlickKit/Sources/FlickUI/Shell/AppModel.swift` (`settings`) |
-| `DESK/app/src/commands/system.rs` | `settings_set` | 1 | ported | `Packages/FlickKit/Sources/FlickStorage/Store.swift` (`saveSettings`), `Packages/FlickKit/Sources/FlickUI/Shell/AppModel.swift` (`settings` didSet) ; partage profil / réglages communs (D6) : `Packages/FlickKit/Sources/FlickCatalog/ProfileService.swift` (`saveSettings`, `updatePrefs`, `effectiveSettings`), `Packages/FlickKit/Tests/FlickCatalogTests/ProfileServiceTests.swift` (`settingsEditedUnderAProfileSplitBetweenStoreAndProfile`) ; branchement dans `AppModel` : tâche 7 |
+| `DESK/app/src/commands/system.rs` | `settings_set` | 1 | ported | `Packages/FlickKit/Sources/FlickStorage/Store.swift` (`saveSettings`), `Packages/FlickKit/Sources/FlickUI/Shell/AppModel.swift` (`settings` didSet) ; partage profil / réglages communs (D6) : `Packages/FlickKit/Sources/FlickCatalog/ProfileService.swift` (`saveSettings`, `updatePrefs`, `effectiveSettings`), `Packages/FlickKit/Tests/FlickCatalogTests/ProfileServiceTests.swift` (`settingsEditedUnderAProfileSplitBetweenStoreAndProfile`) ; branchement dans `AppModel` (`settings` didSet → `ProfileService.saveSettings`, réglages effectifs repris sans réenregistrement à l'activation, `adoptProfileSettings`) : `Packages/FlickKit/Tests/FlickUITests/ProfileSwitchFlowTests.swift` (`personalSettingsFollowTheActiveProfile`, `turningMultiUserOffRestoresTheSharedSettingsAndEveryServer`) |
 | `DESK/app/src/commands/system.rs` | `capabilities` | 2 | ported | `Packages/FlickKit/Sources/FlickCapabilities/CapabilityManager.swift` (`refresh: true` → `refresh()`, otherwise `report()`), `Packages/FlickKit/Tests/FlickCapabilitiesTests/CapabilityManagerTests.swift` |
 | `DESK/app/src/commands/system.rs` | `about` | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Settings/SettingsSections.swift` (`AboutRows`) |
 | `DESK/app/src/commands/system.rs` | `diagnostics` | 5 | todo |  |
@@ -149,7 +149,7 @@ Une ligne par commande enregistrée dans `generate_handler!`. Le client Swift n'
 | `DESK/ui/src/features/person/PersonPage.tsx` | PersonPage | 3 | todo |  |
 | `DESK/ui/src/features/person/KnownForCard.tsx` | KnownForCard | 3 | todo |  |
 | `DESK/ui/src/features/profiles/ProfilePicker.tsx` | ProfilePicker (sélecteur animé) | 3 | todo |  |
-| `DESK/ui/src/features/profiles/ProfileGate.tsx` | ProfileGate (« Who's watching? » au démarrage) | 3 | todo |  |
+| `DESK/ui/src/features/profiles/ProfileGate.tsx` | ProfileGate (« Who's watching? » au démarrage) | 3 | ported (une seule fois, après la reprise du dernier profil et la restauration ; `AppModel.showsPicker`, la surcouche est dessinée par `ProfilePicker`, tâche 9) | `Packages/FlickKit/Sources/FlickUI/Shell/AppModel.swift` (`start`, `openPickerIfNobodyIsPicked`, `anyPickable`), `Packages/FlickKit/Sources/FlickUI/Shell/RootView.swift` ; `Packages/FlickKit/Tests/FlickUITests/ProfileSwitchFlowTests.swift` (`theGateOpensThePickerOnceWhenNobodyIsPicked`) |
 | `DESK/ui/src/features/profiles/ProfileSwitcher.tsx` | ProfileSwitcher (changement rapide) | 3 | todo |  |
 | `DESK/ui/src/features/profiles/ProfileTile.tsx` | ProfileTile | 3 | todo |  |
 | `DESK/ui/src/features/profiles/ProfileEditor.tsx` | ProfileEditor | 3 | todo |  |
@@ -243,7 +243,7 @@ Les 21 premières lignes sont les fichiers de `ui/src/components/tv` (le design 
 | `DESK/ui/src/lib/mode.ts` | lib/mode | 4 | todo |  |
 | `DESK/ui/src/lib/motion.ts` | lib/motion | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Design/Motion.swift` |
 | `DESK/ui/src/lib/person.ts` | lib/person | 3 | todo |  |
-| `DESK/ui/src/lib/profiles.ts` | lib/profiles | 3 | todo |  |
+| `DESK/ui/src/lib/profiles.ts` | lib/profiles | 3 | todo (`switchProfile`, `finishSwitch`, `useProfileSwitch`, `anyPickable` portés à la tâche 7 ; aides d'affichage : tâche 8) | `Packages/FlickKit/Sources/FlickUI/Shell/AppModel.swift` (`switchProfile`, `finishSwitch`, `switchPhase`, `resetForProfile`, `changeProfiles`), `Packages/FlickKit/Sources/FlickUI/Shell/RootView.swift` (`ProfileSwitchFade`) ; `Packages/FlickKit/Tests/FlickUITests/ProfileSwitchFlowTests.swift` (`switchingDropsThePreviousProfilesDataAndLateAnswers`, `aRefusedSwitchGoesBackToIdleAndChangesNothing`) |
 | `DESK/ui/src/lib/quality.ts` | lib/quality | 2 | ported (texte d'un palier inconnu sans parenthèses vides ; `DISPLAY_NOTE` mot pour mot sur macOS, « this device » sur iOS / iPadOS / tvOS, R-T13-2) | `Packages/FlickKit/Sources/FlickUI/Features/Player/Quality.swift` ; `Packages/FlickKit/Tests/FlickUITests/QualityTests.swift` |
 | `DESK/ui/src/lib/queryClient.ts` | lib/queryClient | 1 | adapted (cache de requêtes React Query remplacé par `MetadataCache` + modèles observables) | `Packages/FlickKit/Sources/FlickStorage/MetadataCache.swift` |
 | `DESK/ui/src/lib/servers.ts` | lib/servers | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Components/ServerBadge.swift` (`ServerSources.resolve`), `Packages/FlickKit/Tests/FlickUITests/NavItemsTests.swift` (useIsLocal : chantier 5) |
@@ -518,7 +518,7 @@ Un fichier de tests = une ligne. Les tests sont portés en Swift Testing par le 
 | `DESK/ui/src/lib/intro.test.ts` | ui/src/lib/intro.test.ts (3 tests) | 4 | todo |  |
 | `DESK/ui/src/lib/history.test.ts` | ui/src/lib/history.test.ts (1 test) | 1 | ported | `Packages/FlickKit/Tests/FlickUITests/NavigationTests.swift` (`hasAppHistoryIsTrueOnlyPastTheFirstInAppEntry`) |
 | `DESK/ui/src/lib/format.test.ts` | ui/src/lib/format.test.ts (5 tests) | 1 | ported | `Packages/FlickKit/Tests/FlickUITests/FormatTests.swift` |
-| `DESK/ui/src/lib/profiles.test.ts` | ui/src/lib/profiles.test.ts (9 tests) | 3 | todo |  |
+| `DESK/ui/src/lib/profiles.test.ts` | ui/src/lib/profiles.test.ts (9 tests) | 3 | todo (les 3 tests `switchProfile` portés à la tâche 7 : « drops every cached query » → `switchingDropsThePreviousProfilesDataAndLateAnswers`, « goes back to idle when the switch fails » → `aRefusedSwitchGoesBackToIdleAndChangesNothing`, « has the new profile list ready » couvert par `profiles.state` mis à jour avant `.entering` ; le reste : tâche 8) | `Packages/FlickKit/Tests/FlickUITests/ProfileSwitchFlowTests.swift` |
 | `DESK/ui/src/lib/updates.test.ts` | ui/src/lib/updates.test.ts (5 tests) | 1 | dropped (mise à jour intégrée supprimée : App Store ; spec §5) | — |
 | `DESK/ui/src/lib/person.test.ts` | ui/src/lib/person.test.ts (8 tests) | 3 | todo |  |
 | `DESK/ui/src/lib/favorites.test.ts` | ui/src/lib/favorites.test.ts (2 tests) | 3 | todo |  |

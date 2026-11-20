@@ -48,7 +48,7 @@ struct PlayerBottomBar: View {
                         .lineLimit(1)
                 }
             }
-            if let server = ServerSources.resolve([model.intent.item], entries: app.registry.entries).first {
+            if let server = ServerSources.resolve([model.intent.item], entries: app.servers).first {
                 ServerBadge(server: server, quiet: true, fontSize: 13).padding(.leading, 4)
             }
             Spacer(minLength: 0)

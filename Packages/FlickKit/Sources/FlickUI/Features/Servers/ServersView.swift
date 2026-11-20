@@ -20,7 +20,7 @@ struct ServersView: View {
         case remove(ServerEntry)
     }
 
-    private var entries: [ServerEntry] { app.registry.entries }
+    private var entries: [ServerEntry] { app.servers }
 
     var body: some View {
         pageContent

@@ -20,7 +20,7 @@ struct HomeView: View {
 
     var body: some View {
         Group {
-            if app.registry.entries.isEmpty && !demo {
+            if app.servers.isEmpty && !demo {
                 ScreenScroll { noServers }
             } else if !model.loaded {
                 HomeSkeleton()

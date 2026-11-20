@@ -61,7 +61,7 @@ struct PlaybackInfoPage: View {
                 fact(L("Sound"), summary.audio)
                 fact(L("Decoding"), Self.decoding(stats, decision: decision))
                 fact(L("Player"), Explain.engineText(model.snapshot?.engine ?? decision.engine))
-                if let server = ServerSources.resolve([model.intent.item], entries: app.registry.entries).first {
+                if let server = ServerSources.resolve([model.intent.item], entries: app.servers).first {
                     GridRow {
                         FactKey(text: L("Server"))
                         ServerBadge(server: server, fontSize: 13)

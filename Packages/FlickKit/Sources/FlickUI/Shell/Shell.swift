@@ -228,6 +228,7 @@ struct WindowDragStrip: View {
 /// and loaded content survive Back), only the top one shows. A new screen
 /// rises 10 pt into place (`enter`), without fading, as on the desktop.
 struct RouteStack: View {
+    @Environment(AppModel.self) private var app
     @Environment(Router.self) private var router
     @Environment(\.animationIntensity) private var intensity
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -255,6 +256,10 @@ struct RouteStack: View {
             }
         }
         .animation(Motion.reduced(Motion.enter, intensity: intensity, reduceMotion: reduceMotion), value: entries)
+        // A new profile in use: every screen is built afresh (nothing the
+        // previous one loaded survives in a screen's state).
+        .id(app.profileEpoch)
+        .modifier(ProfileSwitchFade())
     }
 }
 
@@ -318,7 +323,7 @@ private struct DetailRoute: View {
 
     private var model: DetailModel {
         DetailModel(id: id, catalog: app.catalog,
-                    servers: { app.registry.entries.filter { $0.connected && !$0.server.disabled }.map(\.server) },
+                    servers: { app.servers.filter { $0.connected && !$0.server.disabled }.map(\.server) },
                     overlay: { app.overridden($0) },
                     commit: { app.commit($1, of: $0) })
     }

@@ -78,21 +78,33 @@ struct PlaybackPatch: Hashable, Sendable {
     var generation: Int
 }
 
+/// Where a profile switch stands (`useProfileSwitch` in `lib/profiles.ts`):
+/// the screen fades out while the profile changes, then the new profile's
+/// screen fades in.
+public enum SwitchPhase: Sendable {
+    case idle, leaving, entering
+}
+
 /// The app's state, built once at launch from the real files: settings,
-/// servers, catalogue, artwork and ambience, shared by every window. Each
-/// window has its own `Router` (`RootView`). `RootView` injects both.
+/// servers, profiles, catalogue, artwork and ambience, shared by every
+/// window. Each window has its own `Router` (`RootView`). `RootView` injects both.
 @MainActor @Observable
 public final class AppModel {
     public let store: Store
-    /// Saved on every change, then applied (network policy, cache TTL, artwork cache size).
+    /// The settings in force: the shared ones with the active profile's
+    /// personal part (D6). Saved on every change, split between
+    /// `settings.json` and the profile (`ProfileService.saveSettings`), then
+    /// applied (player, network policy, cache TTL, artwork cache size).
     public var settings: Settings {
         didSet {
             guard settings != oldValue else { return }
-            save()
+            if !adopting { save() }
             if !reverting { apply(from: oldValue) }
         }
     }
     public let registry: ServerRegistry
+    /// Multi-user profiles: who uses the app, which connections load.
+    public let profiles: ProfileService
     public let catalog: Catalog
     public let images: ImageLoader
     public let ambient: AmbientState
@@ -115,6 +127,15 @@ public final class AppModel {
     /// alive under a title's page, reads again (the desktop invalidates
     /// `["home"]` and `["favorites"]`). Part of `homeKey`.
     private(set) var homeGeneration = 0
+    /// Where a profile switch stands: the screens fade on it (`RootView`).
+    private(set) var switchPhase: SwitchPhase = .idle
+    /// Bumped each time the profile in use changes (`resetForProfile`):
+    /// every window goes back to Home and builds its screens afresh, so
+    /// nothing the previous profile loaded shows for a frame.
+    private(set) var profileEpoch = 0
+    /// "Who's watching?" covers the app (D9: an overlay of `RootView`, not a
+    /// route). Opened at startup by the gate (`start()`), or by the person.
+    var showsPicker = false
 
     @ObservationIgnored let imageCache: ImageCache
     @ObservationIgnored private var started = false
@@ -124,6 +145,11 @@ public final class AppModel {
     /// The network policy the live `HTTPClient` was built from: what the UI must show.
     @ObservationIgnored private var appliedNetwork: NetworkSettings
     @ObservationIgnored private var reverting = false
+    /// Set while the active profile's settings are taken in: applied, not saved.
+    @ObservationIgnored private var adopting = false
+    /// Bumped by each libraries load: only the latest one is kept, so an
+    /// answer from before a profile change never shows.
+    @ObservationIgnored private var librariesLoad = 0
     /// Each item's wait for its Stop report (`commitPlayback`).
     @ObservationIgnored private var settling: [ItemRef: Task<Void, Never>] = [:]
     @ObservationIgnored private let log = Logger(subsystem: "com.seoloon.flick", category: "app")
@@ -167,13 +193,17 @@ public final class AppModel {
         let catalog = Catalog(cache: metadata, ttlSecs: settings.cache.metadataTTLSecs)
         let images = ImageLoader(cache: imageCache, catalog: catalog, http: http)
 
+        let registry = ServerRegistry(store: store, secrets: secrets, catalog: catalog, http: http, version: Self.version, makeProvider: makeProvider)
         self.store = store
         self.appliedNetwork = settings.network
         self.settings = settings
         self.imageCache = imageCache
         self.catalog = catalog
         self.images = images
-        self.registry = ServerRegistry(store: store, secrets: secrets, catalog: catalog, http: http, version: Self.version, makeProvider: makeProvider)
+        self.registry = registry
+        // Before the first restore (`start()`): it decides what loads. It
+        // reads the shared settings, as `settings.json` holds them.
+        self.profiles = ProfileService(store: store, registry: registry, settings: { store.loadSettings() })
         self.ambient = AmbientState(images: images)
         self.capabilities = capabilities
         self.makeSession = makeSession ?? Self.systemSession
@@ -294,23 +324,45 @@ public final class AppModel {
     /// as "nothing here". Part of their task ids.
     var ready: Bool { registry.restored }
 
-    /// Connects the stored servers, then loads what navigation needs. Once.
+    /// Resumes the last profile when nothing has to be typed, else connects
+    /// the stored servers (what may load: `ProfileService`), then loads what
+    /// navigation needs and, nobody picked, opens "Who's watching?". Once.
     public func start() async {
         guard !started else { return }
         started = true
-        await registry.restore()
+        if await profiles.resumeLastProfile() {
+            adoptProfileSettings()
+        } else {
+            await registry.restore()
+        }
         await reloadLibraries()
+        openPickerIfNobodyIsPicked()
     }
 
-    /// After servers change (added, removed, turned on or off).
+    /// After servers change (added, removed, turned on or off). An answer
+    /// overtaken by a later load (a profile change) is dropped.
     public func reloadLibraries() async {
-        libraries = await catalog.libraries().data
+        librariesLoad &+= 1
+        let load = librariesLoad
+        let found = await catalog.libraries().data
+        guard load == librariesLoad else { return }
+        libraries = found
     }
 
-    var navItems: [NavItem] { NavItems.items(libraries: libraries, servers: registry.entries) }
+    /// The connections of whoever uses the app (every one with multi-user
+    /// off), turned-off ones included: the Servers screen, navigation and
+    /// pages list these (`servers_list`). Removing or turning off one of
+    /// another profile's connections is never offered (R-C3-2).
+    var servers: [ServerEntry] {
+        // Who is active decides; read it so views follow a switch.
+        _ = profiles.state.active
+        return registry.entries(all: false)
+    }
+
+    var navItems: [NavItem] { NavItems.items(libraries: libraries, servers: servers) }
 
     /// The servers that answer, as a value: a screen reloads when it changes.
-    var serversKey: [String] { registry.entries.map { "\($0.server.id)-\($0.connected)" } }
+    var serversKey: [String] { servers.map { "\($0.server.id)-\($0.connected)" } }
 
     /// What a screen's content depends on: its `.task(id:)`.
     struct LoadKey: Hashable, Sendable {
@@ -325,11 +377,106 @@ public final class AppModel {
     /// Libraries' task id: readiness and the servers.
     var librariesKey: LoadKey { LoadKey(ready: ready, servers: serversKey) }
 
+    // MARK: Profiles
+
+    /// Content fade before the swap (`LEAVE_MS`).
+    nonisolated static let switchLeave: Duration = .milliseconds(200)
+
+    /// Switches to profile `id` (port of `switchProfile`, D5): the screen
+    /// fades out while `ProfileService` switches, then what the previous
+    /// profile left goes (`resetForProfile`) and the new profile's screen
+    /// fades in (`finishSwitch` once it is there). A refused switch (wrong
+    /// PIN, busy) brings the screen back as it was and throws.
+    public func switchProfile(_ id: ProfileID, pin: String?, plexPin: String?) async throws(FlickError) -> SwitchOutcome {
+        switchPhase = .leaving
+        let fade = Task { try? await Task.sleep(for: Self.switchLeave) }
+        let outcome: SwitchOutcome
+        do {
+            outcome = try await profiles.switchTo(id, pin: pin, plexPin: plexPin)
+        } catch {
+            fade.cancel()
+            switchPhase = .idle
+            throw error
+        }
+        await fade.value
+        // Never one frame of the previous profile's data.
+        await resetForProfile()
+        switchPhase = .entering
+        return outcome
+    }
+
+    /// The new profile's screen has faded in.
+    public func finishSwitch() {
+        switchPhase = .idle
+    }
+
+    /// Runs a profile change made outside a switch (Settings › Profiles:
+    /// multi-user, mode, deleting, merging, a profile's connections) and
+    /// follows it: someone else in use, what the previous profile left goes
+    /// (`resetForProfile`); otherwise the settings in force and the
+    /// libraries are read again. The change's error is thrown after.
+    @discardableResult
+    func changeProfiles<T>(_ change: (ProfileService) async throws(FlickError) -> T) async throws(FlickError) -> T {
+        let before = profiles.activeID
+        let result: Result<T, FlickError>
+        do { result = .success(try await change(profiles)) } catch { result = .failure(error) }
+        if profiles.activeID != before {
+            await resetForProfile()
+        } else {
+            adoptProfileSettings()
+            await reloadLibraries()
+        }
+        return try result.get()
+    }
+
+    /// What the previous profile left on screen goes (D5): flags, playback
+    /// patches, Home (`homeGeneration`), the ambience, every window's pages
+    /// (`profileEpoch`: back to Home, built afresh) and the libraries; the
+    /// active profile's settings are applied. The metadata cache stays: it
+    /// is keyed by connection.
+    func resetForProfile() async {
+        overrides = [:]
+        playbackPatches = [:]
+        for wait in settling.values { wait.cancel() }
+        settling = [:]
+        homeGeneration &+= 1
+        ambient.reset()
+        profileEpoch &+= 1
+        libraries = []
+        adoptProfileSettings()
+        await reloadLibraries()
+    }
+
+    /// Takes in the active profile's personal settings (shared ones with
+    /// multi-user off or nobody picked), as `apply_effective_settings`:
+    /// applied (player…), not saved. What is shared stays as it is.
+    private func adoptProfileSettings() {
+        var next = settings
+        PersonalSettings(settings: profiles.effectiveSettings).apply(to: &next)
+        adopting = true
+        settings = next
+        adopting = false
+    }
+
+    /// Port of `ProfileGate`: at startup, multi-user on and nobody picked
+    /// (no profile resumed), "Who's watching?" opens, when it has someone
+    /// to offer.
+    private func openPickerIfNobodyIsPicked() {
+        let state = profiles.state
+        if state.enabled, state.active == nil, Self.anyPickable(state.profiles) { showsPicker = true }
+    }
+
+    /// Whether "Who's watching?" has anyone to offer: a visible profile with
+    /// an account (`anyPickable`).
+    static func anyPickable(_ cards: [ProfileCard]) -> Bool {
+        cards.contains { !$0.hidden && !$0.accounts.isEmpty }
+    }
+
     // MARK: Settings
 
     private func save() {
-        do { try store.saveSettings(settings) } catch {
-            log.error("settings not saved: \(String(describing: error), privacy: .public)")
+        do { try profiles.saveSettings(settings) } catch {
+            log.error("settings not saved: \(error.message, privacy: .public)")
             show(L("Your settings could not be saved."))
         }
     }

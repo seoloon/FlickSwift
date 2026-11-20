@@ -225,6 +225,23 @@ private final class PlexNetwork: Sendable {
         #expect(state.profiles.first { $0.name == "Zoe" }?.accounts.first?.state == .offline)
     }
 
+    /// The picker went away mid-discovery (its task is cancelled): nobody
+    /// answered because nobody waited, so nothing is marked offline or saved.
+    @Test func aCancelledDiscoveryWritesNothing() async throws {
+        let slow = jellyfin("Slow", user: "Sam")
+        let clock = ManualClock()
+        let rig = try Rig(servers: [slow], discovered: [publicUser(slow, "Zoe")], clock: clock) { _ in throw StubNoAnswer() }
+        let before = rig.store.loadProfiles()
+        let discovery = Task { @MainActor in await rig.profiles.discover() }
+        await eventually { rig.network.requests.count == 1 && clock.pending == 1 }
+
+        discovery.cancel()
+        _ = await discovery.value
+        #expect(rig.profiles.offline.isEmpty)
+        #expect(rig.store.loadProfiles() == before)
+        #expect(rig.card("Zoe")?.accounts.first?.state == .pending)
+    }
+
     @Test func plexWithoutAnAccountTokenKeepsItsMembers() async throws {
         let owner = plexOwner()
         let kid = member(owner, id: "12", "Kid", protected: true)

@@ -2,6 +2,7 @@ import Foundation
 import Observation
 import OSLog
 import FlickCore
+import FlickNet
 import FlickProviders
 import FlickStorage
 
@@ -498,6 +499,9 @@ public final class ProfileService {
             }
         }()
         let (lists, members) = await (jellyfinLists, plexMembers)
+        // The picker went away before the answers (its task is cancelled):
+        // the probes were cut short, not unanswered. Nothing is written.
+        guard !Task.isCancelled else { return state }
 
         var found: [DiscoveredUser] = []
         var offline: Set<ServerID> = []
@@ -675,7 +679,7 @@ public final class ProfileService {
     }
 
     private static func describe(_ error: any Error) -> String {
-        (error as? FlickError)?.message ?? String(describing: error)
+        (error as? FlickError)?.message ?? Redact.tokens(String(describing: error))
     }
 
     // MARK: Settings

@@ -33,7 +33,7 @@ struct MediaCard: View {
 
     var body: some View {
         let shown = shown
-        let source = showsServer ? app.flatMap { ServerSources.resolve([shown.id], entries: $0.registry.entries).first } : nil
+        let source = showsServer ? app.flatMap { ServerSources.resolve([shown.id], entries: $0.servers).first } : nil
         Button { open(shown) } label: { EmptyView() }
             .buttonStyle(CardStyle(item: shown, shape: shape, title: title, subtitle: subtitle, source: source, lifted: $lifted))
             .flickFocusable()
