@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 import Synchronization
 import Testing
@@ -123,6 +124,24 @@ extension AVPlayerEngineTests {
     /// Review focus 1: the server said SDR, the stream is PQ. The engine reads
     /// the transfer function of the video track and `Reconcile.video`
     /// corrects the SDR plan.
+    /// macOS shares one AVPlayer between engines (`AirPlayHost`, task 18):
+    /// a new engine on it keeps nothing of the last one's mute or speed.
+    @Test @MainActor func aSharedPlayerKeepsNothingOfTheLastEngine() throws {
+        let player = AVPlayer()
+        let first = AVPlayerEngine(settings: Settings(), player: player)
+        try first.send(.setMute(true))
+        try first.send(.setSpeed(2))
+        #expect(player.isMuted)
+        #expect(player.defaultRate == 2)
+        first.shutdown()
+        let second = AVPlayerEngine(settings: Settings(), player: player)
+        #expect(second.player === player)
+        #expect(!player.isMuted)
+        #expect(player.defaultRate == 1)
+        #expect(player.allowsExternalPlayback)
+        second.shutdown()
+    }
+
     @Test @MainActor func avPlayerObservedPQCorrectsAnSDRPlan() async throws {
         let dir = try await makeSampleMedia()
         defer { try? FileManager.default.removeItem(at: dir) }

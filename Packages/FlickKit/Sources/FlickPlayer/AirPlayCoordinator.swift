@@ -50,6 +50,10 @@ public protocol AirPlayRouteSource: AnyObject {
 /// - The receiver fails, or the title cannot be sent to it: `onFailure`
 ///   (FLK-CAST-005) and the title plays here again at the same position. It
 ///   does not go back to that receiver until the route changes.
+/// - The route seen lost while a title is relaunched or loads for the
+///   receiver is not the route leaving (R-T18-2): on macOS the route is the
+///   shared player's external playback, which an item replacement drops for
+///   a moment. It counts once the title plays.
 /// - A receiver that never takes the video (an AirPlay speaker) within
 ///   `confirmWithin` of the title playing: back here, the sound staying on
 ///   the speaker (the system's route), never asking the server for a
@@ -57,21 +61,24 @@ public protocol AirPlayRouteSource: AnyObject {
 ///
 /// One relaunch at a time: a route that changes during one is followed
 /// once it is done. A preroll (a silent request) is left where it is.
-/// Only a player that owns the session follows it: one another window
-/// displaced is `close`d, and `follow`s again when it plays once more.
+/// Nothing is followed before `follow()`, and only for the player
+/// `isOwner` names (D8): one another window displaced is `close`d, and
+/// `follow`s again when it plays once more.
 @MainActor @Observable
 public final class AirPlayCoordinator {
     /// The receiver showing the video now: the player says "Casting to …".
     public private(set) var casting: AirPlayRoute?
-    /// A relaunch to or from the receiver is under way.
-    public private(set) var isSwitching = false
     /// This player follows the route (see `close` / `follow`).
     public private(set) var following = false
     /// The receiver failed, or the title could not be sent to it (the
     /// title plays here again).
     @ObservationIgnored public var onFailure: @MainActor (FlickError) -> Void = { _ in }
     /// The player owns the session (D8): only then does it act on it.
-    @ObservationIgnored public var isOwner: @MainActor () -> Bool = { true }
+    /// Nobody until the player says so.
+    @ObservationIgnored public var isOwner: @MainActor () -> Bool = { false }
+    /// What "here" is for this player: `.pictureInPicture` under system
+    /// Picture in Picture, else `.local`. The title comes back for it.
+    @ObservationIgnored public var here: @MainActor () -> PlaybackPurpose = { .local }
 
     /// How long a title on the receiver waits for its video to be taken.
     public static let confirmWithin = Duration.seconds(8)
@@ -87,14 +94,13 @@ public final class AirPlayCoordinator {
     /// The receiver never took the video on this route: the title stays here.
     @ObservationIgnored private var audioOnly = false
     @ObservationIgnored private var switching: Task<Void, Never>?
-    /// The route or the session changed during a relaunch: look again after it.
-    @ObservationIgnored private var again = false
     @ObservationIgnored private var confirming: Task<Void, Never>?
     @ObservationIgnored private var watches: [Task<Void, Never>] = []
     /// The session's state last looked at (positions do not count).
     @ObservationIgnored private var lastState: SessionState?
 
     /// `sleep`: the wait of `confirmWithin` (a hand-driven one in tests).
+    /// Nothing is followed until `follow()`.
     public init(
         session: PlayerSession,
         routes: any AirPlayRouteSource,
@@ -103,7 +109,6 @@ public final class AirPlayCoordinator {
         self.session = session
         self.routes = routes
         self.sleep = sleep
-        follow()
     }
 
     /// The purpose a new title starts with in this player: `.airPlay` while
@@ -121,8 +126,16 @@ public final class AirPlayCoordinator {
     public func receiverRefused(_ error: FlickError) {
         refused = true
         let failure = Self.failed(routes.route, error.message)
-        log.error("\(Redact.tokens(failure.message), privacy: .public)")
+        log.error("\(Redact.tokens(failure.message), privacy: .private)")
         onFailure(failure)
+    }
+
+    /// The session shows an error that is the receiver's: this coordinator
+    /// brings the title back here, so the player must not show "Playback
+    /// stopped" for it.
+    public func recovers(_ snapshot: PlayerSnapshot) -> Bool {
+        guard following, isOwner(), snapshot.phase == .error, let s = session.current else { return false }
+        return s.purpose == .airPlay && !s.request.silent && snapshot.item == s.request.item
     }
 
     /// Follows the route and the session. Once until `close`; again after it.
@@ -192,10 +205,8 @@ public final class AirPlayCoordinator {
         note(route)
         updateCasting()
         guard following, isOwner() else { return }
-        guard switching == nil else {
-            again = true
-            return
-        }
+        // A relaunch under way looks again once it is done.
+        guard switching == nil else { return }
         guard let s = session.current, !s.request.silent else { return stopConfirming() }
         let onReceiver = s.purpose == .airPlay
         let failed = session.snapshot.phase == .error && session.snapshot.item == s.request.item
@@ -204,12 +215,16 @@ public final class AirPlayCoordinator {
             // The receiver gave up: here again, where it was.
             refused = route != nil
             let failure = Self.failed(route, Self.receiverMessage)
-            log.error("\(Redact.tokens(failure.message), privacy: .public) (\(Redact.tokens(self.session.snapshot.error ?? ""), privacy: .public))")
+            log.error("\(Redact.tokens(failure.message), privacy: .private) (\(Redact.tokens(self.session.snapshot.error ?? ""), privacy: .public))")
             onFailure(failure)
-            return relaunch(.local)
+            return relaunch(here())
         }
-        if onReceiver && (route == nil || refused || audioOnly) {
-            return relaunch(.local)
+        // The title is not ready for the receiver yet: a route lost now is
+        // the item being replaced on the routed player (macOS), not the
+        // route leaving (R-T18-2). It is looked at again once it plays.
+        let loading = session.snapshot.phase == .loading
+        if onReceiver && (refused || audioOnly || (route == nil && !loading)) {
+            return relaunch(here())
         }
         if !onReceiver && route != nil && !refused && !audioOnly && !failed {
             return relaunch(.airPlay)
@@ -219,14 +234,12 @@ public final class AirPlayCoordinator {
 
     private func relaunch(_ purpose: PlaybackPurpose) {
         stopConfirming()
-        isSwitching = true
         let route = routes.route
         switching = Task { [weak self] in
             guard let self else { return }
             await self.perform(purpose, route: route)
             self.switching = nil
-            self.isSwitching = false
-            self.again = false
+            // What changed meanwhile.
             self.reconcile()
         }
     }
@@ -235,13 +248,13 @@ public final class AirPlayCoordinator {
         do {
             switch purpose {
             case .airPlay:
-                log.info("AirPlay route \(route?.name ?? "-", privacy: .public): relaunching on the system player for the receiver")
-                let outcome = try await session.switchPurpose(.airPlay, resumingFor: .local)
+                log.info("AirPlay route \(route?.name ?? "-", privacy: .private): relaunching on the system player for the receiver")
+                let outcome = try await session.switchPurpose(.airPlay, resumingFor: here())
                 // Sent elsewhere meanwhile: whatever failed was that route's.
                 if let failure = outcome.failure, routes.route == route { receiverRefused(failure) }
             case .local, .pictureInPicture:
                 log.info("AirPlay ended: playing here again")
-                try await session.switchPurpose(.local)
+                try await session.switchPurpose(purpose)
             }
         } catch {
             // Stopped, or another title came first: nothing to bring back.
@@ -299,51 +312,5 @@ public final class AirPlayCoordinator {
     /// Returns once no relaunch is under way.
     func idle() async {
         while let task = switching { await task.value }
-    }
-}
-
-// MARK: - The session side
-
-/// The outcome of a start that falls back (`PlayerSession.play(…, resumingFor:)`).
-public struct PurposeSwitch: Sendable {
-    /// The decision now playing.
-    public var decision: PlaybackDecision
-    /// Why the title could not start for the purpose asked: it then plays
-    /// for the fallback.
-    public var failure: FlickError?
-}
-
-extension PlayerSession {
-    /// Why the current title plays (`nil`: nothing does).
-    public var purpose: PlaybackPurpose? { current?.purpose }
-
-    /// `switchPurpose`, and when the title cannot start for `purpose` (an
-    /// AirPlay receiver's stream the server will not give), it starts again
-    /// for `fallback` at the same position and on the same tracks.
-    @discardableResult
-    public func switchPurpose(_ purpose: PlaybackPurpose, resumingFor fallback: PlaybackPurpose) async throws(FlickError) -> PurposeSwitch {
-        guard let s = current, let request = resumeRequest() else { throw Self.nothingPlaying }
-        return try await start(request, provider: s.provider, settings: s.requestedSettings, displayID: s.displayID, purpose: purpose, resumingFor: fallback, nativeFailure: s.nativeFailure)
-    }
-
-    /// `play`, falling back the same way (a title that starts for AirPlay).
-    @discardableResult
-    public func play(_ request: PlayRequest, provider: any PlaybackProvider, settings: Settings, displayID: String?, purpose: PlaybackPurpose, resumingFor fallback: PlaybackPurpose) async throws(FlickError) -> PurposeSwitch {
-        try await start(request, provider: provider, settings: settings, displayID: displayID, purpose: purpose, resumingFor: fallback, nativeFailure: nil)
-    }
-
-    private func start(_ request: PlayRequest, provider: any PlaybackProvider, settings: Settings, displayID: String?, purpose: PlaybackPurpose, resumingFor fallback: PlaybackPurpose, nativeFailure: DecisionReason?) async throws(FlickError) -> PurposeSwitch {
-        // `start` counts itself once, at once.
-        let mine = generation + 1
-        do {
-            let decision = try await start(request, provider: provider, settings: settings, displayID: displayID, purpose: purpose, nativeFailure: nativeFailure)
-            return PurposeSwitch(decision: decision, failure: nil)
-        } catch {
-            // Stopped, or another title came first: nothing to resume.
-            guard generation == mine else { throw error }
-            log.warning("could not start for \(String(describing: purpose), privacy: .public); playing for \(String(describing: fallback), privacy: .public) instead")
-            let decision = try await start(request, provider: provider, settings: settings, displayID: displayID, purpose: fallback, nativeFailure: nativeFailure)
-            return PurposeSwitch(decision: decision, failure: error)
-        }
     }
 }

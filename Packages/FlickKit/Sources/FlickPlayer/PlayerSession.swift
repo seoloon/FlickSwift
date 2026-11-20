@@ -108,13 +108,10 @@ public final class PlayerSession {
         return try await start(request, provider: s.provider, settings: settings, displayID: s.displayID, purpose: s.purpose, nativeFailure: s.nativeFailure)
     }
 
-    /// Relaunches the current title at the same position and on the same
-    /// tracks for another purpose (Picture in Picture, AirPlay, back to
-    /// local), on a new engine when the decision asks for one.
+    /// `switchPurpose(_:resumingFor: nil)` (`PlayerSession+Purpose.swift`).
     @discardableResult
     public func switchPurpose(_ purpose: PlaybackPurpose) async throws(FlickError) -> PlaybackDecision {
-        guard let s = current, let request = resumeRequest() else { throw Self.nothingPlaying }
-        return try await start(request, provider: s.provider, settings: s.requestedSettings, displayID: s.displayID, purpose: purpose, nativeFailure: s.nativeFailure)
+        try await switchPurpose(purpose, resumingFor: nil).decision
     }
 
     /// A command for the engine (`player_command`). `.stop` stops the title
@@ -161,7 +158,7 @@ public final class PlayerSession {
     /// come back in provider numbering (container index, or the URL of an
     /// external subtitle); a server stream only holds the requested tracks.
     /// Before the title started, the position is the requested start; a
-    /// preroll stays silent.
+    /// preroll stays silent; a paused title restarts paused.
     public func resumeRequest() -> PlayRequest? {
         guard let s = current else { return nil }
         let decidedSubtitle: TrackRequest =
@@ -187,7 +184,8 @@ public final class PlayerSession {
             startMs: s.started ? snapshot.positionMs : s.startMs,
             audio: audio,
             subtitle: subtitle,
-            silent: s.request.silent
+            silent: s.request.silent,
+            startPaused: s.started ? snapshot.phase == .paused : s.request.startPaused
         )
     }
 

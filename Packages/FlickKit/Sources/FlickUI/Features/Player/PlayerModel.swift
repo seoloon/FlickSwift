@@ -159,6 +159,7 @@ final class PlayerModel {
             self.app.show(errorText(error))
         }
         self.airPlay.isOwner = { [weak self] in self?.ownsSession ?? false }
+        self.airPlay.here = { [weak self] in self?.herePurpose ?? .local }
         self.airPlay.onFailure = { [weak self] error in
             guard let self, !self.closed, !self.displaced else { return }
             self.app.show(errorText(error))
@@ -228,6 +229,8 @@ final class PlayerModel {
         if app.settings.playback.fullscreenOnPlay { fullscreen = true }
         #endif
         observe()
+        // The route is followed from here on, for this player only.
+        airPlay.follow()
         poke()
         launch()
     }
@@ -515,7 +518,7 @@ final class PlayerModel {
         // the system player when it can (its layer is what PiP shows). With
         // an AirPlay receiver chosen it plays there; one that cannot take it
         // says so, and the title plays here.
-        let here: PlaybackPurpose = systemPiP ? .pictureInPicture : .local
+        let here = herePurpose
         let purpose = airPlay.purpose(else: here, silent: request.silent)
         do {
             if purpose == .airPlay {
@@ -696,6 +699,10 @@ final class PlayerModel {
         try? session.command(command)
     }
 
+    /// What playing here means now: for system Picture in Picture while it
+    /// shows, else in the window.
+    private var herePurpose: PlaybackPurpose { systemPiP ? .pictureInPicture : .local }
+
     /// The session plays the title this model asked for: commands may go to it.
     var ownsSession: Bool {
         guard let playing, playing == intent.item else { return false }
@@ -721,6 +728,9 @@ final class PlayerModel {
         // session now plays another window's title.
         if let current = session.nowPlaying.item, current != playing { return displace() }
         guard snapshot.item == intent.item, snapshot.phase != .idle else { return }
+        // The AirPlay receiver failed: the coordinator brings the title back
+        // here at once (toast FLK-CAST-005), so no "Playback stopped".
+        if airPlay.recovers(snapshot) { return }
         let applied = Applied(position: snapshot.positionMs, phase: snapshot.phase, duration: snapshot.durationMs)
         if applied != lastApplied {
             lastApplied = applied

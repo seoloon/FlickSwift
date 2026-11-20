@@ -95,7 +95,9 @@ private struct AirPlayFixture {
 
     /// `sleeper`: ends the coordinator's waits by hand; without one they
     /// last an hour (never, in a test).
-    init(source: MediaSource, sleeper: Sleeper? = nil) throws {
+    /// `following`: the coordinator follows, for a player that owns the
+    /// session (else it is left as made: following nothing, owner of nothing).
+    init(source: MediaSource, sleeper: Sleeper? = nil, following: Bool = true) throws {
         let provider = FakeProvider()
         let item = ItemRef(server: provider.descriptor.id, key: "movie")
         provider.configure {
@@ -125,6 +127,10 @@ private struct AirPlayFixture {
         })
         let failures = self.failures
         coordinator.onFailure = { failures.all.append($0) }
+        if following {
+            coordinator.isOwner = { true }
+            coordinator.follow()
+        }
     }
 
     func play(settings: Settings = Settings()) async throws {
@@ -330,16 +336,21 @@ private func track(_ kind: TrackType, id: Int, index: Int, selected: Bool) -> Tr
         #expect(f.factory.made.count == 3)
     }
 
-    /// A window that no longer owns the session (D8) does not follow the
-    /// route; one switch at a time however the route flaps.
+    /// A coordinator follows nothing until `follow()`, and only for the
+    /// player that owns the session (D8, review I2: a second window's fresh
+    /// coordinator never moves the other window's title); one switch at a
+    /// time however the route flaps.
     @Test func onlyTheOwnerFollowsTheRouteAndOneSwitchAtATime() async throws {
-        let f = try AirPlayFixture(source: apSource("mp4"))
+        let f = try AirPlayFixture(source: apSource("mp4"), following: false)
         try await f.play()
         await f.start()
+        await f.choose(livingRoom)
+        #expect(f.factory.made.count == 1, "made, not following")
         let owner = Flag()
         f.coordinator.isOwner = { owner.on }
-        await f.choose(livingRoom)
-        #expect(f.factory.made.count == 1)
+        f.coordinator.follow()
+        await f.settle()
+        #expect(f.factory.made.count == 1, "following, not the owner")
         owner.on = true
         f.coordinator.close()
         await f.choose(nil)
@@ -348,6 +359,7 @@ private func track(_ kind: TrackType, id: Int, index: Int, selected: Bool) -> Tr
         f.coordinator.follow()
         await f.settle()
         #expect(f.factory.made.map(\.kind) == [.mpv, .native])
+        await f.start()
 
         // Away and back before the first relaunch is done: two relaunches in
         // order, never two at once, ending where the route is.
@@ -357,5 +369,67 @@ private func track(_ kind: TrackType, id: Int, index: Int, selected: Bool) -> Tr
         await f.settle()
         #expect(f.purpose == .local)
         #expect(f.factory.made.map(\.kind) == [.mpv, .native, .mpv])
+    }
+
+    /// R-T18-2: on macOS the route is the routed player's external playback,
+    /// which the relaunch drops while it replaces the item. Lost while the
+    /// title is relaunched or loads for the receiver, it is not the route
+    /// leaving; once the title plays, it is.
+    @Test func aRouteLostWhileTheTitleIsRelaunchedForTheReceiverIsNotLeaving() async throws {
+        let f = try AirPlayFixture(source: apSource("mp4"))
+        try await f.play()
+        await f.start()
+        await f.emit(.position(ms: 20_000))
+        f.routes.route = livingRoom
+        f.routes.route = nil
+        await f.settle()
+        #expect(f.factory.made.map(\.kind) == [.mpv, .native])
+        #expect(f.purpose == .airPlay)
+        await f.choose(livingRoom)
+        await f.start()
+        #expect(f.factory.made.count == 2)
+        #expect(f.purpose == .airPlay)
+
+        await f.choose(nil)
+        #expect(f.factory.made.map(\.kind) == [.mpv, .native, .mpv])
+        #expect(f.purpose == .local)
+    }
+
+    /// Leaving AirPlay while paused: the title is back here, paused, where it was.
+    @Test func leavingAirPlayWhilePausedResumesPausedHere() async throws {
+        let f = try AirPlayFixture(source: apSource("mp4"))
+        try await f.play()
+        await f.start()
+        await f.choose(livingRoom)
+        await f.start()
+        f.routes.videoOnReceiver = true
+        await f.emit(.position(ms: 50_000), .paused(true))
+        #expect(f.session.snapshot.phase == .paused)
+
+        f.routes.videoOnReceiver = false
+        await f.choose(nil)
+        #expect(f.engine.kind == .mpv)
+        #expect(f.engine.loads.last?.startMs == 50_000)
+        await f.start()
+        #expect(f.engine.commands.last == .setPause(true))
+        #expect(f.session.snapshot.phase == .paused)
+        #expect(f.provider.reports.last?.kind == .start)
+        #expect(f.provider.reports.last?.state == .paused)
+    }
+
+    /// Only a title that cannot be decided for the receiver falls back here
+    /// with FLK-CAST-005; a network failure is the title's own error, said
+    /// as such, and that route is not marked as refused.
+    @Test func aNetworkFailureIsNotTakenForTheReceiver() async throws {
+        let f = try AirPlayFixture(source: apSource("mp4"))
+        try await f.play()
+        await f.start()
+        f.provider.configure { $0.error = .network("down") }
+        await f.choose(livingRoom)
+        #expect(f.failures.all.isEmpty)
+        #expect(f.provider.callCount("playbackInfo") == 2, "no second start for the fallback")
+        #expect(f.factory.made.count == 1)
+        #expect(f.session.snapshot.phase == .error)
+        #expect(f.session.snapshot.error?.contains("down") == true)
     }
 }

@@ -42,7 +42,8 @@ import AppKit
         withNext: Bool = false,
         markers: [Marker]? = nil,
         prerolls: [String] = [],
-        settings change: (inout Settings) -> Void = { _ in }
+        settings change: (inout Settings) -> Void = { _ in },
+        airPlay: ((AppModel) -> AirPlayCoordinator)? = nil
     ) throws -> Fixture {
         let provider = FakeProvider()
         let main = ItemRef(server: provider.descriptor.id, key: "main")
@@ -72,7 +73,7 @@ import AppKit
             }
         )
         change(&app.settings)
-        let model = PlayerModel(app: app, intent: build(main), clock: clock)
+        let model = PlayerModel(app: app, intent: build(main), clock: clock, airPlay: airPlay?(app))
         return Fixture(app: app, model: model, provider: provider, engines: engines, clock: clock, main: main)
     }
 
@@ -109,6 +110,35 @@ import AppKit
         await until("load \(load)") { f.engines.made.last?.loads.count == load }
         f.engine.emit(.fileLoaded, .duration(ms: duration), .playbackRestart, .position(ms: position))
         await until("playing") { f.model.phase == .playing && f.model.positionMs == position / 1000 * 1000 }
+    }
+
+    // MARK: AirPlay (task 18)
+
+    /// Review C1: the receiver fails (the session shows its error on
+    /// AirPlay): the coordinator brings the title back here at once, with a
+    /// FLK-CAST-005 toast, and "Playback stopped" never shows over it.
+    @Test func anAirPlayReceiverFailureNeverShowsPlaybackStopped() async throws {
+        let routes = SimulatedRoutes()
+        routes.route = AirPlayRoute(name: "Living Room")
+        let f = try fixture(airPlay: { app in
+            AirPlayCoordinator(session: app.player, routes: routes, sleep: { _ in try await Task.sleep(for: .seconds(3600)) })
+        })
+        await started(f)
+        await play(f, at: 40_000)
+        #expect(f.engine.kind == .native)
+        #expect(f.app.player.current?.purpose == .airPlay)
+
+        f.engine.emit(.endFileError("receiver gone"))
+        await until("back here") { f.engines.made.count == 2 }
+        await settle()
+        #expect(f.engine.kind == .mpv)
+        #expect(f.engine.loads.first?.startMs == 40_000)
+        #expect(f.model.error == nil)
+        #expect(f.model.phase == .loading)
+        #expect(f.app.toast?.message.contains("(FLK-CAST-005)") == true)
+        await play(f, at: 40_000)
+        #expect(f.model.error == nil)
+        #expect(f.model.phase == .playing)
     }
 
     // MARK: Chrome
@@ -775,3 +805,12 @@ final class FakeFullscreenWindow: MiniPlayerHost {
     func bringToFront() { fronted += 1 }
 }
 #endif
+
+/// The AirPlay route, set by the test.
+@MainActor
+private final class SimulatedRoutes: AirPlayRouteSource {
+    var route: AirPlayRoute? { didSet { onChange?() } }
+    var videoOnReceiver = false { didSet { onChange?() } }
+    var onChange: (@MainActor () -> Void)?
+    func watch(_ engine: (any PlayerEngine)?) {}
+}

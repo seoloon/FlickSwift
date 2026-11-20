@@ -74,18 +74,19 @@ extension PlayerSession {
             // preroll) makes mpv pause for `keep-open`, which can land after
             // the unpause done before `loadfile`. What the engine said, not the
             // phase (the desktop reads mpv's `pause`).
+            // A relaunch of a paused title (`startPaused`) stays paused.
             var paused = enginePaused
-            if paused {
+            if paused != s.request.startPaused {
                 do {
-                    try engine.send(.setPause(false))
-                    paused = false
-                    enginePaused = false
+                    try engine.send(.setPause(s.request.startPaused))
+                    paused = s.request.startPaused
+                    enginePaused = paused
                 } catch {
-                    log.warning("unpause at start: \(Redact.tokens(error.message), privacy: .public)")
+                    log.warning("pause at start: \(Redact.tokens(error.message), privacy: .public)")
                 }
             }
             snapshot.phase = paused ? .paused : .playing
-            report(s, .start, .playing, snapshot.positionMs, snapshot.durationMs)
+            report(s, .start, paused ? .paused : .playing, snapshot.positionMs, snapshot.durationMs)
         case .videoReconfig(let gamma):
             reconcileVideo(gamma, s, engine)
         case .hwdec(let decoder):

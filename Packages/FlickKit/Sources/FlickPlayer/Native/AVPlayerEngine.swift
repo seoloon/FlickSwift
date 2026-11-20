@@ -80,6 +80,10 @@ public final class AVPlayerEngine: PlayerEngine {
         // The decision picks the tracks, not the system's language preferences.
         player.appliesMediaSelectionCriteriaAutomatically = false
         player.volume = Self.playerVolume(Double(settings.audio.volume))
+        // A player shared with an earlier engine (macOS) keeps nothing of it.
+        player.isMuted = false
+        player.defaultRate = 1
+        player.rate = 0
         playerLayer = AVPlayerLayer(player: player)
         pictureInPicture = PictureInPictureSource(AVPictureInPictureController.ContentSource(playerLayer: playerLayer))
         observePlayer()
