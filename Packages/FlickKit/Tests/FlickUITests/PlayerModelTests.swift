@@ -764,6 +764,7 @@ final class FakeFullscreenWindow: MiniPlayerHost {
 
     var frame = CGRect(x: 0, y: 0, width: 1440, height: 900)
     var screenFrame: CGRect?
+    var screenFrames: [CGRect] = []
     var level: NSWindow.Level = .normal
     var minSize = initialMinSize
     var showsWindowButtons = true

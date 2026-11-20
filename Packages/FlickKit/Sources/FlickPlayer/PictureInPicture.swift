@@ -83,7 +83,10 @@ public final class SystemPictureInPictureController: NSObject, SystemPictureInPi
     /// back no controller at all, although the API says it never does
     /// (seen on the iPhone simulator, where `observe` then traps).
     public init?(_ source: PictureInPictureSource) {
+        // The real protection: no controller is asked for without support.
         guard Self.isSupported else { return nil }
+        // A second line only: the initializer is declared nonnull, so an
+        // optimised (-O) build may drop this nil check.
         let made: AVPictureInPictureController? = AVPictureInPictureController(contentSource: source.contentSource)
         guard let made else { return nil }
         controller = made

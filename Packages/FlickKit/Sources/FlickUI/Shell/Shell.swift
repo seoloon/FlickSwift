@@ -50,10 +50,12 @@ private struct PlayerLayer: ViewModifier {
             .accessibilityHidden(router.player != nil)
             // Under the player the shell gives up its minimum size, so the
             // window can shrink into the mini player (`MiniPlayerWindow`);
-            // what overflows is hidden by the player.
+            // what overflows is clipped, under the player. Without the
+            // player nothing changes: the shell draws under the hidden title
+            // bar (`ignoresSafeArea`), which a clip would cut.
             .frame(minWidth: router.player == nil ? nil : 0, maxWidth: router.player == nil ? nil : .infinity,
                    minHeight: router.player == nil ? nil : 0, maxHeight: router.player == nil ? nil : .infinity)
-            .clipped()
+            .clipShape(ClipUnderPlayer(active: router.player != nil))
             .overlay {
             if let intent = router.player {
                 PlayerScreen(intent: intent).id(intent)
@@ -77,6 +79,18 @@ private struct PlayerLayer: ViewModifier {
         #endif
     }
 }
+
+#if os(macOS)
+/// The view's bounds while `active`, else a shape far larger than any
+/// window (no clip). One shape either way, so toggling it never rebuilds
+/// the shell underneath.
+private struct ClipUnderPlayer: Shape {
+    var active: Bool
+    func path(in rect: CGRect) -> Path {
+        Path(active ? rect : rect.insetBy(dx: -100_000, dy: -100_000))
+    }
+}
+#endif
 
 // MARK: Layouts
 

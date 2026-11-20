@@ -13,14 +13,25 @@ import FlickPlayer
 /// it, so iOS can start Picture in Picture by itself when the app goes to
 /// the background (`canStartPictureInPictureAutomaticallyFromInline`). A new
 /// engine (the next episode, a fallback) is followed.
+///
+/// Only the player that owns the session follows it (D8): a player another
+/// window displaced is `close`d (no controller on the other title's layer,
+/// nothing possible), and `follow`s again when it plays once more.
 @MainActor @Observable
 final class PiPController {
     /// The system's Picture in Picture is showing the picture.
     private(set) var isActive = false
+    /// A `start` is under way (a relaunch, the wait for the system): another
+    /// one is ignored, and the button waits.
+    private(set) var isStarting = false
+    /// This player follows the session (see `close` / `follow`).
+    private(set) var following = false
     /// The PiP window asked to go back to the app.
     @ObservationIgnored var onRestore: @MainActor () -> Void = {}
     /// `isActive` changed.
     @ObservationIgnored var onActiveChange: @MainActor (Bool) -> Void = { _ in }
+    /// The system gave up after `start` returned (AVKit's `failed`).
+    @ObservationIgnored var onFailure: @MainActor (FlickError) -> Void = { _ in }
 
     @ObservationIgnored let session: PlayerSession
     /// The device does Picture in Picture at all (the iPhone simulator
@@ -31,7 +42,7 @@ final class PiPController {
     @ObservationIgnored private var bound: AnyObject?
     @ObservationIgnored private var watch: Task<Void, Never>?
     /// `start` waits for the system to say it is possible.
-    @ObservationIgnored private var waiting: [CheckedContinuation<Bool, Never>] = []
+    @ObservationIgnored private var waiting: [CheckedContinuation<Readiness, Never>] = []
     @ObservationIgnored private let log = Logger(subsystem: "com.seoloon.flick", category: "pip")
 
     /// How long `start` waits for a relaunched title's layer to be ready.
@@ -51,9 +62,10 @@ final class PiPController {
         follow()
     }
 
-    /// How PiP would happen now (`PlayerSession.pictureInPictureRoute`).
+    /// How PiP would happen now (`PlayerSession.pictureInPictureRoute`);
+    /// `.unavailable` for a player that does not follow the session.
     var route: PictureInPictureRoute {
-        supported ? session.pictureInPictureRoute : .unavailable
+        supported && following ? session.pictureInPictureRoute : .unavailable
     }
 
     /// The Picture in Picture button can start it.
@@ -64,11 +76,17 @@ final class PiPController {
         isPossible ? L("Picture in Picture") : L("Picture in Picture is not available for this file")
     }
 
-    /// Starts system Picture in Picture by the route of `route`. Throws
-    /// FLK-PLR-008 when it is unavailable for the file, or when the system
-    /// gave no controller or never allowed it (`readyWithin`).
+    /// Starts system Picture in Picture by the route of `route`. One at a
+    /// time: a call while one is under way returns at once. Throws
+    /// FLK-PLR-008 with why: not for this file, not on this device, the
+    /// title left the system player (a relaunch that stayed on mpv, a
+    /// fallback during the wait), or the system never allowed it in
+    /// `readyWithin`.
     func start() async throws(FlickError) {
-        guard supported else { throw Self.notStarted }
+        guard !isStarting else { return }
+        guard supported else { throw Self.noDevice }
+        isStarting = true
+        defer { isStarting = false }
         switch route {
         case .unavailable:
             throw Self.unavailable
@@ -78,15 +96,24 @@ final class PiPController {
             log.info("relaunching on the system player for Picture in Picture")
             try await session.switchPurpose(.pictureInPicture)
         }
-        guard let source = session.engine?.pictureInPicture, let system = bind(source) else {
-            log.error("no system Picture in Picture for this engine")
-            throw Self.notStarted
+        guard let source = session.engine?.pictureInPicture else {
+            log.error("the title is not on the system player")
+            throw Self.leftSystemPlayer
         }
-        guard await possible(system) else {
+        guard let system = bind(source) else {
+            log.error("no system Picture in Picture controller")
+            throw Self.noDevice
+        }
+        switch await possible(system) {
+        case .ready:
+            system.start()
+        case .lost:
+            log.error("the engine changed while waiting for Picture in Picture")
+            throw Self.leftSystemPlayer
+        case .timedOut:
             log.error("Picture in Picture never became possible")
-            throw Self.notStarted
+            throw Self.notReady
         }
-        system.start()
     }
 
     /// Stops system Picture in Picture; the picture comes back to the player.
@@ -95,8 +122,10 @@ final class PiPController {
         system?.stop()
     }
 
-    /// The player is gone: Picture in Picture stops and nothing is followed.
+    /// The player is gone, or another window took the session (D8):
+    /// Picture in Picture stops and nothing is followed.
     func close() {
+        following = false
         watch?.cancel()
         watch = nil
         system?.stop()
@@ -104,19 +133,32 @@ final class PiPController {
     }
 
     static var unavailable: FlickError {
-        .unsupported(FlickCode.plrPiPUnavailable.tag("Picture in Picture is not available for this file."))
+        .unsupported(FlickCode.plrPiPUnavailable.tag(L("Picture in Picture is not available for this file.")))
     }
 
-    /// The file could go there, but the system did not take it.
-    static var notStarted: FlickError {
-        .unsupported(FlickCode.plrPiPUnavailable.tag("Picture in Picture could not start on this device."))
+    static var noDevice: FlickError {
+        .unsupported(FlickCode.plrPiPUnavailable.tag(L("Picture in Picture is not available on this device.")))
+    }
+
+    static var leftSystemPlayer: FlickError {
+        .unsupported(FlickCode.plrPiPUnavailable.tag(L("The title is no longer on the system player, so Picture in Picture cannot start.")))
+    }
+
+    static var notReady: FlickError {
+        .unsupported(FlickCode.plrPiPUnavailable.tag(L("Picture in Picture did not become possible in time. Try again.")))
+    }
+
+    static func failed(_ reason: String) -> FlickError {
+        .unsupported(FlickCode.plrPiPUnavailable.tag(L("Picture in Picture could not start (\(reason)).")))
     }
 
     // MARK: Following the engine
 
-    /// Binds a system controller to each engine that has a source, as it comes.
-    private func follow() {
-        guard supported else { return }
+    /// Binds a system controller to each engine that has a source, as it
+    /// comes. Once until `close`; again after it.
+    func follow() {
+        guard supported, watch == nil else { return }
+        following = true
         let session = self.session
         watch = Task { [weak self] in
             for await _ in Observations({ @MainActor in session.engine.map(ObjectIdentifier.init) }) {
@@ -145,13 +187,13 @@ final class PiPController {
         system = nil
         bound = nil
         setActive(false)
-        resume(false)
+        resume(.lost)
     }
 
     private func handle(_ event: PictureInPictureEvent) {
         switch event {
         case .possible(let on):
-            if on { resume(true) }
+            if on { resume(.ready) }
         case .started:
             setActive(true)
         case .stopped:
@@ -159,6 +201,7 @@ final class PiPController {
         case .failed(let message):
             log.error("Picture in Picture did not start: \(message, privacy: .public)")
             setActive(false)
+            onFailure(Self.failed(message))
         case .restore:
             onRestore()
         }
@@ -172,22 +215,26 @@ final class PiPController {
 
     // MARK: Waiting until it is possible
 
+    private enum Readiness { case ready, lost, timedOut }
+
     /// The system allows it now, or within `readyWithin` (a relaunched
-    /// title's layer must be ready and on screen first).
-    private func possible(_ system: any SystemPictureInPicture) async -> Bool {
-        if system.isPossible { return true }
+    /// title's layer must be ready and on screen first); `.lost` when the
+    /// controller went (the engine changed) meanwhile.
+    private func possible(_ system: any SystemPictureInPicture) async -> Readiness {
+        if system.isPossible { return .ready }
         let timeout = Task { [weak self] in
-            try? await Task.sleep(for: Self.readyWithin)
-            self?.resume(false)
+            // Cancelled once the wait is over: then it does nothing.
+            guard (try? await Task.sleep(for: Self.readyWithin)) != nil else { return }
+            self?.resume(.timedOut)
         }
         defer { timeout.cancel() }
-        let ok = await withCheckedContinuation { waiting.append($0) }
-        return ok && system === self.system
+        let outcome = await withCheckedContinuation { waiting.append($0) }
+        return outcome == .ready && system !== self.system ? .lost : outcome
     }
 
-    private func resume(_ ok: Bool) {
+    private func resume(_ outcome: Readiness) {
         let all = waiting
         waiting = []
-        for continuation in all { continuation.resume(returning: ok) }
+        for continuation in all { continuation.resume(returning: outcome) }
     }
 }

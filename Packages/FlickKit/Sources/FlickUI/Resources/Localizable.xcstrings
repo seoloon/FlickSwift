@@ -650,7 +650,19 @@
     "Picture in Picture" : {
 
     },
+    "Picture in Picture could not start (%@)." : {
+
+    },
+    "Picture in Picture did not become possible in time. Try again." : {
+
+    },
     "Picture in Picture is not available for this file" : {
+
+    },
+    "Picture in Picture is not available for this file." : {
+
+    },
+    "Picture in Picture is not available on this device." : {
 
     },
     "Play" : {
@@ -856,6 +868,9 @@
 
     },
     "The server repackages the file without re-encoding. Quality is unchanged." : {
+
+    },
+    "The title is no longer on the system player, so Picture in Picture cannot start." : {
 
     },
     "Titles" : {

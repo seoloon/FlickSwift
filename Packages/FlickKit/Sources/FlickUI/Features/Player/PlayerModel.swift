@@ -150,6 +150,10 @@ final class PlayerModel {
         self.pip = pip ?? PiPController(session: app.player)
         self.pip.onActiveChange = { [weak self] on in self?.systemPictureInPictureChanged(on) }
         self.pip.onRestore = { [weak self] in self?.restoreFromPictureInPicture() }
+        self.pip.onFailure = { [weak self] error in
+            guard let self, !self.closed, !self.displaced else { return }
+            self.app.show(errorText(error))
+        }
     }
 
     private static func stopwatch<C: Clock>(_ clock: C) -> () -> Duration where C.Duration == Duration {
@@ -588,6 +592,8 @@ final class PlayerModel {
         finished = false
         loadStarted = false
         loadStartMs = 0
+        // Displaced, this player plays again: its PiP follows the session again.
+        if displaced { pip.follow() }
         displaced = false
         committed = false
         lastPositionMs = nil
@@ -626,6 +632,9 @@ final class PlayerModel {
         displaced = true
         phase = .idle
         chrome = true
+        // The session is another window's now: no PiP controller here on its
+        // title's layer, and nothing possible from this player.
+        pip.close()
     }
 
     private func cancelTitleTasks() {

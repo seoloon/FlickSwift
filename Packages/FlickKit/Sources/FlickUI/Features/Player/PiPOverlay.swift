@@ -59,6 +59,7 @@ struct PiPOverlay: View {
                 PiPButton(icon: model.systemPiP ? "pip.exit" : "pip.enter", label: L("Picture in Picture")) {
                     if model.systemPiP { model.pip.stop() } else { model.startSystemPictureInPicture() }
                 }
+                .disabled(model.pip.isStarting)
             }
             PiPButton(icon: "arrow.up.left.and.arrow.down.right", label: L("Back to the full player")) { model.exitMiniPlayer() }
             PiPButton(icon: "xmark", label: L("Stop")) { model.leave() }

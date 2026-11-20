@@ -8,6 +8,8 @@ protocol MiniPlayerHost: FullscreenWindow {
     var frame: CGRect { get }
     /// The visible area of the window's screen (menu bar and Dock left out).
     var screenFrame: CGRect? { get }
+    /// The visible areas of every connected screen.
+    var screenFrames: [CGRect] { get }
     var level: NSWindow.Level { get set }
     var minSize: CGSize { get set }
     /// The close / minimise / zoom buttons.
@@ -20,6 +22,7 @@ protocol MiniPlayerHost: FullscreenWindow {
 
 extension NSWindow: MiniPlayerHost {
     var screenFrame: CGRect? { (screen ?? NSScreen.main)?.visibleFrame }
+    var screenFrames: [CGRect] { NSScreen.screens.map(\.visibleFrame) }
 
     var showsWindowButtons: Bool {
         get { !(standardWindowButton(.closeButton)?.isHidden ?? false) }
@@ -72,15 +75,17 @@ final class MiniPlayerWindow {
 
     /// The window's frame for `placement` on a screen whose visible area is
     /// `screen` (AppKit coordinates, origin bottom left). A frame given back
-    /// on a screen that no longer shows it is centred there, same size.
-    static func frame(for placement: Placement, screen: CGRect) -> CGRect {
+    /// goes back where it was (the desktop's `set_position`), on whichever
+    /// connected screen (`screens`) shows it; only when none does is it
+    /// centred on `screen`, same size.
+    static func frame(for placement: Placement, screen: CGRect, screens: [CGRect] = []) -> CGRect {
         switch placement {
         case .mini:
             let width = min(max(screen.width * widthShare, minWidth), maxWidth).rounded()
             let height = (width * 9 / 16).rounded(.down)
             return CGRect(x: screen.maxX - width - margin, y: screen.minY + margin, width: width, height: height)
         case .restored(let frame):
-            if screen.intersects(frame) { return frame }
+            if ([screen] + screens).contains(where: { $0.intersects(frame) }) { return frame }
             let size = CGSize(width: min(frame.width, screen.width), height: min(frame.height, screen.height))
             return CGRect(x: (screen.midX - size.width / 2).rounded(), y: (screen.midY - size.height / 2).rounded(), width: size.width, height: size.height)
         }
@@ -102,6 +107,10 @@ final class MiniPlayerWindow {
     private var saved: Saved?
     /// Entering from full screen: waiting for full screen to be left.
     private var leaving = false
+    /// Back to the full player while full screen was still being left
+    /// (AppKit ignores a toggle mid-transition): full screen again once the
+    /// exit ends.
+    private var reenter = false
     private var asks = 0
     private var observer: NSObjectProtocol?
     private let log = Logger(subsystem: "com.seoloon.flick", category: "player")
@@ -131,6 +140,7 @@ final class MiniPlayerWindow {
     /// back. Full screen is `WindowFullscreen.restore`'s: as when the player opened.
     func restore() {
         leaving = false
+        reenter = false
         if let observer { NotificationCenter.default.removeObserver(observer) }
         observer = nil
         giveBack(fullscreen: false)
@@ -139,6 +149,12 @@ final class MiniPlayerWindow {
 
     private func enter() {
         guard let window, saved == nil, !leaving else { return }
+        if reenter {
+            // Mini player again before the exit ended: shrink once it does.
+            reenter = false
+            leaving = true
+            return
+        }
         guard window.isFullScreen else { return shrink(fromFullscreen: false) }
         leaving = true
         asks += 1
@@ -147,14 +163,27 @@ final class MiniPlayerWindow {
         fullscreen.apply(false)
         Task { [weak self] in
             try? await Task.sleep(for: Self.refusedAfter)
-            guard let self, self.leaving, self.asks == ask else { return }
-            self.leaving = false
+            guard let self, self.leaving || self.reenter, self.asks == ask else { return }
             self.log.info("mini player: full screen not left, staying in the full player")
+            if self.reenter, self.window?.isFullScreen == true { self.model?.fullscreen = true }
+            self.leaving = false
+            self.reenter = false
             self.model?.miniPlayer = false
         }
     }
 
     private func fullscreenLeft() {
+        if reenter {
+            reenter = false
+            // After `WindowFullscreen` has seen the exit too (its own
+            // observer): only then does it take a new toggle.
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                self.model?.fullscreen = true
+                self.fullscreen.apply(true)
+            }
+            return
+        }
         guard leaving else { return }
         leaving = false
         shrink(fromFullscreen: true)
@@ -174,10 +203,10 @@ final class MiniPlayerWindow {
 
     private func leave() {
         if leaving {
-            // Still leaving full screen: go back into it, nothing shrank.
+            // Still leaving full screen: nothing shrank; full screen comes
+            // back once the exit ends (`fullscreenLeft`).
             leaving = false
-            model?.fullscreen = true
-            fullscreen.apply(true)
+            reenter = true
             return
         }
         giveBack(fullscreen: true)
@@ -193,7 +222,7 @@ final class MiniPlayerWindow {
             // Zoomed straight from the small window (the desktop's macOS case).
             if !window.isZoomed { window.zoom() }
         } else {
-            window.place(Self.frame(for: .restored(saved.frame), screen: window.screenFrame ?? saved.frame))
+            window.place(Self.frame(for: .restored(saved.frame), screen: window.screenFrame ?? saved.frame, screens: window.screenFrames))
         }
         log.info("mini player: back to \(Int(window.frame.width))x\(Int(window.frame.height)), full screen \(again && saved.fullscreen)")
         if again && saved.fullscreen {

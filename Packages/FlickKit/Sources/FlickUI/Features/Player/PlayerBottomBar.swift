@@ -206,7 +206,7 @@ struct PlayerBottomBar: View {
             toggle(icon: model.systemPiP ? "pip.exit" : "pip.enter", label: possible ? L("Picture in Picture") : model.pip.buttonLabel, on: model.systemPiP) {
                 model.pictureInPicture()
             }
-            .disabled(!possible)
+            .disabled(!possible || model.pip.isStarting)
         }
         #endif
     }
