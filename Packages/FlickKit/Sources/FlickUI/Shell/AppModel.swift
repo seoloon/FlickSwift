@@ -17,6 +17,8 @@ import UIKit
 struct Toast: Identifiable, Equatable, Sendable {
     let id = UUID()
     var message: String
+    /// A second, quieter line (sonner's `description`).
+    var detail: String?
 }
 
 /// What the item menu toggles.
@@ -165,6 +167,8 @@ public final class AppModel {
     @ObservationIgnored private let makeSession: @MainActor (AppModel) -> PlayerSession
     @ObservationIgnored private var session: PlayerSession?
     @ObservationIgnored private var terminationObserver: (any NSObjectProtocol)?
+    /// A `switchProfile` call is running: only it moves `switchPhase`.
+    @ObservationIgnored private var switching = false
 
     /// Builds everything under `paths`. A broken cache database or image
     /// folder degrades to memory / temporary storage instead of failing.
@@ -397,6 +401,11 @@ public final class AppModel {
     /// fades in (`finishSwitch` once it is there). A refused switch (wrong
     /// PIN, busy) brings the screen back as it was and throws.
     public func switchProfile(_ id: ProfileID, pin: String?, plexPin: String?) async throws(FlickError) -> SwitchOutcome {
+        // A second pick while one runs (another window, a double tap) is
+        // refused before it touches the running switch's fade or playback.
+        guard !switching else { throw .invalid(FlickCode.profBusy.tag("A profile switch is already in progress.")) }
+        switching = true
+        defer { switching = false }
         switchPhase = .leaving
         // No player stays open across a switch: the title playing stops now,
         // its Stop report going to the previous profile's server, and every
@@ -434,6 +443,10 @@ public final class AppModel {
         let result: Result<T, FlickError>
         do { result = .success(try await change(profiles)) } catch { result = .failure(error) }
         if profiles.activeID != before {
+            // No title plays across the change: it stops (its Stop report to
+            // the previous profile's server) before anything is reset, and
+            // every window closes its player (`RootView`, `profileEpoch`).
+            session?.stop()
             await resetForProfile()
         } else {
             adoptProfileSettings()
@@ -682,8 +695,8 @@ public final class AppModel {
 
     // MARK: Toasts
 
-    func show(_ message: String) {
-        let toast = Toast(message: message)
+    func show(_ message: String, detail: String? = nil) {
+        let toast = Toast(message: message, detail: detail)
         self.toast = toast
         toastTask?.cancel()
         toastTask = Task { [weak self] in

@@ -290,8 +290,8 @@ private struct HomeRoute: View {
     var body: some View {
         #if DEBUG
         let args = ProcessInfo.processInfo.arguments
-        if args.contains("-FlickDemoProfiles") || args.contains("-FlickDemoPin") {
-            ProfilesDemoScreen(pin: args.contains("-FlickDemoPin"))
+        if args.contains("-FlickDemoPin") {
+            ProfilesDemoScreen()
         } else if args.contains("-FlickDemoComponents") || args.contains("-FlickDemoDialog") {
             DemoHome()
         } else if args.contains("-FlickDemo") {
@@ -475,24 +475,31 @@ private struct BackCommands: ViewModifier {
 }
 
 /// The app's short messages, on glass at the bottom.
-private struct ToastHost: ViewModifier {
+struct ToastHost: ViewModifier {
     @Environment(AppModel.self) private var app
 
     func body(content: Content) -> some View {
         content.overlay(alignment: .bottom) {
             ZStack {
                 if let toast = app.toast {
-                    Text(toast.message)
-                        .font(.system(size: 14, weight: .medium))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 20)
-                        .padding(.vertical, 12)
-                        .flickGlass(.strong, in: Capsule())
-                        .padding(.bottom, 96)
-                        .padding(.horizontal, 16)
-                        .id(toast.id)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
-                        .accessibilityAddTraits(.updatesFrequently)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(toast.message)
+                            .font(.system(size: 14, weight: .medium))
+                            .foregroundStyle(.white)
+                        if let detail = toast.detail {
+                            Text(detail).font(.system(size: 13)).foregroundStyle(Theme.mutedForeground)
+                        }
+                    }
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 12)
+                    // A capsule; a rounded card under two lines.
+                    .flickGlass(.strong, in: RoundedRectangle(cornerRadius: toast.detail == nil ? 999 : 20, style: .continuous))
+                    .padding(.bottom, 96)
+                    .padding(.horizontal, 16)
+                    .id(toast.id)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .accessibilityElement(children: .combine)
+                    .accessibilityAddTraits(.updatesFrequently)
                 }
             }
             .animation(Motion.panel, value: app.toast)

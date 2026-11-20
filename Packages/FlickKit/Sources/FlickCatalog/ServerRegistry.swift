@@ -414,7 +414,7 @@ public final class ServerRegistry {
     // MARK: Jellyfin
 
     /// The connection a Jellyfin sign-in makes (port of `jellyfin_descriptor`).
-    static func jellyfinDescriptor(_ session: JellyfinSession) -> ServerDescriptor {
+    public static func jellyfinDescriptor(_ session: JellyfinSession) -> ServerDescriptor {
         ServerDescriptor(
             id: ServerID(), kind: .jellyfin, name: session.serverName, remoteID: session.serverID, baseURL: session.baseURL,
             version: session.version, user: UserProfile(id: session.userID, name: session.userName, isAdmin: session.isAdmin)

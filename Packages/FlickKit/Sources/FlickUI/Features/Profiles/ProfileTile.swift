@@ -5,21 +5,24 @@ import FlickCore
 /// name, where their accounts come from (`ProfileTile.tsx`). `selected` keeps
 /// it lifted and ringed (the profile being opened); `dimmed` fades the
 /// others; `overlay` is drawn around the avatar (the loading ring).
+/// `size`: the avatar's (`size-36`); the tile is 32 pt wider.
 struct ProfileTile<Overlay: View>: View {
     var card: ProfileCard
     var selected: Bool
     var dimmed: Bool
     var index: Int
+    var size: CGFloat
     var onEdit: (() -> Void)?
     var action: () -> Void
     @ViewBuilder var overlay: () -> Overlay
 
-    init(card: ProfileCard, selected: Bool = false, dimmed: Bool = false, index: Int = 0, onEdit: (() -> Void)? = nil,
+    init(card: ProfileCard, selected: Bool = false, dimmed: Bool = false, index: Int = 0, size: CGFloat = 144, onEdit: (() -> Void)? = nil,
          action: @escaping () -> Void, @ViewBuilder overlay: @escaping () -> Overlay) {
         self.card = card
         self.selected = selected
         self.dimmed = dimmed
         self.index = index
+        self.size = size
         self.onEdit = onEdit
         self.action = action
         self.overlay = overlay
@@ -43,7 +46,7 @@ struct ProfileTile<Overlay: View>: View {
                         .flickAnimation(Motion.focus, value: lifted)
                     AccountPills(accounts: card.accounts).padding(.top, -8)
                 }
-                .frame(width: 176)
+                .frame(width: size + 32)
                 .onGeometryChange(for: CGSize.self, of: \.size) { tileSize = $0 }
                 #if !os(tvOS)
                 .onContinuousHover { phase in
@@ -67,9 +70,10 @@ struct ProfileTile<Overlay: View>: View {
 
     private func avatar(lifted: Bool, focused: Bool) -> some View {
         ZStack {
-            ProfileAvatar(card: card, size: 144)
+            ProfileAvatar(card: card, size: size)
+                .profileAvatarFlight(card.id)
             Circle()
-                .fill(RadialGradient(colors: [.white.opacity(0.10), .clear], center: UnitPoint(x: sheen.x, y: sheen.y), startRadius: 0, endRadius: 100))
+                .fill(RadialGradient(colors: [.white.opacity(0.10), .clear], center: UnitPoint(x: sheen.x, y: sheen.y), startRadius: 0, endRadius: size * 0.7))
                 .opacity(lifted ? 1 : 0)
                 .animation(.easeOut(duration: 0.3), value: lifted)
                 .allowsHitTesting(false)
@@ -81,11 +85,11 @@ struct ProfileTile<Overlay: View>: View {
                     .foregroundStyle(.white.opacity(0.9))
                     .frame(width: 32, height: 32)
                     .background(Circle().fill(.black.opacity(0.7)))
-                    .frame(width: 144, height: 144, alignment: .bottomTrailing)
+                    .frame(width: size, height: size, alignment: .bottomTrailing)
                     .padding(4)
             }
         }
-        .frame(width: 144, height: 144)
+        .frame(width: size, height: size)
         .shadow(color: .black.opacity(lifted ? 0.85 : 0.6), radius: lifted ? 30 : 15, y: lifted ? 30 : 12)
         .scaleEffect(lifted ? 1.1 : 1)
         .offset(y: lifted ? -6 : 0)
@@ -94,7 +98,8 @@ struct ProfileTile<Overlay: View>: View {
 }
 
 extension ProfileTile where Overlay == EmptyView {
-    init(card: ProfileCard, selected: Bool = false, dimmed: Bool = false, index: Int = 0, onEdit: (() -> Void)? = nil, action: @escaping () -> Void) {
-        self.init(card: card, selected: selected, dimmed: dimmed, index: index, onEdit: onEdit, action: action) { EmptyView() }
+    init(card: ProfileCard, selected: Bool = false, dimmed: Bool = false, index: Int = 0, size: CGFloat = 144, onEdit: (() -> Void)? = nil,
+         action: @escaping () -> Void) {
+        self.init(card: card, selected: selected, dimmed: dimmed, index: index, size: size, onEdit: onEdit, action: action) { EmptyView() }
     }
 }

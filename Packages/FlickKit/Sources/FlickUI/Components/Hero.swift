@@ -250,6 +250,8 @@ struct FactsLayout: Layout {
 struct FlowLayout: Layout {
     var spacing: CGFloat
     var lineSpacing: CGFloat
+    /// Each line centred (`justify-center`) instead of starting on the left.
+    var centered = false
 
     private func lines(_ subviews: Subviews, width: CGFloat) -> [(range: Range<Int>, height: CGFloat, width: CGFloat)] {
         var out: [(Range<Int>, CGFloat, CGFloat)] = []
@@ -279,7 +281,7 @@ struct FlowLayout: Layout {
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         var y = bounds.minY
         for line in lines(subviews, width: bounds.width) {
-            var x = bounds.minX
+            var x = bounds.minX + (centered ? max(0, (bounds.width - line.width) / 2) : 0)
             for i in line.range {
                 let size = subviews[i].sizeThatFits(.unspecified)
                 subviews[i].place(at: CGPoint(x: x, y: y + (line.height - size.height) / 2), proposal: ProposedViewSize(size))

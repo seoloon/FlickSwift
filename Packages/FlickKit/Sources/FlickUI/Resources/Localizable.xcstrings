@@ -23,6 +23,9 @@
     "%@ decoded" : {
 
     },
+    "%@ did not answer" : {
+
+    },
     "%@ fps · display %@ Hz · dropped %@ / decoder %@" : {
       "localizations" : {
         "en" : {
@@ -100,6 +103,9 @@
           }
         }
       }
+    },
+    "%@’s profile is protected." : {
+
     },
     "%lld %%" : {
 
@@ -195,7 +201,13 @@
     "Add Plex Servers" : {
 
     },
+    "Add Profile" : {
+
+    },
     "Add a Jellyfin Server" : {
+
+    },
+    "Add a Jellyfin server first." : {
 
     },
     "Add a server" : {
@@ -529,6 +541,12 @@
 
     },
     "Engine" : {
+
+    },
+    "Enter PIN" : {
+
+    },
+    "Enter this code in Jellyfin, under Quick Connect." : {
 
     },
     "Episode" : {
@@ -992,6 +1010,9 @@
     "Other" : {
 
     },
+    "Other User" : {
+
+    },
     "Outline" : {
 
     },
@@ -1067,6 +1088,9 @@
     "Player engine" : {
 
     },
+    "Plex PIN" : {
+
+    },
     "Position" : {
 
     },
@@ -1085,7 +1109,13 @@
     "Producer" : {
 
     },
+    "Profile %lld" : {
+
+    },
     "Quality" : {
+
+    },
+    "Quick Connect" : {
 
     },
     "Rating" : {
@@ -1197,6 +1227,12 @@
     "Sign in again" : {
 
     },
+    "Sign in as %@ once; Flick remembers it." : {
+
+    },
+    "Sign in as someone the server does not list. Plex Home members are listed already." : {
+
+    },
     "Size" : {
 
     },
@@ -1287,6 +1323,9 @@
     "The original file is streamed untouched; this device converts it for your screen or speakers." : {
 
     },
+    "The rest of your library is here." : {
+
+    },
     "The server did not answer. Check the address and try again." : {
 
     },
@@ -1307,6 +1346,9 @@
       }
     },
     "The title is no longer on the system player, so Picture in Picture cannot start." : {
+
+    },
+    "This Plex Home member is protected by Plex." : {
 
     },
     "Tip: in Apple TV Settings, Video and Audio, set Audio Format to Auto. Forcing Dolby Digital 5.1 re-encodes everything to lossy 5.1." : {
@@ -1441,13 +1483,16 @@
     "White" : {
 
     },
-    "Who's watching?" : {
+    "Who’s watching?" : {
 
     },
     "Without a graphics decoder" : {
 
     },
     "Writer" : {
+
+    },
+    "Wrong Plex PIN. Try again." : {
 
     },
     "Wrong password." : {

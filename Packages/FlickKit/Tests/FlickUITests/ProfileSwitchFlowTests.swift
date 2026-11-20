@@ -129,6 +129,24 @@ private func prefs(autoplay: Bool, scale: Double) -> PersonalSettings {
         #expect(rig.app.profileEpoch == epoch)
     }
 
+    /// A second pick while a switch runs (another window, a double tap) is
+    /// refused without touching the running switch: its fade goes on.
+    @Test func aSecondSwitchWhileOneRunsLeavesItsFadeAlone() async throws {
+        let a = server("A"), b = server("B"), c = server("C")
+        let ann = manual("Ann", [a]), ben = manual("Ben", [b]), cleo = manual("Cleo", [c])
+        let rig = try Rig(servers: [a, b, c], config: config([ann, ben, cleo], resume: ann))
+        await rig.app.start()
+        let first = Task { try await rig.app.switchProfile(ben.id, pin: nil, plexPin: nil) }
+        while rig.app.switchPhase != .leaving { await Task.yield() }
+
+        await #expect(throws: FlickError.self) { try await rig.app.switchProfile(cleo.id, pin: nil, plexPin: nil) }
+        #expect(rig.app.switchPhase == .leaving, "the running switch keeps fading")
+
+        _ = try await first.value
+        #expect(rig.app.switchPhase == .entering)
+        #expect(rig.app.profiles.activeID == ben.id)
+    }
+
     /// Port of `ProfileGate`: multi-user on, nobody resumed and someone to
     /// pick: "Who's watching?" opens at startup, once.
     @Test func theGateOpensThePickerOnceWhenNobodyIsPicked() async throws {

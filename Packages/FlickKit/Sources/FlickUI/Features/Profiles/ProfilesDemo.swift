@@ -3,10 +3,17 @@ import SwiftUI
 import ImageIO
 import UniformTypeIdentifiers
 import FlickCore
+import FlickCatalog
 
-/// Sample profiles for debug builds: `-FlickDemoProfiles` shows a row of
-/// tiles, `-FlickDemoPin` the PIN pad.
+/// Sample profiles for debug builds: `-FlickDemoProfiles` opens "Who's
+/// watching?" on them (PIN 1234, 0000 locks), `-FlickDemoPickerPin` with
+/// the locked one chosen, `-FlickDemoPin` shows the PIN pad alone.
 enum ProfilesDemo {
+    static var isOn: Bool {
+        let args = ProcessInfo.processInfo.arguments
+        return args.contains("-FlickDemoProfiles") || args.contains("-FlickDemoPickerPin")
+    }
+
     private static func account(_ server: String, kind: ProviderKind = .jellyfin, state: AccountState = .connected) -> ProfileAccount {
         ProfileAccount(kind: kind, serverName: server, userName: "demo", state: state, connection: nil,
                        baseURL: URL(string: "http://\(server.lowercased()).local/")!, needsPassword: false, plexPin: false)
@@ -40,36 +47,35 @@ enum ProfilesDemo {
     }
 }
 
-struct ProfilesDemoScreen: View {
-    var pin: Bool
-    @State private var picked: ProfileID?
+extension ProfilesDemo {
+    /// The picker over the sample: PIN 1234 opens Antoine, 0000 locks him;
+    /// a switch takes a moment and says "Cinema" did not answer.
+    @MainActor static func services(_ app: AppModel) -> ProfilePickerModel.Services {
+        var live = ProfilePickerModel.Services.live(app)
+        live.state = { ProfilesState(enabled: true, mode: .serverUsers, askOnStartup: true, profiles: cards, anyLocked: true) }
+        live.discover = {}
+        live.checkPIN = { (_, pin) async throws(FlickError) in
+            try? await Task.sleep(for: .milliseconds(300))
+            if pin == "0000" { throw .pinLocked(30) }
+            if pin != "1234" { throw .wrongPin }
+        }
+        live.switchProfile = { (_, _, _) async throws(FlickError) -> SwitchOutcome in
+            try? await Task.sleep(for: .seconds(1.5))
+            return SwitchOutcome(failed: ["Cinema"])
+        }
+        live.addProfile = { (_, _) async throws(FlickError) in }
+        return live
+    }
+}
 
+/// The PIN pad alone (`-FlickDemoPin`).
+struct ProfilesDemoScreen: View {
     var body: some View {
-        Group {
-            if pin {
-                PinPad(title: "Enter your PIN", hint: "Antoine is protected.") { code in
-                    try? await Task.sleep(for: .milliseconds(300))
-                    return code == "1234" ? .ok : (code == "0000" ? .locked(30) : .wrong)
-                }
-            } else {
-                VStack(spacing: 32) {
-                    Text("Who's watching?").font(.system(size: 32, weight: .bold)).tracking(-0.6)
-                    ScrollView(.horizontal) {
-                        HStack(alignment: .top, spacing: 32) {
-                            ForEach(Array(ProfilesDemo.cards.enumerated()), id: \.offset) { i, card in
-                                ProfileTile(card: card, selected: picked == card.id, dimmed: picked != nil && picked != card.id, index: i) { picked = card.id }
-                            }
-                        }
-                        .padding(.vertical, 40)
-                        .padding(.horizontal, 32)
-                    }
-                    .scrollIndicators(.hidden)
-                    .scrollClipDisabled()
-                }
-            }
+        PinPad(title: "Enter your PIN", hint: "Antoine is protected.") { code in
+            try? await Task.sleep(for: .milliseconds(300))
+            return code == "1234" ? .ok : (code == "0000" ? .locked(30) : .wrong)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .environment(\.profileAvatars, ProfilesDemo.avatars)
     }
 }
 #endif

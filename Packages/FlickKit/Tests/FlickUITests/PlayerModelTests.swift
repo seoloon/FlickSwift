@@ -503,11 +503,9 @@ import AppKit
 
     // MARK: Profiles (task 7, review 1)
 
-    /// A title of Ann's plays when the app switches to Ben (from another
-    /// window, D4): it stops with its Stop report to Ann's server, and what
-    /// it leaves, even once its window closes after the switch, never lands
-    /// in Ben's flags or patches (Review Focus 3).
-    @Test func aSwitchWhileATitlePlaysLeavesNothingOfItInTheNewProfile() async throws {
+    /// Ann (resumed at launch, on the fixture's server) plays a title at
+    /// 5 min; Ben uses another server.
+    private func annPlaying() async throws -> (f: Fixture, ann: Profile, ben: Profile) {
         let base = try fixture()
         let other = FakeProvider.makeDescriptor(name: "Other")
         var ann = Profile(name: "Ann", color: Profiles.colors[0], origin: .manual)
@@ -537,7 +535,16 @@ import AppKit
         let f = Fixture(app: app, model: model, provider: provider, engines: engines, clock: clock, main: base.main)
         model.start()
         await play(f, at: 300_000)
+        return (f, ann, ben)
+    }
 
+    /// A title of Ann's plays when the app switches to Ben (from another
+    /// window, D4): it stops with its Stop report to Ann's server, and what
+    /// it leaves, even once its window closes after the switch, never lands
+    /// in Ben's flags or patches (Review Focus 3).
+    @Test func aSwitchWhileATitlePlaysLeavesNothingOfItInTheNewProfile() async throws {
+        let (f, _, ben) = try await annPlaying()
+        let (app, provider, model) = (f.app, f.provider, f.model)
         _ = try await app.switchProfile(ben.id, pin: nil, plexPin: nil)
         let stop = try #require(provider.reports.last)
         #expect(stop.kind == .stop, "stopped as the switch began, on Ann's server")
@@ -548,6 +555,26 @@ import AppKit
         await settle()
         #expect(app.overrides.isEmpty)
         #expect(app.playbackPatches.isEmpty)
+    }
+
+    /// Someone else in use without a switch (Settings › Profiles: multi-user
+    /// off): the title stops first, its Stop report going to Ann's server,
+    /// and nothing of it lands after the reset.
+    @Test func aProfileChangeOutsideASwitchStopsTheTitleBeforeTheReset() async throws {
+        let (f, _, _) = try await annPlaying()
+        let reports = f.provider.reports.count
+        try await f.app.changeProfiles { (p) async throws(FlickError) in
+            try await p.configure(enabled: false, mode: .local, askOnStartup: true, pin: nil)
+        }
+        #expect(f.app.profiles.activeID == nil)
+        await until("Stop report") { f.provider.reports.count > reports }
+        let stop = try #require(f.provider.reports.last)
+        #expect(stop.kind == .stop)
+        #expect(stop.positionMs == 300_000)
+        f.model.leave()
+        await settle()
+        #expect(f.app.overrides.isEmpty)
+        #expect(f.app.playbackPatches.isEmpty)
     }
 
     /// A toggle sent under Ann that the server answers once Ben is in is
