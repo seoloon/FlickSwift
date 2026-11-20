@@ -22,6 +22,11 @@ final class ProfilePickerModel {
         var finish: @MainActor (SwitchOutcome) -> Void
         /// An error to show (sentence and code).
         var fail: @MainActor (String) -> Void
+        /// The picker's light, `light`, on the ambience.
+        var lightUp: @MainActor (String) -> Void
+        /// The picker went away: its light goes with it, unless something
+        /// else lit the ambience since (Home, after a landed switch).
+        var putOut: @MainActor (String) -> Void
     }
 
     /// The chosen profile. The card and the tiles are kept: a switch reloads
@@ -217,6 +222,20 @@ final class ProfilePickerModel {
         }
     }
 
+    // MARK: Light
+
+    /// The light follows `light` while the picker shows.
+    func lightChanged() {
+        if let light { services.lightUp(light) }
+    }
+
+    /// The picker is gone (`ambientReset` on unmount). The shell stays
+    /// alive under it here: Home may already have seeded its light, which
+    /// stays.
+    func disappeared() {
+        if let light { services.putOut(light) }
+    }
+
     // MARK: Adding
 
     /// The add tile: "Other User" in mode B, a new profile in modes A/C.
@@ -256,6 +275,8 @@ extension ProfilePickerModel.Services {
                     app.show(L("\(outcome.failed.joined(separator: ", ")) did not answer"), detail: L("The rest of your library is here."))
                 }
             },
-            fail: { app.show($0) })
+            fail: { app.show($0) },
+            lightUp: { app.ambient.show(color: $0) },
+            putOut: { app.ambient.putOut(color: $0) })
     }
 }

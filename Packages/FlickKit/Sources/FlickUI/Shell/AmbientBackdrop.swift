@@ -14,6 +14,8 @@ public final class AmbientState {
     private(set) var palette: Palette?
     /// The item the person is looking at (focus / hover).
     private(set) var item: ItemRef?
+    /// The colour `show(color:)` lit, while nothing has asked for anything since.
+    @ObservationIgnored private var color: String?
 
     @ObservationIgnored private let images: ImageLoader?
     @ObservationIgnored private var cache: [String: Palette] = [:]
@@ -38,6 +40,7 @@ public final class AmbientState {
         let key = Self.key(image)
         guard key != wanted else { return }
         wanted = key
+        color = nil
         pending?.cancel()
         if let hit = cache[key] { return apply(image, hit) }
         pending = Task { [weak self, images] in
@@ -65,11 +68,20 @@ public final class AmbientState {
         image = nil
         item = nil
         palette = Palette(colors: [hex, hex], base: RGBHex(r: rgb.r * 0.12, g: rgb.g * 0.12, b: rgb.b * 0.12).hex, accent: hex)
+        color = hex
+    }
+
+    /// Puts out the light `show(color: hex)` lit, unless something else
+    /// has been asked for since (a screen under the picker, e.g. Home after
+    /// a switch, seeding its own).
+    func putOut(color hex: String) {
+        if color == hex { reset() }
     }
 
     /// Forget the last artwork (a profile switch: nothing of the previous one stays).
     func reset() {
         wanted = ""
+        color = nil
         pending?.cancel()
         image = nil
         palette = nil

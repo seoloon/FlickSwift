@@ -107,8 +107,8 @@ struct ProfilePicker: View {
         .otherUserDialog(isPresented: $model.otherUser)
         .task { await model.appear() }
         // The light follows the focused (or chosen) profile's colour.
-        .onChange(of: model.light, initial: true) { _, hex in if let hex { app.ambient.show(color: hex) } }
-        .onDisappear { app.ambient.reset() }
+        .onChange(of: model.light, initial: true) { model.lightChanged() }
+        .onDisappear { model.disappeared() }
         .onChange(of: focus) { _, now in
             switch now {
             case .profile(let id): model.focused = id

@@ -47,7 +47,9 @@ private final class Stub {
             },
             addProfile: { (_, _) async throws(FlickError) in },
             finish: { self.finished.append($0) },
-            fail: { self.failures.append($0) })
+            fail: { self.failures.append($0) },
+            lightUp: { _ in },
+            putOut: { _ in })
     }
 }
 
@@ -207,6 +209,52 @@ private func app(_ profiles: [Profile], server: ServerDescriptor) throws -> AppM
         #expect(model.step?.id == ben.id)
         await model.loading?.value
         #expect(model.cards.map(\.name) == ["Ben", "Cleo", "Ann"])
+    }
+
+    /// The shell (and Home) stays alive under the picker: once a switch
+    /// lands, Home seeds the ambience from its first title before the
+    /// picker's removal ends. The picker going away must not put that out
+    /// (on the desktop Home mounts after the picker unmounts).
+    @Test func aLandedSwitchKeepsTheAmbienceHomeSeeded() async throws {
+        let server = FakeProvider.makeDescriptor(name: "A")
+        var ann = Profile(name: "Ann", color: Profiles.colors[0], origin: .manual)
+        ann.connections = [server.id]
+        let app = try app([ann], server: server)
+        await app.start()
+        let model = ProfilePickerModel(services: .live(app))
+        model.endIntro()
+        model.lightChanged()
+        #expect(app.ambient.palette?.accent == Profiles.colors[0], "the picker's light")
+
+        model.choose(try #require(model.cards.first))
+        await model.loading?.value
+        #expect(model.landed)
+        #expect(app.ambient.palette == nil, "the switch put the picker's light out")
+
+        // Home, alive under the picker, seeds its light from its first title.
+        let title = ItemRef(server: server.id, key: "1")
+        let first = MediaItem(id: title, kind: .movie, title: "First",
+                              images: ImageSet(backdrop: ImageRef(item: title, kind: .backdrop, tag: "b")))
+        app.ambient.show(first)
+        model.disappeared()
+        #expect(app.ambient.item == title, "Home's title is still the ambience")
+        for _ in 0..<200 where app.ambient.image == nil { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(app.ambient.image == first.images.backdrop, "and its artwork lands")
+    }
+
+    /// Nobody landed (another window's pick closed it, or it went away
+    /// mid-choice): the picker's own light goes with it.
+    @Test func thePickersLightGoesWithItWhenNothingElseLitTheAmbience() async throws {
+        let server = FakeProvider.makeDescriptor(name: "A")
+        let ann = Profile(name: "Ann", color: Profiles.colors[2], origin: .manual)
+        let app = try app([ann], server: server)
+        await app.start()
+        let model = ProfilePickerModel(services: .live(app))
+        model.endIntro()
+        model.lightChanged()
+        #expect(app.ambient.palette?.accent == Profiles.colors[2])
+        model.disappeared()
+        #expect(app.ambient.palette == nil)
     }
 
     /// "Other User" in mode B, "Add Profile" in modes A/C; Back cancels a choice.
