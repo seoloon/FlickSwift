@@ -5,7 +5,9 @@ import FlickPlayback
 /// Settings › Audio. Port of `AudioSection` in `Settings.tsx`, adapted:
 /// *Device*, *Exclusive mode*, DTS and the re-encode need mpv's `coreaudio`
 /// output (macOS); on iOS and tvOS mpv decodes every track and the system
-/// player sends Dolby to the receiver on its own. *Volume levelling* and the
+/// player sends Dolby to the receiver on its own. The passthrough group is the
+/// Mac's; the Apple TV shows what it does for a receiver, and the iPhone and
+/// iPad nothing. *Volume levelling* and the
 /// re-encode need FFmpeg filters and an encoder this MPVKit build lacks
 /// (R-T1-1): shown, off and disabled.
 struct AudioRows: View {
@@ -13,7 +15,7 @@ struct AudioRows: View {
     @State private var caps: CapabilityReport?
 
     enum OutputRow: Hashable { case device, channels, volume, volumeBoost, boost, levelling, exclusive }
-    enum PassthroughRow: Hashable { case enable, format(BitstreamFormat), reencode }
+    enum PassthroughRow: Hashable { case enable, format(BitstreamFormat), reencode, receiverNote }
 
     /// The Output group, in the desktop's order.
     static func outputRows(for os: OSKind) -> [OutputRow] {
@@ -23,11 +25,19 @@ struct AudioRows: View {
     }
 
     /// The Passthrough group. TrueHD and DTS-HD never bitstream on Apple
-    /// (CoreAudio has no HBR path, `AudioProbe+macOS`): not offered.
+    /// (CoreAudio has no HBR path, `AudioProbe+macOS`): not offered. iOS and
+    /// tvOS give apps no bitstream path at all: no switch can act there, so
+    /// the iPhone shows nothing and the Apple TV a read-only receiver note.
     static func passthroughRows(for os: OSKind) -> [PassthroughRow] {
-        os == .macOS
-            ? [.enable, .format(.ac3), .format(.eac3), .format(.dts), .reencode]
-            : [.enable, .format(.ac3), .format(.eac3)]
+        switch os {
+        case .macOS: [.enable, .format(.ac3), .format(.eac3), .format(.dts), .reencode]
+        case .tvOS: [.receiverNote]
+        case .iOS, .other: []
+        }
+    }
+
+    static func passthroughTitle(for os: OSKind) -> String {
+        os == .tvOS ? L("Home cinema receiver") : L("Passthrough to an AV receiver")
     }
 
     /// Night mode and Loudness need `acompressor` and `loudnorm` (R-T1-1).
@@ -93,28 +103,34 @@ struct AudioRows: View {
                 }
             }
         }
-        SettingsGroup(L("Passthrough to an AV receiver"), content: {
-            ForEach(Self.passthroughRows(for: os), id: \.self) { row in
-                switch row {
-                case .enable:
-                    ToggleRow(L("Enable passthrough"), isOn: $app.settings.audio.passthrough)
-                case .format(let format):
-                    ToggleRow(Self.formatName(format),
-                              hint: device?.passthrough.supports(format) == true ? L("Accepted by this device") : L("Not accepted by this device"),
-                              isOn: formatBinding(format))
-                        .disabled(!a.passthrough)
-                case .reencode:
-                    ToggleRow(L("Re-encode surround to Dolby Digital"), hint: L("Not available in this build."), isOn: Binding(
-                        get: { Self.reencodeAvailable && app.settings.audio.ac3Reencode },
-                        set: { Self.setReencode($0, in: &app.settings.audio) }
-                    ))
-                    .disabled(!Self.reencodeAvailable)
-                }
-            }
-        }, note: {
-            Text(passthroughNote)
-        })
         .task { caps = await app.capabilities.report() }
+
+        let passthroughRows = Self.passthroughRows(for: os)
+        if !passthroughRows.isEmpty {
+            SettingsGroup(Self.passthroughTitle(for: os), content: {
+                ForEach(passthroughRows, id: \.self) { row in
+                    switch row {
+                    case .enable:
+                        ToggleRow(L("Enable passthrough"), isOn: $app.settings.audio.passthrough)
+                    case .format(let format):
+                        ToggleRow(Self.formatName(format),
+                                  hint: device?.passthrough.supports(format) == true ? L("Accepted by this device") : L("Not accepted by this device"),
+                                  isOn: formatBinding(format))
+                            .disabled(!a.passthrough)
+                    case .reencode:
+                        ToggleRow(L("Re-encode surround to Dolby Digital"), hint: L("Not available in this build."), isOn: Binding(
+                            get: { Self.reencodeAvailable && app.settings.audio.ac3Reencode },
+                            set: { Self.setReencode($0, in: &app.settings.audio) }
+                        ))
+                        .disabled(!Self.reencodeAvailable)
+                    case .receiverNote:
+                        ReceiverNote(route: device ?? caps?.audio.devices.first)
+                    }
+                }
+            }, note: {
+                if os == .macOS { Text(passthroughNote) }
+            })
+        }
     }
 
     private var devices: [Choice<String?>] {
@@ -137,14 +153,37 @@ struct AudioRows: View {
         )
     }
 
-    /// The desktop's note, said for what this platform can do: a Mac
-    /// bitstreams AC3, E-AC3 and DTS core through mpv; iOS and tvOS leave
-    /// Dolby to the system player.
+    /// The desktop's note: a Mac bitstreams AC3, E-AC3 and DTS core through mpv.
     private var passthroughNote: String {
-        if os == .macOS {
-            L("Sends Dolby and DTS tracks untouched so your receiver decodes them. Atmos is only reproduced this way, in Dolby Digital Plus; Dolby TrueHD and DTS-HD cannot be sent from a Mac. Formats your device refused during the last check are marked; the player never forces them, and falls back to decoding if the receiver rejects a stream.")
-        } else {
-            L("These switches apply to mpv, which decodes every track on this device: it cannot send Dolby or DTS untouched here. The system player sends Dolby Digital and Dolby Digital Plus (Atmos included) to your receiver on its own.")
+        L("Sends Dolby and DTS tracks untouched so your receiver decodes them. Atmos is only reproduced this way, in Dolby Digital Plus; Dolby TrueHD and DTS-HD cannot be sent from a Mac. Formats your device refused during the last check are marked; the player never forces them, and falls back to decoding if the receiver rejects a stream.")
+    }
+}
+
+/// tvOS: what the Apple TV does for an AV receiver, read-only. Apps cannot
+/// send Dolby or DTS untouched on Apple TV; every track leaves as multichannel
+/// PCM, which is lossless for TrueHD and DTS-HD MA.
+struct ReceiverNote: View {
+    var route: AudioDevice?
+
+    /// "<route>: up to N channels", or nothing when the route is unknown.
+    static func status(for route: AudioDevice?) -> String? {
+        guard let route else { return nil }
+        return L("\(route.name): up to \(route.channels) channels")
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if let status = Self.status(for: route) {
+                Text(status).foregroundStyle(.white.opacity(0.9))
+            }
+            Text(L("The Apple TV sends every track to your receiver as multichannel PCM. That is lossless for Dolby TrueHD and DTS-HD MA; Atmos and DTS:X height objects are not reproduced, because apps cannot send Dolby or DTS untouched on Apple TV."))
+            Text(L("Dolby Digital Plus Atmos is kept when the system player plays the file (MP4 or server-converted streams, not MKV)."))
+            Text(L("Tip: in Apple TV Settings, Video and Audio, set Audio Format to Auto. Forcing Dolby Digital 5.1 re-encodes everything to lossy 5.1."))
         }
+        .font(.system(size: 15))
+        .foregroundStyle(Theme.mutedForeground)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
     }
 }

@@ -222,7 +222,6 @@ import Synchronization
     @Test func dtsPassthroughIsMacOnly() {
         #expect(AudioRows.passthroughRows(for: .macOS) == [.enable, .format(.ac3), .format(.eac3), .format(.dts), .reencode])
         for os in [OSKind.iOS, .tvOS] {
-            #expect(AudioRows.passthroughRows(for: os) == [.enable, .format(.ac3), .format(.eac3)])
             #expect(AudioRows.outputRows(for: os) == [.channels, .volume, .volumeBoost, .boost, .levelling])
         }
         #expect(AudioRows.outputRows(for: .macOS) == [.device, .channels, .volume, .volumeBoost, .boost, .levelling, .exclusive])
@@ -231,6 +230,19 @@ import Synchronization
         AudioRows.setReencode(true, in: &audio)
         #expect(!audio.ac3Reencode, "cannot be turned on in this build")
         #expect(AudioRows.formatName(.eac3) == "Dolby Digital Plus (E-AC3, incl. Atmos)")
+    }
+
+    /// No Apple TV or iPhone app can bitstream: iOS shows no passthrough
+    /// group, tvOS a read-only receiver note, the Mac the desktop's rows.
+    @Test func passthroughGroupByPlatform() {
+        #expect(AudioRows.passthroughRows(for: .iOS).isEmpty)
+        #expect(AudioRows.passthroughRows(for: .tvOS) == [.receiverNote])
+        #expect(AudioRows.passthroughRows(for: .macOS) == [.enable, .format(.ac3), .format(.eac3), .format(.dts), .reencode])
+        #expect(AudioRows.passthroughTitle(for: .tvOS) == "Home cinema receiver")
+        #expect(AudioRows.passthroughTitle(for: .macOS) == "Passthrough to an AV receiver")
+        let route = AudioDevice(id: "hdmi", name: "Living room AVR", connection: .hdmi, channels: 8, passthrough: .probed(formats: []))
+        #expect(ReceiverNote.status(for: route) == "Living room AVR: up to 8 channels")
+        #expect(ReceiverNote.status(for: nil) == nil)
     }
 
     /// `SubtitlePreview`: a 21:9 frame measured in units of a 720-line

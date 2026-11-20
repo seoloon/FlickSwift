@@ -28,6 +28,14 @@ public struct SystemPlaybackAudioSession: PlaybackAudioSession {
         } catch {
             Logger(subsystem: "com.seoloon.flick", category: "playback").error("audio session activation failed: \(String(describing: error), privacy: .public)")
         }
+        // Multichannel routes (an AV receiver on HDMI): without this the
+        // system player and mpv's AudioUnit may stay on a stereo mix. The
+        // channel count itself is mpv's to set per file.
+        do {
+            try session.setSupportsMultichannelContent(true)
+        } catch {
+            Logger(subsystem: "com.seoloon.flick", category: "playback").notice("multichannel declaration failed: \(String(describing: error), privacy: .public)")
+        }
         #endif
     }
 

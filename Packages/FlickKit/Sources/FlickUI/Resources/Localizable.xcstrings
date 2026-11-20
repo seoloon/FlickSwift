@@ -79,6 +79,16 @@
         }
       }
     },
+    "%@: up to %lld channels" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@: up to %2$lld channels"
+          }
+        }
+      }
+    },
     "%lld %%" : {
 
     },
@@ -475,6 +485,9 @@
     "Dolby Digital Plus (E-AC3, incl. Atmos)" : {
 
     },
+    "Dolby Digital Plus Atmos is kept when the system player plays the file (MP4 or server-converted streams, not MKV)." : {
+
+    },
     "Dolby TrueHD (incl. Atmos)" : {
 
     },
@@ -648,6 +661,9 @@
 
     },
     "Home Videos" : {
+
+    },
+    "Home cinema receiver" : {
 
     },
     "How HDR is converted for SDR screens." : {
@@ -1213,6 +1229,9 @@
     "Technical Details" : {
 
     },
+    "The Apple TV sends every track to your receiver as multichannel PCM. That is lossless for Dolby TrueHD and DTS-HD MA; Atmos and DTS:X height objects are not reproduced, because apps cannot send Dolby or DTS untouched on Apple TV." : {
+
+    },
     "The TV switches to each title's frame rate and dynamic range. Needs Match Content in the Apple TV's Video and Audio settings." : {
 
     },
@@ -1256,7 +1275,7 @@
     "The title is no longer on the system player, so Picture in Picture cannot start." : {
 
     },
-    "These switches apply to mpv, which decodes every track on this device: it cannot send Dolby or DTS untouched here. The system player sends Dolby Digital and Dolby Digital Plus (Atmos included) to your receiver on its own." : {
+    "Tip: in Apple TV Settings, Video and Audio, set Audio Format to Auto. Forcing Dolby Digital 5.1 re-encodes everything to lossy 5.1." : {
 
     },
     "Titles" : {

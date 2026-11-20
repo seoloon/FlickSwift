@@ -128,9 +128,9 @@ public enum DecisionEngine {
                         // Not on AirPlay: this device's route is not the receiver's.
                         nativeAtmos(route, log: &log)
                     } else if engine == .native {
-                        nativeAudio(a, device: device, settings: settings, ac3Encoder: input.engine.mpv.ac3Encoder, log: &log)
+                        nativeAudio(a, device: device, settings: settings, ac3Encoder: input.engine.mpv.ac3Encoder, os: caps.system.os, log: &log)
                     } else {
-                        audioOutput(a, device: device, settings: settings, ac3Encoder: input.engine.mpv.ac3Encoder, log: &log)
+                        audioOutput(a, device: device, settings: settings, ac3Encoder: input.engine.mpv.ac3Encoder, os: caps.system.os, log: &log)
                     }
                 } else {
                     .none
@@ -331,9 +331,9 @@ public enum DecisionEngine {
     /// that the system player does not bitstream (D14) and, on AirPlay, the
     /// local receiver is not the output. A bitstream plan is recomputed as
     /// if passthrough were off, and said once.
-    private static func nativeAudio(_ a: AudioStream, device: AudioDevice?, settings: Settings, ac3Encoder: Bool, log: inout Log) -> AudioOutputPlan {
+    private static func nativeAudio(_ a: AudioStream, device: AudioDevice?, settings: Settings, ac3Encoder: Bool, os: OSKind, log: inout Log) -> AudioOutputPlan {
         var attempt = Log()
-        let plan = audioOutput(a, device: device, settings: settings, ac3Encoder: ac3Encoder, log: &attempt)
+        let plan = audioOutput(a, device: device, settings: settings, ac3Encoder: ac3Encoder, os: os, log: &attempt)
         guard case .bitstream = plan else {
             log.reasons += attempt.reasons
             return plan
@@ -342,7 +342,7 @@ public enum DecisionEngine {
         noPassthrough.audio.passthrough = false
         noPassthrough.audio.ac3Reencode = false
         var pcm = Log()
-        let decoded = audioOutput(a, device: device, settings: noPassthrough, ac3Encoder: ac3Encoder, log: &pcm)
+        let decoded = audioOutput(a, device: device, settings: noPassthrough, ac3Encoder: ac3Encoder, os: os, log: &pcm)
         // "needs passthrough, which is disabled" would blame a setting the user left on.
         log.reasons += pcm.reasons.filter { $0.code != ReasonCode.spatialNeedsBitstream }
         log.info(ReasonCode.nativeAudioSystem, "The system player handles the audio output; passthrough settings apply to mpv only.")
@@ -357,7 +357,7 @@ public enum DecisionEngine {
 
     /// `ac3Encoder`: mpv's FFmpeg can re-encode to AC3. Without it the
     /// re-encode is not planned, as if `ac3Reencode` were off.
-    private static func audioOutput(_ a: AudioStream, device: AudioDevice?, settings: Settings, ac3Encoder: Bool, log: inout Log) -> AudioOutputPlan {
+    private static func audioOutput(_ a: AudioStream, device: AudioDevice?, settings: Settings, ac3Encoder: Bool, os: OSKind, log: inout Log) -> AudioOutputPlan {
         let prefs = settings.audio
         guard let device else {
             log.degraded(ReasonCode.audioDeviceUnknown, "No audio device information: decoding to PCM with OS defaults")
@@ -390,7 +390,7 @@ public enum DecisionEngine {
             return .bitstream(format: .ac3, device: device.name, reencoded: true)
         }
 
-        let outputChannels = max(prefs.channels.channels ?? device.channels, 1)
+        let outputChannels = pcmOutputChannels(source: a.channels, device: device.channels, override: prefs.channels.channels, os: os)
         let downmix = a.channels > outputChannels
         let spatialLost = a.spatial != nil
         if downmix {
@@ -402,6 +402,20 @@ public enum DecisionEngine {
             log.degraded(ReasonCode.spatialLost, "Atmos/DTS:X objects are not reproduced; the channel bed is played")
         }
         return .pcm(sourceChannels: a.channels, outputChannels: outputChannels, downmix: downmix, spatialLost: spatialLost)
+    }
+
+    /// The channel count of the PCM sent to the output. A user override wins.
+    /// On iOS and tvOS the route's count is a ceiling, not a target: an Apple
+    /// TV on an 8-channel HDMI route must send a stereo file as stereo, so the
+    /// receiver can upmix it itself, not as 7.1 with six silent channels. The
+    /// Mac mirrors the desktop: the shared-mode mixer runs at the device's
+    /// channel count.
+    static func pcmOutputChannels(source: Int, device: Int, override: Int?, os: OSKind) -> Int {
+        if let override { return max(override, 1) }
+        switch os {
+        case .iOS, .tvOS: return max(min(source, device), 1)
+        case .macOS, .other: return max(device, 1)
+        }
     }
 
     private static func subtitlePlan(_ subtitle: SubtitleStream?, delivery: DeliveryRequest, log: inout Log) -> SubtitlePlan {

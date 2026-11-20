@@ -75,6 +75,8 @@ Tests : 338, tous verts (après la vague de corrections de la relecture finale).
 - `FlickPlayer` : engin mpv sur MPVKit (LGPL, rendu MoltenVK dans un `CAMetalLayer`, suit les changements de taille), engin AVPlayer, `PlayerSession` (réconciliation, rapports, bascules PiP / AirPlay / repli, propriétaire par jeton de lecture), TLS vérifié pour mpv (GnuTLS : magasin système sur macOS, `cacert.pem` Mozilla embarqué sur iOS / tvOS).
 - `FlickUI` : écran du lecteur, menu et Playback Info, épisodes, Up Next, Skip, plein écran, PiP système et mini-lecteur macOS, AirPlay, Now Playing, réglages Playback / Audio / Video & HDR / Subtitles, polices et licences, Play / Resume branchés partout.
 - Tests : 637 verts (`FLICK_MPV_TESTS=1`, tests live à part ; tests live Jellyfin verts le 2026-11-20, un seul tour en écriture). Les trois SDK compilent sans avertissement ; aucun fichier GPL ; aucun entitlement JIT.
+- Audio sur Apple TV (tâche 21b) : aucune app tierce ne peut envoyer Dolby / DTS tels quels sur iOS / tvOS ; tout sort en PCM multicanal (sans perte pour TrueHD / DTS-HD MA, sans objets Atmos / DTS:X). Le PCM garde le nombre de canaux de la source, plafonné par la route (`DecisionEngine.pcmOutputChannels`) ; le macOS garde la règle du desktop. Réglages : groupe passthrough masqué sur iOS, note « Home cinema receiver » en lecture seule sur tvOS.
+- Lancer l'app sans certificat : `scripts/run.sh [mac|iphone|ipad|tv]` (compile sans signature et lance ; Xcode Run exige un certificat de signature).
 - Journal complet (toutes les décisions prises en autonomie, avec leur coût si elles sont fausses, et les points mineurs reportés) : `.superpowers/sdd/2026-11-15-chantier-2-lecteur/progress.md`, gardé jusqu'à la fusion. Liste de vérifications de l'auteur : `task-21-report.md` du même dossier, reprise au §5.
 
 ## 4. Règles apprises en cours de route (à suivre)
@@ -128,9 +130,9 @@ Réglé le 2026-11-15 : place disque, compte Jellyfin débloqué, D11 et D12 acc
    - autoriser ou non une lecture réelle sur Seoflix depuis l'app (R-T21-2 : saisie des identifiants dans l'app, points de reprise déplacés) ;
    - PiP automatique en quittant l'app : seulement si AVPlayer lit déjà (R-T17-1), ou AVPlayer par défaut sur iPhone pour les fichiers éligibles ;
    - une compilation FFmpeg sur mesure plus tard pour le nivellement du volume, le limiteur et le réencodage AC3 (R-T1-1) ;
-   - masquer ou non les réglages passthrough inertes sur iOS / tvOS.
+   - ~~masquer ou non les réglages passthrough inertes sur iOS / tvOS~~ : réglé (tâche 21b, voir le chantier 2 ci-dessus).
 3. Sur ses appareils (liste détaillée dans `task-21-report.md`) :
-   - Apple TV : HDR10 / HLG / Dolby Vision, *Match frame rate and dynamic range*, focus et télécommande (un seul Play / Pause par appui), PiP tvOS ;
+   - Apple TV : HDR10 / HLG / Dolby Vision, *Match frame rate and dynamic range*, focus et télécommande (un seul Play / Pause par appui), PiP tvOS ; sur un ampli, le récepteur affiche « Multi-channel PCM 7.1 » pour un MKV TrueHD 7.1 et du PCM 2.0 pour un fichier stéréo ;
    - iPhone / iPad : HDR / EDR, PiP système, AirPlay réel et HomePod, rotation, écran verrouillé et Centre de contrôle ;
    - Mac : HDR10 sur écran XDR, redimensionnement en direct, plein écran, mini-lecteur, AirPlay pendant une lecture mpv, touches multimédia, **HTTPS mpv dans l'app signée et sandboxée** (bloquant avant publication) ;
    - ampli : passthrough AC3 / E-AC3 / DTS / TrueHD, Atmos par AVPlayer, repli PCM ;

@@ -183,6 +183,42 @@ import FlickCore
     guard case .pcm(_, 2, true, _) = d.audio else { Issue.record("expected a stereo downmix, got \(d.audio)"); return }
 }
 
+/// Apple TV to an AV receiver: the PCM keeps the source's channel count, so
+/// the receiver can upmix a stereo file itself instead of getting 7.1 with six
+/// silent channels. A 7.1 file on a 5.1 route is downmixed; the user's
+/// override still wins.
+@Test func pcmKeepsTheSourceChannelCountOnAppleTV() throws {
+    let mpv = EngineContext(choice: .alwaysMPV, mpv: MPVAbilities.current(.tvOS), purpose: .local)
+    func plan(_ source: Int, route: Int, os: OSKind, _ s: Settings = Settings()) throws -> PlaybackDecision {
+        let o = offer(video(.h264, 1920, 1080, 8, .sdr), [audio(1, .flac, source, "en", nil)], [])
+        return try DecisionEngine.decide(input(o, caps(.unsupported, [device("hdmi", route, [])], os: os), s, engine: mpv))
+    }
+    for os in [OSKind.tvOS, .iOS] {
+        #expect(try plan(2, route: 8, os: os).audio == .pcm(sourceChannels: 2, outputChannels: 2, downmix: false, spatialLost: false))
+        #expect(try plan(6, route: 8, os: os).audio == .pcm(sourceChannels: 6, outputChannels: 6, downmix: false, spatialLost: false))
+    }
+    let down = try plan(8, route: 6, os: .tvOS)
+    #expect(down.audio == .pcm(sourceChannels: 8, outputChannels: 6, downmix: true, spatialLost: false))
+    #expect(has(down, ReasonCode.downmix))
+    var six = Settings()
+    six.audio.channels = .surround51
+    #expect(try plan(2, route: 8, os: .tvOS, six).audio == .pcm(sourceChannels: 2, outputChannels: 6, downmix: false, spatialLost: false))
+    // The rule itself, for every platform.
+    #expect(DecisionEngine.pcmOutputChannels(source: 2, device: 8, override: nil, os: .tvOS) == 2)
+    #expect(DecisionEngine.pcmOutputChannels(source: 2, device: 8, override: nil, os: .other) == 8)
+    #expect(DecisionEngine.pcmOutputChannels(source: 2, device: 8, override: 6, os: .iOS) == 6)
+}
+
+/// The Mac mirrors the desktop: the mixer runs at the device's channel count.
+@Test func macOSStillMixesToTheDeviceChannelCount() throws {
+    let o = offer(video(.h264, 1920, 1080, 8, .sdr), [audio(1, .flac, 2, "en", nil)], [])
+    let d = try run(o, caps(.unsupported, [device("avr", 8, [])], os: .macOS), Settings())
+    #expect(d.audio == .pcm(sourceChannels: 2, outputChannels: 8, downmix: false, spatialLost: false))
+    #expect(DecisionEngine.pcmOutputChannels(source: 2, device: 8, override: nil, os: .macOS) == 8)
+    #expect(DecisionEngine.pcmOutputChannels(source: 8, device: 2, override: nil, os: .macOS) == 2)
+    #expect(DecisionEngine.pcmOutputChannels(source: 2, device: 8, override: 6, os: .macOS) == 6)
+}
+
 @Test func missingGPUDecoderIsCPUDecodeNotTranscodeByDefault() throws {
     let c = caps(.unsupported, [device("spk", 2, [])])
     let o = offer(video(.vp9, 3840, 2160, 10, .sdr), [], [])

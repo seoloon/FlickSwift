@@ -39,9 +39,9 @@ func hw(_ codec: VideoCodec, _ depth: Int) -> HardwareDecoder {
     HardwareDecoder(codec: codec, profile: "test", maxBitDepth: depth, api: "videotoolbox")
 }
 
-func caps(_ hdr: HDRState, _ devices: [AudioDevice]) -> CapabilityReport {
+func caps(_ hdr: HDRState, _ devices: [AudioDevice], os: OSKind = .macOS) -> CapabilityReport {
     CapabilityReport(
-        system: SystemCapabilities(os: .macOS, osVersion: "test", arch: "arm64", cpuThreads: 8),
+        system: SystemCapabilities(os: os, osVersion: "test", arch: "arm64", cpuThreads: 8),
         displays: [display(hdr)],
         audio: AudioCapabilities(devices: devices, defaultDevice: devices.first?.id),
         video: VideoCapabilities(
