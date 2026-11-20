@@ -69,6 +69,15 @@
         }
       }
     },
+    "%@ · off" : {
+
+    },
+    "%@ · offline" : {
+
+    },
+    "%@ · sign-in needed" : {
+
+    },
     "%@ · signed in as %@%@" : {
       "localizations" : {
         "en" : {
@@ -78,6 +87,9 @@
           }
         }
       }
+    },
+    "%@, PIN protected" : {
+
     },
     "%@: up to %lld channels" : {
       "localizations" : {
@@ -107,6 +119,16 @@
     },
     "%lld min" : {
 
+    },
+    "%lld of %lld digits" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld digits"
+          }
+        }
+      }
     },
     "%lld titles" : {
 
@@ -443,6 +465,9 @@
     "Deinterlacing" : {
 
     },
+    "Delete" : {
+
+    },
     "Density" : {
 
     },
@@ -492,6 +517,9 @@
 
     },
     "Dolby Vision processed locally, output as %@" : {
+
+    },
+    "Edit" : {
 
     },
     "Enable passthrough" : {
@@ -612,9 +640,6 @@
 
     },
     "Graphics decoders on this computer: %@" : {
-
-    },
-    "Graphics decoders on this device: %@" : {
 
     },
     "Guest star" : {
@@ -941,9 +966,6 @@
 
     },
     "Only changes how the picture is drawn on this computer, to ease the graphics card; the processor works more. It does not change what is downloaded: for that, use the network limit." : {
-
-    },
-    "Only changes how the picture is drawn on this device, to ease the graphics card; the processor works more. It does not change what is downloaded: for that, use the network limit." : {
 
     },
     "Only signs and foreign dialogue." : {
@@ -1293,6 +1315,9 @@
     "Tone mapping" : {
 
     },
+    "Too many attempts. Try again in %lld s." : {
+
+    },
     "Track %lld" : {
 
     },
@@ -1392,9 +1417,6 @@
     "What to do when this computer would decode a stream on the processor." : {
 
     },
-    "What to do when this device would decode a stream on the processor." : {
-
-    },
     "When flagged" : {
 
     },
@@ -1408,6 +1430,9 @@
 
     },
     "White" : {
+
+    },
+    "Who's watching?" : {
 
     },
     "Without a graphics decoder" : {
@@ -1473,6 +1498,12 @@
           }
         }
       }
+    },
+    "· off" : {
+
+    },
+    "· offline" : {
+
     }
   },
   "version" : "1.0"

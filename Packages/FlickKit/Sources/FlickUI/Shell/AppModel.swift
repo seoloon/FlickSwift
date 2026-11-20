@@ -467,13 +467,7 @@ public final class AppModel {
     /// to offer.
     private func openPickerIfNobodyIsPicked() {
         let state = profiles.state
-        if state.enabled, state.active == nil, Self.anyPickable(state.profiles) { showsPicker = true }
-    }
-
-    /// Whether "Who's watching?" has anyone to offer: a visible profile with
-    /// an account (`anyPickable`).
-    static func anyPickable(_ cards: [ProfileCard]) -> Bool {
-        cards.contains { !$0.hidden && !$0.accounts.isEmpty }
+        if state.enabled, state.active == nil, ProfileHelpers.anyPickable(state.profiles) { showsPicker = true }
     }
 
     // MARK: Settings

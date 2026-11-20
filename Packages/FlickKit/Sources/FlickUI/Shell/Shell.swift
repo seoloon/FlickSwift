@@ -290,7 +290,9 @@ private struct HomeRoute: View {
     var body: some View {
         #if DEBUG
         let args = ProcessInfo.processInfo.arguments
-        if args.contains("-FlickDemoComponents") || args.contains("-FlickDemoDialog") {
+        if args.contains("-FlickDemoProfiles") || args.contains("-FlickDemoPin") {
+            ProfilesDemoScreen(pin: args.contains("-FlickDemoPin"))
+        } else if args.contains("-FlickDemoComponents") || args.contains("-FlickDemoDialog") {
             DemoHome()
         } else if args.contains("-FlickDemo") {
             HomeDemoScreen()
