@@ -603,14 +603,17 @@ final class SystemNowPlaying: NowPlayingSystem {
         }
     }
 
-    /// The handler's answer, on the main actor. MediaPlayer delivers remote
-    /// commands on the main queue on every platform (the targets are added
-    /// on main, `MPRemoteCommandCenter` calls back there), so the call is
-    /// already isolated; the precondition says so loudly instead of waiting
-    /// on main from another thread, which could deadlock.
-    nonisolated private static func answer(_ request: RemoteCommand?, _ handler: @escaping RemoteCommandHandler) -> MPRemoteCommandHandlerStatus {
+    /// The handler's answer, on the main actor. MediaPlayer calls the
+    /// targets on the main thread in practice (they are added on main), but
+    /// does not promise it: a command from another thread is handed to the
+    /// main actor without waiting (waiting on main from MediaPlayer's queue
+    /// could deadlock) and answered `.success`, never a trap.
+    nonisolated static func answer(_ request: RemoteCommand?, _ handler: @escaping RemoteCommandHandler) -> MPRemoteCommandHandlerStatus {
         guard let request else { return .commandFailed }
-        dispatchPrecondition(condition: .onQueue(.main))
+        guard Thread.isMainThread else {
+            DispatchQueue.main.async { MainActor.assumeIsolated { _ = handler(request) } }
+            return .success
+        }
         let status: RemoteCommandStatus = MainActor.assumeIsolated { handler(request) }
         return switch status {
         case .success: .success

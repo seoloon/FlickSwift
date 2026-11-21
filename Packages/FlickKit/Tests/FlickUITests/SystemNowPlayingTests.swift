@@ -63,4 +63,44 @@ import MediaPlayer
             exit(served && artwork.value.bounds.size == CGSize(width: 64, height: 36) ? EXIT_SUCCESS : EXIT_FAILURE)
         }
     }
+
+    /// The commands a test handler was given, on the main actor.
+    @MainActor enum Received {
+        static var commands: [RemoteCommand] = []
+    }
+
+    // MediaPlayer is not documented to call command targets on the main
+    // queue: one that comes from elsewhere still reaches the player, on the
+    // main actor, instead of trapping.
+    @Test func aRemoteCommandOffTheMainThreadReachesThePlayerOnMain() async {
+        await #expect(processExitsWith: .success) {
+            let status = await withCheckedContinuation { done in
+                DispatchQueue.global().async {
+                    precondition(!Thread.isMainThread)
+                    done.resume(returning: SystemNowPlaying.answer(.togglePlayPause) { command in
+                        Received.commands.append(command)
+                        return .success
+                    })
+                }
+            }
+            for _ in 0..<100 where await MainActor.run(body: { Received.commands.isEmpty }) {
+                try? await Task.sleep(for: .milliseconds(10))
+            }
+            let received = await MainActor.run { Received.commands }
+            exit(status == .success && received == [.togglePlayPause] ? EXIT_SUCCESS : EXIT_FAILURE)
+        }
+    }
+
+    @Test func aRemoteCommandOnTheMainThreadAnswersWithThePlayersStatus() async {
+        await #expect(processExitsWith: .success) {
+            let status = await MainActor.run {
+                SystemNowPlaying.answer(.play) { command in
+                    Received.commands.append(command)
+                    return .noActionableNowPlayingItem
+                }
+            }
+            let received = await MainActor.run { Received.commands }
+            exit(status == .noActionableNowPlayingItem && received == [.play] ? EXIT_SUCCESS : EXIT_FAILURE)
+        }
+    }
 }
