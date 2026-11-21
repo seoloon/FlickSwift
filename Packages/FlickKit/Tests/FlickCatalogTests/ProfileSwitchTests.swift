@@ -394,6 +394,47 @@ private final class PlexNetwork: Sendable {
         #expect(await rig.loaded == [owner.id])
     }
 
+    @Test func removingTheOwnersConnectionKeepsAProtectedMemberGated() async throws {
+        // Discovery points both members at the owner's connection, the first
+        // one to Plexbox; Kid already signed in on it as a Home member.
+        let owner = plexOwner()
+        let kidConnection = ServerDescriptor(
+            id: ServerID(), kind: .plex, name: "Plexbox", remoteID: "machine-1",
+            baseURL: URL(string: "http://plexbox.local:32400/")!,
+            user: UserProfile(id: "12", name: "Kid"), homeMember: true)
+        let plex = PlexNetwork()
+        let rig = try Rig(
+            servers: [owner, kidConnection],
+            discovered: [member(owner, id: "1", "Owner", protected: false), member(owner, id: "12", "Kid", protected: true)],
+            plexAccount: "acct") { plex.answer($0) ?? empty(404) }
+        let kid = try rig.id("Kid")
+
+        try await rig.registry.remove(owner.id)
+
+        #expect(rig.store.loadProfiles().discovered.allSatisfy { $0.server == kidConnection.id }, "moved onto what is left of Plexbox")
+        #expect(rig.card("Kid")?.accounts.map(\.plexPin) == [true])
+        let skipped = try await rig.profiles.switchTo(kid, pin: nil, plexPin: nil)
+        #expect(skipped.failed == ["Plexbox"])
+        #expect(await rig.loaded.isEmpty, "no Plex PIN, nothing loads")
+        try await rig.profiles.configure(enabled: true, mode: .serverUsers, askOnStartup: false, pin: nil)
+        #expect(rig.store.loadProfiles().lastProfile == kid)
+        #expect(await rig.profiles.resumeLastProfile() == false, "Kid's Plex PIN is typed")
+        try await rig.profiles.configure(enabled: false, mode: .serverUsers, askOnStartup: false, pin: nil)
+        #expect(await rig.loaded.isEmpty, "multi-user off, still gated")
+    }
+
+    @Test func removingThePlexServersLastConnectionDropsItsUsers() async throws {
+        let owner = plexOwner()
+        let a = jellyfin("A", user: "Ann")
+        let rig = try Rig(
+            servers: [owner, a],
+            discovered: [member(owner, id: "12", "Kid", protected: true), publicUser(a, "Dan")]) { _ in empty(404) }
+
+        try await rig.registry.remove(owner.id)
+
+        #expect(rig.store.loadProfiles().discovered.map(\.remoteUserID) == ["dan"])
+    }
+
     @Test func aSecondSwitchWhileOneRunsIsBusy() async throws {
         let a = jellyfin("A", user: "Ann")
         let rig = try Rig(servers: [a], discovered: [publicUser(a, "Dan")]) { request in

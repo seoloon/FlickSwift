@@ -84,8 +84,9 @@ public final class ServerRegistry {
     @ObservationIgnored private var isMember: @MainActor (ServerDescriptor) -> Bool = { _ in true }
     /// A connection was registered with `attach` (it may join the active profile).
     @ObservationIgnored public var onAttach: (@MainActor (ServerID) throws(FlickError) -> Void)?
-    /// A connection was removed (no profile may keep referring to it).
-    @ObservationIgnored public var onRemove: (@MainActor (ServerID) throws(FlickError) -> Void)?
+    /// A connection was removed (no profile may keep referring to it), with
+    /// what was stored for it (`nil` when it was not stored).
+    @ObservationIgnored public var onRemove: (@MainActor (ServerID, ServerDescriptor?) throws(FlickError) -> Void)?
     /// The stored connections changed (`entries` was rebuilt).
     @ObservationIgnored public var onChange: (@MainActor () -> Void)?
 
@@ -290,13 +291,14 @@ public final class ServerRegistry {
     public func remove(_ id: ServerID) async throws {
         defer { rebuild() }
         try Secrets.deleteToken(for: id, in: secrets)
+        let gone = servers.first { $0.id == id }
         let kept = servers.filter { $0.id != id }
         try store.saveServers(kept)
         servers = kept
         await catalog.remove(id)
         live.remove(id)
         statuses[id] = nil
-        try onRemove?(id)
+        try onRemove?(id, gone)
     }
 
     /// Turns a server on or off. Off keeps it and its token but takes it out

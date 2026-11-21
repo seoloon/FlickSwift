@@ -113,7 +113,7 @@ public final class ProfileService {
         registry.setLoadable { [weak self] d in self?.currentFilters().loadable.contains(d.id) ?? true }
         registry.setMembers { [weak self] d in self?.currentFilters().members?.contains(d.id) ?? true }
         registry.onAttach = { [weak self] id throws(FlickError) in try self?.attachToActive(id) }
-        registry.onRemove = { [weak self] id throws(FlickError) in try self?.connectionRemoved(id) }
+        registry.onRemove = { [weak self] id, gone throws(FlickError) in try self?.connectionRemoved(id, gone) }
         registry.onChange = { [weak self] in self?.refresh() }
         refresh()
     }
@@ -742,12 +742,26 @@ public final class ProfileService {
         }
     }
 
-    /// A removed connection leaves every profile.
-    private func connectionRemoved(_ id: ServerID) throws(FlickError) {
+    /// A removed connection leaves every profile. The users discovered
+    /// through it move onto another connection to the same physical server
+    /// (the one discovery would pick), so a protected Plex Home member stays
+    /// recognised, and gated, on the connections that are left; they go
+    /// only with the server's last connection.
+    private func connectionRemoved(_ id: ServerID, _ gone: ServerDescriptor?) throws(FlickError) {
         defer { refresh() }
         for i in config.profiles.indices {
             config.profiles[i].connections.removeAll { $0 == id }
             config.profiles[i].detached.removeAll { $0 == id }
+        }
+        let heir = gone.flatMap { g in
+            registry.descriptors.first { $0.id != id && $0.kind == g.kind && $0.remoteID == g.remoteID }
+        }
+        config.discovered = config.discovered.compactMap { u in
+            guard u.server == id else { return u }
+            guard let heir, heir.kind == u.kind else { return nil }
+            var moved = u
+            moved.server = heir.id
+            return moved
         }
         try save()
     }
