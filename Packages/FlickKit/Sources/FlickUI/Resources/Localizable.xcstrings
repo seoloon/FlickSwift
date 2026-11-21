@@ -244,6 +244,9 @@
     "Add a server to see your movies and shows." : {
 
     },
+    "Add titles with the heart on their page. On Plex, favourites are your plex.tv Watchlist, shared with the Plex apps." : {
+
+    },
     "Add to favourites" : {
 
     },
@@ -463,6 +466,9 @@
     "Collapse Sidebar" : {
 
     },
+    "Collections" : {
+
+    },
     "Colour" : {
 
     },
@@ -641,6 +647,9 @@
 
     },
     "External" : {
+
+    },
+    "Favourites" : {
 
     },
     "FTL, used under the FreeType License · Portions of this software are copyright © The FreeType Project (www.freetype.org). All rights reserved." : {
@@ -1024,6 +1033,9 @@
 
     },
     "No episodes." : {
+
+    },
+    "No favourites yet" : {
 
     },
     "No libraries yet. Connect a server in Servers." : {

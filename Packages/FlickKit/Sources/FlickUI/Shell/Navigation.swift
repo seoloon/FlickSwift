@@ -11,6 +11,7 @@ public enum Route: Hashable, Sendable {
     /// A title, with the navigation section it was opened from (desktop
     /// `navSection` in the history state); empty when opened directly.
     case item(ItemRef, section: String)
+    case favorites
     case search
     case genre(ItemKind, String)
     /// `personal`: "Your Preferences" (the desktop's `?personal=1`), only
@@ -20,7 +21,7 @@ public enum Route: Hashable, Sendable {
     /// The navigation entries: Back from their content does not leave them.
     var isTopLevel: Bool {
         switch self {
-        case .home, .libraries, .search, .settings: true
+        case .home, .libraries, .favorites, .search, .settings: true
         case .library, .item, .genre: false
         }
     }

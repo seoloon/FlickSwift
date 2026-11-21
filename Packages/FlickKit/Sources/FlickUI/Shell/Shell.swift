@@ -336,6 +336,7 @@ private struct RouteScreen: View {
         case .libraries(let kind): LibrariesRoute(kind: kind)
         case .library(let id): LibraryByID(id: id)
         case .item(let id, _): DetailRoute(id: id).id(id)
+        case .favorites: FavoritesRoute()
         case .search: SearchRoute()
         case .genre(let kind, let name): GenreRoute(kind: kind, genre: name)
         case .settings(let section, let personal):
@@ -392,6 +393,23 @@ private struct DetailRoute: View {
                     servers: { app.servers.filter { $0.connected && !$0.server.disabled }.map(\.server) },
                     overlay: { app.overridden($0) },
                     commit: { app.commit($1, of: $0, epoch: epoch) })
+    }
+}
+
+/// Favourites over the real catalogue; in debug builds `-FlickDemo` shows a sample.
+private struct FavoritesRoute: View {
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-FlickDemo") {
+            FavoritesDemoScreen(empty: ProcessInfo.processInfo.arguments.contains("-FlickDemoFavoritesEmpty"))
+        } else {
+            FavoritesView(model: FavoritesModel(catalog: app.catalog))
+        }
+        #else
+        FavoritesView(model: FavoritesModel(catalog: app.catalog))
+        #endif
     }
 }
 

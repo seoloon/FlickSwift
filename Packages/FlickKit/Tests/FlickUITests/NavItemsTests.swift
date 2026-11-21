@@ -23,18 +23,17 @@ private func libraries(_ kinds: [LibraryKind], on id: ServerID = serverA) -> [Se
     @Test func navItemsHideMoviesWithoutAMovieLibrary() {
         let servers = [ServerEntry(server: descriptor(serverA), connected: true)]
         let onlyShows = NavItems.items(libraries: libraries([.shows]), servers: servers)
-        #expect(onlyShows.map(\.id) == ["home", "shows", "libraries", "search", "settings"])
+        #expect(onlyShows.map(\.id) == ["home", "shows", "libraries", "favorites", "search", "settings"])
         let both = NavItems.items(libraries: libraries([.movies, .shows, .music]), servers: servers)
-        #expect(both.map(\.id) == ["home", "movies", "shows", "libraries", "search", "settings"])
+        #expect(both.map(\.id) == ["home", "movies", "shows", "libraries", "favorites", "search", "settings"])
         let none = NavItems.items(libraries: [], servers: [])
         #expect(none.map(\.id) == ["home", "libraries", "search", "settings"])
     }
 
-    /// Favourites, Watch Together and Admin have no screen in chantier 1.
-    @Test func chantierOneHidesFavouritesWatchAndAdmin() {
+    /// Watch Together and Admin have no screen before chantier 5.
+    @Test func watchTogetherAndAdminStayHidden() {
         let servers = [ServerEntry(server: descriptor(serverA, admin: true), connected: true)]
         let ids = NavItems.items(libraries: libraries([.movies]), servers: servers).map(\.id)
-        #expect(!ids.contains("favorites"))
         #expect(!ids.contains("watch"))
         #expect(!ids.contains("admin"))
     }

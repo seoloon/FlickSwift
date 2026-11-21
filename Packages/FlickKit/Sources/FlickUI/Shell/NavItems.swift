@@ -15,15 +15,19 @@ enum NavItems {
     /// The entries to show. Movies and TV Shows only appear when a library of
     /// that kind exists.
     ///
-    /// Chantier 1: Favourites (chantier 3), Watch Together and Admin
+    /// Favourites shows with a connected server that is not turned off (Jellyfin
+    /// favourites, or the Plex user's Watchlist). Watch Together and Admin
     /// (chantier 5) have no screen yet and stay hidden; `servers` will drive
-    /// them (`connected && !disabled`, `user.isAdmin`).
+    /// Admin (`user.isAdmin`).
     static func items(libraries: [ServerLibraries], servers: [ServerEntry]) -> [NavItem] {
         func has(_ kind: LibraryKind) -> Bool { libraries.contains { $0.libraries.contains { $0.kind == kind } } }
         var items = [NavItem(id: "home", route: .home, label: L("Home"), icon: "house")]
         if has(.movies) { items.append(NavItem(id: "movies", route: .libraries(kind: .movies), label: L("Movies"), icon: "movieclapper")) }
         if has(.shows) { items.append(NavItem(id: "shows", route: .libraries(kind: .shows), label: L("TV Shows"), icon: "tv")) }
         items.append(NavItem(id: "libraries", route: .libraries(kind: nil), label: L("Libraries"), icon: "square.grid.2x2"))
+        if servers.contains(where: { $0.connected && !$0.server.disabled }) {
+            items.append(NavItem(id: "favorites", route: .favorites, label: L("Favourites"), icon: "heart"))
+        }
         items.append(NavItem(id: "search", route: .search, label: L("Search"), icon: "magnifyingglass"))
         items.append(NavItem(id: "settings", route: .settings(section: nil), label: L("Settings"), icon: "gearshape"))
         return items
@@ -40,6 +44,7 @@ enum NavItems {
         // The desktop carries the library's kind in the URL; Swift keeps the
         // section a library was opened from instead (see `Router.go`).
         case .library: "libraries"
+        case .favorites: "favorites"
         case .search, .genre: "search"
         case .settings: "settings"
         }
