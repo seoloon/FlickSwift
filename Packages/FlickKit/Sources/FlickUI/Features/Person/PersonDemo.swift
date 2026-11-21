@@ -40,12 +40,13 @@ enum PersonDemo {
     static let source = PersonSource(
         server: { _, name in PersonDetails(name: name, tmdb: .unavailable) },
         details: { _, _, _, _ in tmdb },
-        items: { _, _ in Aggregated(data: items, issues: []) })
+        // `-FlickDemoKnownFor`: nothing on the servers, so the "Also known for" shelf sits high.
+        items: { _, _ in Aggregated(data: ProcessInfo.processInfo.arguments.contains("-FlickDemoKnownFor") ? [] : items, issues: []) })
 
     /// Generated pictures for TMDB's photo and posters.
     static func seed(_ cache: ImageCache) async {
         for (i, rest) in (["h632", "w185"].map { "\($0)\(photoPath)" } + credits.compactMap(\.poster).map { "w342\($0)" }).enumerated() {
-            guard let url = TMDB.imageURL(rest), let data = HomeDemo.png(width: 360, height: 540, hue: Double(i * 47 % 360) / 360, salt: i) else { continue }
+            guard let url = TMDB.imageURL(rest), let data = HomeDemo.png(width: i >= 2 && i % 2 == 1 ? 540 : 360, height: i >= 2 && i % 2 == 1 ? 300 : 540, hue: Double(i * 47 % 360) / 360, salt: i) else { continue }
             try? await cache.put(tmdbCacheKey(url), data: data)
         }
     }

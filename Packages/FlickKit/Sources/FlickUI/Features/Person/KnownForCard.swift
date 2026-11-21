@@ -8,14 +8,14 @@ struct TMDBImage: View {
     @State private var loaded: CGImage?
 
     var body: some View {
-        ZStack {
-            Theme.card
-            if let loaded {
-                Image(decorative: loaded, scale: 1).resizable().aspectRatio(contentMode: .fill)
-                    .transition(.opacity)
+        // The frame comes from the base colour alone (see `ArtworkImage`).
+        Theme.card
+            .overlay {
+                if let loaded {
+                    Positioned(image: loaded, contentMode: .fill, anchor: .center).transition(.opacity)
+                }
             }
-        }
-        .clipped()
+            .clipped()
         .task(id: rest) {
             loaded = nil
             guard let image = await Self.load(rest, loader: loader), !Task.isCancelled else { return }

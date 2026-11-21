@@ -160,17 +160,16 @@ private struct PersonPhotoView: View {
     @State private var loaded: CGImage?
 
     var body: some View {
-        ZStack {
-            Color.white.opacity(0.08)
+        Color.white.opacity(0.08)
+            .overlay {
             if let loaded {
-                Image(decorative: loaded, scale: 1).resizable().aspectRatio(contentMode: .fill)
-                    .transition(.opacity)
+                Positioned(image: loaded, contentMode: .fill, anchor: .center).transition(.opacity)
             } else {
                 Text(verbatim: ProfileHelpers.initials(name))
                     .font(.system(size: size * 0.28, weight: .bold))
                     .foregroundStyle(.white.opacity(0.6))
             }
-        }
+            }
         .frame(width: size, height: size)
         .clipShape(Circle())
         .overlay { Circle().strokeBorder(.white.opacity(0.1), lineWidth: 1) }

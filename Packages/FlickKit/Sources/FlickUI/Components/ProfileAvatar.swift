@@ -28,10 +28,10 @@ struct ProfileAvatar: View {
     private struct LoadKey: Hashable { var id: ProfileID; var key: String? }
 
     var body: some View {
-        ZStack {
-            Circle().fill(gradient)
+        Circle().fill(gradient)
+            .overlay {
             if let picture {
-                Image(decorative: picture, scale: 1).resizable().scaledToFill().transition(.opacity)
+                Positioned(image: picture, contentMode: .fill, anchor: .center).transition(.opacity)
             } else {
                 // `font-heading` bold, white 95 %; 1/3 of the circle (text-5xl in a size-36).
                 Text(ProfileHelpers.initials(card.name))
