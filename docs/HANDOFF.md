@@ -217,10 +217,15 @@ Réglé le 2026-11-15 : place disque, compte Jellyfin débloqué, D11 et D12 acc
 
 ## 6. Prochaines étapes, dans l'ordre
 
-1. **Chantiers 2 et 3 clos** (fusionnés, premier TestFlight envoyé le 2026-11-21). Une fois les builds testées par l'auteur, supprimer `.superpowers/sdd/2026-11-15-chantier-2-lecteur/` et `.superpowers/sdd/2026-11-20-chantier-3-profils/`.
+1. **Chantiers 2 et 3 clos** (fusionnés). TestFlight : build 1 envoyée le 2026-11-21 ; l'auteur l'a testée et a trouvé :
+   - **H1 — crash immédiat au lancement d'une lecture sur tous les appareils** : corrigé (`4bdf240`, `4df5697` : l'image « À l'écoute » et les commandes à distance ne sont plus isolées sur l'acteur principal), puis **build 2 envoyée le 2026-11-21** (iOS, tvOS, macOS acceptés). À faire en premier à la prochaine session : demander à l'auteur si la lecture marche sur la build 2.
+   - **H2 — coupure visible entre le fond coloré du corps de page et celui derrière la barre latérale** (macOS / iPad) : à corriger (demander une capture Mac à l'auteur si besoin).
+   - **H3 — interface tvOS mal proportionnée** (barre d'onglets énorme qui déborde, texte minuscule, haut du contenu rogné par l'overscan) : décision de l'auteur, c'est la **première tâche du chantier 4** (tailles Flick Frame pour la télé, marge de sécurité, barre Flick Frame).
+   - Une fois les builds validées par l'auteur, supprimer `.superpowers/sdd/2026-11-15-chantier-2-lecteur/` et `.superpowers/sdd/2026-11-20-chantier-3-profils/`.
+   - Prochain envoi TestFlight : augmenter `CURRENT_PROJECT_VERSION` (actuellement 2), feu vert de l'auteur à chaque fois.
 2. **Chantier 4 (suivant : Flick Frame)**, puis 5 : pas encore de plan. Pour chacun : relire la spec §7 et les lignes du registre de ce chantier, écrire le plan (`superpowers:writing-plans`), puis l'exécuter de la même façon.
    - ~~3 : profils et PIN, favoris, pages personnes TMDB, réglages TMDB~~ : fait. Reste pour le 4 : remplacer l'onglet profil de la barre tvOS provisoire par l'avatar de Flick Frame (D4).
-   - 4 : Flick Frame, intro, focus, manettes, vraie interface tvOS.
+   - 4 : **d'abord H3** (mise à l'échelle tvOS), puis Flick Frame, intro, focus, manettes, vraie interface tvOS ; reprendre les points tvOS reportés (focus au retour du lecteur sur Lecture, pages qui s'ouvrent sur la barre d'onglets, tests UI des écrans non couverts).
    - 5 : Flick Server (FlickSync, FlickDD, hors ligne), Admin, Debug, préparation App Store.
 
 ### Plus tard / idées en attente
