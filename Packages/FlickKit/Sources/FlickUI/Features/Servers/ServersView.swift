@@ -185,7 +185,7 @@ struct ServersView: View {
         switch args[i + 1] {
         case "jellyfin", "credentials", "login":
             openJellyfin()
-                let model = jellyfinModel
+            let model = jellyfinModel
             model?.address = env["FLICK_JELLYFIN_URL"] ?? ""
             guard args[i + 1] != "jellyfin" else { return }
             await model?.probe()

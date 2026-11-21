@@ -162,33 +162,33 @@ private struct PersonPhotoView: View {
     var body: some View {
         Color.white.opacity(0.08)
             .overlay {
-            if let loaded {
-                Positioned(image: loaded, contentMode: .fill, anchor: .center).transition(.opacity)
-            } else {
-                Text(verbatim: ProfileHelpers.initials(name))
-                    .font(.system(size: size * 0.28, weight: .bold))
-                    .foregroundStyle(.white.opacity(0.6))
-            }
-            }
-        .frame(width: size, height: size)
-        .clipShape(Circle())
-        .overlay { Circle().strokeBorder(.white.opacity(0.1), lineWidth: 1) }
-        .shadow(color: .black.opacity(0.6), radius: 24, y: 18)
-        .accessibilityHidden(true)
-        .task(id: candidates) {
-            for photo in candidates {
-                let image: CGImage? = switch photo {
-                case .tmdb(let path): await TMDBImage.load("h632\(path)", loader: loader)
-                case .server(let ref):
-                    if let loader { await ArtworkImage.fetch(ref, size: .large, loader: loader) } else { nil }
-                }
-                guard !Task.isCancelled else { return }
-                if let image {
-                    withAnimation(.easeIn(duration: 0.25)) { loaded = image }
-                    onShown(photo)
-                    return
+                if let loaded {
+                    Positioned(image: loaded, contentMode: .fill, anchor: .center).transition(.opacity)
+                } else {
+                    Text(verbatim: ProfileHelpers.initials(name))
+                        .font(.system(size: size * 0.28, weight: .bold))
+                        .foregroundStyle(.white.opacity(0.6))
                 }
             }
-        }
+            .frame(width: size, height: size)
+            .clipShape(Circle())
+            .overlay { Circle().strokeBorder(.white.opacity(0.1), lineWidth: 1) }
+            .shadow(color: .black.opacity(0.6), radius: 24, y: 18)
+            .accessibilityHidden(true)
+            .task(id: candidates) {
+                for photo in candidates {
+                    let image: CGImage? = switch photo {
+                    case .tmdb(let path): await TMDBImage.load("h632\(path)", loader: loader)
+                    case .server(let ref):
+                        if let loader { await ArtworkImage.fetch(ref, size: .large, loader: loader) } else { nil }
+                    }
+                    guard !Task.isCancelled else { return }
+                    if let image {
+                        withAnimation(.easeIn(duration: 0.25)) { loaded = image }
+                        onShown(photo)
+                        return
+                    }
+                }
+            }
     }
 }
