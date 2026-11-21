@@ -54,9 +54,42 @@ public final class AmbientState {
         }
     }
 
-    private func apply(_ image: ImageRef, _ palette: Palette?) {
+    private func apply(_ image: ImageRef?, _ palette: Palette?) {
         self.image = image
         self.palette = palette
+    }
+
+    /// A person's photo is the ambience: a server photo like artwork, a TMDB
+    /// one as its palette alone (`tmdb_palette`; no picture to blur).
+    func show(photo: PersonPhoto) {
+        item = nil
+        color = nil
+        switch photo {
+        case .server(let image):
+            let key = Self.key(image)
+            guard key != wanted else { return }
+            wanted = key
+            pending?.cancel()
+            if let hit = cache[key] { return apply(image, hit) }
+            pending = Task { [weak self, images] in
+                let palette = try? await images?.palette(image)
+                guard let self, !Task.isCancelled, self.wanted == key else { return }
+                if let palette { self.cache[key] = palette }
+                self.apply(image, palette)
+            }
+        case .tmdb(let path):
+            let key = "tmdb|\(path)"
+            guard key != wanted else { return }
+            wanted = key
+            pending?.cancel()
+            if let hit = cache[key] { return apply(nil, hit) }
+            pending = Task { [weak self, images] in
+                let palette = try? await images?.tmdbPalette(path: path)
+                guard let self, !Task.isCancelled, self.wanted == key else { return }
+                if let palette { self.cache[key] = palette }
+                self.apply(nil, palette)
+            }
+        }
     }
 
     /// No artwork, just soft light in `hex` (the profile picker). The base

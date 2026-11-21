@@ -61,7 +61,7 @@ public struct ArtworkImage: View {
 
     @concurrent private static func blur(_ hash: String) async -> CGImage? { BlurHash.cachedImage(hash) }
 
-    @concurrent private static func decode(_ data: Data, maxPixels: Int?) async -> CGImage? {
+    @concurrent static func decode(_ data: Data, maxPixels: Int?) async -> CGImage? {
         ArtworkDecoder.decode(data, maxPixels: maxPixels)
     }
 }

@@ -2,10 +2,12 @@ import SwiftUI
 import FlickCore
 
 /// "Cast & Crew": round portraits with the name and the role. Port of `Cast`
-/// in `Detail.tsx`. The people are not links yet (their pages arrive with
-/// chantier 3).
+/// in `Detail.tsx`. Each person opens their page (`personPath`), remembering
+/// the title it was opened from (`from`).
 struct CastRow: View {
     var credits: [Credit]
+    /// The title whose cast this is.
+    var from: ItemRef?
     @Environment(\.metrics) private var metrics
 
     var body: some View {
@@ -18,7 +20,7 @@ struct CastRow: View {
             ScrollView(.horizontal) {
                 LazyHStack(alignment: .top, spacing: 24) {
                     ForEach(Array(credits.enumerated()), id: \.offset) { _, credit in
-                        Person(credit: credit)
+                        Person(credit: credit, from: from)
                     }
                 }
                 .padding(.top, 20)
@@ -32,8 +34,18 @@ struct CastRow: View {
 
     private struct Person: View {
         var credit: Credit
+        var from: ItemRef?
+        @Environment(Router.self) private var router: Router?
 
         var body: some View {
+            Button { router?.go(.person(credit.person, name: credit.name, from: from)) } label: { face }
+                .buttonStyle(FlickPressStyle(pressedScale: 0.97))
+                .flickFocusable()
+                .accessibilityLabel(credit.name)
+                .accessibilityValue(credit.character ?? credit.role.label)
+        }
+
+        private var face: some View {
             VStack(spacing: 10) {
                 ZStack {
                     if credit.image != nil {
@@ -62,9 +74,7 @@ struct CastRow: View {
                 .lineSpacing(0)
             }
             .frame(width: 112)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(credit.name)
-            .accessibilityValue(credit.character ?? credit.role.label)
+            .contentShape(Rectangle())
         }
     }
 }

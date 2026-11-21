@@ -70,7 +70,7 @@ enum HomeDemo {
         }
     }
 
-    private static func png(width: Int, height: Int, hue: Double, salt: Int) -> Data? {
+    static func png(width: Int, height: Int, hue: Double, salt: Int) -> Data? {
         guard let ctx = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
                                   space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
         func color(_ h: Double, _ s: Double, _ b: Double) -> CGColor {

@@ -8,7 +8,7 @@ import FlickCatalog
 ///
 /// Play / Resume open the player over the page (`Router.play`), as the
 /// *Resume* setting has them (D11); the page reads the title again once the
-/// player is left (`Reload`). The cast is not a link until chantier 3.
+/// player is left (`Reload`).
 struct DetailView: View {
     @Environment(AppModel.self) private var app
     @Environment(Router.self) private var router
@@ -60,7 +60,7 @@ struct DetailView: View {
                 VStack(alignment: .leading, spacing: 16) {
                     if item.kind == .series { EpisodeList(model: model) }
                     if item.kind == .season || item.kind == .collection || item.kind == .playlist { childrenShelf(item) }
-                    if !item.credits.isEmpty { CastRow(credits: Array(item.credits.prefix(30))) }
+                    if !item.credits.isEmpty { CastRow(credits: Array(item.credits.prefix(30)), from: item.id) }
                     if !model.similar.isEmpty { Shelf(title: L("More Like This"), items: model.similar, shape: .poster, index: 2) }
                     if !item.sources.isEmpty { MediaInfo(sources: item.sources) }
                 }

@@ -44,6 +44,8 @@ enum NavItems {
         // The desktop carries the library's kind in the URL; Swift keeps the
         // section a library was opened from instead (see `Router.go`).
         case .library: "libraries"
+        // Kept from where it was opened (`Router.go`); Home when it is shown directly.
+        case .person: "home"
         case .favorites: "favorites"
         case .search, .genre: "search"
         case .settings: "settings"

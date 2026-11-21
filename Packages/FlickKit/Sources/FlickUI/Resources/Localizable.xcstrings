@@ -107,6 +107,19 @@
         }
       }
     },
+    "%@ – %@ (aged %lld)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ – %2$@ (aged %3$lld)"
+          }
+        }
+      }
+    },
+    "%@, not on your servers" : {
+
+    },
     "%@, PIN protected" : {
 
     },
@@ -217,6 +230,9 @@
         }
       }
     },
+    "Add a TMDB key in Settings › Metadata for biographies." : {
+
+    },
     "Add Jellyfin Server" : {
 
     },
@@ -263,6 +279,9 @@
 
     },
     "Allow server transcoding" : {
+
+    },
+    "Also known for" : {
 
     },
     "Also on" : {
@@ -384,6 +403,16 @@
     },
     "Boost" : {
 
+    },
+    "Born %@ (age %lld)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Born %1$@ (age %2$lld)"
+          }
+        }
+      }
     },
     "Cache" : {
 
@@ -515,6 +544,9 @@
 
     },
     "Crew" : {
+
+    },
+    "Died %@" : {
 
     },
     "DTS-HD MA / DTS:X" : {
@@ -1128,6 +1160,9 @@
     "Open Plex Sign-In" : {
 
     },
+    "Open Settings" : {
+
+    },
     "Original" : {
 
     },
@@ -1463,6 +1498,9 @@
 
     },
     "System player (AVPlayer)" : {
+
+    },
+    "This product uses the TMDB API but is not endorsed or certified by TMDB." : {
 
     },
     "TV Show Genres" : {

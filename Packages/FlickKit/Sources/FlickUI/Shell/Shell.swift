@@ -337,6 +337,7 @@ private struct RouteScreen: View {
         case .library(let id): LibraryByID(id: id)
         case .item(let id, _): DetailRoute(id: id).id(id)
         case .favorites: FavoritesRoute()
+        case .person(let id, let name, let from): PersonRoute(id: id, name: name, from: from).id(id)
         case .search: SearchRoute()
         case .genre(let kind, let name): GenreRoute(kind: kind, genre: name)
         case .settings(let section, let personal):
@@ -411,6 +412,29 @@ private struct FavoritesRoute: View {
         FavoritesView(model: FavoritesModel(catalog: app.catalog))
         #endif
     }
+}
+
+/// A person's page over the people service; in debug builds a person of the
+/// `-FlickDemo` sample shows the sample.
+private struct PersonRoute: View {
+    var id: ItemRef
+    var name: String
+    var from: ItemRef?
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-FlickDemo"), id.server == HomeDemo.server {
+            PersonDemoScreen(id: id, name: name, from: from)
+        } else {
+            PersonView(model: model)
+        }
+        #else
+        PersonView(model: model)
+        #endif
+    }
+
+    private var model: PersonModel { PersonModel(person: id, name: name, from: from, source: .live(app.people)) }
 }
 
 /// Search over the real catalogue; in debug builds `-FlickDemo` shows a sample.

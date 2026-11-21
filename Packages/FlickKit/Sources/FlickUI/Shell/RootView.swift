@@ -73,6 +73,7 @@ public struct RootView: View {
             if args.contains("-FlickDemoDetail") { router.go(.item(HomeDemo.ref(0), section: "home")) }
             if args.contains("-FlickDemoSeries") { router.go(.item(HomeDemo.ref(Int(DetailDemo.seriesKey)!), section: "home")) }
             if args.contains("-FlickDemoFavorites") || args.contains("-FlickDemoFavoritesEmpty") { router.go(.favorites) }
+            if args.contains("-FlickDemoPerson") { router.go(.person(ItemRef(server: HomeDemo.server, key: "p0"), name: "Amy Adams", from: HomeDemo.ref(0))) }
             if args.contains("-FlickDemoSearch") || args.contains("-FlickDemoSearchResults") { router.go(.search) }
             if args.contains("-FlickDemoGenre") { router.go(.search); router.go(.genre(.movie, "Science Fiction")) }
             if args.contains("-FlickDemoGrid") || args.contains("-FlickDemoScrolled"), let first = LibraryDemo.libraries.first?.libraries.first {

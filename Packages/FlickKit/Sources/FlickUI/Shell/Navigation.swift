@@ -12,6 +12,10 @@ public enum Route: Hashable, Sendable {
     /// `navSection` in the history state); empty when opened directly.
     case item(ItemRef, section: String)
     case favorites
+    /// A person (`personPath`): `name` is what the title's credit said, `from`
+    /// the title whose cast they were opened from (it helps TMDB find them).
+    /// Stays in the section it was opened from, like a library.
+    case person(ItemRef, name: String, from: ItemRef?)
     case search
     case genre(ItemKind, String)
     /// `personal`: "Your Preferences" (the desktop's `?personal=1`), only
@@ -22,7 +26,7 @@ public enum Route: Hashable, Sendable {
     var isTopLevel: Bool {
         switch self {
         case .home, .libraries, .favorites, .search, .settings: true
-        case .library, .item, .genre: false
+        case .library, .item, .person, .genre: false
         }
     }
 }
@@ -79,10 +83,13 @@ public final class Router {
             section = NavItems.section(for: route)
             return
         }
-        // A library keeps the section it was opened from (the desktop carries
-        // the library's kind in its URL instead); a title carries its own;
-        // every other page has a fixed section (`navSection`).
-        let next: String = if case .library = route { section } else { NavItems.section(for: route) }
+        // A library or a person keeps the section it was opened from (the
+        // desktop carries the library's kind in its URL instead); a title
+        // carries its own; every other page has a fixed section (`navSection`).
+        let next: String = switch route {
+        case .library, .person: section
+        default: NavItems.section(for: route)
+        }
         path.append(route)
         sections.append(next)
         section = next
