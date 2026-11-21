@@ -314,6 +314,9 @@
     "Apache-2.0 · MoltenVK, shaderc, OpenSSL" : {
 
     },
+    "API key or read access token" : {
+
+    },
     "Appearance" : {
 
     },
@@ -519,6 +522,9 @@
     "Connect a server to start" : {
 
     },
+    "Connected" : {
+
+    },
     "Connecting…" : {
 
     },
@@ -682,6 +688,9 @@
 
     },
     "Favourites" : {
+
+    },
+    "Free key at themoviedb.org › Settings › API. Used for biographies, photos and filmographies on person pages." : {
 
     },
     "FTL, used under the FreeType License · Portions of this software are copyright © The FreeType Project (www.freetype.org). All rights reserved." : {
@@ -917,6 +926,9 @@
 
     },
     "Loudness (EBU R128)" : {
+
+    },
+    "Metadata" : {
 
     },
     "MIT licence" : {
@@ -1322,6 +1334,9 @@
     "Remove %@?" : {
 
     },
+    "Remove Key" : {
+
+    },
     "Remove PIN" : {
 
     },
@@ -1500,7 +1515,19 @@
     "System player (AVPlayer)" : {
 
     },
+    "Test & Save" : {
+
+    },
+    "The key was refused by TMDB." : {
+
+    },
     "This product uses the TMDB API but is not endorsed or certified by TMDB." : {
+
+    },
+    "TMDB" : {
+
+    },
+    "TMDB connected" : {
 
     },
     "TV Show Genres" : {

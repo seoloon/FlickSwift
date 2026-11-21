@@ -23,6 +23,7 @@ struct SettingsRows: View {
         case .privacy: PrivacyRows()
         case .advanced: AboutRows(showLicences: showLicences)
         case .profiles: ProfilesRows(actions: .of(app, window: router, keeping: true))
+        case .metadata: MetadataRows()
         case .servers: EmptyView()
         }
     }

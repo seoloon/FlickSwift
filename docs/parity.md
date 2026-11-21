@@ -185,7 +185,7 @@ Une ligne par commande enregistrée dans `generate_handler!`. Le client Swift n'
 | `DESK/ui/src/features/intro/LaunchIntro.tsx` | LaunchIntro | 4 | todo |  |
 | `DESK/ui/src/features/intro/mark.ts` | mark (tracé de la marque) | 4 | todo |  |
 | `DESK/ui/src/features/intro/wordmark.ts` | wordmark (tracé du mot-symbole) | 4 | todo |  |
-| `DESK/ui/src/features/settings/TmdbSettings.tsx` | TmdbSettings (section Metadata) | 3 | todo |  |
+| `DESK/ui/src/features/settings/TmdbSettings.tsx` | TmdbSettings (section Metadata) | 3 | ported (section placée après Servers comme `Settings.tsx` ; état Connected + Remove Key, champ de clé, « Test & Save » qui vérifie auprès de TMDB avant d'enregistrer, erreurs mot pour mot, attribution TMDB) | `Packages/FlickKit/Sources/FlickUI/Features/Settings/MetadataRows.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Settings/SettingsView.swift` |
 | `DESK/ui/src/features/settings/UpdateSettings.tsx` | UpdateSettings (Settings › Updates) | 1 | dropped (App Store ; spec §5) | — |
 | `DESK/ui/src/features/updates/UpdatePrompt.tsx` | UpdatePrompt (invite de mise à jour) | 1 | dropped (App Store ; spec §5) | — |
 | `DESK/ui/src/shell/Shell.tsx` | Shell (cadre bureau) | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Shell/Shell.swift` (bureau, iPhone, tvOS intérim), `Packages/FlickKit/Sources/FlickUI/Shell/RootView.swift`, `Packages/FlickKit/Sources/FlickUI/Shell/AppModel.swift` |
@@ -324,7 +324,7 @@ Une ligne par ligne de réglage visible dans `Settings` (y compris les lignes d�
 | `DESK/ui/src/features/servers/Servers.tsx` | Servers › Plusieurs comptes par serveur (AccountPills) | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Servers/ServersView.swift`, `ServerRow.swift` (monté dans Settings › Servers) |
 | `DESK/ui/src/features/servers/Servers.tsx` | Servers › Notice « Credential store unavailable » | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Servers/ServersView.swift`, `ServerRow.swift` (monté dans Settings › Servers) |
 | `DESK/ui/src/features/settings/Settings.tsx` | Servers › Texte d'introduction (un seul catalogue, fusion des doublons) | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Settings/SettingsView.swift`, `Features/Servers/ServersView.swift` |
-| `DESK/ui/src/features/settings/TmdbSettings.tsx` | Metadata › TMDB (Connected, API key or read access token, attribution) | 3 | todo |  |
+| `DESK/ui/src/features/settings/TmdbSettings.tsx` | Metadata › TMDB (Connected, API key or read access token, attribution) | 3 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Settings/MetadataRows.swift`; `Packages/FlickKit/Tests/FlickUITests/SettingsTests.swift` (`metadataSectionChecksTheKeyBeforeSavingIt`) |
 | `DESK/ui/src/features/server/Connection.tsx` | Flick Server › Invitation › Invitation link / Replace with a new link | 5 | todo |  |
 | `DESK/ui/src/features/server/Connection.tsx` | Flick Server › Invitation › Server | 5 | todo |  |
 | `DESK/ui/src/features/server/Connection.tsx` | Flick Server › Invitation › Connect / Remove | 5 | todo |  |

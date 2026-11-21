@@ -2,6 +2,7 @@ import Testing
 import Foundation
 import FlickCore
 import FlickStorage
+import FlickCatalog
 import FlickCapabilities
 import FlickPlayback
 import FlickTestSupport
@@ -27,13 +28,14 @@ import Synchronization
     }
 
     /// The sections of chantiers 1 to 3 so far, in the desktop's order
-    /// (Profiles after Servers); the later chantiers' sections are absent.
+    /// (Metadata and Profiles after Servers); the later chantiers' sections are absent.
     @Test func laterChantiersSectionsAreAbsent() {
         let ids = SettingsSection.allCases.map(\.rawValue)
-        #expect(ids == ["appearance", "playback", "audio", "video", "subtitles", "servers", "profiles", "network", "privacy", "advanced"])
+        #expect(ids == ["appearance", "playback", "audio", "video", "subtitles", "servers", "metadata", "profiles", "network", "privacy", "advanced"])
         #expect(SettingsSection.video.title == "Video & HDR")
         #expect(SettingsSection(param: "profiles") == .profiles)
-        for later in ["metadata", "flickserver", "controls", "updates"] {
+        #expect(SettingsSection(param: "metadata") == .metadata)
+        for later in ["flickserver", "controls", "updates"] {
             #expect(SettingsSection(param: later) == nil)
         }
     }
@@ -318,5 +320,46 @@ import Synchronization
         }
         #expect(LicensesView.entries.map(\.title).contains("MPVKit"))
     }
-}
 
+    /// `TmdbSettings.tsx`: the key is checked with TMDB before it is kept; a
+    /// refusal says so with its code and keeps nothing; a saved key clears the
+    /// field and says "TMDB connected"; removing it goes back to the field.
+    @Test func metadataSectionChecksTheKeyBeforeSavingIt() async throws {
+        let v3 = "0123456789abcdef0123456789abcdef"
+        let base = URL(string: "http://tmdb.test/3/")!
+        let backend = MemoryBackend()
+        let cache = try MetadataCache(path: nil)
+        func service(_ status: Int) -> PeopleService {
+            PeopleService(catalog: Catalog(cache: cache, ttlSecs: 60), cache: cache,
+                          http: .stubbed { _ in (status, ["Content-Type": "application/json"], Data("{}".utf8)) },
+                          secrets: backend, tmdbBase: base)
+        }
+        var toasts: [String] = []
+
+        let refused = MetadataSettingsModel(people: service(401), toast: { toasts.append($0) })
+        #expect(!refused.canSave, "nothing typed yet")
+        refused.key = "   "
+        #expect(!refused.canSave)
+        refused.key = v3
+        #expect(refused.canSave)
+        await refused.save()
+        let message = try #require(refused.error)
+        #expect(message.hasPrefix("The key was refused by TMDB. (FLK-"), "\(message)")
+        #expect(!refused.connected)
+        #expect(try Secrets.load(key: "tmdb-key", in: backend) == nil, "a refused key is never stored")
+        #expect(toasts.isEmpty)
+
+        let accepted = MetadataSettingsModel(people: service(200), toast: { toasts.append($0) })
+        accepted.key = "  \(v3)\n"
+        await accepted.save()
+        #expect(accepted.error == nil)
+        #expect(accepted.connected)
+        #expect(accepted.key == "", "the field is emptied")
+        #expect(toasts == ["TMDB connected"])
+        #expect(try Secrets.load(key: "tmdb-key", in: backend) == v3)
+
+        accepted.remove()
+        #expect(!accepted.connected)
+        #expect(try Secrets.load(key: "tmdb-key", in: backend) == nil)
+    }
+}

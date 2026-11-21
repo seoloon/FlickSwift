@@ -141,11 +141,7 @@ struct PersonView: View {
 
     /// TMDB's terms ask for the logo and this sentence wherever its data shows.
     private var attribution: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            TMDBLogo(height: 14)
-            Text(L("This product uses the TMDB API but is not endorsed or certified by TMDB."))
-                .font(.system(size: 12)).foregroundStyle(.white.opacity(0.45))
-        }
+        TMDBAttribution()
         .padding(.horizontal, metrics.gutter)
     }
 }
