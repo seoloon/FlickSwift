@@ -13,6 +13,7 @@ struct AddPlexView: View {
                     .foregroundStyle(Theme.mutedForeground)
                 HStack {
                     FlickButton(L("Open Plex Sign-In"), variant: .primary) { Task { await model.start() } }.disabled(model.isBusy)
+                        .takesRemoteFocusOnAppear()
                 }
             case .waiting(let code):
                 VStack(spacing: 16) {
@@ -21,6 +22,7 @@ struct AddPlexView: View {
                     CodeBadge(code: code)
                     Spinner(label: L("Waiting for Plex"))
                     FlickButton("plex.tv/link", icon: "arrow.up.right.square", variant: .ghost, size: .sm) { model.reopenSignIn() }
+                        .takesRemoteFocusOnAppear()
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 8)
@@ -33,6 +35,7 @@ struct AddPlexView: View {
                 }
                 HStack {
                     FlickButton(model.addTitle, variant: .primary) { Task { await model.add() } }.disabled(!model.canAdd)
+                        .takesRemoteFocusOnAppear()
                 }
             case .done:
                 Spinner(label: L("Connecting…"))

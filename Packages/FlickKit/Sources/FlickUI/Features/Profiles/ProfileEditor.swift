@@ -211,6 +211,8 @@ private struct AccountRow<Trailing: View>: View {
         .padding(.horizontal, 16).padding(.vertical, 10)
         .frame(minHeight: 48)
         .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(.white.opacity(0.05)))
+        // Its control sits at the far right: down from the buttons on the left still reaches it.
+        .tvFocusSection()
     }
 }
 

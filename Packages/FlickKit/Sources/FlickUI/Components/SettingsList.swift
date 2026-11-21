@@ -68,6 +68,7 @@ private struct RowShell<Trailing: View>: View {
         Button { action?() } label: { EmptyView() }
             .buttonStyle(RowStyle(label: label, hint: hint, trailing: trailing))
             .flickFocusable()
+            .remembersRemoteFocus()
             .modifier(ArrowKeys(onArrow: onArrow))
             .accessibilityLabel(label)
             .accessibilityHint(hint ?? "")

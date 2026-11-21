@@ -135,6 +135,7 @@ struct PersonView: View {
                 .contentMargins(.horizontal, metrics.gutter, for: .scrollContent)
                 .scrollIndicators(.hidden)
                 .scrollEdgeFade(.horizontal, size: metrics.gutter)
+                .tvFocusSection()
             }
         }
     }

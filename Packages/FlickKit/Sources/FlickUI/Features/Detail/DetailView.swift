@@ -137,6 +137,8 @@ struct DetailView: View {
                 switch button.role {
                 case .play, .resume:
                     FlickButton(button.label, icon: "play", iconFilled: true, variant: .primary, size: .lg) { Self.press(button, router: router) }
+                        // The page opens on Play with the remote, not on the tab bar.
+                        .takesRemoteFocusOnAppear()
                 case .startOver:
                     FlickButton(button.label, icon: "arrow.counterclockwise", size: .lg, label: L("Start over")) { Self.press(button, router: router) }
                 }

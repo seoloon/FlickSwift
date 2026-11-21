@@ -38,6 +38,7 @@ struct AddJellyfinView: View {
             case .failed(let message):
                 Notice(tone: .error) { Text(message) }
                 FlickButton(L("Start Again"), variant: .ghost) { model.changeServer() }
+                    .takesRemoteFocusOnAppear()
             }
             if let error = model.error, model.step != .done {
                 Notice(tone: .error) { Text(error) }
@@ -48,7 +49,7 @@ struct AddJellyfinView: View {
     private var address: some View {
         VStack(alignment: .leading, spacing: 16) {
             FlickTextField(L("Server address"), text: $model.address, kind: .url,
-                           prompt: L("192.168.1.20:8096 or https://jellyfin.example.com")) { Task { await model.probe() } }
+                           prompt: L("192.168.1.20:8096 or https://jellyfin.example.com"), autofocus: true) { Task { await model.probe() } }
             HStack {
                 FlickButton(model.step == .probing ? L("Connecting…") : L("Continue"), variant: .primary) { Task { await model.probe() } }
                     .disabled(!model.canContinue)
@@ -68,7 +69,7 @@ struct AddJellyfinView: View {
 
     private var credentials: some View {
         VStack(alignment: .leading, spacing: 16) {
-            FlickTextField(L("Username"), text: $model.username)
+            FlickTextField(L("Username"), text: $model.username, autofocus: true)
             FlickTextField(L("Password"), text: $model.password, kind: .password) { Task { await model.login() } }
             Text(L("Your password is sent once to get a sign-in token. It is never stored; the token is kept in the system keychain."))
                 .font(.system(size: 13)).lineSpacing(4).foregroundStyle(Theme.mutedForeground)
@@ -87,6 +88,7 @@ struct AddJellyfinView: View {
             CodeBadge(code: code)
             Spinner(label: L("Waiting for approval"))
             FlickButton(L("Cancel"), variant: .ghost, size: .sm) { model.cancelQuickConnect() }
+                .takesRemoteFocusOnAppear()
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 8)

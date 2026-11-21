@@ -1,0 +1,61 @@
+import SwiftUI
+
+// Siri Remote focus (tvOS). The focus engine only moves to what lies in the
+// direction pressed, and when the focused control goes away (a page pushed
+// over it, a dialog opened or closed) it falls back to the tab bar. These
+// helpers give it regions to aim at and a place to land. Elsewhere they
+// change nothing: the keyboard focus of macOS and iPadOS stays as it was.
+
+extension View {
+    /// A region the focus engine enters as a whole on tvOS (a column, a
+    /// card), even when nothing in it lines up with the focused view.
+    func tvFocusSection() -> some View {
+        #if os(tvOS)
+        focusSection()
+        #else
+        self
+        #endif
+    }
+
+    /// tvOS: this control takes the remote's focus when it appears (a page's
+    /// main action, such as a title's Play). It also remembers it, as
+    /// `remembersRemoteFocus`.
+    func takesRemoteFocusOnAppear() -> some View {
+        modifier(RemoteFocusMemory(takeOnAppear: true))
+    }
+
+    /// tvOS: a control that had the remote's focus when the screen under it
+    /// went out of reach (a dialog over it, a page pushed on top, the
+    /// profile picker) takes it back when the screen is back, instead of
+    /// leaving it on the tab bar.
+    func remembersRemoteFocus() -> some View {
+        modifier(RemoteFocusMemory(takeOnAppear: false))
+    }
+}
+
+private struct RemoteFocusMemory: ViewModifier {
+    var takeOnAppear: Bool
+    #if os(tvOS)
+    @FocusState private var focused: Bool
+    /// It had focus last while reachable.
+    @State private var hadFocus = false
+    @Environment(\.isEnabled) private var enabled
+    #endif
+
+    func body(content: Content) -> some View {
+        #if os(tvOS)
+        content
+            .focused($focused)
+            // Losing focus because the screen went out of reach does not count.
+            .onChange(of: focused) { _, now in if enabled { hadFocus = now } }
+            .onChange(of: enabled) { _, now in
+                guard now, hadFocus else { return }
+                Task { @MainActor in focused = true }
+            }
+            // Once the page it belongs to is in the hierarchy and enabled.
+            .onAppear { if takeOnAppear { Task { @MainActor in focused = true } } }
+        #else
+        content
+        #endif
+    }
+}

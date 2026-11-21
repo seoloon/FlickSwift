@@ -29,6 +29,7 @@ struct CastRow: View {
             .contentMargins(.horizontal, metrics.gutter, for: .scrollContent)
             .scrollIndicators(.hidden)
             .scrollEdgeFade(.horizontal, size: metrics.gutter)
+            .tvFocusSection()
         }
     }
 
@@ -41,6 +42,7 @@ struct CastRow: View {
             Button { router?.go(.person(credit.person, name: credit.name, from: from)) } label: { face }
                 .buttonStyle(FlickPressStyle(pressedScale: 0.97))
                 .flickFocusable()
+                .remembersRemoteFocus()
                 .accessibilityLabel(credit.name)
                 .accessibilityValue(credit.character ?? credit.role.label)
         }

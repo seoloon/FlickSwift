@@ -37,6 +37,8 @@ struct MediaCard: View {
         Button { open(shown) } label: { EmptyView() }
             .buttonStyle(CardStyle(item: shown, shape: shape, title: title, subtitle: subtitle, source: source, lifted: $lifted))
             .flickFocusable()
+            // Back from the title's page lands on this card again.
+            .remembersRemoteFocus()
             .frame(width: fluid ? nil : (thumb ? metrics.thumbWidth : metrics.posterWidth))
             .frame(maxWidth: fluid ? .infinity : nil)
             .zIndex(lifted ? 1 : 0)

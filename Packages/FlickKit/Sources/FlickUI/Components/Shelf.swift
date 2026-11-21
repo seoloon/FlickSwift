@@ -53,6 +53,8 @@ struct Shelf<Action: View>: View {
             .scrollTargetBehavior(.viewAligned)
             .scrollIndicators(.hidden)
             .scrollEdgeFade(.horizontal, size: metrics.gutter)
+            // Down from a card far along the shelf above still lands on this one.
+            .tvFocusSection()
             .padding(.top, -8)
         }
         .opacity(shown ? 1 : 0)

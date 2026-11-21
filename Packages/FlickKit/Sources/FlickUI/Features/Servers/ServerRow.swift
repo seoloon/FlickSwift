@@ -32,6 +32,8 @@ struct ServerRow: View {
         .padding(24)
         .frame(maxWidth: .infinity, alignment: .leading)
         .flickGlass(in: RoundedRectangle(cornerRadius: metrics.radius3XL, style: .continuous))
+        // Its switch and Remove sit at the far right: down from the add buttons still reaches them.
+        .tvFocusSection()
         .accessibilityElement(children: .contain)
     }
 
@@ -71,6 +73,7 @@ struct ServerRow: View {
         HStack(spacing: 16) {
             FlickSwitch(isOn: Binding(get: { !off }, set: onToggle), label: off ? L("Turn on \(server.name)") : L("Turn off \(server.name)"))
             FlickButton(L("Remove"), icon: "trash", variant: .danger, size: .sm, action: onRemove)
+                .remembersRemoteFocus()
         }
     }
 

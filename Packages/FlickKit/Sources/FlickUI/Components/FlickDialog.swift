@@ -58,6 +58,12 @@ struct FlickDialog<Icon: View, Content: View>: View {
     }
 }
 
+/// Whether a dialog is presented under a host (its content goes out of reach on tvOS).
+struct DialogShownKey: PreferenceKey {
+    static var defaultValue: Bool { false }
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
+}
+
 private struct DialogModifier<Icon: View, DialogContent: View>: ViewModifier {
     @Binding var isPresented: Bool
     var title: String
@@ -74,6 +80,9 @@ private struct DialogModifier<Icon: View, DialogContent: View>: ViewModifier {
             // latter dropped the updates of all but the outermost (checked at runtime), so an inner dialog never showed.
             .transformPreference(DialogPreferenceKey.self) { value in
                 if isPresented { DialogPreferenceKey.reduce(value: &value, nextValue: { presentation }) }
+            }
+            .transformPreference(DialogShownKey.self) { shown in
+                if isPresented { shown = true }
             }
             .onChange(of: isPresented, initial: true) { _, shown in
                 if shown { router?.present(dialog: id, dismissible: dismissible) } else { router?.dismissDialog(id) }
@@ -93,6 +102,37 @@ private struct DialogModifier<Icon: View, DialogContent: View>: ViewModifier {
     }
 }
 
+/// tvOS: what lies under a dialog takes no focus. Elsewhere nothing changes
+/// (the backdrop already catches the pointer).
+private struct OutOfReachUnderDialog: ViewModifier {
+    var covered: Bool
+
+    func body(content: Content) -> some View {
+        #if os(tvOS)
+        content.disabled(covered)
+        #else
+        content
+        #endif
+    }
+}
+
+/// tvOS: Menu closes the dialog (or does nothing for one that cannot be
+/// dismissed) instead of reaching the system, which would leave the app;
+/// the dialog is one region for the focus engine.
+private struct DialogRemote: ViewModifier {
+    var presentation: DialogPresentation
+
+    func body(content: Content) -> some View {
+        #if os(tvOS)
+        content
+            .focusSection()
+            .onExitCommand { if presentation.dismissible { presentation.close() } }
+        #else
+        content
+        #endif
+    }
+}
+
 /// Blurs in and out with the dialog (`filter: blur(8px)`).
 private struct BlurModifier: ViewModifier {
     var radius: CGFloat
@@ -103,28 +143,40 @@ private struct BlurModifier: ViewModifier {
 private struct DialogHost: ViewModifier {
     @Environment(\.animationIntensity) private var intensity
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// A dialog of this host is open (not one of another host: the player's
+    /// cover and the profile picker draw their own).
+    @State private var covered = false
 
     func body(content: Content) -> some View {
-        content.overlayPreferenceValue(DialogPreferenceKey.self) { presentation in
-            ZStack {
-                if let presentation {
-                    Color.black.opacity(0.5)
-                        .ignoresSafeArea()
-                        .contentShape(Rectangle())
-                        .onTapGesture { if presentation.dismissible { presentation.close() } }
-                        .transition(.opacity)
-                        .accessibilityHidden(true)
-                    presentation.view
-                        .id(presentation.id)
-                        .transition(.asymmetric(
-                            insertion: .scale(scale: 0.94).combined(with: .opacity)
-                                .combined(with: .modifier(active: BlurModifier(radius: 8), identity: BlurModifier(radius: 0))),
-                            removal: .scale(scale: 0.96).combined(with: .opacity)
-                                .combined(with: .modifier(active: BlurModifier(radius: 6), identity: BlurModifier(radius: 0)))))
-                }
+        content
+            // tvOS: the remote stays inside the dialog. The focus engine
+            // would otherwise move to whatever lies beside it underneath (the
+            // tab bar, the screen's buttons).
+            .modifier(OutOfReachUnderDialog(covered: covered))
+            .onPreferenceChange(DialogShownKey.self) { shown in
+                MainActor.assumeIsolated { covered = shown }
             }
-            .animation(Motion.reduced(Motion.panel, intensity: intensity, reduceMotion: reduceMotion), value: presentation?.id)
-        }
+            .overlayPreferenceValue(DialogPreferenceKey.self) { presentation in
+                ZStack {
+                    if let presentation {
+                        Color.black.opacity(0.5)
+                            .ignoresSafeArea()
+                            .contentShape(Rectangle())
+                            .onTapGesture { if presentation.dismissible { presentation.close() } }
+                            .transition(.opacity)
+                            .accessibilityHidden(true)
+                        presentation.view
+                            .modifier(DialogRemote(presentation: presentation))
+                            .id(presentation.id)
+                            .transition(.asymmetric(
+                                insertion: .scale(scale: 0.94).combined(with: .opacity)
+                                    .combined(with: .modifier(active: BlurModifier(radius: 8), identity: BlurModifier(radius: 0))),
+                                removal: .scale(scale: 0.96).combined(with: .opacity)
+                                    .combined(with: .modifier(active: BlurModifier(radius: 6), identity: BlurModifier(radius: 0)))))
+                    }
+                }
+                .animation(Motion.reduced(Motion.panel, intensity: intensity, reduceMotion: reduceMotion), value: presentation?.id)
+            }
     }
 }
 

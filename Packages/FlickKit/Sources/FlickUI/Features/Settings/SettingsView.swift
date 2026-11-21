@@ -103,6 +103,8 @@ struct SettingsView: View {
 
     @State private var selected: SettingsSection?
     @State private var licences = false
+    /// tvOS: the section under the remote's focus in the sections column.
+    @FocusState private var sectionFocus: SettingsSection?
 
     private var wide: Bool { width >= 880 }
 
@@ -174,6 +176,7 @@ struct SettingsView: View {
                     VStack(spacing: 2) {
                         ForEach(visibleSections, id: \.self) { item in
                             SectionButton(title: item.title, active: current == item) { open(item) }
+                                .modifier(SectionFocusTag(focus: $sectionFocus, section: item))
                         }
                     }
                     .padding(.vertical, 2)
@@ -183,7 +186,12 @@ struct SettingsView: View {
             .frame(width: 240)
             .padding(.leading, metrics.gutter)
             .padding(.top, metrics.pageTop)
+            // Two columns the remote moves between whatever the heights: left
+            // lands on the open section, right on the section's content.
+            .tvFocusSection()
+            .modifier(SectionListFocus(focus: $sectionFocus, current: current))
             pane(for: current, back: nil)
+                .tvFocusSection()
         }
     }
 
@@ -223,6 +231,35 @@ struct SettingsView: View {
     }
 }
 
+/// tvOS: moving into the sections column lands on the open section, not on
+/// whichever entry happens to sit level with the control left.
+private struct SectionListFocus: ViewModifier {
+    var focus: FocusState<SettingsSection?>.Binding
+    var current: SettingsSection
+
+    func body(content: Content) -> some View {
+        #if os(tvOS)
+        content.defaultFocus(focus, current, priority: .userInitiated)
+        #else
+        content
+        #endif
+    }
+}
+
+/// tvOS: ties a section's entry to `SectionListFocus`.
+private struct SectionFocusTag: ViewModifier {
+    var focus: FocusState<SettingsSection?>.Binding
+    var section: SettingsSection
+
+    func body(content: Content) -> some View {
+        #if os(tvOS)
+        content.focused(focus, equals: section)
+        #else
+        content
+        #endif
+    }
+}
+
 /// One entry of the sections column: a soft pill behind the open section, white when focused.
 private struct SectionButton: View {
     var title: String
@@ -233,6 +270,7 @@ private struct SectionButton: View {
         Button(action: action) { EmptyView() }
             .buttonStyle(SectionStyle(title: title, active: active))
             .flickFocusable()
+            .remembersRemoteFocus()
             .accessibilityLabel(title)
             .accessibilityAddTraits(active ? [.isSelected] : [])
     }

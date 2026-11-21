@@ -55,7 +55,9 @@ struct ServersView: View {
         VStack(alignment: .leading, spacing: 24) {
             FlowLayout(spacing: 12, lineSpacing: 12) {
                 FlickButton(L("Add Jellyfin Server"), icon: "plus", variant: .primary) { openJellyfin() }
+                    .remembersRemoteFocus()
                 FlickButton(L("Add Plex Account"), icon: "plus") { openPlex() }
+                    .remembersRemoteFocus()
             }
             if entries.isEmpty {
                 Text(L("No servers yet.")).font(.system(size: 18)).foregroundStyle(Theme.mutedForeground)
@@ -100,7 +102,9 @@ struct ServersView: View {
         case .remove(let entry):
             HStack(spacing: 12) {
                 Spacer(minLength: 0)
+                // The safe choice under the remote.
                 FlickButton(L("Cancel"), variant: .ghost) { close() }
+                    .takesRemoteFocusOnAppear()
                 FlickButton(L("Remove"), icon: "trash", variant: .danger) { confirmRemove(entry) }
             }
         case nil: EmptyView()

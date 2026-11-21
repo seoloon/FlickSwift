@@ -76,6 +76,8 @@ struct Featured: View {
             VStack(alignment: .leading, spacing: 20) {
                 slide(item)
                 controls(item)
+                    // The whole width: up from any card of the first shelf reaches Play / Details.
+                    .tvFocusSection()
             }
             .padding(.horizontal, metrics.gutter)
             .padding(.bottom, metrics.gutter > 40 ? 64 : 28)
