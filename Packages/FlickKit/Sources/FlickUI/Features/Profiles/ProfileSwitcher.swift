@@ -132,6 +132,14 @@ struct ProfileSwitcherPanel: View {
         }
         .animation(Motion.reduced(Motion.panel, intensity: intensity, reduceMotion: reduceMotion), value: model.pinFor)
         .foregroundStyle(.white)
+        #if DEBUG
+        // `-FlickDemoManage`: Manage Profiles is chosen after a while (captures).
+        .task {
+            guard ProcessInfo.processInfo.arguments.contains("-FlickDemoManage") else { return }
+            try? await Task.sleep(for: .seconds(4))
+            model.manage()
+        }
+        #endif
     }
 }
 

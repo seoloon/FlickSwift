@@ -49,10 +49,9 @@ public struct RootView: View {
         .task { await app.start() }
         // The profile in use changed: this window goes back to Home (its
         // pages are built afresh by `RouteStack`), the player included;
-        // the window whose Settings › Profiles made the change stays there.
-        .onChange(of: app.profileEpoch) {
-            if app.keepsPlace(router) { router.closePlayer() } else { router.startOver() }
-        }
+        // the window whose Settings › Profiles made the change stays there,
+        // and a sheet opened from the picker stays to finish (`follow`).
+        .onChange(of: app.profileEpoch) { app.follow(profileChangeIn: router) }
         // No player across a switch: it closes as the screen fades out.
         .onChange(of: app.switchPhase) { _, phase in if phase == .leaving { router.closePlayer() } }
         // "Who's watching?" replaces the app: no player stays open under it.
@@ -63,6 +62,9 @@ public struct RootView: View {
             if args.contains("-FlickDemoProfiles") || args.contains("-FlickDemoPickerPin") { app.showsPicker = true }
             if args.contains("-FlickDemoEditor") { router.go(.settings(section: SettingsSection.profiles.rawValue)) }
             if args.contains("-FlickDemoServers") { router.go(.settings(section: "servers")) }
+            if let i = args.firstIndex(of: "-FlickDemoPreferences") {
+                router.go(.settings(section: i + 1 < args.count && args[i + 1] == "root" ? nil : "playback", personal: true))
+            }
             if let i = args.firstIndex(of: "-FlickDemoSettings"), i + 1 < args.count {
                 router.go(.settings(section: args[i + 1] == "licenses" ? "advanced" : args[i + 1] == "root" ? nil : args[i + 1]))
             }

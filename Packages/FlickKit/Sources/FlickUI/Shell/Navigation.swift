@@ -13,7 +13,9 @@ public enum Route: Hashable, Sendable {
     case item(ItemRef, section: String)
     case search
     case genre(ItemKind, String)
-    case settings(section: String?)
+    /// `personal`: "Your Preferences" (the desktop's `?personal=1`), only
+    /// the sections saved for the profile in use.
+    case settings(section: String?, personal: Bool = false)
 
     /// The navigation entries: Back from their content does not leave them.
     var isTopLevel: Bool {
@@ -109,8 +111,12 @@ public final class Router {
 
     /// Back to Home with every screen built afresh (another profile in
     /// use: nothing the previous one loaded survives in a screen's state).
-    func startOver() {
+    /// `keepingDialog`: the dialog on screen stays (one drawn over the
+    /// pages, by "Who's watching?", which is not rebuilt).
+    func startOver(keepingDialog: Bool = false) {
+        let kept = keepingDialog ? dialog : nil
         go(.home)
+        dialog = kept
         epoch &+= 1
     }
 

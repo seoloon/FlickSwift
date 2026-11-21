@@ -11,6 +11,9 @@ import FlickCatalog
 /// `-FlickDemoSwitcher` puts Antoine in use and opens the quick switch,
 /// `-FlickDemoEditor` opens Élodie's sheet on Settings › Profiles, and
 /// `-FlickDemoSettings profiles` shows that section over the sample.
+/// `-FlickDemoManage` (tvOS) opens the profile's tab from Settings and
+/// chooses Manage Profiles; `-FlickDemoPreferences [root]` shows "Your
+/// Preferences" (on Playback, or its list of sections).
 enum ProfilesDemo {
     static var isOn: Bool {
         let args = ProcessInfo.processInfo.arguments
@@ -20,7 +23,7 @@ enum ProfilesDemo {
     /// The shell, Settings › Profiles and the profile sheets show the sample.
     static var inShell: Bool {
         let args = ProcessInfo.processInfo.arguments
-        if isOn || args.contains("-FlickDemoSwitcher") || args.contains("-FlickDemoEditor") { return true }
+        if isOn || ["-FlickDemoSwitcher", "-FlickDemoEditor", "-FlickDemoManage", "-FlickDemoPreferences"].contains(where: args.contains) { return true }
         guard let i = args.firstIndex(of: "-FlickDemoSettings"), i + 1 < args.count else { return false }
         return args[i + 1] == "profiles"
     }

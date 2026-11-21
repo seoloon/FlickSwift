@@ -56,6 +56,7 @@ private func settingsWindow() -> Router {
 private final class Stub {
     var state: ProfilesState
     var picked: [ProfileID?] = []
+    var opened: [Route] = []
     var switches: [(ProfileID, String?)] = []
     var closed = 0
 
@@ -72,6 +73,7 @@ private final class Stub {
             return SwitchOutcome(failed: [])
         }
         a.openPicker = { self.picked.append($0) }
+        a.open = { self.opened.append($0) }
         return a
     }
 }
@@ -189,6 +191,26 @@ private final class Stub {
         #expect(stub.switches.map(\.0) == [lou.id, ola.id])
         #expect(stub.switches.last?.1 == nil)
         #expect(stub.picked == [pia.id, sam.id], "nothing else went through the picker")
+
+        // Both links leave the panel (on tvOS, its tab) before going on.
+        model.manage()
+        #expect(stub.closed == 5)
+        #expect(stub.opened == [.settings(section: "profiles")])
+        model.allProfiles()
+        #expect(stub.closed == 6)
+        #expect(stub.picked == [pia.id, sam.id, nil])
+    }
+
+    /// The sheet's Preferences opens the desktop's "Your Preferences"
+    /// (`/settings?personal=1&s=playback`).
+    @Test func preferencesOpenTheProfilesOwnSettings() {
+        let me = card("Me")
+        let stub = Stub([me], active: me.id, mode: .local)
+        var closed = false
+        let sheet = ProfileEditorModel(target: .card(me), actions: stub.actions, close: { closed = true })
+        sheet.preferences()
+        #expect(closed)
+        #expect(stub.opened == [.settings(section: "playback", personal: true)])
     }
 
     /// Deleting a hand-made profile offers to remove the sign-ins nobody
@@ -229,5 +251,46 @@ private final class Stub {
         #expect(app.registry.descriptors.map(\.id) == [a.id])
         #expect(app.showsPicker, "Ann was in use: someone has to be picked")
         #expect(app.pickerPick == nil)
+    }
+
+    /// The same delete from "Who's watching?" (a tile's Edit, the profile in
+    /// use): the window under the picker starts over at Home, but the sheet,
+    /// a dialog of that window, stays on screen to ask about the sign-ins.
+    @Test func deletingTheActiveProfileFromThePickerKeepsItsQuestion() async throws {
+        let a = server("A"), b = server("B")
+        let ann = try manual("Ann", [a, b]), ben = try manual("Ben", [a])
+        let app = try app(servers: [a, b], profiles: [ann, ben], resume: ann)
+        await app.start()
+        let router = Router()
+        router.go(.search)
+        app.openPicker()
+        let card = try #require(app.profiles.state.profiles.first { $0.id == ann.id })
+        var closed = false
+        let sheet = ProfileEditorModel(target: .card(card), actions: .live(app, in: router), close: { closed = true })
+        router.present(dialog: "editor")
+
+        let epoch = app.profileEpoch
+        await sheet.remove()
+        #expect(app.profileEpoch != epoch, "Ann's data left")
+        #expect(!app.keepsPlace(router), "the picker does not keep the window's place")
+        app.follow(profileChangeIn: router)
+        #expect(router.root == .home, "the window under the picker starts over")
+        #expect(router.epoch == 1)
+        #expect(router.dialog?.id == "editor", "the sheet stays on screen to ask")
+        #expect(sheet.stage == .orphans)
+        #expect(sheet.orphans == [b.id])
+        #expect(!closed)
+
+        await sheet.removeOrphans()
+        #expect(closed)
+        #expect(app.registry.descriptors.map(\.id) == [a.id])
+        #expect(app.showsPicker)
+
+        // Without the picker, a window that did not make the change loses its dialog with its pages.
+        app.closePicker()
+        let other = Router()
+        other.present(dialog: "elsewhere")
+        app.follow(profileChangeIn: other)
+        #expect(other.dialog == nil)
     }
 }

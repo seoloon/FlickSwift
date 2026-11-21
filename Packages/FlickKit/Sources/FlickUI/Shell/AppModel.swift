@@ -492,6 +492,16 @@ public final class AppModel {
         return window.path.isEmpty && { if case .settings = window.root { true } else { false } }()
     }
 
+    /// What `window` does once the profile in use changed (`profileEpoch`):
+    /// the window whose Settings › Profiles made the change stays there,
+    /// closing only its player (`keepsPlace`); every other one starts over
+    /// at Home. While "Who's watching?" covers the app its dialog stays: a
+    /// profile sheet opened from the picker (deleting the profile in use)
+    /// still has the unused sign-ins to ask about.
+    func follow(profileChangeIn window: Router) {
+        if keepsPlace(window) { window.closePlayer() } else { window.startOver(keepingDialog: showsPicker) }
+    }
+
     /// Opens "Who's watching?", on `pick` when it names someone.
     func openPicker(pick: ProfileID? = nil) {
         pickerPick = pick

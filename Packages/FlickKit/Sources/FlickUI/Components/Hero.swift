@@ -253,11 +253,19 @@ struct FlowLayout: Layout {
     /// Each line centred (`justify-center`) instead of starting on the left.
     var centered = false
 
+    /// A child at its own size; one wider than a whole line (a long lead
+    /// text) gets the line's width and wraps inside it instead of overflowing.
+    private func size(_ view: LayoutSubview, width: CGFloat) -> CGSize {
+        let ideal = view.sizeThatFits(.unspecified)
+        guard width.isFinite, ideal.width > width else { return ideal }
+        return view.sizeThatFits(ProposedViewSize(width: width, height: nil))
+    }
+
     private func lines(_ subviews: Subviews, width: CGFloat) -> [(range: Range<Int>, height: CGFloat, width: CGFloat)] {
         var out: [(Range<Int>, CGFloat, CGFloat)] = []
         var start = 0, x: CGFloat = 0, height: CGFloat = 0
         for (i, view) in subviews.enumerated() {
-            let size = view.sizeThatFits(.unspecified)
+            let size = size(view, width: width)
             if i > start, x + spacing + size.width > width {
                 out.append((start..<i, height, x))
                 start = i
@@ -283,7 +291,7 @@ struct FlowLayout: Layout {
         for line in lines(subviews, width: bounds.width) {
             var x = bounds.minX + (centered ? max(0, (bounds.width - line.width) / 2) : 0)
             for i in line.range {
-                let size = subviews[i].sizeThatFits(.unspecified)
+                let size = size(subviews[i], width: bounds.width)
                 subviews[i].place(at: CGPoint(x: x, y: y + (line.height - size.height) / 2), proposal: ProposedViewSize(size))
                 x += size.width + spacing
             }

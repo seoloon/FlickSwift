@@ -1318,6 +1318,12 @@
     "Save" : {
 
     },
+    "Saved for the current profile only. Some rows here are shared by everyone on this computer." : {
+
+    },
+    "Saved for the current profile only. Some rows here are shared by everyone on this device." : {
+
+    },
     "Scene-by-scene brightness analysis" : {
 
     },
@@ -1684,6 +1690,9 @@
 
     },
     "You sign in on plex.tv in your browser. Flick never sees your Plex password." : {
+
+    },
+    "Your Preferences" : {
 
     },
     "Your password is sent once to get a sign-in token. It is never stored; the token is kept in the system keychain." : {

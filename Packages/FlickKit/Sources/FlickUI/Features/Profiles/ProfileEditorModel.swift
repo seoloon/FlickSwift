@@ -350,10 +350,10 @@ final class ProfileEditorModel {
         actions.open(.settings(section: SettingsSection.servers.rawValue))
     }
 
-    /// The profile in use's own settings (the desktop's "Your Preferences",
-    /// opened on Playback).
+    /// The profile in use's own settings: "Your Preferences" (the desktop's
+    /// `/settings?personal=1&s=playback`), opened on Playback.
     func preferences() {
         close()
-        actions.open(.settings(section: SettingsSection.playback.rawValue))
+        actions.open(.settings(section: SettingsSection.playback.rawValue, personal: true))
     }
 }

@@ -30,6 +30,12 @@ enum SettingsSection: String, CaseIterable, Hashable, Sendable {
         let moved = ["hdr": "video", "cache": "network", "performance": "appearance", "notifications": "privacy", "debug": "advanced"]
         self.init(rawValue: moved[param] ?? param)
     }
+
+    /// The sections listed: every one, or in "Your Preferences" only those
+    /// saved for the profile in use (the desktop's `PERSONAL`).
+    static func shown(personal: Bool) -> [SettingsSection] {
+        personal ? allCases.filter { [.appearance, .playback, .subtitles].contains($0) } : allCases
+    }
 }
 
 /// How a section's pane is drawn: its title, a Back button on a phone, and
@@ -87,6 +93,8 @@ struct SettingsPane<Content: View>: View {
 struct SettingsView: View {
     /// The section the route asked for (`Route.settings(section:)`).
     var section: String?
+    /// "Your Preferences" (`Route.settings(personal:)`): the profile's own sections.
+    var personal = false
     @Environment(AppModel.self) private var app
     @Environment(\.metrics) private var metrics
     /// The width this screen has (after the sidebar): the sections column needs room for the rows beside it.
@@ -104,6 +112,7 @@ struct SettingsView: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .onAppear { select(section) }
         .onChange(of: section) { _, new in select(new) }
+        .onChange(of: personal) { select(section) }
         #if DEBUG
         .task {
             let args = ProcessInfo.processInfo.arguments
@@ -122,21 +131,44 @@ struct SettingsView: View {
 
     private func select(_ param: String?) {
         licences = false
-        selected = SettingsSection(param: param)
+        selected = SettingsSection(param: param).flatMap { visibleSections.contains($0) ? $0 : nil }
     }
 
-    private var visibleSections: [SettingsSection] { SettingsSection.allCases }
+    private var visibleSections: [SettingsSection] { SettingsSection.shown(personal: personal) }
+
+    /// The screen's title, as the desktop's `<h1>`.
+    static func title(personal: Bool) -> String {
+        personal ? L("Your Preferences") : L("Settings")
+    }
+
+    /// Under the title of "Your Preferences" ("this device" off macOS, as R-T13-2).
+    static func note(personal: Bool) -> String? {
+        guard personal else { return nil }
+        #if os(macOS)
+        return L("Saved for the current profile only. Some rows here are shared by everyone on this computer.")
+        #else
+        return L("Saved for the current profile only. Some rows here are shared by everyone on this device.")
+        #endif
+    }
 
     // MARK: Layouts
 
     private var split: some View {
         HStack(alignment: .top, spacing: 40) {
             VStack(alignment: .leading, spacing: 16) {
-                Text(L("Settings"))
-                    .font(.system(size: 44, weight: .bold))
+                // "Preferences" at 44 pt is wider than the column: smaller, so it never breaks inside the word.
+                Text(Self.title(personal: personal))
+                    .font(.system(size: personal ? 36 : 44, weight: .bold))
                     .tracking(-1)
                     .padding(.horizontal, 16)
                     .accessibilityAddTraits(.isHeader)
+                if let note = Self.note(personal: personal) {
+                    Text(note)
+                        .font(.system(size: 14))
+                        .foregroundStyle(.white.opacity(0.55))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, 16)
+                }
                 ScrollView {
                     VStack(spacing: 2) {
                         ForEach(visibleSections, id: \.self) { item in
@@ -161,7 +193,8 @@ struct SettingsView: View {
             pane(for: selected, back: { if licences { licences = false } else { self.selected = nil } })
         } else {
             Page {
-                PageHeader(L("Settings"), lead: L("Servers, playback, appearance and how Flick connects."))
+                PageHeader(Self.title(personal: personal),
+                           lead: Self.note(personal: personal) ?? L("Servers, playback, appearance and how Flick connects."))
                 SettingsGroup {
                     ForEach(visibleSections, id: \.self) { item in
                         LinkRow(item.title) { open(item) }

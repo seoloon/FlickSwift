@@ -218,16 +218,22 @@ private struct TVShell: View {
                 }
                 if let active {
                     Tab(active.name, systemImage: "person.crop.circle", value: Self.profileTab) {
-                        ProfileSwitcherPage(active: active)
+                        ProfileSwitcherPage(active: active) { onProfile = false }
                     }
                 }
             }
         }
-        // Going anywhere (Manage Profiles, a switch back to Home) leaves the profile's tab.
+        // Going anywhere leaves the profile's tab. The panel's links leave
+        // it themselves (`close`): Manage Profiles from Settings' own tab
+        // keeps the section as it was.
         .onChange(of: router.section) { onProfile = false }
         .onChange(of: router.epoch) { onProfile = false }
         #if DEBUG
-        .task { if ProcessInfo.processInfo.arguments.contains("-FlickDemoSwitcher") { onProfile = true } }
+        .task {
+            let args = ProcessInfo.processInfo.arguments
+            if args.contains("-FlickDemoManage") { router.go(.settings(section: nil)) }
+            if args.contains("-FlickDemoSwitcher") || args.contains("-FlickDemoManage") { onProfile = true }
+        }
         #endif
         .environment(\.metrics, .frame)
     }
@@ -236,6 +242,8 @@ private struct TVShell: View {
 /// The profile's tab: who is watching, and the quick switch's panel.
 private struct ProfileSwitcherPage: View {
     var active: ProfileCard
+    /// Leaves the tab: the panel calls it before a switch, the picker or Settings › Profiles.
+    var close: () -> Void
     @Environment(AppModel.self) private var app
     @Environment(Router.self) private var router
 
@@ -249,7 +257,7 @@ private struct ProfileSwitcherPage: View {
             }
             .frame(width: 360)
             // A fresh panel each time the tab is entered.
-            ProfileSwitcherPanel(actions: .of(app, window: router), close: {})
+            ProfileSwitcherPanel(actions: .of(app, window: router), close: close)
                 .padding(8)
                 .frame(width: 640)
                 .flickGlass(.strong, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
@@ -330,8 +338,8 @@ private struct RouteScreen: View {
         case .item(let id, _): DetailRoute(id: id).id(id)
         case .search: SearchRoute()
         case .genre(let kind, let name): GenreRoute(kind: kind, genre: name)
-        case .settings(let section):
-            SettingsView(section: section)
+        case .settings(let section, let personal):
+            SettingsView(section: section, personal: personal)
         }
     }
 }

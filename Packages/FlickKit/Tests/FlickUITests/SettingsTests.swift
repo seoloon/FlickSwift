@@ -38,6 +38,22 @@ import Synchronization
         }
     }
 
+    /// "Your Preferences" (`?personal=1`): only the sections saved per
+    /// profile, as the desktop's `PERSONAL`.
+    @Test func yourPreferencesListOnlyThePersonalSections() {
+        #expect(SettingsSection.shown(personal: true) == [.appearance, .playback, .subtitles])
+        #expect(SettingsSection.shown(personal: false) == SettingsSection.allCases)
+        #expect(SettingsView.title(personal: true) == "Your Preferences")
+        #expect(SettingsView.title(personal: false) == "Settings")
+        #expect(SettingsView.note(personal: false) == nil)
+        #if os(macOS)
+        #expect(SettingsView.note(personal: true) == "Saved for the current profile only. Some rows here are shared by everyone on this computer.")
+        #else
+        #expect(SettingsView.note(personal: true) == "Saved for the current profile only. Some rows here are shared by everyone on this device.")
+        #endif
+        #expect(NavItems.section(for: .settings(section: "playback", personal: true)) == "settings")
+    }
+
     @Test func movedSectionsLandOnTheirNewHome() {
         #expect(SettingsSection(param: "hdr") == .video)
         #expect(SettingsSection(param: "cache") == .network)
