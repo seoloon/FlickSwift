@@ -168,6 +168,9 @@
     "%lld sign-ins are no longer used by any profile. Remove them from this computer?" : {
 
     },
+    "%lld sign-ins are no longer used by any profile. Remove them from this device?" : {
+
+    },
     "%lld titles" : {
 
     },
@@ -1149,6 +1152,9 @@
 
     },
     "One sign-in is no longer used by any profile. Remove it from this computer?" : {
+
+    },
+    "One sign-in is no longer used by any profile. Remove it from this device?" : {
 
     },
     "Online · %lld ms" : {

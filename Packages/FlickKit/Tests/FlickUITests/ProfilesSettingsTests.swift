@@ -240,7 +240,12 @@ private final class Stub {
         await annSheet.remove()
         #expect(annSheet.stage == .orphans)
         #expect(annSheet.orphans == [b.id])
-        #expect(annSheet.orphansNotice == "One sign-in is no longer used by any profile. Remove it from this computer?")
+        #expect(annSheet.orphansNotice == ProfileEditorModel.orphansNotice(1, mac: true))
+        #expect(ProfileEditorModel.orphansNotice(1, mac: true) == "One sign-in is no longer used by any profile. Remove it from this computer?")
+        #expect(ProfileEditorModel.orphansNotice(1, mac: false) == "One sign-in is no longer used by any profile. Remove it from this device?",
+                "\"this device\" off macOS (R-T13-2)")
+        #expect(ProfileEditorModel.orphansNotice(2, mac: false) == "2 sign-ins are no longer used by any profile. Remove them from this device?")
+        #expect(ProfileEditorModel.orphansNotice(2, mac: true) == "2 sign-ins are no longer used by any profile. Remove them from this computer?")
         #expect(!closed)
         #expect(app.profiles.activeID == nil)
         #expect(app.keepsPlace(router), "the sheet stays on screen to ask")

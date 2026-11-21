@@ -126,9 +126,21 @@ final class ProfileEditorModel {
     }
 
     var orphansNotice: String {
-        orphans.count == 1
-            ? L("One sign-in is no longer used by any profile. Remove it from this computer?")
-            : L("\(orphans.count) sign-ins are no longer used by any profile. Remove them from this computer?")
+        #if os(macOS)
+        Self.orphansNotice(orphans.count, mac: true)
+        #else
+        Self.orphansNotice(orphans.count, mac: false)
+        #endif
+    }
+
+    /// "this device" off macOS (R-T13-2).
+    static func orphansNotice(_ count: Int, mac: Bool) -> String {
+        switch (count == 1, mac) {
+        case (true, true): L("One sign-in is no longer used by any profile. Remove it from this computer?")
+        case (true, false): L("One sign-in is no longer used by any profile. Remove it from this device?")
+        case (false, true): L("\(count) sign-ins are no longer used by any profile. Remove them from this computer?")
+        case (false, false): L("\(count) sign-ins are no longer used by any profile. Remove them from this device?")
+        }
     }
 
     // MARK: Editing
