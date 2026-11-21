@@ -1,5 +1,6 @@
 import SwiftUI
 import FlickCore
+import FlickCatalog
 
 /// Application frame: ambient backdrop, navigation and the screens. It picks
 /// the layout for the device:
@@ -510,9 +511,18 @@ private struct LibraryByID: View {
         #endif
     }
 
+    /// The libraries to look the id up in (the sample ones only exist in debug builds).
+    private var candidates: [ServerLibraries] {
+        #if DEBUG
+        demo ? LibraryDemo.libraries : app.libraries
+        #else
+        app.libraries
+        #endif
+    }
+
     var body: some View {
         Group {
-            if let library = resolved ?? LibraryResolver.find(id, in: demo ? LibraryDemo.libraries : app.libraries) {
+            if let library = resolved ?? LibraryResolver.find(id, in: candidates) {
                 LibraryRoute(library: library, demo: demo).id(id)
             } else if case .missing = outcome {
                 ScreenScroll {

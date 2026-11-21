@@ -6,3 +6,12 @@ DerivedData/
 .swiftpm/
 .env.local
 .superpowers/
+
+# Apple signing material: never commit
+AppleDev/
+*.p8
+*.p12
+*.cer
+*.mobileprovision
+*.provisionprofile
+*.certSigningRequest
