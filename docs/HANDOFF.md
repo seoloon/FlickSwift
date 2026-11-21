@@ -1,6 +1,6 @@
 # Flick Swift — Passation de session
 
-> Rédigé le 2026-11-15 à la fin du chantier 1, mis à jour le 2026-11-20 à la fin du chantier 2.
+> Rédigé le 2026-11-15 à la fin du chantier 1, mis à jour le 2026-11-21 à la fin du chantier 3.
 > À lire en entier avant de toucher au dépôt. Ce document dit où on en est,
 > ce qui a été décidé, les règles à respecter et quoi faire ensuite.
 
@@ -18,10 +18,13 @@ FlickDD), et un rendu cloné au millimètre.
 | Desktop = **spécification fonctionnelle** (lecture seule) | `/Users/seoloon/Documents/GitHub/Projets perso/flick_desktop` |
 | Conception (autorité) | `docs/superpowers/specs/2026-11-14-flick-swift-design.md` |
 | Plan du chantier 1 (fait) | `docs/superpowers/plans/2026-11-14-chantier-1-socle.md` |
-| Plan du chantier 2 (relu par le contrôleur, en cours) | `docs/superpowers/plans/2026-11-15-chantier-2-lecteur.md` |
+| Plan du chantier 2 (fait) | `docs/superpowers/plans/2026-11-15-chantier-2-lecteur.md` |
+| Plan du chantier 3 (fait) | `docs/superpowers/plans/2026-11-20-chantier-3-profils.md` |
 | Registre de parité | `docs/parity.md` (une ligne par élément du desktop, colonne Chantier 1-5, statut `todo` / `ported` / `adapted (raison)` / `dropped (raison)`) |
 | Journal d'exécution du chantier 2 (décisions, avancement : **fait foi**) | `.superpowers/sdd/2026-11-15-chantier-2-lecteur/progress.md` (ignoré par git) |
+| Journal d'exécution du chantier 3 (décisions R-C3-x, points mineurs reportés : **fait foi**) | `.superpowers/sdd/2026-11-20-chantier-3-profils/progress.md` (ignoré par git) |
 | Captures finales du chantier 1 (4 plateformes × 5 écrans) | `.superpowers/screenshots/chantier-1/` (ignoré par git) |
+| Captures du chantier 3 (finales : `final-*`) | `.superpowers/screenshots/chantier-3/` (ignoré par git) |
 
 L'auteur parle français. Les réponses se font en français, le code et les commits en anglais.
 
@@ -40,7 +43,7 @@ L'auteur parle français. Les réponses se font en français, le code et les com
 - **Compte Apple Developer prêté** par un ami (équipe `G7UL7XV2ZF`, « maxime CHEMIN »). Bundle `com.seoloon.flick`.
   - Ne rien toucher dessus : ni certificat, ni identifiant, ni appareil. **Ne jamais signer ni enregistrer d'appareil** : toutes les compilations se font avec `CODE_SIGNING_ALLOWED=NO`.
   - L'auteur a le rôle Developer. Les certificats et la distribution passent par l'ami.
-- **TestFlight** : à la fin du **chantier 2** (lecteur), pas avant.
+- **TestFlight** : à la fin du **chantier 2** (lecteur), pas avant. Voir « Signature App Store » au §3 pour l'état actuel.
   - Il faudra alors l'icône de l'app et un numéro de version.
   - L'ami devra créer la fiche App Store Connect et donner l'accès « Cloud Managed Distribution Certificate », ou faire l'envoi lui-même.
 - L'auteur a autorisé le **mode autonome** pour enchaîner tous les chantiers (1 → 2 → 3 → 4 → 5) sans attendre sa validation à chaque tâche.
@@ -49,6 +52,7 @@ L'auteur parle français. Les réponses se font en français, le code et les com
 
 - **Chantier 1 fusionné dans `main`** le 2026-11-15 (avance rapide jusqu'à `7d2d92a`, après relecture finale et une vague de corrections relue). La branche `chantier-1-socle` est supprimée.
 - **Chantier 2 terminé** sur la branche `chantier-2-lecteur` (partie de `main` à `7d2d92a`, tête `d6a8944`) : 21 tâches du plan + la tâche 21a (touches multimédia, écran verrouillé, Centre de contrôle) ajoutée par le contrôleur, chacune relue ; relecture finale de toute la branche + une vague de corrections relue. **Pas encore fusionné dans `main`** : la fusion attend l'accord de l'auteur.
+- **Chantier 3 terminé** sur la branche `chantier-3-profils` : 16 tâches, chacune relue. Elle contient aussi `main` (fusion `432b1b2` : icônes, manifeste de confidentialité, signature Release, option `CONFIGURATION` de `build-all`, `ExportOptions-*.plist`). Registre de parité : zéro `todo` pour le chantier 3. **Pas encore fusionné dans `main`** : à décider avec l'auteur.
 - **Aucun push** n'a été fait (le dépôt n'a pas de remote).
 - `FlickSwift.xcodeproj/xcuserdata/.../xcschememanagement.plist` est modifié localement par l'auteur. On le laisse hors de tout commit.
 - `.env.local`, ignoré par git, contient l'adresse, l'utilisateur et le mot de passe du **serveur Jellyfin de test** (Seoflix, Jellyfin 12.1). Ces valeurs ne doivent jamais être affichées ni commitées.
@@ -69,6 +73,14 @@ L'auteur parle français. Les réponses se font en français, le code et les com
 
 Tests : 338, tous verts (après la vague de corrections de la relecture finale). Les trois SDK compilent sans avertissement.
 
+### Signature App Store (état au 2026-11-21, aucun secret ici)
+
+- Le Release utilise la **signature manuelle** : « Apple Distribution: maxime CHEMIN (G7UL7XV2ZF) » et trois profils « Flick iOS App Store », « Flick tvOS App Store », « Flick macOS App Store » (expirent le **2027-11-20**) ; l'installeur macOS est « 3rd Party Mac Developer Installer ». Le Debug reste non signé (`scripts/run.sh`).
+- Certificats, clés et profils vivent dans `AppleDev/` (ignoré par git) et dans le trousseau de session. Rien de tout cela ne va dans le dépôt, dans un commit ni dans un journal.
+- Envoi : avec la clé d'API **individuelle** de l'auteur (identifiant de clé dans la mémoire de l'assistant, jamais dans le dépôt) ; `scripts/ExportOptions-ios|tvos|macos.plist` décrivent les exports.
+- **En attente de l'auteur** : le premier `xcodebuild archive` signé attend que l'auteur autorise `codesign` à utiliser la clé privée « Seoloon » du trousseau (boîte de dialogue macOS, « Toujours autoriser »).
+- **Risque à l'envoi** : les frameworks MPVKit (OpenSSL compris) n'embarquent aucun manifeste de confidentialité ; Apple peut refuser avec ITMS-91061. Si oui : manifestes ajoutés côté app ou version de MPVKit qui les fournit.
+
 ### Ce que le chantier 2 ajoute
 
 - `FlickPlayback` (moteur de décision porté du desktop, choix d'engin D4, AirPlay D7), `FlickCapabilities`, lecture Jellyfin et Plex.
@@ -78,6 +90,47 @@ Tests : 338, tous verts (après la vague de corrections de la relecture finale).
 - Audio sur Apple TV (tâche 21b) : aucune app tierce ne peut envoyer Dolby / DTS tels quels sur iOS / tvOS ; tout sort en PCM multicanal (sans perte pour TrueHD / DTS-HD MA, sans objets Atmos / DTS:X). Le PCM garde le nombre de canaux de la source, plafonné par la route (`DecisionEngine.pcmOutputChannels`) ; le macOS garde la règle du desktop. Réglages : groupe passthrough masqué sur iOS, note « Home cinema receiver » en lecture seule sur tvOS.
 - Lancer l'app sans certificat : `scripts/run.sh [mac|iphone|ipad|tv]` (compile sans signature et lance ; Xcode Run exige un certificat de signature).
 - Journal complet (toutes les décisions prises en autonomie, avec leur coût si elles sont fausses, et les points mineurs reportés) : `.superpowers/sdd/2026-11-15-chantier-2-lecteur/progress.md`, gardé jusqu'à la fusion. Liste de vérifications de l'auteur : `task-21-report.md` du même dossier, reprise au §5.
+
+### Ce que le chantier 3 ajoute
+
+- **Profils** (parité `profiles.rs` / `pin.rs` / `lib/profiles.ts`) :
+  - `FlickCore` : modèle `Profile`, `ProfilesConfig`, modes A / B / C ; `FlickStorage` : `Pin.swift` (Argon2id, verrouillage progressif), `Profiles.swift` (règles pures, `profiles.json` via `Store`) ;
+  - `FlickCatalog` : `ProfileService` (état, modes, édition, découverte Jellyfin / Plex, changement de profil, PIN Plex Home) ; `ServerRegistry` filtre les connexions par profil (`setLoadable`) ;
+  - `FlickUI` : « Who's watching? » (surcouche plein écran), éditeur, section Profiles des réglages, changement rapide (barre latérale / avatar de la barre d'onglets / onglet profil tvOS), pavé PIN, « Your Preferences » (réglages personnels), `AppModel.switchProfile`.
+- **Favoris** : route `.favorites`, entrée « Favourites » dès qu'un serveur est connecté.
+- **Pages personnes TMDB** : client TMDB (`FlickProviders`), `PeopleService` (fusion des détails, cache 1 jour), page personne, distribution cliquable dans la fiche ; section **Metadata** des réglages (clé TMDB au Trousseau, entrée `tmdb-key`).
+- **Reliquats du chantier 2** (tâche 1) : `readAt` sur `MediaItem`, `answeredAt` sur `PlaybackPatch` (une copie lue entre le Start et la réponse au Stop compte comme fraîche).
+- Tests : 783 verts (`FLICK_MPV_TESTS=1`, hors tests live) ; tests live Jellyfin 4 verts (1 sauté) le 2026-11-21 (sans écriture, le tour d'écriture reste sauté). Trois SDK en Debug et en Release sans signature : OK, aucun fichier GPL.
+
+### Décisions du plan (chantier 3)
+
+- **D1** PIN haché en Argon2id par swift-sodium (0.11.0 exact ; `m = 19456 KiB, t = 2, p = 1`, chaîne PHC ; la tranche tvOS de `Clibsodium` existe).
+- **D2** Règles pures dans `FlickStorage`, orchestration dans `FlickCatalog/ProfileService` (`@MainActor @Observable`) ; `ServerRegistry` ignore les profils et reçoit un filtre.
+- **D3** Nom du premier profil manuel : nom complet de l'utilisateur sur macOS, « Me » sur iOS / tvOS.
+- **D4** Changement rapide : barre latérale (macOS / iPad), avatar en fin de barre d'onglets (iPhone), onglet profil sur la barre tvOS provisoire (le chantier 4 le remplace).
+- **D5** Séquence de changement : fondu sortant, `resetForProfile()`, fondu entrant, `finishSwitch()`. Le cache SQLite n'est pas vidé (indexé par connexion).
+- **D6** Réglages personnels : `splitSettings` ; part partagée dans le `Store`, part personnelle dans `profile.prefs`.
+- **D7** Le PIN Plex se tape sur le même `PinPad` (4 chiffres).
+- **D8** Clé TMDB au Trousseau ; langue : réglage, sinon langue préférée, sinon `en-US`.
+- **D9** Routes `.favorites` et `.person` ; le sélecteur n'est pas une route mais une surcouche de `RootView`.
+- **D10** Aucun réseau réel dans les tests (`StubURLProtocol`).
+- **R-C3-1** Le « + » du sélecteur appelle `ProfileService.create` à la tâche 9, puis ouvre l'éditeur à la tâche 10.
+- **R-C3-2** `ServerRegistry.remove` / `setEnabled` sans contrôle de PIN, comme le desktop (le verrou est local, pas une protection contre l'accès aux fichiers) ; l'isolation vient du fait que l'écran Servers ne liste que les membres du profil actif. Aucune interface ne doit proposer de retirer une connexion hors du profil actif.
+- **R-C3-3** Garde de configuration séparée conservée comme au desktop (coût : 5 essais de plus par fenêtre de verrouillage en changeant de mode).
+- **R-C3-4** « Your Preferences » porté (Appearance, Playback, Subtitles seulement, comme `Settings.tsx` `personal=1`).
+
+### Points mineurs reportés qui méritent un coup d'œil de l'auteur
+
+(Liste complète : `progress.md` du chantier 3, lignes « minor (deferred) ».)
+- Connexion en attente (modes A / C) : la connexion re-signée peut s'attacher au profil précédent (le desktop fait pareil) : à trancher.
+- Réglage modifié pendant une fenêtre de changement de profil : il peut enregistrer les anciennes valeurs personnelles dans le nouveau profil (même course au desktop).
+- Pavé de déverrouillage sans bouton Annuler (le desktop en a un) ; sur iPhone, le pavé PIN du sélecteur a été resserré sous l'indicateur d'accueil.
+- Mac multi-fenêtres : le sélecteur rapide d'une autre fenêtre peut réapparaître ; Échap de la seconde fenêtre va au dialogue caché de la coque.
+- Favoris vides : l'ambiance précédente reste ; sélecteur fermé sans changement : Home sans ambiance.
+- Note « this computer » affichée aussi sur iOS / tvOS (précédent R-T13-2) ; titre « Your Preferences » 36 pt contre 44 px au desktop.
+- TMDB : `castOf` interpole `tmdbID` sans validation ; `setKey` peut utiliser un client construit avant le `await` (course avec `apply(http:)`).
+- Tests manquants : éditeur hébergé dans le sélecteur, nouvelle tentative du PIN propriétaire, fusion verrouillée, PIN différent à la confirmation.
+- Avertissement de compilation résiduel (chantier 2, fichier de la fusion `main`) : `nonisolated(unsafe)` superflu dans `MPVMetalLayer.swift`.
 
 ## 4. Règles apprises en cours de route (à suivre)
 
@@ -117,6 +170,7 @@ Tests : 338, tous verts (après la vague de corrections de la relecture finale).
 - **Disque limité** (environ 20 Gio libres le 2026-11-15).
   - Compiler uniquement avec `-derivedDataPath "<scratchpad>/dd"` (et `-clonedSourcePackagesDirPath "<scratchpad>/spm"` pour MPVKit), et `swift test --scratch-path "<scratchpad>/swiftpm"`.
   - Éteindre les simulateurs (`xcrun simctl shutdown all`) et vider ces dossiers en fin de travail.
+  - Un seul jeu de caches (`$SCRATCH/dd`, `$SCRATCH/spm`, `$SCRATCH/swiftpm`), même pour Release (`CONFIGURATION=Release DERIVED_DATA=... SPM_DIR=...`) : jamais un second dossier DerivedData. Vérifier `df -h /` avant chaque grosse compilation et s'arrêter sous 15 Gio. Claude nettoie lui-même les caches régénérables.
   - Ne rien supprimer hors du scratchpad sans l'accord de l'auteur. Les caches de compilation du projet sont régénérables.
 - Méthode : **superpowers:subagent-driven-development**. Une tâche = un implémenteur + un relecteur + des tours de correction. Le journal `progress.md` fait foi après une compaction. Les revues de sécurité automatiques ont trouvé de vrais problèmes (jetons, décompression d'images, TLS) : les traiter comme des constats Importants.
 
@@ -138,16 +192,31 @@ Réglé le 2026-11-15 : place disque, compte Jellyfin débloqué, D11 et D12 acc
    - Mac : HDR10 sur écran XDR, redimensionnement en direct, plein écran, mini-lecteur, AirPlay pendant une lecture mpv, touches multimédia, **HTTPS mpv dans l'app signée et sandboxée** (bloquant avant publication) ;
    - ampli : passthrough AC3 / E-AC3 / DTS / TrueHD, Atmos par AVPlayer, repli PCM ;
    - Seoflix dans l'app : MKV avec PGS / ASS, épisode avec Up Next et Skip Intro, changement de qualité, point de reprise mis à jour.
-4. Peut supprimer `~/Library/Developer/Xcode/DerivedData/FlickKit-alugggzgjlttnlauejufttcjhvcv` (2 Go, créé par erreur pendant la vague finale).
+4. **Chantier 3, sur ses appareils** :
+   - **Décider** : fusionner `chantier-3-profils` dans `main` ; autoriser `codesign` à utiliser la clé « Seoloon » pour la première archive signée (voir « Signature App Store », §3) ;
+   - **Apple TV, Siri Remote** : pavé PIN (focus des touches, y compris pendant un verrouillage), changement de profil depuis l'onglet profil, Manage Profiles ;
+   - **Mac, plusieurs fenêtres** : sélecteur rapide et « Who's watching? » avec deux fenêtres ouvertes ;
+   - **Plex Home réel** : un membre protégé par PIN (le PIN se tape sur le pavé, une erreur laisse réessayer), un membre sans PIN, un changement répété ;
+   - **TMDB réel** : saisir une vraie clé dans Metadata (le test de la clé, la déconnexion), ouvrir une page personne depuis la distribution, filmographie et biographie dans la langue réglée ;
+   - **Deux comptes Jellyfin sur un même serveur**, dont un **sans mot de passe** : création, changement de profil, historique et réglages séparés ;
+   - **PIN Flick** : définir, verrouillage après erreurs, déverrouillage, changement de mode (A / B / C) et fusion de profils ;
+   - **Photos de profil** : avatars Jellyfin / Plex réels (images servies avec le jeton), initiales de repli ;
+   - **Your Preferences** : réglages personnels propres à chaque profil, réglages partagés visibles par tous ;
+   - Favoris sur un vrai serveur, après une bascule depuis une fiche.
+5. Peut supprimer `~/Library/Developer/Xcode/DerivedData/FlickKit-alugggzgjlttnlauejufttcjhvcv` (2 Go, créé par erreur pendant la vague finale).
 
 ## 6. Prochaines étapes, dans l'ordre
 
-1. **Clôture du chantier 2** : fusion dans `main` après accord de l'auteur (§5.2), puis TestFlight (icône de l'app, numéro de version ; l'ami crée la fiche App Store Connect ou fait l'envoi, voir §2). Ensuite seulement, supprimer `.superpowers/sdd/2026-11-15-chantier-2-lecteur/`.
+1. **Clôture des chantiers 2 et 3** : fusion dans `main` après accord de l'auteur (§5.2), puis TestFlight (icône de l'app, numéro de version ; l'ami crée la fiche App Store Connect ou fait l'envoi, voir §2). Ensuite seulement, supprimer `.superpowers/sdd/2026-11-15-chantier-2-lecteur/`.
    - Reporté au chantier 3 : une copie lue entre le Start et la réponse au Stop compte comme fraîche (règle `lastPlayed >= since`) ; noter aussi ses limites au registre.
-2. **Chantiers 3 à 5** : pas encore de plan. Pour chacun : relire la spec §7 et les lignes du registre de ce chantier, écrire le plan (`superpowers:writing-plans`), puis l'exécuter de la même façon.
-   - 3 : profils et PIN, favoris et Watchlist, pages personnes TMDB, réglages TMDB.
+2. **Chantier 4 (suivant : Flick Frame)**, puis 5 : pas encore de plan. Pour chacun : relire la spec §7 et les lignes du registre de ce chantier, écrire le plan (`superpowers:writing-plans`), puis l'exécuter de la même façon.
+   - ~~3 : profils et PIN, favoris, pages personnes TMDB, réglages TMDB~~ : fait. Reste pour le 4 : remplacer l'onglet profil de la barre tvOS provisoire par l'avatar de Flick Frame (D4).
    - 4 : Flick Frame, intro, focus, manettes, vraie interface tvOS.
    - 5 : Flick Server (FlickSync, FlickDD, hors ligne), Admin, Debug, préparation App Store.
+
+### Plus tard / idées en attente
+
+- **Top Shelf tvOS** (aperçu en haut de l'écran d'accueil quand Flick est dans la rangée du haut) : rangées Continue Watching et Next Up, un clic ouvre la fiche, Lecture lance la lecture. Ajout propre à Apple (pas d'équivalent desktop). Demande une extension Top Shelf (TVTopShelfContentProvider), un App Group partagé app ↔ extension (instantané des rangées + images, aucun jeton), donc côté compte de l'ami : un identifiant d'app pour l'extension (ex. com.seoloon.flick.TopShelf), un App Group (ex. group.com.seoloon.flick) activé sur les deux, et les profils App Store tvOS régénérés. Reporté par l'auteur le 2026-11-21 (« on y reviendra en temps et en heure »).
 
 ## 7. Commandes utiles
 
@@ -159,6 +228,7 @@ xcodebuild -project FlickSwift.xcodeproj -scheme FlickSwift \
   -destination 'platform=iOS Simulator,name=iPhone 17' \
   -derivedDataPath "$SCRATCH/dd" CODE_SIGNING_ALLOWED=NO build                  # idem tvOS ('Apple TV …'), macOS ('platform=macOS')
 grep -E "\| 1 \|.*\| todo" docs/parity.md                                       # doit être vide (chantier 1)
+awk -F'|' '$4 ~ /^ *3 *$/ && $5 ~ /todo/' docs/parity.md                       # doit être vide (chantier 3)
 ```
 
 Simulateurs installés (runtimes iOS 27 et tvOS 27) : « iPhone 17 », « iPad Pro 13-inch (M5) », et une Apple TV tvOS 27.
