@@ -1,0 +1,5 @@
+{ "id": 7, "name": "X", "biography": "b", "combined_credits": { "cast": [
+  { "id": 1, "media_type": "tv", "name": "Talk", "character": "Self - Host", "vote_count": 9 },
+  { "id": 2, "media_type": "tv", "name": "Doc", "character": "Himself (archive footage)", "vote_count": 8 },
+  { "id": 3, "media_type": "movie", "title": "Real", "character": "Selma", "vote_count": 7 }
+] } }
