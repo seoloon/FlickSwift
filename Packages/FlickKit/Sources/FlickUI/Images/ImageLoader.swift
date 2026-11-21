@@ -57,17 +57,7 @@ public actor ImageLoader {
     /// A profile's picture from its public URL (no credentials sent), cached
     /// on disk under `avatarCacheKey`.
     public func avatar(_ url: URL) async throws -> Data {
-        let key = avatarCacheKey(url)
-        if let hit = await cache.get(key) { return hit }
-        if let running = inflight[key] { return try await running.value }
-        let task = Task { [cache, http] () throws -> Data in
-            let (bytes, _) = try await http.data(for: URLRequest(url: url), limit: ImageLoader.maxBytes)
-            try? await cache.put(key, data: bytes)
-            return bytes
-        }
-        inflight[key] = task
-        defer { inflight[key] = nil }
-        return try await task.value
+        try await fetchPublic(key: avatarCacheKey(url), url: url)
     }
 
     /// A TMDB picture (`"w185/abc.jpg"`) from its public host (no credentials
@@ -76,7 +66,18 @@ public actor ImageLoader {
         guard let url = TMDB.imageURL(rest) else {
             throw FlickError.invalid(FlickCode.imgTMDBPath.tag("This TMDB picture address is not valid."))
         }
-        let key = tmdbCacheKey(url)
+        return try await fetchPublic(key: tmdbCacheKey(url), url: url)
+    }
+
+    /// Palette of a TMDB photo (`/abc.jpg`): a person page lights the
+    /// background with it, like artwork does (`tmdb_palette`).
+    public func tmdbPalette(path: String) async throws -> Palette {
+        try PaletteExtractor.palette(from: try await tmdb("w185\(path)"))
+    }
+
+    /// A picture from a public URL: no credentials, cached under `key`, one
+    /// download per key at a time.
+    private func fetchPublic(key: String, url: URL) async throws -> Data {
         if let hit = await cache.get(key) { return hit }
         if let running = inflight[key] { return try await running.value }
         let task = Task { [cache, http] () throws -> Data in
@@ -87,12 +88,6 @@ public actor ImageLoader {
         inflight[key] = task
         defer { inflight[key] = nil }
         return try await task.value
-    }
-
-    /// Palette of a TMDB photo (`/abc.jpg`): a person page lights the
-    /// background with it, like artwork does (`tmdb_palette`).
-    public func tmdbPalette(path: String) async throws -> Palette {
-        try PaletteExtractor.palette(from: try await tmdb("w185\(path)"))
     }
 
     /// The palette of an image's smallest rendition, memoised.
