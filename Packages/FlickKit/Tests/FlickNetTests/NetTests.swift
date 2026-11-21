@@ -177,6 +177,12 @@ import FlickTestSupport
         #expect(next.value(forHTTPHeaderField: "Accept-Language") == "keep")
     }
 
+    @Test func theTMDBKeyNeverFollowsARedirectToAnotherOrigin() async throws {
+        let next = try await Self.followed(
+            "https://api.themoviedb.org/3/person/1?api_key=k", to: "https://elsewhere.example/3/person/1?api_key=k&language=en")
+        #expect(next.url?.query == "language=en")
+    }
+
     @Test func credentialsNeverFollowARedirectToPlainHTTP() async throws {
         let next = try await Self.followed("https://jf.example/Items/1", to: "http://jf.example/Items/1")
         #expect(next.value(forHTTPHeaderField: "Authorization") == nil)

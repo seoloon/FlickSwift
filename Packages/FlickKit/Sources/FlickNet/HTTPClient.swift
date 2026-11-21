@@ -150,8 +150,8 @@ public final class HTTPClient: Sendable {
 
     /// Headers that carry a server's credentials (Jellyfin, Plex).
     static let credentialHeaders = ["Authorization", "X-Emby-Authorization", "X-Emby-Token", "X-Plex-Token"]
-    /// Query items that carry one (Plex).
-    static let credentialQueryItems: Set<String> = ["x-plex-token"]
+    /// Query items that carry one (Plex's token, the TMDB key).
+    static let credentialQueryItems: Set<String> = ["x-plex-token", "api_key"]
 
     /// The request a redirect leads to: without its credentials when it
     /// leaves `origin` (another scheme, host or port: plain HTTP included).
