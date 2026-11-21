@@ -101,6 +101,7 @@ Tests : 338, tous verts (après la vague de corrections de la relecture finale).
   - Le test `noBareLiteralReachesSwiftUI` échoue sur tout `Text("…")`, `Button("…")`, `Label("…")`, `.accessibilityLabel("…")`… hors aperçus et démos.
   - Le catalogue (`Sources/FlickUI/Resources/Localizable.xcstrings`) se met à jour en compilant dans Xcode ; en ligne de commande, après un `swift build` : `xcrun xcstringstool sync Packages/FlickKit/Sources/FlickUI/Resources/Localizable.xcstrings --stringsdata "$SCRATCH"/swiftpm/out/Intermediates.noindex/FlickKit.build/Debug/FlickUI-t.build/Objects-normal/arm64/*.stringsdata`. Anglais seulement pour l'instant.
   - Pas encore traduits : les messages de `FlickError` (levés hors de FlickUI) et les libellés de FlickCore (`LibraryKind`, `ProviderKind`).
+  - Vérification Release (optimisation whole-module, que Debug ne voit pas) : `CONFIGURATION=Release scripts/build-all.sh`.
 - **Stockage selon la plateforme** (`Paths.standard()`) :
   - macOS / iOS : documents (`settings.json`, `servers.json`, `identity.json`) dans Application Support ; **tvOS : dans `UserDefaults`**, derrière la même API `Store` (tvOS ne garantit aucun fichier persistant ; environ 500 Ko). Tout nouveau document (profils du chantier 3…) passe par `Store`, jamais par un fichier à côté.
   - Caches (`cache.sqlite`, artwork) : dossier Caches partout. Jamais de repli silencieux vers un dossier temporaire pour les documents.

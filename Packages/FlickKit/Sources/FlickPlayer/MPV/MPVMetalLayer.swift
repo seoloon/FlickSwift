@@ -42,7 +42,11 @@ public final class MPVMetalLayer: CAMetalLayer, @unchecked Sendable {
         if Thread.isMainThread {
             super.setNeedsDisplay(rect)
         } else {
-            DispatchQueue.main.async { self.setSuperNeedsDisplay(rect) }
+            // The class is `@unchecked Sendable` by design (see above) and the
+            // call is funnelled to the main thread; Release's region analysis
+            // still cannot see that through the `CALayer` base class.
+            nonisolated(unsafe) let layer = self
+            DispatchQueue.main.async { layer.setSuperNeedsDisplay(rect) }
         }
     }
 
