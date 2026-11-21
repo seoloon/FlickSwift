@@ -24,10 +24,13 @@ enum HomeDemo {
         ("Blade Runner 2049", "Young Blade Runner K's discovery of a long-buried secret leads him to track down former Blade Runner Rick Deckard.", 25),
     ]
 
+    /// A server's blurhash placeholder, square once decoded whatever the picture's shape.
+    static let blurhash = "LEHV6nWB2yk8pyo0adR*.7kCMdnj"
+
     static func ref(_ i: Int) -> ItemRef { ItemRef(server: server, key: "\(i)") }
 
     static func images(_ i: Int) -> ImageSet {
-        func make(_ kind: ImageKind) -> ImageRef { ImageRef(item: ref(i), kind: kind, tag: "demo") }
+        func make(_ kind: ImageKind) -> ImageRef { ImageRef(item: ref(i), kind: kind, tag: "demo", blurhash: Self.blurhash) }
         return ImageSet(poster: make(.poster), backdrop: make(.backdrop), thumb: make(.thumb))
     }
 
@@ -63,8 +66,11 @@ enum HomeDemo {
         for item in all {
             let hue = Double(titles[(Int(item.id.key) ?? 0) % titles.count].2) / 360
             for ref in [item.images.poster, item.images.backdrop, item.images.thumb].compactMap({ $0 }) {
-                let landscape = ref.kind != .poster
-                guard let data = png(width: landscape ? 960 : 360, height: landscape ? 540 : 540, hue: hue, salt: Int(item.id.key) ?? 0) else { continue }
+                // Servers send pictures that are not the card's shape (posters as
+                // thumbs, stills as posters, small ones): odd keys do the same here.
+                let odd = (Int(item.id.key) ?? 0) % 2 == 1
+                let landscape = (ref.kind != .poster) != odd
+                guard let data = png(width: landscape ? 960 : (odd ? 200 : 360), height: landscape ? 540 : (odd ? 310 : 540), hue: hue, salt: Int(item.id.key) ?? 0) else { continue }
                 for size in ImageSize.allCases { try? await cache.put(cacheKey(ref, size: size), data: data) }
             }
         }

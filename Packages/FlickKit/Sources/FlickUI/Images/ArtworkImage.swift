@@ -30,18 +30,22 @@ public struct ArtworkImage: View {
     }
 
     public var body: some View {
-        ZStack {
-            Theme.card
-            if let blur {
-                Positioned(image: blur, contentMode: contentMode, anchor: anchor)
+        // The frame comes from the base colour alone: an aspect-fill picture in a
+        // ZStack would report its overflowing size and push the layout off-centre.
+        Theme.card
+            .overlay {
+                ZStack {
+                    if let blur {
+                        Positioned(image: blur, contentMode: contentMode, anchor: anchor)
+                    }
+                    if let loaded {
+                        Positioned(image: loaded, contentMode: contentMode, anchor: anchor)
+                            .transition(.opacity)
+                    }
+                }
             }
-            if let loaded {
-                Positioned(image: loaded, contentMode: contentMode, anchor: anchor)
-                    .transition(.opacity)
-            }
-        }
-        .clipped()
-        .task(id: LoadKey(ref: ref, size: size)) { await load() }
+            .clipped()
+            .task(id: LoadKey(ref: ref, size: size)) { await load() }
     }
 
     private func load() async {
@@ -67,22 +71,26 @@ public struct ArtworkImage: View {
 }
 
 /// A picture scaled to fit or fill, placed by `anchor` (CSS `object-position`).
-private struct Positioned: View {
+struct Positioned: View {
     let image: CGImage
     let contentMode: ContentMode
     let anchor: UnitPoint
 
     var body: some View {
-        if anchor == .center {
-            Image(decorative: image, scale: 1).resizable().aspectRatio(contentMode: contentMode)
-        } else {
-            GeometryReader { geo in
-                let size = Self.scaled(CGSize(width: image.width, height: image.height), into: geo.size, contentMode)
-                Image(decorative: image, scale: 1).resizable()
-                    .frame(width: size.width, height: size.height)
-                    .offset(x: (geo.size.width - size.width) * anchor.x, y: (geo.size.height - size.height) * anchor.y)
-            }
+        GeometryReader { geo in
+            let rect = Self.placement(CGSize(width: image.width, height: image.height), in: geo.size, contentMode, anchor)
+            Image(decorative: image, scale: 1).resizable()
+                .frame(width: rect.width, height: rect.height)
+                .offset(x: rect.minX, y: rect.minY)
         }
+    }
+
+    /// Where the picture is drawn inside a box of `box` size: scaled to fit or
+    /// fill, positioned by `anchor` (centred by default).
+    static func placement(_ image: CGSize, in box: CGSize, _ mode: ContentMode, _ anchor: UnitPoint) -> CGRect {
+        let size = scaled(image, into: box, mode)
+        return CGRect(x: (box.width - size.width) * anchor.x, y: (box.height - size.height) * anchor.y,
+                      width: size.width, height: size.height)
     }
 
     static func scaled(_ image: CGSize, into box: CGSize, _ mode: ContentMode) -> CGSize {
