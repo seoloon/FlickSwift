@@ -6,7 +6,7 @@ import SwiftUI
 struct TMDBLogo: View {
     var height: CGFloat = 14
 
-    private static let box = CGRect(x: 0, y: 0, width: 273.42, height: 35.52)
+    private nonisolated static let box = CGRect(x: 0, y: 0, width: 273.42, height: 35.52)
     private static let gradient = LinearGradient(
         colors: [Color(.sRGB, red: 0x90 / 255, green: 0xCE / 255, blue: 0xA1 / 255),
                  Color(.sRGB, red: 0x3C / 255, green: 0xBE / 255, blue: 0xC9 / 255),
