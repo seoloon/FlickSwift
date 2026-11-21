@@ -554,15 +554,25 @@ final class SystemNowPlaying: NowPlayingSystem {
     /// One `MPMediaItemArtwork` per picture, kept while it is shown.
     private func artwork(_ image: CGImage) -> MPMediaItemArtwork {
         if let artwork, artwork.image === image { return artwork.item }
+        let item = Self.artworkItem(image)
+        artwork = (image, item)
+        return item
+    }
+
+    /// The artwork of `image`. MediaPlayer asks for the picture on its own
+    /// queue (`jpegDataWithSize:` while it pushes the info), not on main:
+    /// the request handler is made here, off the main actor, so it is not
+    /// isolated to it (a closure made in this `@MainActor` class would be,
+    /// and Swift 6's runtime check traps when MediaPlayer calls it, the
+    /// crash on play of TestFlight 1.0 (1)). It only reads the picture.
+    nonisolated static func artworkItem(_ image: CGImage) -> MPMediaItemArtwork {
         let size = CGSize(width: image.width, height: image.height)
         #if canImport(UIKit)
         let picture = UIImage(cgImage: image)
         #else
         let picture = NSImage(cgImage: image, size: size)
         #endif
-        let item = MPMediaItemArtwork(boundsSize: size) { _ in picture }
-        artwork = (image, item)
-        return item
+        return MPMediaItemArtwork(boundsSize: size) { _ in picture }
     }
 
     private static func command(_ kind: RemoteCommandKind) -> MPRemoteCommand {
