@@ -55,12 +55,12 @@ public final class PeopleService {
 
     /// Checks the key with TMDB before it goes to the keychain (`tmdb_set_key`).
     public func setKey(_ key: String) async throws(FlickError) {
-        let client = try TMDB(http: http, key: key, base: base)
-        try await client.check()
+        try await TMDB(http: http, key: key, base: base).check()
         do {
             try Secrets.store(key.trimmingCharacters(in: .whitespacesAndNewlines), key: Self.keychainKey, in: secrets)
         } catch { throw Self.keychainError(error) }
-        tmdb = client
+        // Built again: new network settings may have come in during the check.
+        tmdb = try TMDB(http: http, key: key, base: base)
         tmdbConnected = true
     }
 

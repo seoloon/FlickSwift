@@ -86,6 +86,34 @@ import FlickTestSupport
         #expect(try Secrets.load(key: "tmdb-key", in: backend) == nil)
     }
 
+    /// New network settings applied while a key is being checked: the stored
+    /// client uses them, not the ones the check started with.
+    @Test func aKeySetDuringNewNetworkSettingsUsesTheNewOnes() async throws {
+        let cache = try MetadataCache(path: nil)
+        let catalog = Catalog(cache: cache, ttlSecs: 60)
+        let d = FakeProvider.makeDescriptor()
+        let id = ItemRef(server: d.id, key: "p1")
+        await catalog.add(FakeProvider(descriptor: d, person: PersonInfo(id: id, name: "Tom Hanks")))
+        let held = DispatchSemaphore(value: 0)
+        let (old, oldSession) = HTTPClient.recordingStub { _ in
+            _ = held.wait(timeout: .now() + 5)
+            return Self.json("{}")
+        }
+        let (new, newSession) = HTTPClient.recordingStub { _ in Self.json(#"{"results":[]}"#) }
+        let people = PeopleService(catalog: catalog, cache: cache, http: old, secrets: MemoryBackend(), tmdbBase: Self.base)
+
+        let setting = Task { @MainActor in try await people.setKey(Self.v3) }
+        await eventually { !oldSession.requests.isEmpty }
+        people.apply(http: new)
+        held.signal()
+        try await setting.value
+
+        #expect(people.tmdbConnected)
+        _ = await people.personDetails(id, name: "Tom Hanks", from: nil, language: "en-US")
+        #expect(oldSession.requests.count == 1, "only the check")
+        #expect(newSession.requests.count == 1, "the search goes through the new settings")
+    }
+
     @Test func detailsTellWhyTMDBDidNotContribute() async throws {
         let cache = try MetadataCache(path: nil)
         let catalog = Catalog(cache: cache, ttlSecs: 60)
