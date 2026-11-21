@@ -24,7 +24,7 @@ FlickDD), et un rendu cloné au millimètre.
 | Journal d'exécution du chantier 2 (décisions, avancement : **fait foi**) | `.superpowers/sdd/2026-11-15-chantier-2-lecteur/progress.md` (ignoré par git) |
 | Journal d'exécution du chantier 3 (décisions R-C3-x, points mineurs reportés : **fait foi**) | `.superpowers/sdd/2026-11-20-chantier-3-profils/progress.md` (ignoré par git) |
 | Captures finales du chantier 1 (4 plateformes × 5 écrans) | `.superpowers/screenshots/chantier-1/` (ignoré par git) |
-| Captures du chantier 3 (finales : `final-*`) | `.superpowers/screenshots/chantier-3/` (ignoré par git) |
+| Captures du chantier 3 (finales : dossier `final/`) | `.superpowers/screenshots/chantier-3/final/` (ignoré par git) |
 
 L'auteur parle français. Les réponses se font en français, le code et les commits en anglais.
 
@@ -52,7 +52,7 @@ L'auteur parle français. Les réponses se font en français, le code et les com
 
 - **Chantier 1 fusionné dans `main`** le 2026-11-15 (avance rapide jusqu'à `7d2d92a`, après relecture finale et une vague de corrections relue). La branche `chantier-1-socle` est supprimée.
 - **Chantier 2 terminé** sur la branche `chantier-2-lecteur` (partie de `main` à `7d2d92a`, tête `d6a8944`) : 21 tâches du plan + la tâche 21a (touches multimédia, écran verrouillé, Centre de contrôle) ajoutée par le contrôleur, chacune relue ; relecture finale de toute la branche + une vague de corrections relue. **Pas encore fusionné dans `main`** : la fusion attend l'accord de l'auteur.
-- **Chantier 3 terminé** sur la branche `chantier-3-profils` : 16 tâches, chacune relue. Elle contient aussi `main` (fusion `432b1b2` : icônes, manifeste de confidentialité, signature Release, option `CONFIGURATION` de `build-all`, `ExportOptions-*.plist`). Registre de parité : zéro `todo` pour le chantier 3. **Pas encore fusionné dans `main`** : à décider avec l'auteur.
+- **Chantier 3 terminé** sur la branche `chantier-3-profils` : 18 tâches, chacune relue (les 16 du plan, plus la tâche 17, navigation tvOS à la Siri Remote et tests d'interface `FlickTVUITests`, et la tâche 18, cadrage des images dans leurs cartes, ajoutées par R-C3-5 pour les blocages B1 et B2 signalés par l'auteur), puis relecture finale de la branche et une vague de corrections. Elle contient aussi `main` (fusion `432b1b2` : icônes, manifeste de confidentialité, signature Release, option `CONFIGURATION` de `build-all`, `ExportOptions-*.plist`). Registre de parité : zéro `todo` pour le chantier 3. **Pas encore fusionné dans `main`** : à décider avec l'auteur.
 - **Aucun push** n'a été fait (le dépôt n'a pas de remote).
 - `FlickSwift.xcodeproj/xcuserdata/.../xcschememanagement.plist` est modifié localement par l'auteur. On le laisse hors de tout commit.
 - `.env.local`, ignoré par git, contient l'adresse, l'utilisateur et le mot de passe du **serveur Jellyfin de test** (Seoflix, Jellyfin 12.1). Ces valeurs ne doivent jamais être affichées ni commitées.
@@ -100,7 +100,7 @@ Tests : 338, tous verts (après la vague de corrections de la relecture finale).
 - **Favoris** : route `.favorites`, entrée « Favourites » dès qu'un serveur est connecté.
 - **Pages personnes TMDB** : client TMDB (`FlickProviders`), `PeopleService` (fusion des détails, cache 1 jour), page personne, distribution cliquable dans la fiche ; section **Metadata** des réglages (clé TMDB au Trousseau, entrée `tmdb-key`).
 - **Reliquats du chantier 2** (tâche 1) : `readAt` sur `MediaItem`, `answeredAt` sur `PlaybackPatch` (une copie lue entre le Start et la réponse au Stop compte comme fraîche).
-- Tests : 783 verts (`FLICK_MPV_TESTS=1`, hors tests live) ; tests live Jellyfin 4 verts (1 sauté) le 2026-11-21 (sans écriture, le tour d'écriture reste sauté). Trois SDK en Debug et en Release sans signature : OK, aucun fichier GPL.
+- Tests : 791 verts (`FLICK_MPV_TESTS=1`, hors tests live) après la vague de corrections de la relecture finale ; tests d'interface tvOS `FlickTVUITests` 8/8 sur « Flick UITest TV » (réglages, ajout de serveurs, dialogues, Home et fiche, onglets, grille, sélecteur de saisons, « Mark as watched ») ; tests live Jellyfin 4 verts (1 sauté) le 2026-11-21 (sans écriture, le tour d'écriture reste sauté). Trois SDK en Debug et en Release sans signature : OK, aucun fichier GPL.
 
 ### Décisions du plan (chantier 3)
 
@@ -118,6 +118,9 @@ Tests : 338, tous verts (après la vague de corrections de la relecture finale).
 - **R-C3-2** `ServerRegistry.remove` / `setEnabled` sans contrôle de PIN, comme le desktop (le verrou est local, pas une protection contre l'accès aux fichiers) ; l'isolation vient du fait que l'écran Servers ne liste que les membres du profil actif. Aucune interface ne doit proposer de retirer une connexion hors du profil actif.
 - **R-C3-3** Garde de configuration séparée conservée comme au desktop (coût : 5 essais de plus par fenêtre de verrouillage en changeant de mode).
 - **R-C3-4** « Your Preferences » porté (Appearance, Playback, Subtitles seulement, comme `Settings.tsx` `personal=1`).
+- **R-C3-5** B1 (tvOS : la télécommande n'atteignait pas le contenu des réglages, impossible d'ajouter un serveur) et B2 (iPhone : images décalées dans leurs cartes) corrigés avant la relecture finale : tâches 17 et 18.
+- **R-C3-6** Ne jamais capturer ni éteindre un simulateur que l'auteur utilise peut-être : captures sur un simulateur cloné réservé (« Flick Capture iPhone », « Flick UITest TV »).
+- **R-C3-7** Un utilisateur découvert (mode B) reste rattaché à son serveur physique : quand la connexion qu'il désigne est retirée, il passe sur une autre connexion au même serveur (même type, même `remoteID`), et ne disparaît qu'avec la dernière ; un membre Plex Home protégé reste donc soumis à son PIN Plex.
 
 ### Points mineurs reportés qui méritent un coup d'œil de l'auteur
 
@@ -127,8 +130,10 @@ Tests : 338, tous verts (après la vague de corrections de la relecture finale).
 - Pavé de déverrouillage sans bouton Annuler (le desktop en a un) ; sur iPhone, le pavé PIN du sélecteur a été resserré sous l'indicateur d'accueil.
 - Mac multi-fenêtres : le sélecteur rapide d'une autre fenêtre peut réapparaître ; Échap de la seconde fenêtre va au dialogue caché de la coque.
 - Favoris vides : l'ambiance précédente reste ; sélecteur fermé sans changement : Home sans ambiance.
-- Note « this computer » affichée aussi sur iOS / tvOS (précédent R-T13-2) ; titre « Your Preferences » 36 pt contre 44 px au desktop.
-- TMDB : `castOf` interpole `tmdbID` sans validation ; `setKey` peut utiliser un client construit avant le `await` (course avec `apply(http:)`).
+- Titre « Your Preferences » 36 pt contre 44 px au desktop.
+- R-C3-7 ne répare que les retraits faits par Flick Swift : une entrée `discovered` qui désigne déjà une connexion disparue (fichier écrit avant ce correctif, ou par le desktop, qui a le même défaut) n'est pas rattachée ; la découverte suivante (sélecteur) la remplace.
+- TMDB : `castOf` interpole `tmdbID` sans validation.
+- Capture tvOS de la page personne (`final/tv-person.png`) : seul l'état sans clé TMDB (normal : aucune clé dans les démos).
 - Tests manquants : éditeur hébergé dans le sélecteur, nouvelle tentative du PIN propriétaire, fusion verrouillée, PIN différent à la confirmation.
 - Avertissement de compilation résiduel (chantier 2, fichier de la fusion `main`) : `nonisolated(unsafe)` superflu dans `MPVMetalLayer.swift`.
 
@@ -161,16 +166,17 @@ Tests : 338, tous verts (après la vague de corrections de la relecture finale).
   - L'identité d'installation est exclue des sauvegardes (macOS / iOS).
 - **Drapeaux d'un titre** (`AppModel.overrides`) : un correctif partiel (`FlagOverride` : `played`, `positionMs` seulement quand `played` change, `favorite`) fusionné champ par champ sur les données fraîches, comme `lib/itemMenu.ts`. Après tout changement fait depuis l'app (bascule ; au chantier 2, rapport de lecture), `AppModel.commit` incrémente `homeGeneration`, qui fait partie de l'identifiant de tâche de Home (`homeKey`) : tout écran qui affiche ces drapeaux et reste vivant sous la fiche (Favoris au chantier 3) l'ajoute à son `.task(id:)`.
 - **Démarrage** : Home, Libraries et Search ne chargent qu'une fois `AppModel.ready` (le premier `restore()` du registre fait), qui fait partie de leur identifiant de tâche.
-- **Réseau** : ATS désactivé (`NSAllowsArbitraryLoads` seul, sans `NSAllowsLocalNetworking`, qui le neutraliserait). Les en-têtes et paramètres de jeton (`Authorization`, `X-Emby-*`, `X-Plex-Token`) ne suivent jamais une redirection vers une autre origine ; les images passent par `HTTPClient.data(for:limit:)` (32 Mio) et sont refusées au-delà de 50 Mpx.
+- **Réseau** : ATS désactivé (`NSAllowsArbitraryLoads` seul, sans `NSAllowsLocalNetworking`, qui le neutraliserait). Les en-têtes et paramètres de jeton (`Authorization`, `X-Emby-*`, `X-Plex-Token`, la clé TMDB `api_key`) ne suivent jamais une redirection vers une autre origine ; les images passent par `HTTPClient.data(for:limit:)` (32 Mio) et sont refusées au-delà de 50 Mpx.
 - **Les lancements de démo n'écrivent jamais les vrais réglages.** En DEBUG, tout `-FlickDemo*` tourne sur un dossier temporaire avec des secrets en mémoire.
 - **Drapeaux DEBUG** pour les captures sans serveur :
   - `-FlickDemo` (Home), `-FlickDemoDetail`, `-FlickDemoSeries`, `-FlickDemoLibraries`, `-FlickDemoMovies`, `-FlickDemoGrid`, `-FlickDemoScrolled`, `-FlickDemoServers`, `-FlickDemoComponents`, `-FlickDemoNoBlur`, `-FlickDemoSettings <section>`, ainsi que ceux de Search (voir `RootView.swift` et `AppModel.launch`) ;
   - sur macOS, `-FlickSnapshot <png>` (`screencapture` n'a pas l'autorisation ici). Lancer les captures une à la fois et attendre environ 25 s que la démo charge.
-- **Tests d'interface tvOS (télécommande Siri)** : cible `FlickTVUITests`, schéma du même nom, sur un simulateur réservé aux tests (`xcrun simctl clone "Apple TV 4K (3rd generation)" "Flick UITest TV"`, jamais celui où l'auteur a son serveur) : `xcodebuild test -project FlickSwift.xcodeproj -scheme FlickTVUITests -destination 'platform=tvOS Simulator,name=Flick UITest TV' -derivedDataPath "$SCRATCH/dd" -clonedSourcePackagesDirPath "$SCRATCH/spm" CODE_SIGNING_ALLOWED=NO` ; démos sans réseau (`-FlickDemoServers fake` : ajouts Jellyfin et Plex simulés).
+- **Tests d'interface tvOS (télécommande Siri)** : cible `FlickTVUITests`, schéma du même nom, sur un simulateur réservé aux tests (`xcrun simctl clone "Apple TV 4K (3rd generation)" "Flick UITest TV"`, jamais celui où l'auteur a son serveur) : `xcodebuild test -project FlickSwift.xcodeproj -scheme FlickTVUITests -destination 'platform=tvOS Simulator,name=Flick UITest TV' -derivedDataPath "$SCRATCH/dd" -clonedSourcePackagesDirPath "$SCRATCH/spm" CODE_SIGNING_ALLOWED=NO` ; démos sans réseau (`-FlickDemoServers fake` : ajouts Jellyfin et Plex simulés ; `-FlickDemo` suivi de `-FlickDemoGrid`, `-FlickDemoSeries` ou `-FlickDemoDetail` pour la grille, le sélecteur de saisons et « Mark as watched »). Une zone de commandes qui ne couvre pas toute la largeur (bandeau, sélecteur, actions d'une fiche) prend `.tvFocusSection()`, sinon « haut » depuis une carte de droite ne l'atteint pas.
+- **Simulateurs** : captures et tests sur des clones réservés (« Flick Capture iPhone », « Flick UITest TV ») ; ne jamais capturer ni éteindre un simulateur de l'auteur, et n'éteindre que ceux qu'on a démarrés (R-C3-6).
 - **Compte Jellyfin de test : au plus UNE tentative de connexion réelle**, puis on s'arrête en cas d'échec. Débloqué par l'auteur ; `JellyfinLiveTests` 3/3 verts le 2026-11-15.
 - **Disque limité** (environ 20 Gio libres le 2026-11-15).
   - Compiler uniquement avec `-derivedDataPath "<scratchpad>/dd"` (et `-clonedSourcePackagesDirPath "<scratchpad>/spm"` pour MPVKit), et `swift test --scratch-path "<scratchpad>/swiftpm"`.
-  - Éteindre les simulateurs (`xcrun simctl shutdown all`) et vider ces dossiers en fin de travail.
+  - Éteindre les simulateurs qu'on a démarrés (`xcrun simctl shutdown <nom>`, jamais `all` si l'auteur en utilise un) et vider ces dossiers en fin de travail.
   - Un seul jeu de caches (`$SCRATCH/dd`, `$SCRATCH/spm`, `$SCRATCH/swiftpm`), même pour Release (`CONFIGURATION=Release DERIVED_DATA=... SPM_DIR=...`) : jamais un second dossier DerivedData. Vérifier `df -h /` avant chaque grosse compilation et s'arrêter sous 15 Gio. Claude nettoie lui-même les caches régénérables.
   - Ne rien supprimer hors du scratchpad sans l'accord de l'auteur. Les caches de compilation du projet sont régénérables.
 - Méthode : **superpowers:subagent-driven-development**. Une tâche = un implémenteur + un relecteur + des tours de correction. Le journal `progress.md` fait foi après une compaction. Les revues de sécurité automatiques ont trouvé de vrais problèmes (jetons, décompression d'images, TLS) : les traiter comme des constats Importants.
@@ -195,7 +201,8 @@ Réglé le 2026-11-15 : place disque, compte Jellyfin débloqué, D11 et D12 acc
    - Seoflix dans l'app : MKV avec PGS / ASS, épisode avec Up Next et Skip Intro, changement de qualité, point de reprise mis à jour.
 4. **Chantier 3, sur ses appareils** :
    - **Décider** : fusionner `chantier-3-profils` dans `main` ; autoriser `codesign` à utiliser la clé « Seoloon » pour la première archive signée (voir « Signature App Store », §3) ;
-   - **Apple TV, Siri Remote** : pavé PIN (focus des touches, y compris pendant un verrouillage), changement de profil depuis l'onglet profil, Manage Profiles ;
+   - **Revérifier B1 et B2 sur ses appareils** : Apple TV, Réglages › Servers → ajouter un serveur à la télécommande seule (B1) ; iPhone, images bien cadrées dans leurs cartes (Next Up, affiches) (B2) ;
+   - **Apple TV, Siri Remote** : pavé PIN (focus des touches, y compris pendant un verrouillage), changement de profil depuis l'onglet profil, Manage Profiles ; grille d'une bibliothèque (tri et filtre atteints depuis n'importe quelle carte), sélecteur de saisons, « Mark as watched » qui garde le focus ;
    - **Mac, plusieurs fenêtres** : sélecteur rapide et « Who's watching? » avec deux fenêtres ouvertes ;
    - **Plex Home réel** : un membre protégé par PIN (le PIN se tape sur le pavé, une erreur laisse réessayer), un membre sans PIN, un changement répété ;
    - **TMDB réel** : saisir une vraie clé dans Metadata (le test de la clé, la déconnexion), ouvrir une page personne depuis la distribution, filmographie et biographie dans la langue réglée ;
@@ -209,7 +216,6 @@ Réglé le 2026-11-15 : place disque, compte Jellyfin débloqué, D11 et D12 acc
 ## 6. Prochaines étapes, dans l'ordre
 
 1. **Clôture des chantiers 2 et 3** : fusion dans `main` après accord de l'auteur (§5.2), puis TestFlight (icône de l'app, numéro de version ; l'ami crée la fiche App Store Connect ou fait l'envoi, voir §2). Ensuite seulement, supprimer `.superpowers/sdd/2026-11-15-chantier-2-lecteur/`.
-   - Reporté au chantier 3 : une copie lue entre le Start et la réponse au Stop compte comme fraîche (règle `lastPlayed >= since`) ; noter aussi ses limites au registre.
 2. **Chantier 4 (suivant : Flick Frame)**, puis 5 : pas encore de plan. Pour chacun : relire la spec §7 et les lignes du registre de ce chantier, écrire le plan (`superpowers:writing-plans`), puis l'exécuter de la même façon.
    - ~~3 : profils et PIN, favoris, pages personnes TMDB, réglages TMDB~~ : fait. Reste pour le 4 : remplacer l'onglet profil de la barre tvOS provisoire par l'avatar de Flick Frame (D4).
    - 4 : Flick Frame, intro, focus, manettes, vraie interface tvOS.
