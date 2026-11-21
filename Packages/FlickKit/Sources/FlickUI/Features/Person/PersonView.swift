@@ -126,7 +126,8 @@ struct PersonView: View {
                     .accessibilityAddTraits(.isHeader)
                 ScrollView(.horizontal) {
                     LazyHStack(alignment: .top, spacing: metrics.cardGap) {
-                        ForEach(known, id: \.tmdbID) { KnownForCard(credit: $0) }
+                        // TMDB numbers movies and series separately: the kind is part of the id.
+                        ForEach(known, id: \.self) { KnownForCard(credit: $0) }
                     }
                     .padding(.top, 24)
                     .padding(.bottom, 40)
@@ -182,7 +183,8 @@ private struct PersonPhotoView: View {
             for photo in candidates {
                 let image: CGImage? = switch photo {
                 case .tmdb(let path): await TMDBImage.load("h632\(path)", loader: loader)
-                case .server(let ref): loader != nil ? await ArtworkImage.fetch(ref, size: .large, loader: loader!) : nil
+                case .server(let ref):
+                    if let loader { await ArtworkImage.fetch(ref, size: .large, loader: loader) } else { nil }
                 }
                 guard !Task.isCancelled else { return }
                 if let image {
