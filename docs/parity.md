@@ -63,12 +63,12 @@ Une ligne par commande enregistrée dans `generate_handler!`. Le client Swift n'
 | `DESK/app/src/commands/cast.rs` | `cast_stop` | 2 | adapted (AirPlay natif : AVRoutePickerView, bascule vers AVPlayer, HLS demandé au serveur si nécessaire ; spec §4.3 et §5) | `Packages/FlickKit/Sources/FlickPlayer/AirPlayCoordinator.swift` (route rendue à l'appareil → `.local` à la même position) ; `Packages/FlickKit/Tests/FlickPlayerTests/AirPlayCoordinatorTests.swift` |
 | `DESK/app/src/commands/cast.rs` | `cast_pair_begin` | 2 | dropped (appairage HAP géré par le système ; spec §4.3) | — |
 | `DESK/app/src/commands/cast.rs` | `cast_pair_finish` | 2 | dropped (appairage HAP géré par le système ; spec §4.3) | — |
-| `DESK/app/src/commands/people.rs` | `tmdb_status` | 3 | todo |  |
-| `DESK/app/src/commands/people.rs` | `tmdb_set_key` | 3 | todo |  |
-| `DESK/app/src/commands/people.rs` | `tmdb_remove_key` | 3 | todo |  |
-| `DESK/app/src/commands/people.rs` | `person_details` | 3 | todo |  |
-| `DESK/app/src/commands/people.rs` | `person_server` | 3 | todo |  |
-| `DESK/app/src/commands/people.rs` | `person_items` | 3 | todo |  |
+| `DESK/app/src/commands/people.rs` | `tmdb_status` | 3 | ported | `Packages/FlickKit/Sources/FlickCatalog/PeopleService.swift`; `Packages/FlickKit/Tests/FlickCatalogTests/PeopleServiceTests.swift` |
+| `DESK/app/src/commands/people.rs` | `tmdb_set_key` | 3 | ported | `Packages/FlickKit/Sources/FlickCatalog/PeopleService.swift`; `Packages/FlickKit/Tests/FlickCatalogTests/PeopleServiceTests.swift` |
+| `DESK/app/src/commands/people.rs` | `tmdb_remove_key` | 3 | ported | `Packages/FlickKit/Sources/FlickCatalog/PeopleService.swift`; `Packages/FlickKit/Tests/FlickCatalogTests/PeopleServiceTests.swift` |
+| `DESK/app/src/commands/people.rs` | `person_details` | 3 | ported | `Packages/FlickKit/Sources/FlickCatalog/PeopleService.swift`; `Packages/FlickKit/Tests/FlickCatalogTests/PeopleServiceTests.swift` |
+| `DESK/app/src/commands/people.rs` | `person_server` | 3 | ported | `Packages/FlickKit/Sources/FlickCatalog/PeopleService.swift`; `Packages/FlickKit/Tests/FlickCatalogTests/PeopleServiceTests.swift` |
+| `DESK/app/src/commands/people.rs` | `person_items` | 3 | ported | `Packages/FlickKit/Sources/FlickCatalog/PeopleService.swift`; `Packages/FlickKit/Tests/FlickCatalogTests/PeopleServiceTests.swift` |
 | `DESK/app/src/commands/flicksync.rs` | `flicksync_status` | 5 | todo |  |
 | `DESK/app/src/commands/flicksync.rs` | `flicksync_create` | 5 | todo |  |
 | `DESK/app/src/commands/flicksync.rs` | `flicksync_join` | 5 | todo |  |
@@ -108,7 +108,7 @@ Une ligne par commande enregistrée dans `generate_handler!`. Le client Swift n'
 | `DESK/app/src/commands/system.rs` | `set_fullscreen` | 4 | todo |  |
 | `DESK/app/src/commands/system.rs` | `window_pip` | 2 | adapted (macOS : mini-lecteur, `MiniPlayerWindow` : la fenêtre entière passe à 24 % de la largeur de l'écran visible, bornée 256–640 pt, en 16:9, à 24 pt du coin bas droit, `.floating`, taille mini 256 × 144, boutons de fenêtre masqués ; un plein écran est quitté d'abord ; au retour, cadre, niveau, taille mini, zoom et plein écran reviennent ; à la fermeture du lecteur, cadre rendu puis plein écran rendu par `WindowFullscreen` ; marche avec les deux engins, D15 ; sous-titres ×2,2 par `setPictureInPicture`. iOS / iPadOS / tvOS : PiP système `AVPictureInPictureController` sur la source de l'engin, sinon relance sur AVPlayer à la même position, `engine-native-pip`, sinon indisponible ; départ automatique en arrière-plan sur iOS, `canStartPictureInPictureAutomaticallyFromInline`, quand l'engin en cours a une source ; sur macOS, PiP système proposé depuis la surcouche du mini-lecteur quand il est possible ; spec §5) | `Packages/FlickKit/Sources/FlickUI/Features/Player/MiniPlayerWindow.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Player/PiPController.swift`, `Packages/FlickKit/Sources/FlickPlayer/PictureInPicture.swift` (`pictureInPictureRoute`, `SystemPictureInPictureController`) ; `Packages/FlickKit/Tests/FlickUITests/PictureInPictureTests.swift` (`pipUsesTheEngineSourceWhenThereIsOne`, `pipSwitchesToTheNativePlayerAtTheSamePosition`, `pipIsUnavailableForAnIneligibleFileWithoutTranscoding`, `miniWindowRestoresFrameAndFullscreen`) |
 | `DESK/app/src/commands/system.rs` | `palette` | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Images/ImageLoader.swift` (`palette`; the app command is wired in task 12) |
-| `DESK/app/src/commands/system.rs` | `tmdb_palette` | 3 | todo |  |
+| `DESK/app/src/commands/system.rs` | `tmdb_palette` | 3 | ported | `Packages/FlickKit/Sources/FlickUI/Images/ImageLoader.swift` (`tmdbPalette`); `Packages/FlickKit/Tests/FlickUITests/ImageLoaderTests.swift` |
 | `DESK/app/src/commands/system.rs` | `cache_clear` | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Shell/AppModel.swift` (`clearArtworkCache`), `Packages/FlickKit/Sources/FlickUI/Features/Settings/SettingsSections.swift` |
 | `DESK/app/src/commands/updates.rs` | `update_check` | 1 | dropped (mise à jour intégrée supprimée : App Store ; spec §5) | — |
 | `DESK/app/src/commands/updates.rs` | `update_install` | 1 | dropped (mise à jour intégrée supprimée : App Store ; spec §5) | — |
@@ -438,7 +438,7 @@ Un fichier de tests = une ligne. Les tests sont portés en Swift Testing par le 
 
 | Desktop | Élément | Chantier | Statut | Swift |
 |---|---|---|---|---|
-| `DESK/app/src/commands/people.rs` | app/src/commands/people.rs (4 tests) | 3 | todo |  |
+| `DESK/app/src/commands/people.rs` | app/src/commands/people.rs (4 tests) | 3 | ported | `Packages/FlickKit/Sources/FlickCatalog/PeopleService.swift`; `Packages/FlickKit/Tests/FlickCatalogTests/PeopleServiceTests.swift` |
 | `DESK/app/src/downloads.rs` | app/src/downloads.rs (1 test) | 5 | todo |  |
 | `DESK/app/src/images.rs` | app/src/images.rs (2 tests) | 1 | ported | `Packages/FlickKit/Sources/FlickUI/Images/ImageLoader.swift`, `Palette.swift` (avatar/TMDB/local routes: later chantiers) |
 | `DESK/app/src/offline.rs` | app/src/offline.rs (2 tests) | 5 | todo |  |

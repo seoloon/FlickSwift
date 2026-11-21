@@ -100,3 +100,18 @@ private func setup(url: String, headers: [String: String] = [:]) async throws ->
     #expect(session.requests[0].value(forHTTPHeaderField: "Authorization") == nil)
     #expect(await cache.get(avatarCacheKey(url)) == Data([7, 7, 7]))
 }
+
+@Test func tmdbPaletteLoadsTheW185PhotoOnceAndCachesItUnderTheTMDBKey() async throws {
+    let cache = try tempCache()
+    let catalog = Catalog(cache: try MetadataCache(path: nil), ttlSecs: 60)
+    let png = solidPNG(red: 10, green: 200, blue: 10)
+    let (client, session) = HTTPClient.recordingStub { _ in (200, [:], png) }
+    let loader = ImageLoader(cache: cache, catalog: catalog, http: client)
+    let a = try await loader.tmdbPalette(path: "/abc.jpg")
+    let b = try await loader.tmdbPalette(path: "/abc.jpg")
+    #expect(a == b && !a.colors.isEmpty)
+    #expect(session.requests.map { $0.url?.absoluteString } == ["https://image.tmdb.org/t/p/w185/abc.jpg"])
+    #expect(session.requests[0].value(forHTTPHeaderField: "Authorization") == nil)
+    #expect(await cache.get(tmdbCacheKey(URL(string: "https://image.tmdb.org/t/p/w185/abc.jpg")!)) == png)
+    await #expect(throws: FlickError.self) { _ = try await loader.tmdbPalette(path: "/../x.jpg") }
+}

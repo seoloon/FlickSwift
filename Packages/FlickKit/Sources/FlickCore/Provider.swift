@@ -48,6 +48,8 @@ public protocol MediaProvider: Sendable {
     /// `query.genre` is matched ignoring case and accents; an unknown genre is
     /// an empty list, not an error.
     func byGenre(_ query: GenreQuery) async throws -> [MediaItem]
+    /// What the server knows about a person (an id from a credit).
+    func person(_ id: ItemRef) async throws -> PersonInfo
     /// Movies and series featuring a person, found by `hint` when it is a
     /// person of this server, else by name.
     func personItems(_ name: String, hint: ItemRef?) async throws -> [MediaItem]
@@ -79,6 +81,10 @@ extension MediaProvider {
 
     public func byGenre(_ query: GenreQuery) async throws -> [MediaItem] {
         throw FlickError.unsupported("browsing by genre")
+    }
+
+    public func person(_ id: ItemRef) async throws -> PersonInfo {
+        throw FlickError.unsupported("person details")
     }
 
     public func personItems(_ name: String, hint: ItemRef?) async throws -> [MediaItem] {

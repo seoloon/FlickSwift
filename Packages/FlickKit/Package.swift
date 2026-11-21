@@ -34,7 +34,7 @@ let package = Package(
         .target(name: "FlickProviders", dependencies: ["FlickCore", "FlickNet", "FlickStorage"]),
         .testTarget(name: "FlickProvidersTests", dependencies: ["FlickProviders", "FlickCore", "FlickNet", "FlickTestSupport"], resources: [.copy("Fixtures")]),
         .target(name: "FlickCatalog", dependencies: ["FlickCore", "FlickNet", "FlickStorage", "FlickProviders"]),
-        .testTarget(name: "FlickCatalogTests", dependencies: ["FlickCatalog", "FlickCore", "FlickNet", "FlickStorage", "FlickTestSupport"]),
+        .testTarget(name: "FlickCatalogTests", dependencies: ["FlickCatalog", "FlickCore", "FlickNet", "FlickStorage", "FlickProviders", "FlickTestSupport"]),
         .target(name: "FlickUI", dependencies: ["FlickCatalog", "FlickPlayback", "FlickPlayer", "FlickCapabilities"], resources: [.process("Resources/Localizable.xcstrings"), .copy("Resources/Licenses"), .copy("Resources/Fonts"), .copy("Resources/Certificates")]),
         .testTarget(name: "FlickUITests", dependencies: ["FlickUI", "FlickCore", "FlickNet", "FlickStorage", "FlickCatalog", "FlickPlayer", "FlickPlayback", "FlickCapabilities", "FlickTestSupport"]),
         .target(name: "FlickPlayer", dependencies: ["FlickCore", "FlickNet", "FlickPlayback", "FlickCapabilities", "FlickCatalog", .product(name: "MPVKit", package: "MPVKit")]),

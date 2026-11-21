@@ -3,6 +3,7 @@ import FlickCore
 import FlickNet
 import FlickStorage
 import FlickCatalog
+import FlickProviders
 
 /// Fetches artwork through the provider that owns it, caching bytes on disk.
 /// Port of `load` in `DESK/app/src/images.rs` (the `oneshot-img` protocol is
@@ -67,6 +68,31 @@ public actor ImageLoader {
         inflight[key] = task
         defer { inflight[key] = nil }
         return try await task.value
+    }
+
+    /// A TMDB picture (`"w185/abc.jpg"`) from its public host (no credentials
+    /// sent), cached on disk under `tmdbCacheKey`. `load_tmdb` in `images.rs`.
+    public func tmdb(_ rest: String) async throws -> Data {
+        guard let url = TMDB.imageURL(rest) else {
+            throw FlickError.invalid(FlickCode.imgTMDBPath.tag("This TMDB picture address is not valid."))
+        }
+        let key = tmdbCacheKey(url)
+        if let hit = await cache.get(key) { return hit }
+        if let running = inflight[key] { return try await running.value }
+        let task = Task { [cache, http] () throws -> Data in
+            let (bytes, _) = try await http.data(for: URLRequest(url: url), limit: ImageLoader.maxBytes)
+            try? await cache.put(key, data: bytes)
+            return bytes
+        }
+        inflight[key] = task
+        defer { inflight[key] = nil }
+        return try await task.value
+    }
+
+    /// Palette of a TMDB photo (`/abc.jpg`): a person page lights the
+    /// background with it, like artwork does (`tmdb_palette`).
+    public func tmdbPalette(path: String) async throws -> Palette {
+        try PaletteExtractor.palette(from: try await tmdb("w185\(path)"))
     }
 
     /// The palette of an image's smallest rendition, memoised.

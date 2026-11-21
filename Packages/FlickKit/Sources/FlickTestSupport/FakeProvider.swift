@@ -24,6 +24,7 @@ public final class FakeProvider: PlaybackProvider, Sendable {
         public var similar: [MediaItem]?
         public var favorites: [MediaItem]?
         public var personItems: [MediaItem]?
+        public var person: PersonInfo?
         public var genres: [String]?
         public var byGenre: [MediaItem]?
         public var item: MediaItem?
@@ -79,6 +80,7 @@ public final class FakeProvider: PlaybackProvider, Sendable {
         similar: [MediaItem]? = nil,
         favorites: [MediaItem]? = nil,
         personItems: [MediaItem]? = nil,
+        person: PersonInfo? = nil,
         genres: [String]? = nil,
         byGenre: [MediaItem]? = nil,
         item: MediaItem? = nil,
@@ -90,7 +92,7 @@ public final class FakeProvider: PlaybackProvider, Sendable {
         self.descriptor = descriptor
         self.state = Mutex(Configuration(
             delay: delay, error: error, homeRows: homeRows, libraries: libraries, search: search,
-            similar: similar, favorites: favorites, personItems: personItems, genres: genres,
+            similar: similar, favorites: favorites, personItems: personItems, person: person, genres: genres,
             byGenre: byGenre, item: item, children: children, adjacent: adjacent, itemsByKind: itemsByKind
         ))
     }
@@ -146,6 +148,7 @@ public final class FakeProvider: PlaybackProvider, Sendable {
     public func favorites(limit: Int) async throws -> [MediaItem] { try await answer("favorites", \.favorites) }
     public func genres(_ kind: ItemKind) async throws -> [String] { try await answer("genres", \.genres) }
     public func byGenre(_ query: GenreQuery) async throws -> [MediaItem] { try await answer("byGenre", \.byGenre) }
+    public func person(_ id: ItemRef) async throws -> PersonInfo { try await answer("person", \.person) }
     public func personItems(_ name: String, hint: ItemRef?) async throws -> [MediaItem] { try await answer("personItems", \.personItems) }
 
     public func imageURL(_ image: ImageRef, size: ImageSize) throws -> URL {

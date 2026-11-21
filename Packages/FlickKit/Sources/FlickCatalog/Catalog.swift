@@ -173,6 +173,12 @@ public actor Catalog {
         return Aggregated(data: Merge.dedupe(all), issues: issues)
     }
 
+    /// What the person's own server knows about them (`nil` if it cannot say).
+    public func person(_ id: ItemRef) async -> PersonInfo? {
+        guard let provider = try? provider(id.server) else { return nil }
+        return try? await provider.person(id)
+    }
+
     /// A person's movies and series on every server; the same title on
     /// several servers is merged. Servers that cannot search people are
     /// left out quietly.

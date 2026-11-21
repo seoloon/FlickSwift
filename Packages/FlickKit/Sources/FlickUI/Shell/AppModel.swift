@@ -107,6 +107,8 @@ public final class AppModel {
     public let registry: ServerRegistry
     /// Multi-user profiles: who uses the app, which connections load.
     public let profiles: ProfileService
+    /// Person pages and the TMDB key.
+    public let people: PeopleService
     public let catalog: Catalog
     public let images: ImageLoader
 
@@ -224,6 +226,7 @@ public final class AppModel {
         // Before the first restore (`start()`): it decides what loads. It
         // reads the shared settings, as `settings.json` holds them.
         self.profiles = ProfileService(store: store, registry: registry, settings: { store.loadSettings() })
+        self.people = PeopleService(catalog: catalog, cache: metadata, http: http, secrets: secrets)
         self.ambient = AmbientState(images: images)
         self.capabilities = capabilities
         self.makeSession = makeSession ?? Self.systemSession
@@ -597,8 +600,9 @@ public final class AppModel {
             return
         }
         appliedNetwork = settings.network
-        enqueue { [images, registry] in
+        enqueue { [images, registry, people] in
             await images.setHTTP(client)
+            people.apply(http: client)
             await registry.apply(http: client)
         }
     }
