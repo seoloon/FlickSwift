@@ -161,7 +161,71 @@ final class RemoteNavigationTests: XCTestCase {
         }
     }
 
+    /// A library's grid: up from a card on the right of the first row, past
+    /// the end of the sort and filter strips, reaches them.
+    func testLibraryGridControlsAreReachableFromAnyCard() {
+        launch("-FlickDemo", "-FlickDemoGrid")
+        let controls = ["A–Z", "Recently Added", "Release Date", "Rating", "All", "Unwatched"]
+        let last = app.buttons["Unwatched"]
+        XCTAssertTrue(last.waitForExistence(timeout: 15))
+        let down = moveDown(until: { controls.contains($0) })
+        XCTAssertTrue(controls.contains(focusedLabel), "the controls are reachable (focus went \(down))")
+        press(.down)
+        XCTAssertFalse(controls.contains(focusedLabel), "down from the controls reaches the grid (focus on \(focusedLabel))")
+        for _ in 0..<12 where focused.frame.minX <= last.frame.maxX { press(.right) }
+        XCTAssertGreaterThan(focused.frame.minX, last.frame.maxX, "a card right of the controls (focus on \(focusedLabel))")
+        press(.up)
+        XCTAssertTrue(controls.contains(focusedLabel), "up from a right-hand card reaches the controls (focus on \(focusedLabel))")
+    }
+
+    /// A series' page: up from an episode on the right reaches the season
+    /// picker, and up from there the page's actions.
+    func testSeriesSeasonPickerIsReachableFromAnyEpisode() {
+        launch("-FlickDemo", "-FlickDemoSeries")
+        let seasons = ["Season 1", "Season 2", "Season 3"]
+        let actions = ["Mark as watched", "Mark as unwatched", "Add to favourites", "Remove from favourites"]
+        let picker = app.buttons["Season 3"]
+        XCTAssertTrue(picker.waitForExistence(timeout: 15))
+        let down = moveDown(until: { seasons.contains($0) })
+        XCTAssertTrue(seasons.contains(focusedLabel), "the season picker is reachable (focus went \(down))")
+        press(.down)
+        XCTAssertFalse(seasons.contains(focusedLabel), "down from the picker reaches the episodes (focus on \(focusedLabel))")
+        for _ in 0..<8 where focused.frame.minX <= picker.frame.maxX { press(.right) }
+        XCTAssertGreaterThan(focused.frame.minX, picker.frame.maxX, "an episode right of the picker (focus on \(focusedLabel))")
+        press(.up)
+        XCTAssertTrue(seasons.contains(focusedLabel), "up from a right-hand episode reaches the season picker (focus on \(focusedLabel))")
+        press(.up)
+        XCTAssertTrue(actions.contains(focusedLabel), "up from the picker reaches the page's actions (focus on \(focusedLabel))")
+    }
+
+    /// A film's page: Mark as watched turns Resume into Play; the remote's
+    /// focus stays on the button that was pressed.
+    func testMarkAsWatchedKeepsTheFocus() {
+        launch("-FlickDemo", "-FlickDemoDetail")
+        let mark = app.buttons["Mark as watched"]
+        XCTAssertTrue(mark.waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["Start over"].exists, "the film was started: Resume and Start Over")
+        for _ in 0..<4 where !mark.hasFocus { press(.right) }
+        XCTAssertTrue(mark.hasFocus, "Mark as watched is reachable (focus on \(focusedLabel))")
+        press(.select)
+        XCTAssertTrue(app.buttons["Mark as unwatched"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Start over"].exists, "watched: Play only")
+        sleep(1)
+        XCTAssertEqual(focusedLabel, "Mark as unwatched", "focus stays on the button pressed")
+    }
+
     // MARK: Helpers
+
+    /// Presses down until `found` holds for the focused label (at most 6
+    /// times); the labels focus went through.
+    private func moveDown(until found: (String) -> Bool) -> [String] {
+        var trail = [focusedLabel]
+        for _ in 0..<6 where !found(focusedLabel) {
+            press(.down)
+            trail.append(focusedLabel)
+        }
+        return trail
+    }
 
     private func launch(_ arguments: String...) {
         continueAfterFailure = false

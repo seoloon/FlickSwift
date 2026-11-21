@@ -23,6 +23,8 @@ struct EpisodeList: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, metrics.gutter)
+                // The whole width: up from any episode reaches the picker.
+                .tvFocusSection()
                 .padding(.bottom, 8)
             }
             if let current = model.currentSeason, let episodes = model.episodes(season: current) {

@@ -19,6 +19,9 @@ struct DetailView: View {
     @State private var model: DetailModel
     @State private var shown = false
     @State private var attempt = 0
+    /// Play took the remote's focus when the page opened: a Play that comes
+    /// later (Mark as watched turns Resume into Play) leaves it where it is.
+    @State private var playTookFocus = false
     /// The status bar / title bar height the page draws under: the back button and the title clear it.
     @State private var topInset: CGFloat = 0
 
@@ -110,6 +113,8 @@ struct DetailView: View {
             // The block rises; only its text fades (glass must not sit under a fading ancestor).
             .offset(y: shown ? 0 : 20)
         }
+        // The whole width: up from any card below, or down from any tab, reaches the actions.
+        .tvFocusSection()
         .background(alignment: .top) { HeroBackdrop(image: item.images.backdrop ?? item.images.thumb).ignoresSafeArea(edges: .top) }
         .task {
             withAnimation(Motion.reduced(Motion.enter, intensity: intensity, reduceMotion: reduceMotion)) { shown = true }
@@ -138,7 +143,8 @@ struct DetailView: View {
                 case .play, .resume:
                     FlickButton(button.label, icon: "play", iconFilled: true, variant: .primary, size: .lg) { Self.press(button, router: router) }
                         // The page opens on Play with the remote, not on the tab bar.
-                        .takesRemoteFocusOnAppear()
+                        .takesRemoteFocusOnAppear(!playTookFocus)
+                        .onAppear { playTookFocus = true }
                 case .startOver:
                     FlickButton(button.label, icon: "arrow.counterclockwise", size: .lg, label: L("Start over")) { Self.press(button, router: router) }
                 }

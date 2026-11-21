@@ -18,10 +18,10 @@ extension View {
     }
 
     /// tvOS: this control takes the remote's focus when it appears (a page's
-    /// main action, such as a title's Play). It also remembers it, as
-    /// `remembersRemoteFocus`.
-    func takesRemoteFocusOnAppear() -> some View {
-        modifier(RemoteFocusMemory(takeOnAppear: true))
+    /// main action, such as a title's Play), unless `take` is false. It also
+    /// remembers it, as `remembersRemoteFocus`.
+    func takesRemoteFocusOnAppear(_ take: Bool = true) -> some View {
+        modifier(RemoteFocusMemory(takeOnAppear: take))
     }
 
     /// tvOS: a control that had the remote's focus when the screen under it

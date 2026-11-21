@@ -72,6 +72,9 @@ struct LibraryGridView: View {
             controlStrips.frame(maxWidth: .infinity, alignment: .leading)
             ScrollView(.horizontal) { controlStrips }.scrollIndicators(.hidden)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        // The whole width: up from any card of the first row, or down from any tab, reaches them.
+        .tvFocusSection()
     }
 
     private var controlStrips: some View {
