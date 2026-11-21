@@ -36,6 +36,7 @@ struct Sidebar: View {
         let settings = items.first { $0.id == "settings" }
         VStack(alignment: .leading, spacing: 4) {
             Brand(collapsed: collapsed)
+            SidebarProfile(collapsed: collapsed)
             VStack(spacing: 2) {
                 ForEach(main) { item in button(item) }
             }

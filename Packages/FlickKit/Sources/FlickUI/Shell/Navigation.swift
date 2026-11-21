@@ -48,6 +48,8 @@ public final class Router {
     private(set) var dialog: PresentedDialog?
     /// The playback on screen over the current page (the desktop's `/play`).
     private(set) var player: PlayIntent?
+    /// Bumped by `startOver`: every screen of this window is built afresh.
+    private(set) var epoch = 0
 
     /// Section of each `path` entry, so Back restores the highlight.
     @ObservationIgnored private var sections: [String] = []
@@ -103,6 +105,13 @@ public final class Router {
     /// history of ours behind (a page opened directly).
     public func goBack() {
         if hasAppHistory { back() } else { go(.home) }
+    }
+
+    /// Back to Home with every screen built afresh (another profile in
+    /// use: nothing the previous one loaded survives in a screen's state).
+    func startOver() {
+        go(.home)
+        epoch &+= 1
     }
 
     /// Opens the player over the current page (`playPath`).

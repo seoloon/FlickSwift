@@ -10,11 +10,15 @@ extension EnvironmentValues {
 
 private struct AvatarFlight: ViewModifier {
     var id: ProfileID
+    var enabled: Bool
     @Environment(\.profileAvatarFlight) private var flight
 
     func body(content: Content) -> some View {
         if let flight {
-            content.matchedGeometryEffect(id: id, in: flight)
+            // Off, it answers to an id of its own: never a second source of
+            // this profile's flight (the picker's avatar while it shows),
+            // and the view keeps its identity when it turns back on.
+            content.matchedGeometryEffect(id: enabled ? AnyHashable(id) : AnyHashable("resting-\(id)"), in: flight)
         } else {
             content
         }
@@ -22,8 +26,10 @@ private struct AvatarFlight: ViewModifier {
 }
 
 extension View {
-    /// This profile's avatar, flying wherever its next appearance is.
-    func profileAvatarFlight(_ id: ProfileID) -> some View { modifier(AvatarFlight(id: id)) }
+    /// This profile's avatar, flying wherever its next appearance is;
+    /// `enabled` false keeps it out of the flight (the shell's avatar while
+    /// "Who's watching?" shows its own).
+    func profileAvatarFlight(_ id: ProfileID, enabled: Bool = true) -> some View { modifier(AvatarFlight(id: id, enabled: enabled)) }
 }
 
 /// "Who's watching?", over the whole window (D9: an overlay of `RootView`,
@@ -34,6 +40,8 @@ extension View {
 /// profile loads, and the picker gives way to Home.
 struct ProfilePicker: View {
     @State private var model: ProfilePickerModel
+    /// What a profile's sheet changes, opened over the picker.
+    var actions: ProfileActions
     @Environment(AppModel.self) private var app
     @Environment(Router.self) private var router
     @Environment(\.animationIntensity) private var intensity
@@ -49,8 +57,9 @@ struct ProfilePicker: View {
     }
 
     /// `pick`: a profile to open at once (the switcher's way in for one that needs typing).
-    init(services: ProfilePickerModel.Services, pick: ProfileID? = nil) {
+    init(services: ProfilePickerModel.Services, actions: ProfileActions, pick: ProfileID? = nil) {
         _model = State(initialValue: ProfilePickerModel(services: services, pick: pick))
+        self.actions = actions
     }
 
     private var compact: Bool {
@@ -72,7 +81,8 @@ struct ProfilePicker: View {
         @Bindable var model = model
         GeometryReader { geometry in
             ScrollView {
-                VStack(spacing: compact ? 32 : 48) {
+                // A phone with a pad on screen: everything tighter, so it fits above the home indicator.
+                VStack(spacing: compact ? (model.onTiles ? 32 : 16) : 48) {
                     header
                     if model.ready && model.onTiles {
                         tiles.transition(.opacity)
@@ -82,7 +92,7 @@ struct ProfilePicker: View {
                     }
                 }
                 .padding(.horizontal, compact ? 16 : 56)
-                .padding(.vertical, compact ? 24 : 48)
+                .padding(.vertical, compact ? (model.onTiles ? 24 : 8) : 48)
                 .frame(maxWidth: .infinity, minHeight: geometry.size.height)
             }
             .scrollBounceBehavior(.basedOnSize)
@@ -105,6 +115,7 @@ struct ProfilePicker: View {
         .onExitCommand(perform: router.dialog != nil || model.backHandled ? { back() } : nil)
         #endif
         .otherUserDialog(isPresented: $model.otherUser)
+        .profileEditor($model.editing, actions: actions)
         .task { await model.appear() }
         // The light follows the focused (or chosen) profile's colour.
         .onChange(of: model.light, initial: true) { model.lightChanged() }
@@ -123,7 +134,7 @@ struct ProfilePicker: View {
     private var header: some View {
         VStack(spacing: 24) {
             FlickMark(title: "Flick")
-                .frame(height: 56)
+                .frame(height: compact && !model.onTiles ? 40 : 56)
                 .phaseAnimator([0.96, 1.0]) { mark, phase in
                     mark.scaleEffect(model.introducing && animated(Motion.panel) != nil ? phase : 1)
                 } animation: { _ in .easeInOut(duration: 1.2) }
@@ -148,7 +159,7 @@ struct ProfilePicker: View {
         return FlowLayout(spacing: compact ? 24 : 40, lineSpacing: compact ? 32 : 48, centered: true) {
             ForEach(Array(model.cards.enumerated()), id: \.element.id) { i, card in
                 ProfileTile(card: card, selected: step?.id == card.id, dimmed: dimmed(card), index: i, size: tileSize,
-                            action: { choose(card) }) {
+                            onEdit: { model.edit(card) }, action: { choose(card) }) {
                     if step?.id == card.id, step?.stage == .loading {
                         ProgressRing(done: model.landed, size: tileSize)
                     }
@@ -159,7 +170,7 @@ struct ProfilePicker: View {
                 #endif
             }
             AddTile(label: model.addLabel, index: model.cards.count, size: tileSize) {
-                Task { await model.add() }
+                model.add()
             }
             .focused($focus, equals: .add)
             #if !os(tvOS)
@@ -188,9 +199,9 @@ struct ProfilePicker: View {
     // MARK: The chosen profile
 
     private func chosen(_ step: ProfilePickerModel.Step) -> some View {
-        // `size-40`; smaller on a phone so the pad fits under it.
-        let size: CGFloat = compact ? 112 : 160
-        return VStack(spacing: compact ? 20 : 32) {
+        // `size-40`; smaller on a phone so the pad fits under it, above the home indicator.
+        let size: CGFloat = compact ? 72 : 160
+        return VStack(spacing: compact ? 12 : 32) {
             ZStack {
                 ProfileAvatar(card: step.card, size: size)
                     .profileAvatarFlight(step.id)
@@ -199,7 +210,7 @@ struct ProfilePicker: View {
                 }
             }
             .frame(width: size, height: size)
-            Text(step.card.name).font(.system(size: 24, weight: .semibold)).lineLimit(1)
+            Text(step.card.name).font(.system(size: compact ? 20 : 24, weight: .semibold)).lineLimit(1)
                 .transition(.opacity)
             stage(step)
         }
@@ -209,14 +220,14 @@ struct ProfilePicker: View {
     private func stage(_ step: ProfilePickerModel.Step) -> some View {
         switch step.stage {
         case .pin:
-            PinPanel {
+            PinPanel(compact: compact) {
                 PinPad(title: L("Enter PIN"), hint: L("\(step.card.name)’s profile is protected."),
                        onSubmit: { await model.submitPIN($0) }, onCancel: back)
             }
             // The pad stays busy after `.ok`: each stage gets a pad of its own.
             .id(PickStage.pin)
         case .plexPin:
-            PinPanel {
+            PinPanel(compact: compact) {
                 VStack(spacing: 16) {
                     PinPad(title: L("Plex PIN"),
                            hint: step.plexWrong ? L("Wrong Plex PIN. Try again.") : L("This Plex Home member is protected by Plex."),
@@ -247,7 +258,7 @@ struct ProfilePicker: View {
     private var shortcuts: some View {
         Group {
             Button { back() } label: { Text(L("Back")) }.keyboardShortcut(.cancelAction)
-            if model.step == nil, model.ready, !model.otherUser {
+            if model.step == nil, model.ready, !model.otherUser, model.editing == nil {
                 ForEach(Array(model.cards.prefix(9).enumerated()), id: \.element.id) { i, card in
                     Button { choose(card) } label: { Text(verbatim: "\(i + 1)") }
                         .keyboardShortcut(KeyEquivalent(Character("\(i + 1)")), modifiers: [])
@@ -264,11 +275,14 @@ struct ProfilePicker: View {
 
 /// The pad on strong glass, rising into place.
 private struct PinPanel<Content: View>: View {
+    /// A phone: a thinner frame.
+    var compact = false
     @ViewBuilder var content: Content
 
     var body: some View {
         content
-            .padding(32)
+            .padding(.horizontal, compact ? 24 : 32)
+            .padding(.vertical, compact ? 20 : 32)
             .flickGlass(.strong, in: RoundedRectangle(cornerRadius: 32, style: .continuous))
             .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 48)), removal: .opacity.combined(with: .offset(y: 24))))
     }

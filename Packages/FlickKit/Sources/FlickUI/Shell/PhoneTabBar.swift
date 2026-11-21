@@ -1,8 +1,9 @@
 import SwiftUI
 
 /// iPhone navigation (and iPad in compact width): the same entries as the
-/// sidebar on a glass bar at the bottom. The selection is a soft pill that
-/// slides between tabs (`pill` spring); a focused tab turns white.
+/// sidebar on a glass bar at the bottom, ending with the active profile
+/// (the quick switch, D4). The selection is a soft pill that slides between
+/// tabs (`pill` spring); a focused tab turns white.
 struct PhoneTabBar: View {
     var items: [NavItem]
     var section: String
@@ -20,6 +21,7 @@ struct PhoneTabBar: View {
                     .accessibilityLabel(item.label)
                     .accessibilityAddTraits(item.id == section ? [.isSelected] : [])
             }
+            TabBarProfile()
         }
         .padding(5)
         .flickGlass(in: Capsule())

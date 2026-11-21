@@ -1,12 +1,12 @@
 import SwiftUI
 
 /// The sections of Settings so far, in the desktop's order. The desktop's
-/// other sections (Metadata, Flick Server, Profiles, Controls) arrive with
+/// other sections (Metadata, Flick Server, Controls) arrive with
 /// their chantier; General only holds *Start in Flick Frame* (chantier 4)
 /// and Updates is dropped (spec §5). Ids and titles are the desktop's
 /// (`Settings.tsx`).
 enum SettingsSection: String, CaseIterable, Hashable, Sendable {
-    case appearance, playback, audio, video, subtitles, servers, network, privacy, advanced
+    case appearance, playback, audio, video, subtitles, servers, profiles, network, privacy, advanced
 
     var title: String {
         switch self {
@@ -16,6 +16,7 @@ enum SettingsSection: String, CaseIterable, Hashable, Sendable {
         case .video: L("Video & HDR")
         case .subtitles: L("Subtitles")
         case .servers: L("Servers")
+        case .profiles: L("Profiles")
         case .network: L("Network & Cache")
         case .privacy: L("Notifications & Privacy")
         case .advanced: L("Advanced")

@@ -26,7 +26,7 @@ public struct RootView: View {
             // "Who's watching?" covers the app, outside the shell (D9), with
             // its own messages and dialogs above it.
             if app.showsPicker {
-                ProfilePicker(services: pickerServices, pick: pickerPick)
+                ProfilePicker(services: pickerServices, actions: .of(app, window: router), pick: app.pickerPick ?? pickerPick)
                     .modifier(ToastHost())
                     .flickDialogHost()
                     .transition(.opacity)
@@ -48,8 +48,11 @@ public struct RootView: View {
         .preferredColorScheme(.dark)
         .task { await app.start() }
         // The profile in use changed: this window goes back to Home (its
-        // pages are built afresh by `RouteStack`), the player included.
-        .onChange(of: app.profileEpoch) { router.go(.home) }
+        // pages are built afresh by `RouteStack`), the player included;
+        // the window whose Settings › Profiles made the change stays there.
+        .onChange(of: app.profileEpoch) {
+            if app.keepsPlace(router) { router.closePlayer() } else { router.startOver() }
+        }
         // No player across a switch: it closes as the screen fades out.
         .onChange(of: app.switchPhase) { _, phase in if phase == .leaving { router.closePlayer() } }
         // "Who's watching?" replaces the app: no player stays open under it.
@@ -58,6 +61,7 @@ public struct RootView: View {
         .task {
             let args = ProcessInfo.processInfo.arguments
             if args.contains("-FlickDemoProfiles") || args.contains("-FlickDemoPickerPin") { app.showsPicker = true }
+            if args.contains("-FlickDemoEditor") { router.go(.settings(section: SettingsSection.profiles.rawValue)) }
             if args.contains("-FlickDemoServers") { router.go(.settings(section: "servers")) }
             if let i = args.firstIndex(of: "-FlickDemoSettings"), i + 1 < args.count {
                 router.go(.settings(section: args[i + 1] == "licenses" ? "advanced" : args[i + 1] == "root" ? nil : args[i + 1]))
@@ -72,6 +76,8 @@ public struct RootView: View {
                 router.go(.libraries(kind: nil))
                 router.go(.library(first.id))
             }
+            // Last: going anywhere closes it.
+            if args.contains("-FlickDemoSwitcher") { router.openSwitcher() }
         }
         // `-FlickDemoPlayer <file>`: the player on a local file (`PlayerDemo`).
         .task { await PlayerDemo.start(app: app, router: router) }
@@ -110,7 +116,7 @@ extension RootView {
 
     private var profileAvatars: ProfileAvatarSource {
         #if DEBUG
-        if ProfilesDemo.isOn { return ProfilesDemo.avatars }
+        if ProfilesDemo.isOn || ProfilesDemo.inShell { return ProfilesDemo.avatars }
         #endif
         return app.profileAvatars
     }

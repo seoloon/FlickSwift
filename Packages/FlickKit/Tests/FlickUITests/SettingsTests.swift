@@ -26,13 +26,14 @@ import Synchronization
         #expect(try AppModel(paths: paths, secrets: MemoryBackend()).settings.appearance.blur == false)
     }
 
-    /// The sections of chantiers 1 and 2, in the desktop's order; the later
-    /// chantiers' sections are absent.
+    /// The sections of chantiers 1 to 3 so far, in the desktop's order
+    /// (Profiles after Servers); the later chantiers' sections are absent.
     @Test func laterChantiersSectionsAreAbsent() {
         let ids = SettingsSection.allCases.map(\.rawValue)
-        #expect(ids == ["appearance", "playback", "audio", "video", "subtitles", "servers", "network", "privacy", "advanced"])
+        #expect(ids == ["appearance", "playback", "audio", "video", "subtitles", "servers", "profiles", "network", "privacy", "advanced"])
         #expect(SettingsSection.video.title == "Video & HDR")
-        for later in ["metadata", "flickserver", "profiles", "controls", "updates"] {
+        #expect(SettingsSection(param: "profiles") == .profiles)
+        for later in ["metadata", "flickserver", "controls", "updates"] {
             #expect(SettingsSection(param: later) == nil)
         }
     }

@@ -147,6 +147,13 @@ public final class AppModel {
     /// "Who's watching?" covers the app (D9: an overlay of `RootView`, not a
     /// route). Opened at startup by the gate (`start()`), or by the person.
     var showsPicker = false
+    /// The profile the picker opens at once (`/profiles?pick=`: the quick
+    /// switch's way in for someone who needs something typed).
+    private(set) var pickerPick: ProfileID?
+    /// The window whose Settings › Profiles made the last profile change,
+    /// and the `profileEpoch` it led to: it stays where it is (the desktop
+    /// stays on Settings) while every other window goes back to Home.
+    @ObservationIgnored private var keptWindow: (epoch: Int, router: ObjectIdentifier)?
 
     @ObservationIgnored let imageCache: ImageCache
     @ObservationIgnored private var started = false
@@ -437,8 +444,10 @@ public final class AppModel {
     /// follows it: someone else in use, what the previous profile left goes
     /// (`resetForProfile`); otherwise the settings in force and the
     /// libraries are read again. The change's error is thrown after.
+    /// `keeping`: the window the change was made from (Settings ›
+    /// Profiles), which stays where it is (`keepsPlace`).
     @discardableResult
-    func changeProfiles<T>(_ change: (ProfileService) async throws(FlickError) -> T) async throws(FlickError) -> T {
+    func changeProfiles<T>(keeping window: Router? = nil, _ change: (ProfileService) async throws(FlickError) -> T) async throws(FlickError) -> T {
         let before = profiles.activeID
         let result: Result<T, FlickError>
         do { result = .success(try await change(profiles)) } catch { result = .failure(error) }
@@ -447,7 +456,7 @@ public final class AppModel {
             // the previous profile's server) before anything is reset, and
             // every window closes its player (`RootView`, `profileEpoch`).
             session?.stop()
-            await resetForProfile()
+            await resetForProfile(keeping: window)
         } else {
             adoptProfileSettings()
             await reloadLibraries()
@@ -460,7 +469,7 @@ public final class AppModel {
     /// (`profileEpoch`: back to Home, built afresh) and the libraries; the
     /// active profile's settings are applied. The metadata cache stays: it
     /// is keyed by connection.
-    func resetForProfile() async {
+    func resetForProfile(keeping window: Router? = nil) async {
         overrides = [:]
         playbackPatches = [:]
         for wait in settling.values { wait.cancel() }
@@ -468,9 +477,31 @@ public final class AppModel {
         homeGeneration &+= 1
         ambient.reset()
         profileEpoch &+= 1
+        keptWindow = window.map { (profileEpoch, ObjectIdentifier($0)) }
         libraries = []
         adoptProfileSettings()
         await reloadLibraries()
+    }
+
+    /// Whether `window` stays where it is after the last profile change: it
+    /// made the change from Settings › Profiles, which shows nothing of the
+    /// previous profile (the desktop stays on Settings and reloads). Every
+    /// other window goes back to Home, its pages built afresh.
+    func keepsPlace(_ window: Router) -> Bool {
+        guard let keptWindow, keptWindow.epoch == profileEpoch, keptWindow.router == ObjectIdentifier(window) else { return false }
+        return window.path.isEmpty && { if case .settings = window.root { true } else { false } }()
+    }
+
+    /// Opens "Who's watching?", on `pick` when it names someone.
+    func openPicker(pick: ProfileID? = nil) {
+        pickerPick = pick
+        showsPicker = true
+    }
+
+    /// "Who's watching?" gives way to the app.
+    func closePicker() {
+        showsPicker = false
+        pickerPick = nil
     }
 
     /// Takes in the active profile's personal settings (shared ones with

@@ -45,7 +45,6 @@ private final class Stub {
                 }
                 return SwitchOutcome(failed: [])
             },
-            addProfile: { (_, _) async throws(FlickError) in },
             finish: { self.finished.append($0) },
             fail: { self.failures.append($0) },
             lightUp: { _ in },
@@ -264,8 +263,9 @@ private func app(_ profiles: [Profile], server: ServerDescriptor) throws -> AppM
         let model = ProfilePickerModel(services: b.services)
         model.endIntro()
         #expect(model.addLabel == "Other User")
-        await model.add()
+        model.add()
         #expect(model.otherUser)
+        #expect(model.editing == nil)
 
         model.otherUser = false
         model.choose(ann)
@@ -273,8 +273,19 @@ private func app(_ profiles: [Profile], server: ServerDescriptor) throws -> AppM
         #expect(model.step == nil)
         #expect(!model.back(), "on the tiles there is nowhere to go back to")
 
+        // Modes A/C: "+" opens a new profile's sheet (created on save, R-C3-1);
+        // a tile's Edit opens that profile's.
         let a = Stub([ann], mode: .local)
-        #expect(ProfilePickerModel(services: a.services).addLabel == "Add Profile")
+        let local = ProfilePickerModel(services: a.services)
+        local.endIntro()
+        #expect(local.addLabel == "Add Profile")
+        local.add()
+        #expect(local.editing == .new)
+        local.edit(ann)
+        #expect(local.editing == .new, "one sheet at a time")
+        local.editing = nil
+        local.edit(ann)
+        #expect(local.editing == .card(ann))
     }
 
     /// A pick named on arrival (`?pick=`) opens that profile once the intro is over.

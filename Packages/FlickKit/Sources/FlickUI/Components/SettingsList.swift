@@ -338,6 +338,26 @@ struct LinkRow: View {
     }
 }
 
+/// A `LinkRow` whose value is a view (a profile's account pills).
+struct LinkViewRow<Value: View>: View {
+    var label: String
+    var action: () -> Void
+    var value: Value
+
+    init(_ label: String, action: @escaping () -> Void, @ViewBuilder value: () -> Value) {
+        self.label = label
+        self.action = action
+        self.value = value()
+    }
+
+    var body: some View {
+        RowShell(label: label, action: action) { _ in
+            value
+            Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).opacity(0.6)
+        }
+    }
+}
+
 /// A read-only fact inside a group.
 struct InfoRow<Value: View>: View {
     var label: String

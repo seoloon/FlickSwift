@@ -8,11 +8,31 @@ import FlickCatalog
 /// Sample profiles for debug builds: `-FlickDemoProfiles` opens "Who's
 /// watching?" on them (PIN 1234, 0000 locks), `-FlickDemoPickerPin` with
 /// the locked one chosen, `-FlickDemoPin` shows the PIN pad alone.
+/// `-FlickDemoSwitcher` puts Antoine in use and opens the quick switch,
+/// `-FlickDemoEditor` opens Élodie's sheet on Settings › Profiles, and
+/// `-FlickDemoSettings profiles` shows that section over the sample.
 enum ProfilesDemo {
     static var isOn: Bool {
         let args = ProcessInfo.processInfo.arguments
         return args.contains("-FlickDemoProfiles") || args.contains("-FlickDemoPickerPin")
     }
+
+    /// The shell, Settings › Profiles and the profile sheets show the sample.
+    static var inShell: Bool {
+        let args = ProcessInfo.processInfo.arguments
+        if isOn || args.contains("-FlickDemoSwitcher") || args.contains("-FlickDemoEditor") { return true }
+        guard let i = args.firstIndex(of: "-FlickDemoSettings"), i + 1 < args.count else { return false }
+        return args[i + 1] == "profiles"
+    }
+
+    /// Antoine in use (the shell, the quick switch), nobody in the picker.
+    static var state: ProfilesState {
+        ProfilesState(enabled: true, mode: .serverUsers, askOnStartup: true, active: isOn ? nil : cards[0].id,
+                      profiles: cards + [hidden], anyLocked: true)
+    }
+
+    private static let hidden = ProfileCard(id: ProfileID(), name: "Guest", color: "#a3a3a3", locked: false, hidden: true, merged: false,
+                                            accounts: [account("Home")])
 
     private static func account(_ server: String, kind: ProviderKind = .jellyfin, state: AccountState = .connected) -> ProfileAccount {
         ProfileAccount(kind: kind, serverName: server, userName: "demo", state: state, connection: nil,
@@ -52,7 +72,7 @@ extension ProfilesDemo {
     /// a switch takes a moment and says "Cinema" did not answer.
     @MainActor static func services(_ app: AppModel) -> ProfilePickerModel.Services {
         var live = ProfilePickerModel.Services.live(app)
-        live.state = { ProfilesState(enabled: true, mode: .serverUsers, askOnStartup: true, profiles: cards, anyLocked: true) }
+        live.state = { state }
         live.discover = {}
         live.checkPIN = { (_, pin) async throws(FlickError) in
             try? await Task.sleep(for: .milliseconds(300))
@@ -63,8 +83,23 @@ extension ProfilesDemo {
             try? await Task.sleep(for: .seconds(1.5))
             return SwitchOutcome(failed: ["Cinema"])
         }
-        live.addProfile = { (_, _) async throws(FlickError) in }
         return live
+    }
+
+    /// Settings › Profiles, the sheets and the quick switch over the sample:
+    /// PIN 1234, nothing saved; Élodie's sheet opens with `-FlickDemoEditor`.
+    @MainActor static func actions(_ app: AppModel, window: Router) -> ProfileActions {
+        var actions = ProfileActions.inert(state: { state })
+        actions.connections = { app.registry.entries(all: true) }
+        actions.checkPIN = { (_, pin) async throws(FlickError) in
+            try? await Task.sleep(for: .milliseconds(300))
+            if pin != "1234" { throw .wrongPin }
+        }
+        actions.openPicker = { app.openPicker(pick: $0) }
+        actions.open = { window.go($0) }
+        actions.show = { app.show($0) }
+        actions.fail = { app.show($0) }
+        return actions
     }
 }
 

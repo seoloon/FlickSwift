@@ -6,9 +6,11 @@ import FlickCore
 /// (`AccountPills.tsx`).
 struct AccountPills: View {
     var accounts: [ProfileAccount]
+    /// Where each row of pills sits (`justify-center`, `-end`, `-start`).
+    var alignment: HorizontalAlignment = .center
 
     var body: some View {
-        PillFlow(spacing: 6) {
+        PillFlow(spacing: 6, alignment: alignment) {
             ForEach(Array(accounts.enumerated()), id: \.offset) { _, account in Pill(account: account) }
         }
     }
@@ -41,9 +43,11 @@ struct AccountPills: View {
     }
 }
 
-/// Wrapping rows, centred (`flex flex-wrap justify-center`).
+/// Wrapping rows (`flex flex-wrap`), centred unless told otherwise; never
+/// wider than its widest row.
 private struct PillFlow: Layout {
     var spacing: CGFloat
+    var alignment: HorizontalAlignment
 
     private func rows(_ subviews: Subviews, width: CGFloat) -> [[Int]] {
         var rows: [[Int]] = [[]]
@@ -72,7 +76,7 @@ private struct PillFlow: Layout {
             widest = max(widest, rowWidth(row, subviews))
         }
         height += spacing * CGFloat(max(rows.count - 1, 0))
-        return CGSize(width: proposal.width ?? widest, height: height)
+        return CGSize(width: min(proposal.width ?? widest, widest), height: height)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
@@ -80,7 +84,11 @@ private struct PillFlow: Layout {
         for row in rows(subviews, width: bounds.width) {
             let sizes = row.map { subviews[$0].sizeThatFits(.unspecified) }
             let total = sizes.map(\.width).reduce(0, +) + spacing * CGFloat(max(row.count - 1, 0))
-            var x = bounds.midX - total / 2
+            var x = switch alignment {
+            case .leading: bounds.minX
+            case .trailing: bounds.maxX - total
+            default: bounds.midX - total / 2
+            }
             for (i, size) in zip(row, sizes) {
                 subviews[i].place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
                 x += size.width + spacing

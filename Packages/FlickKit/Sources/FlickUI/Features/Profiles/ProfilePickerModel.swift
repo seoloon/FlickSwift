@@ -16,8 +16,6 @@ final class ProfilePickerModel {
         var discover: @MainActor () async -> Void
         var checkPIN: @MainActor (ProfileID, String) async throws(FlickError) -> Void
         var switchProfile: @MainActor (ProfileID, _ pin: String?, _ plexPin: String?) async throws(FlickError) -> SwitchOutcome
-        /// Modes A/C: a new hand-made profile (R-C3-1; Task 10 opens the editor instead).
-        var addProfile: @MainActor (_ name: String, _ color: String) async throws(FlickError) -> Void
         /// The switch went through and the ring closed: the picker leaves.
         var finish: @MainActor (SwitchOutcome) -> Void
         /// An error to show (sentence and code).
@@ -57,6 +55,8 @@ final class ProfilePickerModel {
     private(set) var landed = false
     /// The "Other User" dialog (mode B).
     var otherUser = false
+    /// The profile sheet open over the picker (a tile's Edit, or "+" in modes A/C).
+    var editing: ProfileEditorTarget?
     /// The tile under focus or the pointer; `nil` on the add tile.
     var focused: ProfileID?
     /// The switch in flight, if any (tests wait on it).
@@ -238,21 +238,25 @@ final class ProfilePickerModel {
 
     // MARK: Adding
 
-    /// The add tile: "Other User" in mode B, a new profile in modes A/C.
-    func add() async {
-        guard step == nil else { return }
-        let state = state
+    /// Nothing else on screen: a tile may open a sheet.
+    private var idle: Bool { step == nil && !otherUser && editing == nil }
+
+    /// The add tile: "Other User" in mode B, a new profile's sheet in modes
+    /// A/C (created on save).
+    func add() {
+        guard idle else { return }
         if state.mode == .serverUsers {
             otherUser = true
-            return
+        } else {
+            editing = .new
         }
-        // The editor (Task 10) asks the name; until then a numbered one.
-        let color = Profiles.colors[state.profiles.count % Profiles.colors.count]
-        do {
-            try await services.addProfile(L("Profile \(state.profiles.count + 1)"), color)
-        } catch {
-            services.fail(errorText(error))
-        }
+    }
+
+    /// A tile's Edit (right-click, long press, the remote's context menu):
+    /// that profile's sheet, as the desktop's Menu key.
+    func edit(_ card: ProfileCard) {
+        guard ready, idle else { return }
+        editing = .card(card)
     }
 }
 
@@ -266,11 +270,8 @@ extension ProfilePickerModel.Services {
             switchProfile: { (id, pin, plexPin) async throws(FlickError) -> SwitchOutcome in
                 try await app.switchProfile(id, pin: pin, plexPin: plexPin)
             },
-            addProfile: { (name, color) async throws(FlickError) in
-                try await app.changeProfiles { (p) async throws(FlickError) in _ = try p.create(name: name, color: color) }
-            },
             finish: { outcome in
-                app.showsPicker = false
+                app.closePicker()
                 if !outcome.failed.isEmpty {
                     app.show(L("\(outcome.failed.joined(separator: ", ")) did not answer"), detail: L("The rest of your library is here."))
                 }

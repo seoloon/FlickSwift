@@ -128,6 +128,7 @@ private struct DesktopShell: View {
         #if os(macOS)
         .ignoresSafeArea(edges: .top)
         #endif
+        .modifier(ProfileSwitcherHost(opening: .below))
         .environment(\.metrics, metrics)
     }
 }
@@ -160,6 +161,7 @@ private struct PhoneShell: View {
                 }
                 .overlay(alignment: .leading) { EdgeSwipeBack() }
         }
+        .modifier(ProfileSwitcherHost(opening: .above))
         .environment(\.metrics, .phone)
     }
 }
@@ -183,26 +185,77 @@ private struct EdgeSwipeBack: View {
 #endif
 
 #if os(tvOS)
-/// Interim tvOS frame: the system tab bar with the same entries. Flick
-/// Frame replaces it in chantier 4.
+/// Interim tvOS frame: the system tab bar with the same entries, ending
+/// with the active profile (D4): its tab holds the quick switch, as the
+/// system bar can only show a name and a symbol. Flick Frame replaces it
+/// in chantier 4.
 private struct TVShell: View {
     @Environment(AppModel.self) private var app
     @Environment(Router.self) private var router
+    /// The profile's tab is on screen (it is no route of the window).
+    @State private var onProfile = false
+
+    private static let profileTab = "profile"
 
     var body: some View {
         let items = app.navItems
+        let active = ProfileHelpers.activeCard(ProfileActions.of(app, window: router).state())
         let selection = Binding<String>(
-            get: { router.section },
-            set: { id in if let item = items.first(where: { $0.id == id }) { router.go(item.route) } })
+            get: { onProfile && active != nil ? Self.profileTab : router.section },
+            set: { id in
+                if id == Self.profileTab {
+                    onProfile = true
+                } else if let item = items.first(where: { $0.id == id }) {
+                    onProfile = false
+                    router.go(item.route)
+                }
+            })
         ZStack {
             AmbientBackdrop(strength: app.settings.appearance.backgroundIntensity)
             TabView(selection: selection) {
                 ForEach(items) { item in
                     Tab(item.label, systemImage: item.icon, value: item.id) { RouteStack() }
                 }
+                if let active {
+                    Tab(active.name, systemImage: "person.crop.circle", value: Self.profileTab) {
+                        ProfileSwitcherPage(active: active)
+                    }
+                }
             }
         }
+        // Going anywhere (Manage Profiles, a switch back to Home) leaves the profile's tab.
+        .onChange(of: router.section) { onProfile = false }
+        .onChange(of: router.epoch) { onProfile = false }
+        #if DEBUG
+        .task { if ProcessInfo.processInfo.arguments.contains("-FlickDemoSwitcher") { onProfile = true } }
+        #endif
         .environment(\.metrics, .frame)
+    }
+}
+
+/// The profile's tab: who is watching, and the quick switch's panel.
+private struct ProfileSwitcherPage: View {
+    var active: ProfileCard
+    @Environment(AppModel.self) private var app
+    @Environment(Router.self) private var router
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 80) {
+            VStack(spacing: 24) {
+                ProfileAvatar(card: active, size: 200)
+                    .profileAvatarFlight(active.id, enabled: !app.showsPicker)
+                Text(active.name).font(.system(size: 38, weight: .bold))
+                AccountPills(accounts: active.accounts)
+            }
+            .frame(width: 360)
+            // A fresh panel each time the tab is entered.
+            ProfileSwitcherPanel(actions: .of(app, window: router), close: {})
+                .padding(8)
+                .frame(width: 640)
+                .flickGlass(.strong, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+                .focusSection()
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 #endif
@@ -257,8 +310,9 @@ struct RouteStack: View {
         }
         .animation(Motion.reduced(Motion.enter, intensity: intensity, reduceMotion: reduceMotion), value: entries)
         // A new profile in use: every screen is built afresh (nothing the
-        // previous one loaded survives in a screen's state).
-        .id(app.profileEpoch)
+        // previous one loaded survives in a screen's state), unless this
+        // window stays on Settings › Profiles (`AppModel.keepsPlace`).
+        .id(router.epoch)
         .modifier(ProfileSwitchFade())
     }
 }

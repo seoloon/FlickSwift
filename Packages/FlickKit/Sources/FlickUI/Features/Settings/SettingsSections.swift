@@ -10,6 +10,7 @@ struct SettingsRows: View {
     /// Opens another section (a row that points elsewhere).
     var open: (SettingsSection) -> Void
     @Environment(AppModel.self) private var app
+    @Environment(Router.self) private var router
 
     var body: some View {
         switch section {
@@ -21,6 +22,7 @@ struct SettingsRows: View {
         case .network: NetworkRows()
         case .privacy: PrivacyRows()
         case .advanced: AboutRows(showLicences: showLicences)
+        case .profiles: ProfilesRows(actions: .of(app, window: router, keeping: true))
         case .servers: EmptyView()
         }
     }

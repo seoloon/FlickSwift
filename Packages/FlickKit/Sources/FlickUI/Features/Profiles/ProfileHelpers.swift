@@ -14,6 +14,16 @@ enum PinResult: Hashable, Sendable {
     case locked(Int)
 }
 
+extension PinResult {
+    /// A refused PIN, as the pad shows it.
+    init(_ error: PinError) {
+        switch error {
+        case .wrong: self = .wrong
+        case .locked(let seconds): self = .locked(seconds)
+        }
+    }
+}
+
 /// What comes up while entering a profile, in this order.
 enum PickStage: Int, CaseIterable, Sendable {
     case pin, plexPin, signIn, loading
@@ -26,6 +36,12 @@ enum ProfileHelpers {
         let words = name.split(whereSeparator: \.isWhitespace)
         guard !words.isEmpty else { return "?" }
         return words.prefix(2).compactMap { $0.first.map { String($0).uppercased() } }.joined()
+    }
+
+    /// The profile in use, multi-user on.
+    static func activeCard(_ state: ProfilesState) -> ProfileCard? {
+        guard state.enabled, let active = state.active else { return nil }
+        return state.profiles.first { $0.id == active }
     }
 
     static func visibleProfiles(_ cards: [ProfileCard]) -> [ProfileCard] {
