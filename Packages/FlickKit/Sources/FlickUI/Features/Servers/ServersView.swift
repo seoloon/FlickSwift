@@ -115,13 +115,21 @@ struct ServersView: View {
 
     private func openJellyfin() {
         let app = app
-        sheet = .jellyfin(AddJellyfinModel(registry: app.registry, onAdded: { await app.reloadLibraries() }))
+        let model = AddJellyfinModel(registry: app.registry, onAdded: { await app.reloadLibraries() })
+        #if DEBUG
+        model.fake = Self.fakeFlows
+        #endif
+        sheet = .jellyfin(model)
     }
 
     private func openPlex() {
         let app = app
         let open = openURL
-        sheet = .plex(AddPlexModel(registry: app.registry, openURL: { open($0) }, onAdded: { await app.reloadLibraries() }))
+        let model = AddPlexModel(registry: app.registry, openURL: { open($0) }, onAdded: { await app.reloadLibraries() })
+        #if DEBUG
+        model.fake = Self.fakeFlows
+        #endif
+        sheet = .plex(model)
     }
 
     /// A short beat on the finished step, then the dialog goes.
@@ -155,9 +163,17 @@ struct ServersView: View {
     }
 
     #if DEBUG
+    /// `-FlickDemoServers fake`: both add flows answer from made-up servers, without network (the tvOS UI tests).
+    private static var fakeFlows: Bool {
+        let args = ProcessInfo.processInfo.arguments
+        guard let i = args.firstIndex(of: "-FlickDemoServers"), i + 1 < args.count else { return false }
+        return args[i + 1] == "fake"
+    }
+
     /// Debug builds only: `-FlickDemoServers jellyfin|credentials|login|plex` drives the add flows from
     /// the launch environment (`FLICK_JELLYFIN_*`, passed as `SIMCTL_CHILD_*`), so a simulator run needs no
-    /// typing and no credential is ever written down. `login` makes exactly one attempt.
+    /// typing and no credential is ever written down. `login` makes exactly one attempt. Any other word
+    /// (`fake`, `empty`) only opens Settings › Servers.
     private func runDemo() async {
         let args = ProcessInfo.processInfo.arguments
         guard let i = args.firstIndex(of: "-FlickDemoServers"), i + 1 < args.count else { return }

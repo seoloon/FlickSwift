@@ -48,6 +48,11 @@ final class AddJellyfinModel {
     private(set) var serverVersion: String?
     /// A sign-in is in flight.
     private(set) var isBusy = false
+    #if DEBUG
+    /// Debug builds only (`-FlickDemoServers fake`, the tvOS UI tests): every
+    /// step answers at once from a made-up server, with no network.
+    @ObservationIgnored var fake = false
+    #endif
 
     @ObservationIgnored private let registry: ServerRegistry
     @ObservationIgnored private let pollInterval: Duration
@@ -73,6 +78,9 @@ final class AddJellyfinModel {
     /// Checks that a Jellyfin server answers at `address`.
     func probe() async {
         guard canContinue else { return }
+        #if DEBUG
+        if fake { return step = .credentials(serverName: "Demo Server") }
+        #endif
         step = .probing
         error = nil
         do {
@@ -102,6 +110,12 @@ final class AddJellyfinModel {
     }
 
     func startQuickConnect() async {
+        #if DEBUG
+        if fake, case .credentials(let name) = step {
+            lastServerName = name
+            return step = .quickConnect(code: "424242")
+        }
+        #endif
         guard let base, case .credentials(let name) = step, !isBusy else { return }
         isBusy = true
         error = nil

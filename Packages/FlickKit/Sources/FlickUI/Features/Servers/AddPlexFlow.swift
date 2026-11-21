@@ -25,6 +25,11 @@ final class AddPlexModel {
     private(set) var isBusy = false
     /// The plex.tv page to approve the PIN on (also reachable from a button).
     private(set) var authURL: URL?
+    #if DEBUG
+    /// Debug builds only (`-FlickDemoServers fake`, the tvOS UI tests): the
+    /// PIN screen at once, with a made-up code, no plex.tv and no browser.
+    @ObservationIgnored var fake = false
+    #endif
 
     @ObservationIgnored private let registry: ServerRegistry
     @ObservationIgnored private let pollInterval: Duration
@@ -48,6 +53,9 @@ final class AddPlexModel {
     /// "Open Plex Sign-In": creates the PIN, opens plex.tv and waits for the approval.
     func start() async {
         guard !isBusy, step == .intro else { return }
+        #if DEBUG
+        if fake { return step = .waiting(code: "FLKD") }
+        #endif
         isBusy = true
         error = nil
         defer { isBusy = false }
