@@ -514,8 +514,11 @@ public final class AppModel {
     #if os(tvOS)
     /// Home loaded `rows`: the Top Shelf follows (§3.7). Nobody picked, or a
     /// PIN (Flick or Plex Home) on the profile in use: an empty shelf. No offline
-    /// mode on tvOS (D-C5-2): online means a connection is on.
-    func homeLoaded(_ rows: [HomeRow]) async {
+    /// mode on tvOS (D-C5-2): online means a connection is on. `generation`:
+    /// the `homeGeneration` the load started under; a stale pass (a profile
+    /// change since) is dropped.
+    func homeLoaded(_ rows: [HomeRow], generation: Int) async {
+        guard generation == homeGeneration else { return }
         let state = profiles.state
         let card = state.profiles.first { $0.id == state.active }
         let protected = state.enabled && (card.map { $0.locked || $0.accounts.contains(where: \.plexPin) } ?? true)

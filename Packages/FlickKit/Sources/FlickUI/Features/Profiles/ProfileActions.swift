@@ -71,7 +71,13 @@ extension ProfileActions {
                     try await p.update(id, edit: edit, pin: pin, ownerPin: ownerPin)
                 }
             },
-            setPIN: { (id, current, next) async throws(FlickError) in try await app.profiles.setPIN(id, current: current, next: next) },
+            setPIN: { (id, current, next) async throws(FlickError) in
+                try await app.profiles.setPIN(id, current: current, next: next)
+                #if os(tvOS)
+                // The profile in use just got a PIN: its titles leave the Top Shelf at once.
+                if next != nil, id == app.profiles.activeID { await app.topShelf.clear() }
+                #endif
+            },
             detach: { (id, connection, pin) async throws(FlickError) in
                 try await app.changeProfiles(keeping: window) { (p) async throws(FlickError) in try await p.detach(id, connection: connection, pin: pin) }
             },

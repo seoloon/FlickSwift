@@ -65,6 +65,19 @@ private func tempStore() -> ShelfStore {
         #expect(store.read() == .empty)
     }
 
+    @Test func anEmptyShelfThatCannotBeWrittenFailsClosed() async throws {
+        let store = tempStore()
+        let picture = png()
+        let writer = TopShelfWriter(store: store, art: { _ in picture })
+        await writer.update(rows: rows, profileProtected: false, online: true)
+        // The images folder turned into a file: every write now throws.
+        try FileManager.default.removeItem(at: store.imagesDirectory)
+        try Data([0]).write(to: URL(fileURLWithPath: store.imagesDirectory.path, isDirectory: false))
+        await writer.clear()
+        #expect(!FileManager.default.fileExists(atPath: store.directory.path))
+        #expect(store.read() == .empty)
+    }
+
     @Test func snapshotHoldsTheResumeRowsAsFlickLinks() async throws {
         let store = tempStore()
         let picture = png()
@@ -77,6 +90,12 @@ private func tempStore() -> ShelfStore {
         #expect(first.title == "Severance" && first.subtitle == "S2 E1 · Episode 1" && first.progress == 0.5)
         #expect(ShelfLink(url: first.open) == .item(server: server.uuid, key: "/library/metadata/1"))
         #expect(ShelfLink(url: first.play) == .play(server: server.uuid, key: "/library/metadata/1"))
+
+        // What the extension reads holds no secret and no server address.
+        let json = try String(contentsOf: store.directory.appending(path: "shelf.json"), encoding: .utf8)
+        for secret in ["token", "X-Plex-Token", "api_key", "http"] {
+            #expect(!json.localizedCaseInsensitiveContains(secret), "\(secret)")
+        }
 
         let url = try #require(store.imageURL(first))
         let source = try #require(CGImageSourceCreateWithURL(url as CFURL, nil))

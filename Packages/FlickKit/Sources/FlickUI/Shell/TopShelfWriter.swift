@@ -5,6 +5,9 @@ import UniformTypeIdentifiers
 import FlickCore
 import FlickStorage
 import FlickShelf
+#if os(tvOS)
+import TVServices
+#endif
 
 /// Writes the Top Shelf snapshot (§3.7) after Home loads: Continue Watching,
 /// then Next Up, at most 10 each, with 16:9 JPEG copies of the cards'
@@ -77,7 +80,9 @@ final class TopShelfWriter {
         guard let ref = item.images.thumb ?? item.images.backdrop ?? item.images.poster else { return nil }
         let name = cacheKey(ref, size: .large) + ".jpg"
         if images[name] == nil {
-            guard let data = await art(ref), let jpeg = Self.jpeg(data) else { return nil }
+            guard let data = await art(ref) else { return nil }
+            // Decoding, scaling and encoding stay off the main actor.
+            guard let jpeg = await Task.detached(operation: { TopShelfWriter.jpeg(data) }).value else { return nil }
             images[name] = jpeg
         }
         let server = item.id.server.uuid
@@ -92,9 +97,17 @@ final class TopShelfWriter {
             play: ShelfLink.play(server: server, key: item.id.key).url)
     }
 
+    /// Writes, then tells tvOS: without that it keeps showing its cached sections.
+    /// An empty shelf fails closed: if it cannot be written, the whole folder goes
+    /// (`read()` gives empty for a missing file).
     private func write(_ snapshot: ShelfSnapshot, images: [String: Data], to store: ShelfStore) {
-        // shortcut: a failed write leaves the previous snapshot; the next Home load writes again.
-        try? store.write(snapshot, images: images)
+        do { try store.write(snapshot, images: images) } catch {
+            // shortcut: a failed non-empty write leaves the previous snapshot; the next Home load writes again.
+            if snapshot == .empty { try? FileManager.default.removeItem(at: store.directory) }
+        }
+        #if os(tvOS)
+        TVTopShelfContentProvider.topShelfContentDidChange()
+        #endif
     }
 
     /// The picture filling 1280 × 720 (centred crop), as JPEG at quality 0.8.

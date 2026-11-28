@@ -33,10 +33,13 @@ struct HomeView: View {
         // Reloads when the servers change and after a toggle (Home stays alive under a title's page).
         .task(id: app.homeKey) {
             guard app.ready else { return }
+            #if os(tvOS)
+            let generation = app.homeGeneration
+            #endif
             await model.load()
             #if os(tvOS)
             // The sample never reaches the real Top Shelf.
-            if !demo, !Task.isCancelled { await app.homeLoaded(model.rows) }
+            if !demo, !Task.isCancelled { await app.homeLoaded(model.rows, generation: generation) }
             #endif
         }
         // Seed the ambience with the first featured title.
