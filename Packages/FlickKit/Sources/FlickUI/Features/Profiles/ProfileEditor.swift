@@ -232,9 +232,9 @@ private struct Swatch: View {
                             .shadow(color: .black.opacity(0.4), radius: 2)
                     }
                 }
-                .frame(width: 40, height: 40)
-                // `ring-2 ring-white ring-offset-2`.
-                .overlay { Circle().strokeBorder(.white, lineWidth: 2).padding(-4).opacity(selected || active ? 1 : 0) }
+                .frame(width: 40.ui, height: 40.ui)
+                // `ring-2 ring-white ring-offset-2`; focus draws it bolder than the chosen colour's.
+                .overlay { Circle().strokeBorder(.white, lineWidth: active ? 3.ui : 2).padding(-4).opacity(active ? 1 : selected ? 0.5 : 0) }
                 .scaleEffect(active ? 1.15 : 1)
                 .flickAnimation(Motion.focus, value: active)
             }

@@ -47,7 +47,7 @@ struct EpisodesPanel: View {
             list
         }
         .padding(6)
-        .frame(maxWidth: 448)
+        .frame(maxWidth: 448.ui)
         .background { MenuCard(shape: shape, frosted: frosted) }
         .foregroundStyle(.white)
         .modifier(MenuFocusSection())
@@ -200,7 +200,7 @@ private struct EpisodeRow: View {
                         .frame(height: 4)
                     }
                 }
-                .frame(width: 112, height: 63)
+                .frame(width: 112.ui, height: 63.ui)
                 .clipShape(RoundedRectangle(cornerRadius: metrics.radiusLG, style: .continuous))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: EpisodeRow.heading(episode, current: current))

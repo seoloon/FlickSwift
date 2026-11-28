@@ -39,8 +39,8 @@ struct ServerRow: View {
 
     private var identity: some View {
         HStack(spacing: 16) {
-            ProviderLogo(kind: server.kind, size: 28)
-                .frame(width: 56, height: 56)
+            ProviderLogo(kind: server.kind, size: 28.ui)
+                .frame(width: 56.ui, height: 56.ui)
                 .background(.white.opacity(0.10), in: RoundedRectangle(cornerRadius: metrics.radius2XL * 0.7, style: .continuous))
                 .opacity(off ? 0.45 : 1)
                 .grayscale(off ? 1 : 0)

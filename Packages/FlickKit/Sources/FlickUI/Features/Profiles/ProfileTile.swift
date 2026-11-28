@@ -46,7 +46,7 @@ struct ProfileTile<Overlay: View>: View {
                         .flickAnimation(Motion.focus, value: lifted)
                     AccountPills(accounts: card.accounts).padding(.top, -8)
                 }
-                .frame(width: size + 32)
+                .frame(width: size + 32.ui)
                 .onGeometryChange(for: CGSize.self, of: \.size) { tileSize = $0 }
                 #if !os(tvOS)
                 .onContinuousHover { phase in
@@ -83,7 +83,7 @@ struct ProfileTile<Overlay: View>: View {
             if card.locked {
                 Image(systemName: "lock.fill").font(.flick(size: 16, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.9))
-                    .frame(width: 32, height: 32)
+                    .frame(width: 32.ui, height: 32.ui)
                     .background(Circle().fill(.black.opacity(0.7)))
                     .frame(width: size, height: size, alignment: .bottomTrailing)
                     .padding(4)

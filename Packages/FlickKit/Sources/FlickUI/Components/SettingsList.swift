@@ -26,19 +26,19 @@ struct SettingsGroup<Content: View, Note: View>: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 10.ui) {
             if let title {
                 Text(title.uppercased())
                     .font(.flick(size: 13, weight: .semibold))
                     .tracking(0.4)
                     .foregroundStyle(Theme.mutedForeground)
-                    .padding(.horizontal, 20)
+                    .padding(.horizontal, 20.ui)
                     .accessibilityAddTraits(.isHeader)
             }
             // A group of a note alone draws no empty panel (Controls on tvOS).
             if Content.self != EmptyView.self {
                 VStack(spacing: 0) { content }
-                    .padding(6)
+                    .padding(6.ui)
                     .flickGlass(in: RoundedRectangle(cornerRadius: metrics.radius2XL, style: .continuous))
                     .opacity(shown ? 1 : 0)
                     .task { withAnimation(.easeOut(duration: 0.4)) { shown = true } }
@@ -47,7 +47,7 @@ struct SettingsGroup<Content: View, Note: View>: View {
                 .font(.flick(size: 13))
                 .lineSpacing(4)
                 .foregroundStyle(Theme.mutedForeground)
-                .padding(.horizontal, 20)
+                .padding(.horizontal, 20.ui)
         }
     }
 }
@@ -105,7 +105,7 @@ private struct RowFace<Trailing: View>: View {
     @Environment(\.isEnabled) private var enabled
 
     var body: some View {
-        HStack(spacing: compact ? 16 : 24) {
+        HStack(spacing: (compact ? 16 : 24).ui) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(label).font(.flick(size: compact ? 13 : 15, weight: .medium))
                 if let hint {
@@ -118,13 +118,13 @@ private struct RowFace<Trailing: View>: View {
             .multilineTextAlignment(.leading)
             .layoutPriority(1)
             Spacer(minLength: 0)
-            HStack(spacing: 8) { trailing }
+            HStack(spacing: 8.ui) { trailing }
                 .font(.flick(size: compact ? 13 : 15))
                 .foregroundStyle(focused ? Color.black.opacity(0.7) : .white.opacity(0.6))
         }
         .foregroundStyle(focused ? Color.black : .white)
-        .padding(.horizontal, compact ? 12 : 16)
-        .padding(.vertical, compact ? 8 : 12)
+        .padding(.horizontal, (compact ? 12 : 16).ui)
+        .padding(.vertical, (compact ? 8 : 12).ui)
         .frame(minHeight: (compact ? 40 : 56).ui)
         .background {
             let shape = RoundedRectangle(cornerRadius: metrics.radiusXL, style: .continuous)
@@ -285,10 +285,18 @@ struct SliderRow: View {
         return (min(range.upperBound, max(range.lowerBound, snapped)) * 10_000).rounded() / 10_000
     }
 
+    /// The longest label: the bounds, and the step under the top ("5.5" past "6" with `%g`).
+    private var widest: String {
+        [range.lowerBound, max(range.lowerBound, range.upperBound - step), range.upperBound]
+            .map(format).max { $0.count < $1.count } ?? ""
+    }
+
     var body: some View {
         RowShell(label: label, hint: hint, onArrow: { value = Self.clamp(value + Double($0) * step, range: range, step: step) }) { focused in
             Track(value: $value, range: range, step: step, focused: focused)
-            Text(format(value)).monospacedDigit().frame(width: 64, alignment: .trailing)
+            // The slot is as wide as the widest value, so "1024 MiB" never wraps.
+            Text(widest).monospacedDigit().lineLimit(1).fixedSize().hidden()
+                .overlay(alignment: .trailing) { Text(format(value)).monospacedDigit().lineLimit(1).fixedSize() }
         }
         .accessibilityValue(format(value))
         .accessibilityAdjustableAction { direction in
@@ -307,13 +315,13 @@ struct SliderRow: View {
             let fraction = (value - range.lowerBound) / (range.upperBound - range.lowerBound)
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
-                    Capsule().fill(focused ? Color.black.opacity(0.15) : .white.opacity(0.2)).frame(height: 6)
-                    Capsule().fill(focused ? Color.black : .white).frame(width: geo.size.width * fraction, height: 6)
+                    Capsule().fill(focused ? Color.black.opacity(0.15) : .white.opacity(0.2)).frame(height: 6.ui)
+                    Capsule().fill(focused ? Color.black : .white).frame(width: geo.size.width * fraction, height: 6.ui)
                     Circle().fill(.white)
-                        .frame(width: 16, height: 16)
+                        .frame(width: 16.ui, height: 16.ui)
                         .shadow(color: .black.opacity(0.25), radius: 2, y: 1)
                         .overlay { Circle().strokeBorder(.black.opacity(0.1), lineWidth: 1) }
-                        .offset(x: geo.size.width * fraction - 8)
+                        .offset(x: geo.size.width * fraction - 8.ui)
                 }
                 .frame(maxHeight: .infinity)
                 .contentShape(Rectangle())
@@ -324,7 +332,7 @@ struct SliderRow: View {
                 })
                 #endif
             }
-            .frame(minWidth: 64, idealWidth: compact ? 112 : 176, maxWidth: compact ? 112 : 176)
+            .frame(minWidth: 64, idealWidth: (compact ? 112 : 176).ui, maxWidth: (compact ? 112 : 176).ui)
             .frame(height: 24)
         }
     }

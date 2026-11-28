@@ -69,8 +69,19 @@ struct FlickButton: View {
         .accessibilityLabel(label ?? title ?? "")
     }
 
+    /// A primary button is white at rest, except on a television: there only
+    /// focus paints a pill white, or Play and a focused Details would be two
+    /// white pills told apart by an 8 % scale. It rests on brighter glass instead.
+    private var whiteAtRest: Bool {
+        #if os(tvOS)
+        false
+        #else
+        variant == .primary
+        #endif
+    }
+
     private func foreground(active: Bool) -> Color {
-        if active || variant == .primary { return .black }
+        if active || whiteAtRest { return .black }
         switch variant {
         case .ghost: return .white.opacity(0.8)
         case .danger: return Theme.destructive
@@ -95,8 +106,9 @@ struct FlickButton: View {
         .frame(width: size.isIcon ? size.height : nil, height: size.height)
         .background {
             ZStack {
-                if variant == .glass || variant == .danger { Color.clear.flickGlass() }
-                Capsule().fill(.white).opacity(active || variant == .primary ? 1 : 0)
+                if variant == .glass || variant == .danger || (variant == .primary && !whiteAtRest) { Color.clear.flickGlass() }
+                if variant == .primary && !whiteAtRest { Capsule().fill(.white.opacity(0.18)) }
+                Capsule().fill(.white).opacity(active || whiteAtRest ? 1 : 0)
                 if let fill {
                     Rectangle().fill(.black.opacity(0.2))
                         .scaleEffect(x: min(1, max(0.001, fill)), anchor: .leading)

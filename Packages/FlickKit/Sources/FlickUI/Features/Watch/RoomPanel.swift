@@ -42,7 +42,7 @@ struct RoomPanel: View {
             if chat { ChatView(room: room) } else { management }
         }
         .padding(12)
-        .frame(maxWidth: 416)
+        .frame(maxWidth: 416.ui)
         .background { MenuCard(shape: shape, frosted: false) }
         .font(.flick(size: 14))
         .foregroundStyle(.white)

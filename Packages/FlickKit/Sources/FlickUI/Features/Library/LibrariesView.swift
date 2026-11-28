@@ -87,7 +87,7 @@ struct LibrariesView: View {
                         if groups.count > 1 || kind == nil {
                             Text(group.server.name).font(.flick(size: 21, weight: .semibold)).accessibilityAddTraits(.isHeader)
                         }
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 304), spacing: metrics.cardGap)], spacing: metrics.cardGap) {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 304.ui), spacing: metrics.cardGap)], spacing: metrics.cardGap) {
                             ForEach(group.libraries, id: \.id) { lib in
                                 LibraryTile(library: lib) { router.go(.library(lib.id)) }
                             }
@@ -148,7 +148,7 @@ private struct LibraryTile: View {
                 .padding(.horizontal, 20).padding(.bottom, 16)
             }
             .clipShape(shape)
-            .overlay { shape.strokeBorder(.white.opacity(lifted ? 0.12 : 0.06), lineWidth: 1) }
+            .overlay { shape.strokeBorder(.white.opacity(lifted ? 0.85 : 0.06), lineWidth: lifted ? 2.ui : 1) }
             .shadow(color: .black.opacity(lifted ? 0.85 : 0.6), radius: lifted ? 30 : 15, y: lifted ? 20 : 8)
             .contentShape(shape)
     }

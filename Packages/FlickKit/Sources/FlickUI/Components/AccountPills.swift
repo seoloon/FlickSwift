@@ -20,7 +20,7 @@ struct AccountPills: View {
 
         var body: some View {
             HStack(spacing: 4) {
-                ProviderLogo(kind: account.kind, size: 12)
+                ProviderLogo(kind: account.kind, size: 12.ui)
                 Text(account.serverName).lineLimit(1).truncationMode(.tail)
                 if account.state == .offline { Text(L("· offline")).fixedSize() }
                 if account.state == .disabled { Text(L("· off")).fixedSize() }
@@ -36,7 +36,7 @@ struct AccountPills: View {
                 }
             }
             .opacity(account.state == .offline || account.state == .disabled ? 0.5 : 1)
-            .frame(maxWidth: 160)
+            .frame(maxWidth: 160.ui)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(ProfileHelpers.accountTitle(account))
         }

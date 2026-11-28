@@ -95,11 +95,11 @@ struct TitleArt: View {
                 if let cg {
                     GeometryReader { geo in
                         Image(decorative: cg, scale: 1).resizable().aspectRatio(contentMode: .fit)
-                            .frame(maxWidth: min(544, geo.size.width * 0.7), maxHeight: 160, alignment: .bottomLeading)
+                            .frame(maxWidth: min(544.ui, geo.size.width * 0.7), maxHeight: 160.ui, alignment: .bottomLeading)
                             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
                             .shadow(color: .black.opacity(0.5), radius: 12, y: 6)
                     }
-                    .frame(height: 160)
+                    .frame(height: 160.ui)
                     .accessibilityElement()
                     .accessibilityLabel(title)
                     .accessibilityAddTraits(.isHeader)
@@ -121,7 +121,7 @@ struct TitleArt: View {
                 .font(.flick(size: 56, weight: .bold))
                 .tracking(-1.2)
                 .lineLimit(3)
-                .frame(maxWidth: 768, alignment: .leading)
+                .frame(maxWidth: 768.ui, alignment: .leading)
                 .fixedSize(horizontal: false, vertical: true)
                 .shadow(color: .black.opacity(0.45), radius: 12, y: 4)
                 .accessibilityAddTraits(.isHeader)

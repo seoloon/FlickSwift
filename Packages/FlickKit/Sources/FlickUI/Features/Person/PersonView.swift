@@ -88,13 +88,13 @@ struct PersonView: View {
                         Text(verbatim: line).font(.flick(size: 15)).foregroundStyle(.white.opacity(0.7))
                     }
                 }
-                .frame(maxWidth: 768, alignment: .leading)
+                .frame(maxWidth: 768.ui, alignment: .leading)
             }
             if let biography = model.shown?.biography, !biography.isEmpty {
                 ClampedText(biography, lines: 5)
                     .font(.flick(size: 17)).lineSpacing(5)
                     .foregroundStyle(.white.opacity(0.8))
-                    .frame(maxWidth: 768, alignment: .leading)
+                    .frame(maxWidth: 768.ui, alignment: .leading)
             }
             if model.needsKey {
                 FlowLayout(spacing: 12, lineSpacing: 8) {
@@ -102,16 +102,16 @@ struct PersonView: View {
                         .font(.flick(size: 14)).foregroundStyle(.white.opacity(0.55))
                     FlickButton(L("Open Settings"), variant: .ghost, size: .sm) { router.go(.settings(section: "metadata")) }
                 }
-                .frame(maxWidth: 768, alignment: .leading)
+                .frame(maxWidth: 768.ui, alignment: .leading)
             }
             if !model.issues.isEmpty {
                 Notice(tone: .warn) { Text(L("Some servers did not answer: \(model.issues.map(\.name).joined(separator: ", "))")) }
-                    .frame(maxWidth: 768, alignment: .leading)
+                    .frame(maxWidth: 768.ui, alignment: .leading)
             }
         }
     }
 
-    private var photoSize: CGFloat { metrics.gutter > 40 ? 176 : 120 }
+    private var photoSize: CGFloat { (metrics.gutter > 40 ? 176 : 120).ui }
 
     // MARK: Also known for
 
@@ -129,8 +129,8 @@ struct PersonView: View {
                         // TMDB numbers movies and series separately: the kind is part of the id.
                         ForEach(known, id: \.self) { KnownForCard(credit: $0) }
                     }
-                    .padding(.top, 24)
-                    .padding(.bottom, 40)
+                    .padding(.top, 24.ui)
+                    .padding(.bottom, 40.ui)
                 }
                 .contentMargins(.horizontal, metrics.gutter, for: .scrollContent)
                 .scrollIndicators(.hidden)
@@ -166,7 +166,7 @@ private struct PersonPhotoView: View {
                     Positioned(image: loaded, contentMode: .fill, anchor: .center).transition(.opacity)
                 } else {
                     Text(verbatim: ProfileHelpers.initials(name))
-                        .font(.flick(size: size * 0.28, weight: .bold))
+                        .font(.system(size: size * 0.28, weight: .bold)) // `size` already carries the Frame scale
                         .foregroundStyle(.white.opacity(0.6))
                 }
             }

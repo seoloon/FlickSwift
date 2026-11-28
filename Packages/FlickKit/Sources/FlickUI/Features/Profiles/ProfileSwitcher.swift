@@ -103,7 +103,7 @@ struct ProfileSwitcherPanel: View {
                 let others = model.others
                 ForEach(others, id: \.id) { card in
                     SwitcherRow(action: { model.pick(card) }) {
-                        ProfileAvatar(card: card, size: 40)
+                        ProfileAvatar(card: card, size: 40.ui)
                     } label: {
                         VStack(alignment: .leading, spacing: 4) {
                             HStack(spacing: 6) {
@@ -154,15 +154,15 @@ private struct SwitcherRow<Icon: View, Label: View>: View {
         Button(action: action) {
             FlickFocusHover { focused, hovering in
                 HStack(spacing: 12) {
-                    icon.frame(width: 40)
+                    icon.frame(width: 40.ui)
                     label.frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .font(.flick(size: 15))
                 .foregroundStyle(focused ? Color.black : .white)
                 .padding(.horizontal, 12).padding(.vertical, 8)
-                .frame(minHeight: 48)
+                .frame(minHeight: 48.ui)
                 .background {
-                    RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    RoundedRectangle(cornerRadius: 20.ui, style: .continuous)
                         .fill(.white.opacity(focused ? 1 : hovering ? 0.08 : 0))
                 }
                 .contentShape(Rectangle())

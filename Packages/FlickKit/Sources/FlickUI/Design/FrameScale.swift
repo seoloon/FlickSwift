@@ -33,7 +33,17 @@ extension Font {
     /// `Font.system(size:weight:design:)` scaled by the Flick Frame factor (1 outside the Frame).
     @MainActor
     static func flick(size: CGFloat, weight: Font.Weight? = nil, design: Font.Design? = nil) -> Font {
-        .system(size: size * FrameScale.shared.factor, weight: weight ?? .regular, design: design ?? .default)
+        .system(size: legible(size) * FrameScale.shared.factor, weight: weight ?? .regular, design: design ?? .default)
+    }
+
+    /// Read from three metres, nothing on a television is set under 14 (≈ 18 pt
+    /// on screen): card subtitles, hints, menu details and player times were 11–13.
+    nonisolated static func legible(_ size: CGFloat) -> CGFloat {
+        #if os(tvOS)
+        max(size, 14)
+        #else
+        size
+        #endif
     }
 }
 

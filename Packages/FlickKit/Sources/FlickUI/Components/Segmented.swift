@@ -32,9 +32,9 @@ struct Segmented<T: Hashable>: View {
     var body: some View {
         ViewThatFits(in: .horizontal) {
             strip
-            ScrollView(.horizontal) { strip }.scrollIndicators(.hidden)
+            ScrollView(.horizontal) { strip }.scrollIndicators(.hidden).scrollClipDisabled()
         }
-        .padding(4)
+        .padding(4.ui)
         .flickGlass()
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .contain)
@@ -68,7 +68,7 @@ struct Segmented<T: Hashable>: View {
                     Text(label)
                         .font(.flick(size: size == .sm ? 13 : 14, weight: .semibold))
                         .lineLimit(1)
-                        .padding(.horizontal, size == .sm ? 14 : 18)
+                        .padding(.horizontal, (size == .sm ? 14 : 18).ui)
                         .frame(height: (size == .sm ? 32 : 36).ui)
                         .foregroundStyle(active ? Color.black : (selected ? .white : .white.opacity(0.6)))
                         .background {

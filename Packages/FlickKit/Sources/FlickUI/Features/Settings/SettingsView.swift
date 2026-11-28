@@ -103,6 +103,7 @@ struct SettingsView: View {
     /// The tab of Flick Server (`Route.settings(tab:)`).
     var tab: String?
     @Environment(AppModel.self) private var app
+    @Environment(Router.self) private var router
     @Environment(\.metrics) private var metrics
     /// The width this screen has (after the sidebar): the sections column needs room for the rows beside it.
     @State private var width: CGFloat = 1_000
@@ -122,6 +123,9 @@ struct SettingsView: View {
         .onAppear { select(section) }
         .onChange(of: section) { _, new in select(new) }
         .onChange(of: personal) { select(section) }
+        // A `flickserver://` link while another section is open: the route is
+        // already Settings › Flick Server, so `section` does not change.
+        .onChange(of: router.invitationDraft) { _, draft in if draft != nil { select(SettingsSection.flickserver.rawValue) } }
         #if DEBUG
         .task {
             let args = ProcessInfo.processInfo.arguments
@@ -200,9 +204,11 @@ struct SettingsView: View {
                 .tvFocusSection()
         }
         // tvOS: the whole screen, so "down" from any entry of the bar (the
-        // gear sits far right, past the rows) comes in.
+        // gear sits far right, past the rows) comes in, on the open section
+        // of the column rather than whichever row lies under the gear.
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .tvFocusSection()
+        .modifier(SectionListFocus(focus: $sectionFocus, current: current))
     }
 
     private var current: SettingsSection { selected ?? visibleSections[0] }

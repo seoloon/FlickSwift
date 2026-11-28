@@ -38,10 +38,10 @@ struct ChatBanner: View {
                 }
                 .font(.flick(size: 14))
                 .foregroundStyle(.white)
-                .padding(.horizontal, 16).padding(.vertical, 10)
-                .frame(maxWidth: 384, alignment: .leading)
-                .background(.black.opacity(0.7), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                .overlay { RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(.white.opacity(0.08), lineWidth: 1) }
+                .padding(.horizontal, 16.ui).padding(.vertical, 10.ui)
+                .frame(maxWidth: 384.ui, alignment: .leading)
+                .background(.black.opacity(0.7), in: RoundedRectangle(cornerRadius: 16.ui, style: .continuous))
+                .overlay { RoundedRectangle(cornerRadius: 16.ui, style: .continuous).strokeBorder(.white.opacity(0.08), lineWidth: 1) }
                 .id(shown.id)
                 .transition(.opacity.combined(with: .offset(y: -10)))
                 .accessibilityElement(children: .combine)

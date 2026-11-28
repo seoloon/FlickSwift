@@ -47,7 +47,7 @@ struct FlickTextField: View {
                 .font(.flick(size: large ? 24 : 15, weight: large ? .medium : .regular))
                 .foregroundStyle(.white)
                 .tint(.white)
-                .padding(.horizontal, large ? 24 : 16)
+                .padding(.horizontal, (large ? 24 : 16).ui)
                 .frame(height: (large ? 64 : 48).ui)
                 .background {
                     let shape = RoundedRectangle(cornerRadius: metrics.radius2XL, style: .continuous)
@@ -58,7 +58,7 @@ struct FlickTextField: View {
                 }
                 .overlay {
                     RoundedRectangle(cornerRadius: metrics.radius2XL, style: .continuous)
-                        .strokeBorder(.white.opacity(0.85), lineWidth: 2)
+                        .strokeBorder(.white, lineWidth: 3.ui)
                         .opacity(focused ? 1 : 0)
                 }
                 .flickAnimation(.easeOut(duration: 0.2), value: focused)

@@ -48,7 +48,15 @@ struct ScreenScroll<Content: View>: View {
         #endif
         // Heroes pass under the floating sidebar: their artwork draws left of this scroller.
         .scrollClipDisabled()
+        #if os(tvOS)
+        // The system's edge effect fills the safe-area bands (60 pt top and
+        // bottom, inside the 80 pt sides) once the scroller runs under them:
+        // hard-edged frosted rectangles across the hero and the last shelf.
+        // The veils below soften the edges instead.
+        .scrollEdgeEffectHidden(true, for: .all)
+        #else
         .scrollEdgeEffectStyle(.soft, for: .all)
+        #endif
         .onScrollGeometryChange(for: Edges.self) { geo in
             let offset = geo.contentOffset.y + geo.contentInsets.top
             let visible = geo.containerSize.height - geo.contentInsets.top - geo.contentInsets.bottom
@@ -70,14 +78,24 @@ struct ScreenScroll<Content: View>: View {
                 .allowsHitTesting(false)
         }
         .overlay(alignment: .bottom) {
-            LinearGradient(colors: [.clear, .black.opacity(0.35)], startPoint: .top, endPoint: .bottom)
+            LinearGradient(colors: [.clear, .black.opacity(Self.bottomVeil.opacity)], startPoint: .top, endPoint: .bottom)
                 .reachingWindowEdge(metrics.contentLeft > 0)
-                .frame(height: 64)
+                .frame(height: Self.bottomVeil.height)
                 .opacity(edges.bottom ? 1 : 0)
                 .ignoresSafeArea(edges: .bottom)
                 .allowsHitTesting(false)
         }
         .animation(.timingCurve(0.32, 0.72, 0, 1, duration: 0.5), value: edges)
+    }
+
+    /// A television's bottom edge slices the next shelf's cards: a deeper
+    /// veil melts them into the backdrop instead.
+    private static var bottomVeil: (height: CGFloat, opacity: Double) {
+        #if os(tvOS)
+        (180, 0.55)
+        #else
+        (64, 0.35)
+        #endif
     }
 }
 
@@ -197,6 +215,24 @@ struct Facts: View {
     var mono = false
 
     var body: some View {
+        #if os(tvOS)
+        // Each row takes focus: the remote reaches Media Info at the page's end.
+        VStack(alignment: .leading, spacing: 2) {
+            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                HStack(alignment: .firstTextBaseline, spacing: 24.ui) {
+                    Text(row.0).foregroundStyle(Theme.mutedForeground).frame(width: 192.ui, alignment: .leading)
+                    Text(row.1).foregroundStyle(.white.opacity(0.9))
+                }
+                .readableLine()
+            }
+        }
+        .font(mono ? .flick(size: 12, design: .monospaced) : .flick(size: 14))
+        #else
+        grid
+        #endif
+    }
+
+    private var grid: some View {
         Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 24, verticalSpacing: 8) {
             ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
                 GridRow {

@@ -67,7 +67,7 @@ struct PlayerMenu: View {
         }
         .frame(height: height, alignment: .top)
         .padding(6)
-        .frame(maxWidth: 384)
+        .frame(maxWidth: 384.ui)
         .clipShape(shape)
         .background { MenuCard(shape: shape, frosted: frosted) }
         .font(.flick(size: 13))

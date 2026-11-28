@@ -177,7 +177,7 @@ struct ProfilePicker: View {
             .onHover { if $0 { model.focused = nil } }
             #endif
         }
-        .frame(maxWidth: 1152)
+        .frame(maxWidth: 1152.ui)
         .defaultFocus($focus, model.cards.first.map { .profile($0.id) })
         .modifier(MenuFocusSection())
     }
@@ -348,7 +348,7 @@ private struct AddTile: View {
                     Text(label).font(.flick(size: 18, weight: .semibold)).lineLimit(1)
                         .foregroundStyle(.white.opacity(0.7))
                 }
-                .frame(width: size + 32)
+                .frame(width: size + 32.ui)
             }
         }
         .buttonStyle(FlickPressStyle())

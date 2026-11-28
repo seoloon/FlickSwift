@@ -86,12 +86,12 @@ struct KnownForCard: View {
                         }
                     }
                     .clipShape(shape)
-                    .overlay { shape.strokeBorder(.white.opacity(focused ? 0.9 : hovering ? 0.2 : 0.06), lineWidth: focused ? 2 : 1) }
-                    .shadow(color: .black.opacity(0.45), radius: 14, y: 10)
+                    .overlay { shape.strokeBorder(focused ? Color.white : .white.opacity(hovering ? 0.2 : 0.06), lineWidth: focused ? 3.ui : 1) }
+                    .shadow(color: .black.opacity(focused ? 0.7 : 0.45), radius: focused ? 22 : 14, y: focused ? 16 : 10)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: credit.title).font(.flick(size: 15, weight: .semibold)).foregroundStyle(.white.opacity(0.85))
+                    Text(verbatim: credit.title).font(.flick(size: 15, weight: .semibold)).foregroundStyle(focused || hovering ? Color.white : .white.opacity(0.85))
                     if !summary.isEmpty {
-                        Text(verbatim: summary).font(.flick(size: 13)).foregroundStyle(.white.opacity(0.5))
+                        Text(verbatim: summary).font(.flick(size: 13)).foregroundStyle(.white.opacity(focused ? 0.75 : 0.5))
                     }
                 }
                 .lineLimit(1)

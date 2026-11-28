@@ -18,7 +18,7 @@ struct NextUpCard: View {
     var onPlay: () -> Void
     var onDismiss: () -> Void
 
-    static let width: CGFloat = 336
+    @MainActor static var width: CGFloat { 336.ui }
 
     @Environment(\.frostedGlass) private var frosted
     @Environment(\.metrics) private var metrics
@@ -37,7 +37,7 @@ struct NextUpCard: View {
                         ArtworkImage(art, size: .card)
                     }
                 }
-                .frame(width: 112, height: 63)
+                .frame(width: 112.ui, height: 63.ui)
                 .clipShape(RoundedRectangle(cornerRadius: metrics.radiusXL, style: .continuous))
                 .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 4) {

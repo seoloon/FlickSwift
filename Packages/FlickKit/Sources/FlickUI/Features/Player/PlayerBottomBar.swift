@@ -95,12 +95,13 @@ struct PlayerBottomBar: View {
             let scrub = model.scrubMs
             let animated = Motion.reduced(Motion.focus, intensity: intensity, reduceMotion: reduceMotion) != nil
             let fill = follower.step(towards: Double(scrub ?? shown), at: context.date, animated: animated)
+            // Both labels are as wide as the longest they can read ("−2:30:00"):
+            // a fixed width wrapped them mid-time at the Frame scale.
+            let widest = "−" + Format.clock(ms: duration)
             HStack(spacing: 12) {
-                Text(verbatim: Format.clock(ms: scrub ?? shown))
-                    .frame(width: 56, alignment: .leading)
+                TimeLabel(text: Format.clock(ms: scrub ?? shown), widest: widest, alignment: .leading)
                 timeline(fill: fill, duration: duration)
-                Text(verbatim: duration > 0 ? "−" + Format.clock(ms: max(0, duration - shown)) : "")
-                    .frame(width: 56, alignment: .trailing)
+                TimeLabel(text: duration > 0 ? "−" + Format.clock(ms: max(0, duration - shown)) : "", widest: widest, alignment: .trailing)
             }
             .font(.flick(size: 12, weight: .medium).monospacedDigit())
             .foregroundStyle(.white.opacity(0.7))
@@ -254,5 +255,20 @@ private struct StepAside: ViewModifier {
     var active: Bool
     func body(content: Content) -> some View {
         content.disabled(active)
+    }
+}
+
+/// A playback time in a slot sized for `widest`, on one line.
+private struct TimeLabel: View {
+    var text: String
+    var widest: String
+    var alignment: Alignment
+
+    var body: some View {
+        Text(verbatim: widest)
+            .lineLimit(1)
+            .fixedSize()
+            .hidden()
+            .overlay(alignment: alignment) { Text(verbatim: text).lineLimit(1).fixedSize() }
     }
 }

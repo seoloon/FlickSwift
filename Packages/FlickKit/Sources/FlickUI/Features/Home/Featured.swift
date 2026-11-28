@@ -72,7 +72,7 @@ struct Featured: View {
     var body: some View {
         let item = item
         ZStack(alignment: .bottomLeading) {
-            HeroBackdrop(image: item.images.backdrop).ignoresSafeArea(edges: .top)
+            HeroBackdrop(image: item.images.backdrop).ignoresSafeArea(edges: [.top, .horizontal])
             VStack(alignment: .leading, spacing: 20) {
                 slide(item)
                 controls(item)
@@ -124,10 +124,10 @@ struct Featured: View {
                     .font(.flick(size: 17)).lineSpacing(5)
                     .lineLimit(3)
                     .foregroundStyle(.white.opacity(0.8))
-                    .frame(maxWidth: 576, alignment: .leading)
+                    .frame(maxWidth: 576.ui, alignment: .leading)
             }
         }
-        .frame(maxWidth: 672, alignment: .leading)
+        .frame(maxWidth: 672.ui, alignment: .leading)
         .id(item.id)
         .transition(.asymmetric(insertion: .opacity.combined(with: .offset(x: 24)),
                                 removal: .opacity.combined(with: .offset(x: -16))))
@@ -214,7 +214,7 @@ private struct Dot: View {
     var body: some View {
         Capsule()
             .fill(active ? .white.opacity(0.25) : .white.opacity(0.3))
-            .frame(width: active ? 32 : 8, height: 8)
+            .frame(width: (active ? 32 : 8).ui, height: 8.ui)
             .overlay(alignment: .leading) {
                 if active {
                     GeometryReader { geo in

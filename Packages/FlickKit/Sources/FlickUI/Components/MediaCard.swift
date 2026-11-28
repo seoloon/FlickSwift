@@ -118,7 +118,7 @@ private struct CardFace: View {
     }
 
     private var artwork: some View {
-        let shape = RoundedRectangle(cornerRadius: thumb ? 12 : 8, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: (thumb ? 12 : 8).ui, style: .continuous)
         let art = thumb ? (item.images.thumb ?? item.images.backdrop ?? item.images.poster) : item.images.poster
         let progress = Format.progress(item)
         return Color.white.opacity(0.06)
@@ -150,9 +150,9 @@ private struct CardFace: View {
                     Image(systemName: "checkmark")
                         .font(.flick(size: 11, weight: .heavy))
                         .foregroundStyle(.white)
-                        .frame(width: 24, height: 24)
+                        .frame(width: 24.ui, height: 24.ui)
                         .flickGlass(in: Circle())
-                        .padding(8)
+                        .padding(8.ui)
                         .accessibilityHidden(true)
                 }
             }
@@ -162,8 +162,8 @@ private struct CardFace: View {
                         .overlay(alignment: .leading) {
                             GeometryReader { geo in Capsule().fill(.white).frame(width: geo.size.width * progress) }
                         }
-                        .frame(height: 4)
-                        .padding(12)
+                        .frame(height: 4.ui)
+                        .padding(12.ui)
                 }
             }
             .clipShape(shape)
@@ -182,9 +182,9 @@ private struct CardShadow: View {
     var lifted: Bool
     var body: some View {
         shape.fill(.black)
-            .padding(lifted ? 18 : 14)
-            .blur(radius: lifted ? 28 : 12)
-            .offset(y: lifted ? 32 : 10)
+            .padding((lifted ? 18 : 14).ui)
+            .blur(radius: (lifted ? 28 : 12).ui)
+            .offset(y: (lifted ? 32 : 10).ui)
             .opacity(lifted ? 0.85 : 0.6)
             .flickAnimation(Motion.focus, value: lifted)
     }

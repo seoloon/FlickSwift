@@ -136,12 +136,12 @@ struct Pill: View {
     }
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: 8.ui, style: .continuous)
         Text(text)
             .font(.flick(size: 12, weight: .semibold)).tracking(0.3)
             .lineLimit(1)
-            .padding(.horizontal, 8)
-            .frame(height: 24)
+            .padding(.horizontal, 8.ui)
+            .frame(height: 24.ui)
             .foregroundStyle(foreground)
             .background(fill, in: shape)
             .overlay { if tone != .strong { shape.strokeBorder(stroke, lineWidth: 1) } }

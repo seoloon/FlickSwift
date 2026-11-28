@@ -85,7 +85,7 @@ struct SearchView: View {
                     .tracking(-0.4)
                     .accessibilityAddTraits(.isHeader)
                 // Room around each tile for it to grow without being clipped.
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: metrics.gutter < 40 ? 150 : 224), spacing: metrics.cardGap)],
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: (metrics.gutter < 40 ? 150 : 224).ui), spacing: metrics.cardGap)],
                           alignment: .leading, spacing: metrics.cardGap) {
                     ForEach(names, id: \.self) { name in
                         GenreTile(kind: kind, genre: name, cover: { await model.cover(kind, name) }) {

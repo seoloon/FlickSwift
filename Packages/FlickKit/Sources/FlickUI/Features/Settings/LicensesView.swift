@@ -65,18 +65,32 @@ struct LicensesView: View {
         ForEach(Self.entries) { entry in
             SettingsGroup(entry.title) {
                 if let file = entry.file {
-                    Text(Self.load(file) ?? L("The licence text could not be loaded."))
+                    let text = Self.load(file) ?? L("The licence text could not be loaded.")
+                    #if os(tvOS)
+                    // The remote only scrolls to what takes focus: one stop per paragraph.
+                    VStack(alignment: .leading, spacing: 8) {
+                        ForEach(Array(text.components(separatedBy: "\n\n").enumerated()), id: \.offset) { _, paragraph in
+                            Text(verbatim: paragraph)
+                                .font(.flick(size: 12, design: .monospaced))
+                                .lineSpacing(3)
+                                .foregroundStyle(.white.opacity(0.85))
+                                .readableLine()
+                        }
+                    }
+                    .padding(16)
+                    #else
+                    Text(text)
                         .font(.flick(size: 12, design: .monospaced))
                         .lineSpacing(3)
                         .foregroundStyle(.white.opacity(0.85))
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(16)
-                        #if !os(tvOS)
                         .textSelection(.enabled)
-                        #endif
+                    #endif
                 }
                 if let source = entry.source {
                     InfoRow(entry.file == nil ? L("Licence text") : L("Full text"), value: source)
+                        .readableLine()
                 }
             } note: {
                 Text(entry.note)

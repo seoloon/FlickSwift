@@ -98,12 +98,12 @@ struct VolumeControl: View {
                     .frame(width: geo.size.width * Double(shown) / 100)
                     .flickAnimation(Motion.volume, value: shown)
             }
-            .frame(height: thick ? 6 : 4)
+            .frame(height: thick ? 6.ui : 4.ui)
             .frame(maxHeight: .infinity)
             .flickAnimation(Motion.focus, value: thick)
         }
         .padding(.horizontal, 12)
-        .frame(width: 96, height: 36)
+        .frame(width: 96.ui, height: 36.ui)
         .background(Capsule().fill(.white).opacity(showFocus ? 1 : 0))
         .animation(.easeInOut(duration: 0.2), value: showFocus)
         .scaleEffect(showFocus ? 1.08 : 1)
@@ -129,7 +129,7 @@ struct VolumeControl: View {
                 change(Int((Double(drag.location.x - 12) / Double(geo.size.width - 24) * 100).rounded()))
             })
         }
-        .frame(width: 96, height: 36)
+        .frame(width: 96.ui, height: 36.ui)
         .onHover { hovering = $0 }
         .focusable()
         .focused(focus, equals: .volume)

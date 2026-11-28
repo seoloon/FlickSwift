@@ -323,8 +323,8 @@ final class RemoteNavigationTests: XCTestCase {
     }
 
     /// Settings from its tab, as the author does it: along the bar to the
-    /// gear, Select, then down reaches the settings (whatever lies under the
-    /// gear), and left the sections column.
+    /// gear, Select, then down lands on the open section of the column
+    /// (not on whichever row lies under the gear).
     func testSettingsAreReachableFromTheirTab() {
         // Favourites and Watch Together too: the gear sits further right, past the rows.
         launch("-FlickDemo", "-FlickDemoFavorites", "-FlickDemoWatch")
@@ -335,9 +335,9 @@ final class RemoteNavigationTests: XCTestCase {
         press(.select)
         sleep(2)
         press(.down)
-        XCTAssertFalse(isBarEntry(focusedLabel), "down from the gear comes into the settings (focus on \(focusedLabel))")
-        for _ in 0..<3 where !sections.contains(focusedLabel) { press(.left) }
-        XCTAssertEqual(focusedLabel, "Appearance", "left reaches the sections column, on the open section")
+        XCTAssertEqual(focusedLabel, "Appearance", "down from the gear lands on the open section of the column")
+        press(.right)
+        XCTAssertFalse(sections.contains(focusedLabel) || isBarEntry(focusedLabel), "right goes on into the section's rows (focus on \(focusedLabel))")
     }
 
     /// A pushed page's Back button: up from any control of the first row

@@ -78,7 +78,7 @@ struct Timeline: View {
                 bar(width: width)
                 handle(width: width)
             }
-            .frame(width: width, height: 20)
+            .frame(width: width, height: 20.ui)
             // An overlay: the tooltip floats above without moving the bar.
             .overlay(alignment: .leading) {
                 if let hoverMs, let hit = chapter(at: hoverMs) {
@@ -105,7 +105,7 @@ struct Timeline: View {
             }
             #endif
         }
-        .frame(height: 20)
+        .frame(height: 20.ui)
         .accessibilityElement()
         .accessibilityLabel(L("Position"))
         .accessibilityValue(Text(verbatim: Format.clock(ms: Int(fillMs))))
@@ -145,7 +145,7 @@ struct Timeline: View {
                     .offset(x: width * fraction(Double(c.startMs)))
             }
         }
-        .frame(width: width, height: thick ? 6 : 4)
+        .frame(width: width, height: thick ? 6.ui : 4.ui)
         .clipShape(Capsule())
         .flickAnimation(Motion.focus, value: thick)
     }
@@ -153,12 +153,12 @@ struct Timeline: View {
     private func handle(width: Double) -> some View {
         Circle()
             .fill(.white)
-            .frame(width: 12, height: 12)
+            .frame(width: 12.ui, height: 12.ui)
             .shadow(color: .black.opacity(0.5), radius: 5, y: 2)
             .scaleEffect(showFocus ? 1.25 : 0.001)
             .opacity(showFocus ? 1 : 0)
             .flickAnimation(Motion.focus, value: showFocus)
-            .offset(x: width * fraction(fillMs) - 6)
+            .offset(x: width * fraction(fillMs) - 6.ui)
             .allowsHitTesting(false)
     }
 

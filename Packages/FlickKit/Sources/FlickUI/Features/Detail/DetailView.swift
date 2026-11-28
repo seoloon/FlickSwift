@@ -103,11 +103,11 @@ struct DetailView: View {
                     ClampedText(overview, lines: 4)
                         .font(.flick(size: 17)).lineSpacing(5)
                         .foregroundStyle(.white.opacity(0.8))
-                        .frame(maxWidth: 672, alignment: .leading)
+                        .frame(maxWidth: 672.ui, alignment: .leading)
                         .opacity(shown ? 1 : 0)
                 }
             }
-            .frame(maxWidth: 768, alignment: .leading)
+            .frame(maxWidth: 768.ui, alignment: .leading)
             .padding(.horizontal, metrics.gutter)
             .padding(.top, topInset + metrics.pageTop + 72)
             .padding(.bottom, 56)
@@ -116,7 +116,7 @@ struct DetailView: View {
         }
         // The whole width: up from any card below, or down from any tab, reaches the actions.
         .tvFocusSection()
-        .background(alignment: .top) { HeroBackdrop(image: item.images.backdrop ?? item.images.thumb).ignoresSafeArea(edges: .top) }
+        .background(alignment: .top) { HeroBackdrop(image: item.images.backdrop ?? item.images.thumb).ignoresSafeArea(edges: [.top, .horizontal]) }
         .task {
             withAnimation(Motion.reduced(Motion.enter, intensity: intensity, reduceMotion: reduceMotion)) { shown = true }
         }
@@ -328,7 +328,7 @@ private struct MediaInfo: View {
             Text(L("Reported by the server. The player verifies the real stream when playback starts."))
                 .font(.flick(size: 12)).foregroundStyle(Theme.mutedForeground)
         })
-        .frame(maxWidth: 896, alignment: .leading)
+        .frame(maxWidth: 896.ui, alignment: .leading)
         .padding(.horizontal, metrics.gutter)
         .padding(.top, 16)
     }

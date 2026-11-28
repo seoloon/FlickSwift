@@ -19,7 +19,7 @@ struct EpisodeList: View {
             if model.seasons.count > 1 {
                 ViewThatFits(in: .horizontal) {
                     picker
-                    ScrollView(.horizontal) { picker }.scrollIndicators(.hidden)
+                    ScrollView(.horizontal) { picker }.scrollIndicators(.hidden).scrollClipDisabled()
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, metrics.gutter)

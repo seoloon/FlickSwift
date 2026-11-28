@@ -43,16 +43,16 @@ struct FlickDialog<Icon: View, Content: View>: View {
                 if dismissible {
                     // Centred on the corner's arc (32 pt radius, 22 pt button half): concentric with the card.
                     FlickButton(icon: "xmark", variant: .ghost, size: .icon, label: L("Close"), action: onClose)
-                        .padding(.top, -22)
-                        .padding(.trailing, -22)
+                        .padding(.top, -22.ui)
+                        .padding(.trailing, -22.ui)
                 }
             }
             content
         }
         .foregroundStyle(.white)
-        .padding(32)
-        .frame(maxWidth: 608, alignment: .leading)
-        .flickGlass(.strong, in: RoundedRectangle(cornerRadius: 32, style: .continuous))
+        .padding(32.ui)
+        .frame(maxWidth: 608.ui, alignment: .leading)
+        .flickGlass(.strong, in: RoundedRectangle(cornerRadius: 32.ui, style: .continuous))
         .padding(16)
         .accessibilityAddTraits(.isModal)
     }

@@ -36,7 +36,7 @@ struct ServerBadge: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            ProviderLogo(kind: server.kind, size: fontSize * 1.05)
+            ProviderLogo(kind: server.kind, size: (fontSize * 1.05).ui)
             Text(server.name).font(.flick(size: fontSize, weight: .medium)).lineLimit(1).truncationMode(.tail)
         }
         .foregroundStyle(.white.opacity(quiet ? 0.6 : 0.9))
