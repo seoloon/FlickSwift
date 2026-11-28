@@ -212,7 +212,7 @@ enum OptionList {
 }
 
 /// A value picked by cycling: click / Return steps forward, left / right
-/// step either way. Never a popup, but on tvOS past three options a click
+/// step either way. Never a popup on macOS; on iPhone and iPad a touch opens the system menu; on tvOS past three options a click
 /// opens the list of them (`OptionListTV`).
 struct SelectRow<T: Hashable>: View {
     var label: String
@@ -247,21 +247,25 @@ struct SelectRow<T: Hashable>: View {
 
     var body: some View {
         #if os(iOS)
-        // A touch opens the system menu, current value checked; the row's own tap is inert.
-        RowShell(label: label, hint: hint, action: nil, onArrow: cycle) { _ in
+        // A touch opens the system menu, current value checked; Return (hardware keyboard) still cycles.
+        // The Menu is the one VoiceOver element; the row underneath is hidden from it.
+        RowShell(label: label, hint: hint, action: click, onArrow: cycle) { _ in
             Text(current)
             Image(systemName: "chevron.up.chevron.down").font(.flick(size: 12, weight: .semibold)).opacity(0.6)
         }
+        .accessibilityHidden(true)
         .overlay {
             Menu {
                 Picker(label, selection: $selection) {
                     ForEach(options, id: \.value) { Text(verbatim: $0.label).tag($0.value) }
                 }
             } label: { Color.clear.contentShape(Rectangle()) }
-        }
-        .accessibilityValue(current)
-        .accessibilityAdjustableAction { direction in
-            cycle(direction == .increment ? 1 : -1)
+                .accessibilityLabel(label)
+                .accessibilityHint(hint ?? "")
+                .accessibilityValue(current)
+                .accessibilityAdjustableAction { direction in
+                    cycle(direction == .increment ? 1 : -1)
+                }
         }
         #else
         RowShell(label: label, hint: hint, action: click, onArrow: cycle) { focused in
@@ -291,7 +295,6 @@ struct SelectRow<T: Hashable>: View {
                     .font(.flick(size: 12, weight: .semibold))
                     .frame(width: 24, height: 24)
                     .contentShape(Circle())
-                    .touchTarget(CGSize(width: 24, height: 24))
                     .onTapGesture(perform: back)
                     .opacity(focused || hovering ? 1 : 0)
                 Text(current)
