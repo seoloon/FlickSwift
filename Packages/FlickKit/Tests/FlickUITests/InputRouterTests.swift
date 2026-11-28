@@ -86,6 +86,7 @@ import FlickStorage
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("flick-input-\(UUID().uuidString)")
         let app = try AppModel(paths: Paths(root: root), secrets: MemoryBackend())
         app.frameWindow = FrameWindow(setFullscreen: { _ in }, sized: {})
+        app.intro.cover = {}
         let window = Router()
         let router = InputRouter()
         router.fallback = InputRouter.global(app: app, window: window)

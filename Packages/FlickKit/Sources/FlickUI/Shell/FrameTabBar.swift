@@ -39,6 +39,7 @@ struct FrameTabBar: View {
     var scope: Namespace.ID
 
     @Environment(\.introShowing) private var introShowing
+    @Environment(Router.self) private var router: Router?
     @Namespace private var pills
     /// From the window's top to the bar's bottom: how far it slides away.
     @State private var travel: CGFloat = 0
@@ -87,6 +88,8 @@ struct FrameTabBar: View {
         // The controller's bumpers step through the entries (`TabBar.tsx`).
         .onInput { action in
             guard case .tab(let delta) = action else { return false }
+            // A dialog stays open: a bumper never closes it (`TvDialog`).
+            guard router?.dialog == nil else { return true }
             if let next = FrameTabs.step(items: items, section: section, delta: delta) { go(next) }
             return true
         }

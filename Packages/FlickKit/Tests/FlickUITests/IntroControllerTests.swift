@@ -20,4 +20,14 @@ struct IntroControllerTests {
         intro.release()
         #expect(intro.run == 1 && !intro.held)
     }
+
+    /// A window opened after the launch intro ended starts past it.
+    @Test func theLaunchIntroPlaysOncePerApp() {
+        let intro = IntroController()
+        #expect(!intro.launchPlayed, "the first window plays it")
+        intro.finished()
+        #expect(intro.launchPlayed)
+        intro.play()
+        #expect(intro.launchPlayed, "a later intro (Flick Frame) keeps it played")
+    }
 }

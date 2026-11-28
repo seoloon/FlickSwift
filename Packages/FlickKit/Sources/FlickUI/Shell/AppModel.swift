@@ -432,12 +432,12 @@ public final class AppModel {
     /// on every path: one skipped while held never releases itself.
     func toggleFrame() async {
         guard FrameMode.available, !enteringFrame else { return }
-        guard !frame else { return await setFrame(false) }
+        guard !frame else { return setFrame(false) }
         enteringFrame = true
         defer { enteringFrame = false }
         intro.play(held: true)
         await intro.covering()
-        await setFrame(true)
+        setFrame(true)
         await frameWindow.sized()
         await intro.covering()
         intro.release()
@@ -445,7 +445,7 @@ public final class AppModel {
 
     /// `moveWindow: false` only switches the layout: the caller already moved
     /// the window. The pointer hides while idle in Flick Frame (`FrameShell`).
-    func setFrame(_ on: Bool, moveWindow: Bool = true) async {
+    func setFrame(_ on: Bool, moveWindow: Bool = true) {
         frame = on
         if moveWindow { frameWindow.setFullscreen(on) }
     }
@@ -457,7 +457,7 @@ public final class AppModel {
         enteringFrame = true
         defer { enteringFrame = false }
         await frameWindow.ready()
-        await setFrame(true)
+        setFrame(true)
         await frameWindow.sized()
         await intro.covering()
         intro.release()

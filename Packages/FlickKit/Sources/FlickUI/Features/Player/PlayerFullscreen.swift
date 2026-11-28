@@ -108,7 +108,8 @@ final class WindowFullscreen {
         self.model = model
         if before == nil {
             let full = window.isFullScreen
-            before = full
+            // Full only because of Flick Frame: not the person's choice to give back.
+            before = full && !model.inFrame
             // Already full screen (the user's choice): the button says so.
             if full { model.fullscreen = true }
         }

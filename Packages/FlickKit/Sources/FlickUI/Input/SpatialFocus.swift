@@ -16,6 +16,9 @@ import Observation
     /// A text field has the keys (`FlickTextField`): left / right and
     /// activate stay with it; up and down still leave (`input.ts`).
     @ObservationIgnored var typing = false
+    /// A PIN pad has the keys (`PinPad`): Backspace erases a digit there,
+    /// never Back (`PinPad.tsx` claims it before the app's key routing).
+    @ObservationIgnored var erasing = false
     /// The highest layer with a target: the only one reachable. A target
     /// below it neither shows the focus nor takes keys.
     private(set) var topLayer = 0

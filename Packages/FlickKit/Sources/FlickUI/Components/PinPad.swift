@@ -25,6 +25,7 @@ struct PinPad: View {
     @FocusState private var focused: Bool
     /// tvOS: the key under the Siri Remote's focus; starts on "5" like the desktop.
     @FocusState private var focusedKey: String?
+    @Environment(\.spatialFocus) private var spatialFocus
 
     private var blocked: Bool { busy || locked > 0 }
 
@@ -58,6 +59,11 @@ struct PinPad: View {
         .onExitCommand { onCancel?() }
         #endif
         .onAppear { if isTV { focusedKey = "5" } else { focused = true } }
+        // Backspace is the pad's while it has the keys (`KeyboardInput`), as `FlickTextField`'s typing.
+        .onChange(of: focused) { _, now in
+            if now { Task { if focused { spatialFocus?.erasing = true } } } else { spatialFocus?.erasing = false }
+        }
+        .onDisappear { spatialFocus?.erasing = false }
         .task(id: locked) {
             guard locked > 0 else { return }
             try? await Task.sleep(for: .seconds(1))

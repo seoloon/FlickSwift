@@ -119,7 +119,7 @@ import AppKit
     private func inFrame(_ f: Fixture) async -> FrameMoves {
         let moves = FrameMoves()
         f.app.frameWindow = FrameWindow(setFullscreen: { moves.asked.append($0) }, sized: {})
-        await f.app.setFrame(true)
+        f.app.setFrame(true)
         return moves
     }
 
@@ -137,7 +137,7 @@ import AppKit
         #expect(moves.asked == [true, false], "the window leaves full screen")
         #expect(f.model.fullscreen, "until the window's exit says so (`WindowFullscreen.follow`)")
 
-        await f.app.setFrame(true)
+        f.app.setFrame(true)
         #expect(f.model.handle(.back, onTimeline: false) == .handled)
         #expect(f.model.closed, "Back leaves the player, not full screen")
     }

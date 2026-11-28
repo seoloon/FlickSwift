@@ -13,8 +13,9 @@ public struct RootView: View {
     /// Where profile avatars fly in this window (picker ↔ shell).
     @Namespace private var avatarFlight
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// The intro run this window has shown (`App.tsx` `shown`): -1, so the launch's (0) plays.
-    @State private var introShown = -1
+    /// The intro run this window has shown (`App.tsx` `shown`): -1, so the
+    /// launch's (0) plays, unless another window has already played it.
+    @State private var introShown = AppModel.shared.intro.launchPlayed ? AppModel.shared.intro.run : -1
     /// This window's actions from the game controllers (`nav/input.ts`).
     @State private var input = InputRouter()
     /// This window's focus for the arrows and the controllers (macOS, iPad).
@@ -50,7 +51,7 @@ public struct RootView: View {
             // `app.intro.play` asks; the app starts and loads underneath.
             let run = app.intro.run
             if introShown != run {
-                LaunchIntro { introShown = run }
+                LaunchIntro { introShown = run; app.intro.finished() }
                     .id(run)
                     .zIndex(2)
             }

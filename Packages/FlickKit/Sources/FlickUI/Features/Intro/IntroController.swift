@@ -10,6 +10,9 @@ final class IntroController {
     private(set) var run = 0
     /// While held, the intro only covers the window (plain background) and waits.
     private(set) var held = false
+    /// An intro has finished in some window: a window opened later (⌘N, a
+    /// new iPad window, a rebuilt scene) does not replay the launch's.
+    private(set) var launchPlayed = false
 
     /// `held`: cover the window now, start the animation on `release()`.
     func play(held: Bool = false) {
@@ -27,10 +30,19 @@ final class IntroController {
         held = false
     }
 
+    /// A window's intro ended (`LaunchIntro.onDone`).
+    func finished() {
+        launchPlayed = true
+    }
+
     /// Returns once the intro has had a frame to cover the window (the
-    /// desktop waits two animation frames).
-    func covering() async {
+    /// desktop waits two animation frames). Tests replace the wait.
+    @ObservationIgnored var cover: @MainActor () async -> Void = {
         await Task.yield()
         try? await Task.sleep(for: .milliseconds(32))
+    }
+
+    func covering() async {
+        await cover()
     }
 }

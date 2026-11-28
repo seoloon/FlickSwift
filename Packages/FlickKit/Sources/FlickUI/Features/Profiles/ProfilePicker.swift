@@ -339,7 +339,7 @@ private struct AddTile: View {
                     ZStack {
                         Circle().fill(active ? Color.white : .clear)
                         Circle().strokeBorder(active ? Color.white : .white.opacity(0.25), style: StrokeStyle(lineWidth: 2, dash: [6, 5]))
-                        Image(systemName: "plus").font(.flick(size: size * 0.28, weight: .medium))
+                        Image(systemName: "plus").font(.system(size: size * 0.28, weight: .medium)) // `size` already carries the Frame scale
                             .foregroundStyle(active ? Color.black : .white.opacity(0.6))
                     }
                     .frame(width: size, height: size)

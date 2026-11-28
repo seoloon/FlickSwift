@@ -131,6 +131,7 @@ import AppKit
             sized: { calls.value.append("sized, held \(app.intro.held)") },
             ready: { calls.value.append("ready, frame \(app.frame)") }
         )
+        app.intro.cover = {}
         await app.start()
         await until("released") { !app.intro.held }
         #expect(calls.value == ["ready, frame false", "fullscreen true", "sized, held true"])
@@ -163,6 +164,27 @@ import AppKit
         outside.restore()
         #expect(plain.toggles == 1, "outside Flick Frame, back to a window")
         withExtendedLifetime((first, second)) {}
+    }
+
+    /// The player opened in Flick Frame, then the person left the Frame
+    /// (Exit Flick Frame, ⇧⌘F, View): closing the player leaves the window
+    /// as it is, never back into full screen (`PlayerView.tsx`).
+    @Test func closingThePlayerAfterLeavingFrameStaysWindowed() throws {
+        let app = try app()
+        app.frameWindow = FrameWindow(setFullscreen: { _ in }, sized: {})
+        app.setFrame(true)
+        let window = FakeFullscreenWindow()
+        window.full = true
+        let screen = WindowFullscreen()
+        ScreenAwake.silenceForTests()
+        let model = PlayerModel(app: app, intent: PlayIntent(item: ItemRef(server: ServerID(), key: "movie"), startMs: 0, lookForPrerolls: false))
+        screen.attach(window, model: model)
+        app.setFrame(false)
+        window.full = false
+        NotificationCenter.default.post(name: NSWindow.didExitFullScreenNotification, object: window)
+        screen.restore(keepingFull: false)
+        #expect(window.toggles == 0, "full only because of the Frame")
+        withExtendedLifetime(model) {}
     }
     #endif
 

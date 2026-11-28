@@ -352,7 +352,7 @@ final class PlayerModel {
     func toggleFullscreen() {
         poke()
         if app.frame {
-            Task { await app.setFrame(false) }
+            app.setFrame(false)
             return
         }
         fullscreen.toggle()
@@ -363,7 +363,7 @@ final class PlayerModel {
     private func followFrame(miniPlayer on: Bool) {
         if on {
             frameBeforeMini = app.frame
-            if frameBeforeMini { Task { await app.setFrame(false, moveWindow: false) } }
+            if frameBeforeMini { app.setFrame(false, moveWindow: false) }
         } else {
             restoreFrame()
         }
@@ -373,7 +373,7 @@ final class PlayerModel {
     private func restoreFrame() {
         guard frameBeforeMini else { return }
         frameBeforeMini = false
-        Task { await app.setFrame(true, moveWindow: false) }
+        app.setFrame(true, moveWindow: false)
     }
 
     // MARK: Picture in Picture

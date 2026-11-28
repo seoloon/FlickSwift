@@ -159,7 +159,8 @@ struct PointerHidesFocus: ViewModifier {
                 focus.pointerUsed()
             }
             #if os(iOS)
-            .simultaneousGesture(TapGesture().onEnded { focus.pointerUsed() })
+            // Only while the focus shows: touch-only use keeps its gestures untouched.
+            .simultaneousGesture(TapGesture().onEnded { focus.pointerUsed() }, including: focus.active ? .all : .none)
             #endif
     }
 }

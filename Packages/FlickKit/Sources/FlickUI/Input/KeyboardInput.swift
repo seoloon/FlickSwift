@@ -8,11 +8,12 @@ import UIKit
 
 /// The keyboard for the spatial focus (`installKeyboard` in
 /// `DESK/ui/src/nav/input.ts`), read through `GCKeyboard`: the arrows move,
-/// Return activates, Space plays / pauses or else activates, all through
-/// the active window's `InputRouter`. While a text field has the keys only
-/// up and down go (they leave it, `input.ts`); nothing with ⌘, ⌥ or ⌃ held,
-/// or while the player is open (it reads its keys itself, `PlayerKeys`).
-/// Escape stays with `BackCommands`.
+/// Return activates, Space plays / pauses or else activates, Backspace goes
+/// back (as the controller's B; a PIN pad keeps it), all through the active
+/// window's `InputRouter`. While a text field has the keys only up and down
+/// go (they leave it, `input.ts`); nothing with ⌘, ⌥ or ⌃ held, or while
+/// the player is open (it reads its keys itself, `PlayerKeys`). Escape
+/// stays with `BackCommands`.
 @MainActor final class KeyboardInput {
     static let shared = KeyboardInput()
 
@@ -29,6 +30,7 @@ import UIKit
         case arrow(InputAction.Direction)
         case enter
         case space
+        case backspace
     }
 
     /// The window of `router` became the active one: the keyboard drives it.
@@ -79,6 +81,7 @@ import UIKit
         case .rightArrow: .arrow(.right)
         case .returnOrEnter, .keypadEnter: .enter
         case .spacebar: .space
+        case .deleteOrBackspace: .backspace
         default: nil
         }
     }
@@ -108,6 +111,8 @@ import UIKit
             send(.activate)
         case .space:
             send(.playPause, orElse: .activate)
+        case .backspace:
+            if focus?.erasing != true { send(.back) }
         }
     }
 

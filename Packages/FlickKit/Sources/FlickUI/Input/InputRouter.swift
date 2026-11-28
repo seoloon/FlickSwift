@@ -62,7 +62,7 @@ import SwiftUI
 
 extension EnvironmentValues {
     /// This window's `InputRouter` (`RootView`); none in previews.
-    @Entry var inputRouter: InputRouter?
+    @Entry var inputRouter: InputRouter? = nil
 }
 
 extension View {
