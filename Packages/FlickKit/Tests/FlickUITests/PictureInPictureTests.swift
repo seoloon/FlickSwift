@@ -129,6 +129,7 @@ import AppKit
         let app = try AppModel(paths: Paths(root: root), secrets: MemoryBackend(), capabilities: CapabilityManager(probe: { report }), makeSession: { app in
             PlayerSession(engines: ScriptedEngines(), capabilities: app.capabilities, catalog: app.catalog, audioSession: SilentAudioSession())
         })
+        ScreenAwake.silenceForTests()
         return PlayerModel(app: app, intent: PlayIntent(item: ItemRef(server: ServerID(), key: "movie"), startMs: 0, lookForPrerolls: false))
     }
 
@@ -302,11 +303,13 @@ import AppKit
             await until("\(what) plays") { model.phase == .playing }
         }
 
+        ScreenAwake.silenceForTests()
         let a = PlayerModel(app: app, intent: PlayIntent(item: main, startMs: 0, lookForPrerolls: false), pip: controller(systemsA))
         a.start()
         await playing("A", a, load: 1)
         #expect(a.pip.route == .nativeRelaunch)
 
+        ScreenAwake.silenceForTests()
         let b = PlayerModel(app: app, intent: PlayIntent(item: ItemRef(server: main.server, key: "other"), startMs: 0, lookForPrerolls: false), pip: controller(systemsB))
         b.start()
         await until("A displaced") { a.displaced }

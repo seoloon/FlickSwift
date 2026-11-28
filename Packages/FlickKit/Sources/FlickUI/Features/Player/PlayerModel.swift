@@ -200,7 +200,10 @@ final class PlayerModel {
     /// Every way out (leave, displace, a profile switch) goes through `closed`
     /// or `displaced` or `phase`.
     private func refreshAwake() {
-        screenAwake.hold(self, phase == .playing && !closed && !displaced && airPlay.casting == nil)
+        // Follows the intent to play: a rebuffer or an episode switch (loading after
+        // a first frame) keeps the screen on; pause, end, error and idle release.
+        let playing = phase == .playing || phase == .buffering || (phase == .loading && started)
+        screenAwake.hold(self, playing && !closed && !displaced && airPlay.casting == nil)
     }
 
     private static func stopwatch<C: Clock>(_ clock: C) -> () -> Duration where C.Duration == Duration {

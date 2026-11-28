@@ -73,6 +73,7 @@ import AppKit
             }
         )
         change(&app.settings)
+        ScreenAwake.silenceForTests()
         let model = PlayerModel(app: app, intent: build(main), clock: clock, airPlay: airPlay?(app))
         return Fixture(app: app, model: model, provider: provider, engines: engines, clock: clock, main: main)
     }
@@ -598,6 +599,7 @@ import AppKit
         )
         await app.start()
         #expect(app.profiles.activeID == ann.id)
+        ScreenAwake.silenceForTests()
         let model = PlayerModel(app: app, intent: PlayIntent(item: base.main, startMs: 0, lookForPrerolls: false), clock: clock)
         let f = Fixture(app: app, model: model, provider: provider, engines: engines, clock: clock, main: base.main)
         model.start()
@@ -668,6 +670,7 @@ import AppKit
         await play(f, at: 1_775_000)
         await until("countdown") { f.model.countdown == 5 }
         let other = f.ref("other")
+        ScreenAwake.silenceForTests()
         let b = PlayerModel(app: f.app, intent: PlayIntent(item: other, startMs: 0, lookForPrerolls: false), clock: f.clock)
         b.start()
         await until("B loads") { f.engine.loads.count == 2 }
@@ -704,6 +707,7 @@ import AppKit
         await started(f)
         await play(f, at: 300_000)
         #expect(f.model.ownsSession)
+        ScreenAwake.silenceForTests()
         let b = PlayerModel(app: f.app, intent: PlayIntent(item: f.main, startMs: 0, lookForPrerolls: false), clock: f.clock)
         b.start()
         await until("B loads") { f.engine.loads.count == 2 }

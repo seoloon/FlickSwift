@@ -116,6 +116,15 @@ import FlickTestSupport
         #expect(f.backend.awake)
     }
 
+    @Test func rebufferingKeepsTheScreenAwake() async throws {
+        let f = try fixture()
+        await play(f)
+        f.engine.emit(.buffering(true))
+        await until("buffering") { f.model.phase == .buffering }
+        #expect(f.backend.awake, "a stall after a seek must not let the display sleep")
+        #expect(f.backend.calls == [true])
+    }
+
     @Test func closingThePlayerAlwaysReleases() async throws {
         let playing = try fixture()
         await play(playing)

@@ -87,6 +87,7 @@ import FlickTestSupport
     private func press(_ button: DetailView.PlayButton, _ f: Fixture) -> PlayerModel? {
         DetailView.press(button, router: f.router)
         guard let intent = f.router.player else { return nil }
+        ScreenAwake.silenceForTests()
         let model = PlayerModel(app: f.app, intent: intent, clock: ManualClock())
         model.onClose = { [router = f.router] in if router.player == intent { router.closePlayer() } }
         model.start()

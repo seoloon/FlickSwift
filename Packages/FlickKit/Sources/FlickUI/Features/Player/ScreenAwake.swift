@@ -16,10 +16,13 @@ import UIKit
 @MainActor final class ScreenAwake {
     static let shared = ScreenAwake(backend: SystemScreenAwake())
 
-    private let backend: any ScreenAwakeBackend
+    private var backend: any ScreenAwakeBackend
     private var holders: Set<ObjectIdentifier> = []
 
     init(backend: any ScreenAwakeBackend) { self.backend = backend }
+
+    /// Tests: the shared owner stops touching the real idle timer / power activity.
+    static func silenceForTests() { shared.backend = InertBackend() }
 
     /// `holder` needs the screen awake (`true`) or not any more. Idempotent.
     func hold(_ holder: AnyObject, _ on: Bool) {
@@ -28,6 +31,10 @@ import UIKit
         let after = !holders.isEmpty
         if after != before { backend.set(awake: after) }
     }
+}
+
+@MainActor private final class InertBackend: ScreenAwakeBackend {
+    func set(awake: Bool) {}
 }
 
 @MainActor private final class SystemScreenAwake: ScreenAwakeBackend {

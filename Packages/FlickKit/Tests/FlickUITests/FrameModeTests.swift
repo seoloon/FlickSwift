@@ -147,6 +147,7 @@ import AppKit
         func opened() -> (FakeFullscreenWindow, WindowFullscreen, PlayerModel) {
             let window = FakeFullscreenWindow()
             let screen = WindowFullscreen()
+            ScreenAwake.silenceForTests()
             let model = PlayerModel(app: app, intent: PlayIntent(item: ItemRef(server: ServerID(), key: "movie"), startMs: 0, lookForPrerolls: false))
             screen.attach(window, model: model)
             window.full = true

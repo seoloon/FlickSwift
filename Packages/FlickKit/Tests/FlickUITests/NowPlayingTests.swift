@@ -101,6 +101,7 @@ import FlickTestSupport
         )
         let system = FakeSystem()
         let center = NowPlayingCenter(system: system)
+        ScreenAwake.silenceForTests()
         let model = PlayerModel(app: app, intent: build(main), clock: clock, nowPlaying: center)
         return Fixture(app: app, model: model, provider: provider, engines: engines, clock: clock, system: system, center: center, main: main)
     }
@@ -308,6 +309,7 @@ import FlickTestSupport
     /// Playing; the app's player screen passes the system's.
     @Test func aPlayerWithoutACenterTouchesNoNowPlaying() async throws {
         let f = try fixture()
+        ScreenAwake.silenceForTests()
         let bare = PlayerModel(app: f.app, intent: PlayIntent(item: f.main, startMs: 0, lookForPrerolls: false), clock: f.clock)
         #expect(bare.nowPlaying.center == nil)
         await f.app.catalog.add(f.provider)
@@ -350,6 +352,7 @@ import FlickTestSupport
 
         let other = ItemRef(server: f.main.server, key: "other")
         f.provider.configure { $0.item = MediaItem(id: other, kind: .movie, title: "Film", runtimeMs: 1_800_000) }
+        ScreenAwake.silenceForTests()
         let b = PlayerModel(app: f.app, intent: PlayIntent(item: other, startMs: 0, lookForPrerolls: false), clock: f.clock, nowPlaying: f.center)
         b.start()
         await until("B loads") { f.engine.loads.count == 2 }
@@ -381,6 +384,7 @@ import FlickTestSupport
         await started(f)
         await play(f, at: 100_000)
         await until("A published") { f.system.info?.title == "Series" }
+        ScreenAwake.silenceForTests()
         let b = PlayerModel(app: f.app, intent: PlayIntent(item: f.main, startMs: 0, lookForPrerolls: false), clock: f.clock, nowPlaying: f.center)
         b.start()
         await until("B loads") { f.engine.loads.count == 2 }
