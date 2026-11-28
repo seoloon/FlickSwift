@@ -67,7 +67,11 @@ public protocol AirPlayRouteSource: AnyObject {
 @MainActor @Observable
 public final class AirPlayCoordinator {
     /// The receiver showing the video now: the player says "Casting to …".
-    public private(set) var casting: AirPlayRoute?
+    public private(set) var casting: AirPlayRoute? {
+        didSet { if casting != oldValue { onCastingChange() } }
+    }
+    /// The receiver started or stopped showing the video.
+    @ObservationIgnored public var onCastingChange: @MainActor () -> Void = {}
     /// This player follows the route (see `close` / `follow`).
     public private(set) var following = false
     /// The receiver failed, or the title could not be sent to it (the

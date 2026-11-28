@@ -65,7 +65,7 @@ final class PlayerModel {
     private(set) var item: MediaItem?
     /// "Playback stopped": why the title cannot play.
     private(set) var error: String?
-    private(set) var phase: Phase = .loading
+    private(set) var phase: Phase = .loading { didSet { refreshAwake() } }
     /// The first frame played: the artwork placeholder goes.
     private(set) var started = false
     /// The interpolated position, for the timeline (`shownPositionMs`).
@@ -73,10 +73,10 @@ final class PlayerModel {
     /// The position the flow works on, in whole seconds (the desktop's `useSecond`).
     private(set) var positionMs = 0
     /// The player was left; the screen closes.
-    private(set) var closed = false
+    private(set) var closed = false { didSet { refreshAwake() } }
     /// Another window took the session over (D8): this title was stopped
     /// there, and nothing here acts on the session any more.
-    private(set) var displaced = false
+    private(set) var displaced = false { didSet { refreshAwake() } }
     /// The display the window is on, for the decision.
     var displayID: String?
     /// The window is full screen for this playback (macOS: `PlayerFullscreen`
@@ -119,6 +119,7 @@ final class PlayerModel {
     @ObservationIgnored var onClose: @MainActor () -> Void = {}
 
     @ObservationIgnored private let app: AppModel
+    @ObservationIgnored private let screenAwake: ScreenAwake
     @ObservationIgnored private let clock: any Clock<Duration>
     @ObservationIgnored private let now: () -> Duration
     /// Bumped by every switch and by `leave`: work of an earlier title stops there.
@@ -165,8 +166,9 @@ final class PlayerModel {
     /// app's session). `airPlay`: the AirPlay route (default: the system's).
     /// `nowPlaying`: the app's Now Playing (default: none; the player
     /// screen passes the system's, `NowPlayingCenter.shared`).
-    init(app: AppModel, intent: PlayIntent, clock: any Clock<Duration> = ContinuousClock(), pip: PiPController? = nil, airPlay: AirPlayCoordinator? = nil, nowPlaying: NowPlayingCenter? = nil) {
+    init(app: AppModel, intent: PlayIntent, clock: any Clock<Duration> = ContinuousClock(), pip: PiPController? = nil, airPlay: AirPlayCoordinator? = nil, nowPlaying: NowPlayingCenter? = nil, screenAwake: ScreenAwake = .shared) {
         self.app = app
+        self.screenAwake = screenAwake
         self.intent = intent
         self.profileEpoch = app.profileEpoch
         self.clock = clock
@@ -190,6 +192,15 @@ final class PlayerModel {
             self.app.show(errorText(error))
         }
         self.nowPlaying.model = self
+        self.airPlay.onCastingChange = { [weak self] in self?.refreshAwake() }
+    }
+
+    /// The screen stays awake only while this title plays here: not paused,
+    /// buffering, ended, failed, closed, displaced, nor on an AirPlay receiver.
+    /// Every way out (leave, displace, a profile switch) goes through `closed`
+    /// or `displaced` or `phase`.
+    private func refreshAwake() {
+        screenAwake.hold(self, phase == .playing && !closed && !displaced && airPlay.casting == nil)
     }
 
     private static func stopwatch<C: Clock>(_ clock: C) -> () -> Duration where C.Duration == Duration {
