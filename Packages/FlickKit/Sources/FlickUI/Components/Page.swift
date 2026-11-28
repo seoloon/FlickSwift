@@ -6,6 +6,7 @@ import SwiftUI
 /// the system's soft scroll edge adds its blur where it applies.
 struct ScreenScroll<Content: View>: View {
     @ViewBuilder var content: Content
+    @Environment(\.metrics) private var metrics
     @State private var edges = Edges()
 
     private struct Edges: Equatable {
@@ -30,6 +31,7 @@ struct ScreenScroll<Content: View>: View {
         }
         .overlay(alignment: .top) {
             LinearGradient(colors: [.black.opacity(0.4), .clear], startPoint: .top, endPoint: .bottom)
+                .reachingWindowEdge(metrics.contentLeft > 0)
                 .frame(height: 80)
                 .opacity(edges.top ? 1 : 0)
                 .ignoresSafeArea(edges: .top)
@@ -37,12 +39,30 @@ struct ScreenScroll<Content: View>: View {
         }
         .overlay(alignment: .bottom) {
             LinearGradient(colors: [.clear, .black.opacity(0.35)], startPoint: .top, endPoint: .bottom)
+                .reachingWindowEdge(metrics.contentLeft > 0)
                 .frame(height: 64)
                 .opacity(edges.bottom ? 1 : 0)
                 .ignoresSafeArea(edges: .bottom)
                 .allowsHitTesting(false)
         }
         .animation(.timingCurve(0.32, 0.72, 0, 1, duration: 0.5), value: edges)
+    }
+}
+
+private extension View {
+    /// Stretches a veil left to the window's edge, under the floating
+    /// sidebar, like the desktop's full-width scroll edges (`fixed inset-x-0`):
+    /// stopping at the scroller left a seam beside the sidebar (H2). Only in
+    /// the sidebar layout (`on`): elsewhere the left is a safe area, as the right.
+    @ViewBuilder func reachingWindowEdge(_ on: Bool) -> some View {
+        if on {
+            GeometryReader { geo in
+                let lead = max(geo.frame(in: .global).minX, 0)
+                self.frame(width: geo.size.width + lead).offset(x: -lead)
+            }
+        } else {
+            self
+        }
     }
 }
 
