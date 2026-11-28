@@ -64,9 +64,15 @@ enum DetailDemo {
     static func episodes(season n: Int) -> [MediaItem] {
         (1...8).map { e in
             let key = 100 + n * 10 + e
+            // The tvOS page shows the focused episode's overview under the row; elsewhere the demo stays as it was.
+            #if os(tvOS)
+            let overview: String? = "Season \(n), episode \(e): the team on the severed floor finds another clue about the work they do, and about who they are outside it."
+            #else
+            let overview: String? = nil
+            #endif
             return MediaItem(id: HomeDemo.ref(key), kind: .episode, title: ["Good News About Hell", "Half Loop", "In Perpetuity", "The You You Are", "The Grim Barbarity of Optics",
                                                                             "Hide and Seek", "Defiant Jazz", "What's for Dinner?"][e - 1],
-                             overview: "Season \(n), episode \(e): the team on the severed floor finds another clue about the work they do, and about who they are outside it.",
+                             overview: overview,
                              year: 2021 + n, runtimeMs: (46 + e) * 60_000, genres: ["Drama"], images: HomeDemo.images(key),
                              user: UserState(played: n == 1, positionMs: n == 2 && e == 3 ? 20 * 60_000 : 0),
                              episode: EpisodeInfo(seriesTitle: "Severance", seasonNumber: n, episodeNumber: e))

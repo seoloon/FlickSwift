@@ -587,6 +587,10 @@ final class RemoteNavigationTests: XCTestCase {
         shot("chantier6-detail-series")
         press(.down)
         XCTAssertTrue(focusedLabel.hasPrefix("S3 E"), "down from the tabs comes back to the row, on the new season (focus on \(focusedLabel))")
+        // The demo's episodes start their overview with "Season 3, episode N:" (`DetailDemo`).
+        let number = focusedLabel.dropFirst(4).prefix { $0.isNumber }
+        let summary = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Season 3, episode \(number):")).firstMatch
+        XCTAssertTrue(summary.waitForExistence(timeout: 3), "the focused episode's overview shows under the row (focus on \(focusedLabel))")
     }
 
     /// A film's page: Mark as watched turns Resume into Play; the remote's
