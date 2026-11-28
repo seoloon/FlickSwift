@@ -96,7 +96,7 @@ final class RemoteNavigationTests: XCTestCase {
         XCTAssertEqual(focusedLabel, "Open Plex Sign-In")
         press(.select)
         XCTAssertTrue(app.staticTexts["Waiting for Plex"].waitForExistence(timeout: 5), "the PIN screen shows")
-        XCTAssertEqual(focusedLabel, "plex.tv/link")
+        XCTAssertEqual(focusedLabel, "Get a new code")
         shot("task17-add-plex-pin")
         press(.menu)
         XCTAssertTrue(app.staticTexts["Add Plex Servers"].waitForNonExistence(timeout: 5))

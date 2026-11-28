@@ -83,6 +83,13 @@ final class AddPlexModel {
         }
     }
 
+    /// "Get a new code" (tvOS PIN screen): drops the pending PIN and asks plex.tv for another.
+    func newCode() async {
+        stop()
+        step = .intro
+        await start()
+    }
+
     /// The link on the PIN screen, for a browser that did not open.
     func reopenSignIn() {
         if opensBrowser, let authURL { openURL(authURL) }

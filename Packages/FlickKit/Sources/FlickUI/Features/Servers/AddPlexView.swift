@@ -22,6 +22,8 @@ struct AddPlexView: View {
                             .foregroundStyle(Theme.mutedForeground).multilineTextAlignment(.center)
                         CodeBadge(code: code)
                         Spinner(label: L("Waiting for Plex"))
+                        FlickButton(L("Get a new code"), variant: .ghost, size: .sm) { Task { await model.newCode() } }
+                            .takesRemoteFocusOnAppear()
                     }
                     QRCode(text: "https://plex.tv/link")
                 }
