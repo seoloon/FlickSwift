@@ -112,6 +112,8 @@ public actor DownloadManager {
         for i in slots.indices where slots[i].item.state != .done {
             recover(i)
         }
+        // What the background session finished for a download removed or done since (up to 64 MiB each).
+        transport.forgetPending(except: Set(slots.filter { $0.item.state != .done }.map(\.item.id)))
         persist()
         pump()
     }
@@ -126,6 +128,9 @@ public actor DownloadManager {
                 stopWorker(i)
                 slots[i].item.state = .queued
                 slots[i].item.speed = nil
+            } else {
+                // The condition is back: it resumes alone, its back-off from zero.
+                slots[i].fails = 0
             }
             slots[i].item.note = why
             changed(i, save: false)

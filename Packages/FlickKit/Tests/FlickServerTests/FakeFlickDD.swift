@@ -121,6 +121,14 @@ final class FakeFlickDD: SegmentTransport, DownloadSource {
         box.state.withLock { $0.pending.removeValue(forKey: "\(id):\(offset)") }
     }
 
+    func forgetPending(except ids: Set<String>) {
+        let stale = box.state.withLock { s in
+            let keys = s.pending.keys.filter { !ids.contains(String($0.prefix { $0 != ":" })) }
+            return keys.compactMap { s.pending.removeValue(forKey: $0) }
+        }
+        for result in stale { try? FileManager.default.removeItem(at: result.body) }
+    }
+
     /// Leaves bytes `start...end` of the file as a segment the background session finished for `id`.
     func leavePending(id: String, start: Int, end: Int) throws {
         let headers = ["Content-Range": "bytes \(start)-\(end)/\(data.count)", "Content-Length": "\(end - start + 1)"]

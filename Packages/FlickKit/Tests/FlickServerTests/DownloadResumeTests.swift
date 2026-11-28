@@ -53,6 +53,19 @@ import FlickStorage
         #expect(h.fake.snapshot.pending.isEmpty)
     }
 
+    @Test func orphanedPendingResultsAreDroppedAtStart() async throws {
+        // Segments the system finished for a download that is done now, or no longer listed.
+        let done = T.record(state: .done, offset: 3500)
+        let h = try T.harness(preload: [done])
+        let gone = String(repeating: "f", count: 32)
+        try h.fake.leavePending(id: done.id, start: 0, end: 999)
+        try h.fake.leavePending(id: gone, start: 1000, end: 1999)
+        let bodies = h.fake.snapshot.pending.values.map(\.body)
+        await h.manager.start()
+        #expect(h.fake.snapshot.pending.isEmpty)
+        #expect(bodies.allSatisfy { !FileManager.default.fileExists(atPath: $0.path(percentEncoded: false)) }, "their files are deleted")
+    }
+
     @Test func aFileRenamedBeforeACrashIsFoundAgain() async throws {
         // Killed between the rename in `finish` and the save: no `.part`, the file under its final name.
         var record = T.record(offset: 3500)

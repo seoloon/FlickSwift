@@ -75,6 +75,34 @@ import FlickTestSupport
         }
     }
 
+    /// The system cancels background tasks itself (Background App Refresh off, low resources):
+    /// the waiter hears a failure and the manager retries, instead of holding a slot forever.
+    @Test(.timeLimit(.minutes(1))) func aTaskTheSystemCancelsAnswersItsWaiter() async throws {
+        let (transport, _, request, _) = try Self.setUp { _ in throw URLError(.cancelled) }
+        await #expect(throws: DownloadFailure.network("URLError \(URLError.Code.cancelled.rawValue)")) {
+            try await transport.fetch(request, download: Self.id, offset: 0)
+        }
+    }
+
+    @Test func pendingSegmentsOfOtherDownloadsAreForgotten() throws {
+        let dir = Self.folder()
+        let segments = dir.appending(component: ".segments")
+        try FileManager.default.createDirectory(at: segments, withIntermediateDirectories: true)
+        let other = String(repeating: "f", count: 32)
+        var files: [URL] = []
+        for id in [Self.id, other] {
+            let body = segments.appending(component: "\(id)-0")
+            try Data([1]).write(to: body)
+            try Data(#"{"status":206,"headers":{}}"#.utf8).write(to: body.appendingPathExtension("json"))
+            files += [body, body.appendingPathExtension("json")]
+        }
+        let transport = URLSessionTransport(directory: dir, configuration: .ephemeral)
+        transport.forgetPending(except: [Self.id])
+        #expect(files.map { FileManager.default.fileExists(atPath: $0.path(percentEncoded: false)) } == [true, true, false, false])
+        #expect(transport.pendingResult(download: other, offset: 0) == nil)
+        #expect(transport.pendingResult(download: Self.id, offset: 0) != nil, "a listed download keeps its segment")
+    }
+
     @Test func anUnsafeIDNeverNamesAFile() async throws {
         let (transport, stub, request, _) = try Self.setUp { _ in (206, [:], Data()) }
         for id in ["../../victim", "0123456789ABCDEF0123456789ABCDEF", "abc"] {

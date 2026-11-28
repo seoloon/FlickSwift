@@ -30,9 +30,12 @@ public protocol SegmentTransport: Sendable {
     /// A segment of download `id` at `offset` that finished while nobody was waiting for it
     /// (the background session went on after the app was killed), taken out of the transport.
     func pendingResult(download id: String, offset: UInt64) -> SegmentResult?
+    /// Drops the pending segments of every download not in `ids` (removed, or finished, since).
+    func forgetPending(except ids: Set<String>)
 }
 
 extension SegmentTransport {
     public func pendingResult(download id: String, offset: UInt64) -> SegmentResult? { nil }
+    public func forgetPending(except ids: Set<String>) {}
 }
 #endif

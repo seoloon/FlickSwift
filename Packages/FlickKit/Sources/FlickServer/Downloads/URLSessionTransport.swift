@@ -100,12 +100,18 @@ public final class URLSessionTransport: NSObject, SegmentTransport, URLSessionDo
                 return
             }
             session.getAllTasks { [weak self] tasks in
-                // Cancelled meanwhile, or a task an earlier run left going will answer.
-                guard let self, self.state.withLock({ $0.waiting[key] != nil }),
-                      !tasks.contains(where: { $0.taskDescription == key && $0.state == .running }) else { return }
-                let task = session.downloadTask(with: request)
-                task.taskDescription = key
-                task.resume()
+                // Cancelled meanwhile: nothing to send.
+                guard let self, self.state.withLock({ $0.waiting[key] != nil }) else { return }
+                // Otherwise a task an earlier run left going answers, or a new one.
+                if !tasks.contains(where: { $0.taskDescription == key && $0.state == .running }) {
+                    let task = session.downloadTask(with: request)
+                    task.taskDescription = key
+                    task.resume()
+                }
+                // The next segment's task exists: a background wake may end. Unless it already answered.
+                self.state.withLock { s in
+                    if s.waiting[key] != nil { s.answered.remove(id) }
+                }
             }
         }
         return try result.get()
@@ -136,11 +142,21 @@ public final class URLSessionTransport: NSObject, SegmentTransport, URLSessionDo
         }
     }
 
+    public func forgetPending(except ids: Set<String>) {
+        let stale = state.withLock { s in
+            s.pending.keys.filter { !ids.contains(String($0.prefix { $0 != ":" })) }.compactMap { s.pending.removeValue(forKey: $0) }
+        }
+        for result in stale { forget(result, body: true) }
+    }
+
     // MARK: URLSessionDownloadDelegate
 
     public func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {
-        guard let key = downloadTask.taskDescription, Self.parse(key) != nil,
-              let response = downloadTask.response as? HTTPURLResponse else { return }
+        guard let key = downloadTask.taskDescription, Self.parse(key) != nil else { return }
+        guard let response = downloadTask.response as? HTTPURLResponse else {
+            deliver(key, .failure(.network("no HTTP answer")))
+            return
+        }
         let body = file(key)
         let result: Result<SegmentResult, DownloadFailure>
         do {
@@ -157,8 +173,9 @@ public final class URLSessionTransport: NSObject, SegmentTransport, URLSessionDo
     public func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: (any Error)?) {
         guard let error, let key = task.taskDescription else { return }
         let code = (error as? URLError)?.code ?? .unknown
-        // Only `cancel(download:)` cancels, and it already answered the waiter.
-        if code == .cancelled { return }
+        // A `.cancelled` too: the system cancels background tasks itself (Background App Refresh off,
+        // low resources). After `cancel(download:)` nobody waits any more; at worst a newer waiter
+        // of the same segment gets one failure and retries.
         let url = Redact.tokens(task.originalRequest?.url?.absoluteString ?? "-")
         Self.log.notice("a segment request failed (URLError \(code.rawValue, privacy: .public)): \(url, privacy: .private)")
         // `timeoutIntervalForRequest`: 20 s without a byte.
@@ -218,12 +235,13 @@ public final class URLSessionTransport: NSObject, SegmentTransport, URLSessionDo
         let id = String(key.prefix { $0 != ":" })
         let prefix = "\(id):"
         return state.withLock { s in
-            s.answered.remove(id)
             for other in Array(s.pending.keys) where other != key && other.hasPrefix(prefix) {
                 if let stale = s.pending.removeValue(forKey: other) { forget(stale, body: true) }
             }
             if let ready = s.pending.removeValue(forKey: key) {
                 forget(ready, body: false)
+                // An answer again: the manager asks for the next segment after it.
+                s.answered.insert(id)
                 return ready
             }
             s.waiting[key] = waiter
