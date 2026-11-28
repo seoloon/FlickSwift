@@ -1,0 +1,8 @@
+# Keep LF everywhere, including on a Windows checkout (scripts, pbxproj, xcstrings).
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.pdf binary
+*.p8 binary
