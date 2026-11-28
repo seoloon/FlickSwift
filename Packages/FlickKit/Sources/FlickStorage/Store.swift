@@ -101,6 +101,23 @@ public final class Store: Sendable {
 
     // MARK: Documents
 
+    /// Any other document (`downloads.json`): `value` when it is missing,
+    /// damaged (then kept aside) or cannot be read right now.
+    public func loadDocument<T: Codable>(_ name: String, default value: T) -> T {
+        loadOrDefault(name, default: value)
+    }
+
+    /// Writes any other document (`downloads.json`) atomically.
+    public func saveDocument<T: Codable>(_ value: T, as name: String) throws(FlickError) {
+        do {
+            try write(value, to: name)
+        } catch let error as FlickError {
+            throw error
+        } catch {
+            throw DocumentFailure.write("write", error)
+        }
+    }
+
     private func read<T: Decodable>(_ type: T.Type, _ name: String) throws -> T? {
         guard let data = try backend.read(name) else { return nil }
         do {
