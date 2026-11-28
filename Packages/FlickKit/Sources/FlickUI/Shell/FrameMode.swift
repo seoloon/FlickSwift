@@ -57,6 +57,12 @@ struct FrameWindow {
     var setFullscreen: @MainActor (Bool) -> Void
     /// Returns once the window has the whole screen, or after the cap.
     var sized: @MainActor () async -> Void
+    /// Returns once the app has a main window, or after `windowWait`
+    /// (Start in Flick Frame runs as the app starts).
+    var ready: @MainActor () async -> Void = {}
+
+    /// How long Start in Flick Frame waits for the first window.
+    static let windowWait = Duration.seconds(3)
 
     @MainActor static var system: FrameWindow {
         #if os(macOS)
@@ -64,13 +70,9 @@ struct FrameWindow {
             guard let window = mainWindow, window.isFullScreen != on else { return }
             window.toggleFullScreen(nil)
         }, sized: {
-            let (changes, change) = AsyncStream<Void>.makeStream()
-            let observers = observeResizes(change)
-            defer {
-                for observer in observers { NotificationCenter.default.removeObserver(observer) }
-                change.finish()
-            }
-            await FrameMode.fullscreenSized(clock: ContinuousClock(), changes: changes) { fillsScreen }
+            await waitFor([NSWindow.didResizeNotification, NSWindow.didEnterFullScreenNotification]) { fillsScreen }
+        }, ready: {
+            await waitFor([NSWindow.didBecomeMainNotification, NSWindow.didBecomeKeyNotification], cap: windowWait) { mainWindow != nil }
         })
         #else
         FrameWindow(setFullscreen: { _ in }, sized: {})
@@ -89,9 +91,20 @@ struct FrameWindow {
         return abs(window.frame.width - screen.frame.width) <= 1 && abs(window.frame.height - screen.frame.height) <= 1
     }
 
+    /// `FrameMode.fullscreenSized` over the windows' `names` notifications.
+    @MainActor private static func waitFor(_ names: [Notification.Name], cap: Duration = .milliseconds(1500), until done: @MainActor () -> Bool) async {
+        let (changes, change) = AsyncStream<Void>.makeStream()
+        let observers = observe(names, change)
+        defer {
+            for observer in observers { NotificationCenter.default.removeObserver(observer) }
+            change.finish()
+        }
+        await FrameMode.fullscreenSized(cap: cap, clock: ContinuousClock(), changes: changes, full: done)
+    }
+
     /// Outside the main actor: AppKit calls these observers itself.
-    private nonisolated static func observeResizes(_ change: AsyncStream<Void>.Continuation) -> [any NSObjectProtocol] {
-        [NSWindow.didResizeNotification, NSWindow.didEnterFullScreenNotification].map { name in
+    private nonisolated static func observe(_ names: [Notification.Name], _ change: AsyncStream<Void>.Continuation) -> [any NSObjectProtocol] {
+        names.map { name in
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { _ in change.yield() }
         }
     }

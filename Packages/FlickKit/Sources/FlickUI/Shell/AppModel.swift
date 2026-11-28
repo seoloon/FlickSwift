@@ -156,6 +156,8 @@ public final class AppModel {
     private(set) var frame = false
     /// What entering and leaving Flick Frame does to the window (a stand-in in tests).
     @ObservationIgnored var frameWindow = FrameWindow.system
+    /// Flick Frame is being entered: a second press meanwhile starts no second intro.
+    @ObservationIgnored private var enteringFrame = false
     /// The profile the picker opens at once (`/profiles?pick=`: the quick
     /// switch's way in for someone who needs something typed).
     private(set) var pickerPick: ProfileID?
@@ -421,8 +423,10 @@ public final class AppModel {
     /// seen stretching with it). Leaving is at once. The intro is released
     /// on every path: one skipped while held never releases itself.
     func toggleFrame() async {
-        guard FrameMode.available else { return }
+        guard FrameMode.available, !enteringFrame else { return }
         guard !frame else { return await setFrame(false) }
+        enteringFrame = true
+        defer { enteringFrame = false }
         intro.play(held: true)
         await intro.covering()
         await setFrame(true)
@@ -439,8 +443,12 @@ public final class AppModel {
     }
 
     /// Start in Flick Frame: the launch intro, held since `init`, covers
-    /// while the window goes full screen, then plays (no intro of its own).
+    /// while the window appears and goes full screen, then plays (no intro
+    /// of its own).
     private func enterFrameAtLaunch() async {
+        enteringFrame = true
+        defer { enteringFrame = false }
+        await frameWindow.ready()
         await setFrame(true)
         await frameWindow.sized()
         await intro.covering()

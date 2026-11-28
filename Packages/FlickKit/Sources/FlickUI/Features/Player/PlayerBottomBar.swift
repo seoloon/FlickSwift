@@ -187,8 +187,9 @@ struct PlayerBottomBar: View {
             }
             pictureInPicture
             #if os(macOS)
-            FlickButton(icon: model.fullscreen ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
-                        variant: .ghost, size: .iconSmall, label: model.fullscreen ? L("Exit full screen") : L("Full screen")) {
+            FlickButton(icon: model.fullscreen || model.inFrame ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
+                        variant: .ghost, size: .iconSmall,
+                        label: model.inFrame ? L("Exit Flick Frame") : model.fullscreen ? L("Exit full screen") : L("Full screen")) {
                 model.toggleFullscreen()
             }
             #endif

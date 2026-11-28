@@ -93,9 +93,16 @@ final class PlayerModel {
                 menuOpen = false
                 episodesOpen = false
             }
+            followFrame(miniPlayer: miniPlayer)
             pictureInPictureChanged()
         }
     }
+    /// Flick Frame was on when the mini player opened: it gives way to the
+    /// mini player and comes back after it (`frameBeforePip`).
+    @ObservationIgnored private var frameBeforeMini = false
+    /// Flick Frame is on: the window is already full screen, and the bar's
+    /// button leaves Flick Frame (`PlayerView.tsx`).
+    var inFrame: Bool { app.frame }
     /// The system's Picture in Picture shows the picture (`PiPController`).
     /// Kept from one episode to the next: the next one plays for it.
     private(set) var systemPiP = false
@@ -245,7 +252,8 @@ final class PlayerModel {
         #if os(macOS)
         // *Fullscreen on play* (D13): once, as the playback opens; the
         // episodes that follow keep whatever the window is then (`restart`).
-        if app.settings.playback.fullscreenOnPlay { fullscreen = true }
+        // Flick Frame is already full screen.
+        if app.settings.playback.fullscreenOnPlay && !app.frame { fullscreen = true }
         #endif
         observe()
         // The route is followed from here on, for this player only.
@@ -271,6 +279,7 @@ final class PlayerModel {
         // Only this player's title: one another window started (the same
         // title included) plays on.
         if session.owner == owner { session.stop() }
+        restoreFrame()
         closed = true
         onClose()
     }
@@ -323,10 +332,34 @@ final class PlayerModel {
         send(.togglePause)
     }
 
-    /// Full screen / Exit full screen, and a double click on the picture (macOS).
+    /// Full screen / Exit full screen, and a double click on the picture
+    /// (macOS). Flick Frame is already full screen: this leaves the Frame,
+    /// and the window's exit sets `fullscreen` back (`WindowFullscreen`).
     func toggleFullscreen() {
         poke()
+        if app.frame {
+            Task { await app.setFrame(false) }
+            return
+        }
         fullscreen.toggle()
+    }
+
+    /// The desktop's `setPipMode`: the mini player moves the window itself
+    /// (`MiniPlayerWindow`), so only the layout switches.
+    private func followFrame(miniPlayer on: Bool) {
+        if on {
+            frameBeforeMini = app.frame
+            if frameBeforeMini { Task { await app.setFrame(false, moveWindow: false) } }
+        } else {
+            restoreFrame()
+        }
+    }
+
+    /// Flick Frame comes back after the mini player, closed or left.
+    private func restoreFrame() {
+        guard frameBeforeMini else { return }
+        frameBeforeMini = false
+        Task { await app.setFrame(true, moveWindow: false) }
     }
 
     // MARK: Picture in Picture

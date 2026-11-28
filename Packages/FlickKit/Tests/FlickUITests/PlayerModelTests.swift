@@ -112,6 +112,73 @@ import AppKit
         await until("playing") { f.model.phase == .playing && f.model.positionMs == position / 1000 * 1000 }
     }
 
+    // MARK: Flick Frame (`PlayerView.tsx`)
+
+    /// Flick Frame is on, its window moves recorded instead of made.
+    private func inFrame(_ f: Fixture) async -> FrameMoves {
+        let moves = FrameMoves()
+        f.app.frameWindow = FrameWindow(setFullscreen: { moves.asked.append($0) }, sized: {})
+        await f.app.setFrame(true)
+        return moves
+    }
+
+    /// Flick Frame is already full screen: the button reads Exit Flick Frame
+    /// and leaves the Frame, window included; Back leaves the player.
+    @Test func fullscreenButtonLeavesFlickFrame() async throws {
+        let f = try fixture()
+        await started(f)
+        await play(f)
+        let moves = await inFrame(f)
+        f.model.fullscreen = true
+        #expect(f.model.inFrame)
+        f.model.toggleFullscreen()
+        await until("Frame left") { !f.app.frame }
+        #expect(moves.asked == [true, false], "the window leaves full screen")
+        #expect(f.model.fullscreen, "until the window's exit says so (`WindowFullscreen.follow`)")
+
+        await f.app.setFrame(true)
+        #expect(f.model.handle(.back, onTimeline: false) == .handled)
+        #expect(f.model.closed, "Back leaves the player, not full screen")
+    }
+
+    /// `setPipMode`: the mini player leaves Flick Frame without moving the
+    /// window (the mini player does), and brings it back after, whether it
+    /// goes back to the full player or the player closes.
+    @Test func miniPlayerLeavesAndRestoresFlickFrame() async throws {
+        let f = try fixture()
+        await started(f)
+        await play(f)
+        let moves = await inFrame(f)
+        f.model.miniPlayer = true
+        await until("Frame gives way") { !f.app.frame }
+        f.model.exitMiniPlayer()
+        await until("Frame back") { f.app.frame }
+
+        f.model.miniPlayer = true
+        await until("Frame gives way again") { !f.app.frame }
+        f.model.leave()
+        await until("Frame back on close") { f.app.frame }
+        #expect(moves.asked == [true], "only entering the Frame moved the window")
+
+        // Outside Flick Frame the mini player leaves it off.
+        let g = try fixture()
+        await started(g)
+        g.model.miniPlayer = true
+        g.model.exitMiniPlayer()
+        await settle()
+        #expect(!g.app.frame)
+    }
+
+    #if os(macOS)
+    /// *Fullscreen on play* is skipped in Flick Frame: it is already full screen.
+    @Test func fullscreenOnPlayIsSkippedInFrame() async throws {
+        let f = try fixture { $0.playback.fullscreenOnPlay = true }
+        _ = await inFrame(f)
+        await started(f)
+        #expect(!f.model.fullscreen)
+    }
+    #endif
+
     // MARK: AirPlay (task 18)
 
     /// Review C1: the receiver fails (the session shows its error on
@@ -1006,6 +1073,12 @@ final class ScriptedEngines: EngineFactory {
         made.append(engine)
         return engine
     }
+}
+
+/// The window moves Flick Frame asked for (`FrameWindow.setFullscreen`).
+@MainActor
+final class FrameMoves {
+    var asked: [Bool] = []
 }
 
 /// No audio session in tests.

@@ -99,6 +99,44 @@ import AppKit
         #expect(app.intro.run == 1, "leaving plays no intro")
     }
 
+    /// Two presses before the Frame is on (a double click) start one intro.
+    @Test func togglingTwiceWhileEnteringStartsOneIntro() async throws {
+        let app = try app()
+        guard FrameMode.available else { return }
+        app.frameWindow = FrameWindow(setFullscreen: { _ in }, sized: {})
+        let first = Task { await app.toggleFrame() }
+        let second = Task { await app.toggleFrame() }
+        await first.value
+        await second.value
+        #expect(app.frame, "the second press did not leave it either")
+        #expect(app.intro.run == 1)
+        #expect(!app.intro.held)
+    }
+
+    /// Start in Flick Frame: the launch intro is held from the start, the
+    /// app waits for its window, then goes full screen under it and lets it play.
+    @Test func startInFlickFrameWaitsForTheWindowUnderTheLaunchIntro() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("flick-frame-\(UUID().uuidString)")
+        let before = try AppModel(paths: Paths(root: root), secrets: MemoryBackend())
+        before.settings.general.startInMaxiFrame = true
+        let app = try AppModel(paths: Paths(root: root), secrets: MemoryBackend())
+        guard FrameMode.available else {
+            #expect(!app.intro.held, "an iPhone and tvOS never start in it")
+            return
+        }
+        #expect(app.intro.held && app.intro.run == 0, "the launch intro, held, no run of its own")
+        let calls = Box<[String]>([])
+        app.frameWindow = FrameWindow(
+            setFullscreen: { on in calls.value.append("fullscreen \(on)") },
+            sized: { calls.value.append("sized, held \(app.intro.held)") },
+            ready: { calls.value.append("ready, frame \(app.frame)") }
+        )
+        await app.start()
+        await until("released") { !app.intro.held }
+        #expect(calls.value == ["ready, frame false", "fullscreen true", "sized, held true"])
+        #expect(app.frame && app.intro.run == 0)
+    }
+
     #if os(macOS)
     /// Flick Frame came on while the player was open (the controller's View
     /// button): closing the player keeps the window full screen, where it

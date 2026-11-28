@@ -81,7 +81,8 @@ extension PlayerModel {
             togglePause()
             return .handled
         case .back:
-            if fullscreen {
+            // In Flick Frame, Back leaves the player, as on the desktop.
+            if fullscreen && !inFrame {
                 fullscreen = false
                 return .handled
             }
