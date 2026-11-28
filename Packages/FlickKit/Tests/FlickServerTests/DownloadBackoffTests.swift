@@ -1,3 +1,4 @@
+#if !os(tvOS)
 import Testing
 @testable import FlickServer
 
@@ -19,3 +20,4 @@ import Testing
         #expect(DownloadBackoff.delay(failures: 40, unit: 0.5) == .milliseconds(30_000))
     }
 }
+#endif

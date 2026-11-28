@@ -54,6 +54,13 @@ public struct Paths: Sendable, Hashable {
     public var cacheDatabase: URL { caches.appendingPathComponent("cache.sqlite") }
     public var images: URL { caches.appendingPathComponent("images", isDirectory: true) }
 
+    /// The downloads folder, with the documents and never in Caches (D-C5-4).
+    /// Nil without a documents folder: tvOS keeps no download (D-C5-2).
+    public var downloads: URL? {
+        guard case .folder(let root) = documents else { return nil }
+        return root.appendingPathComponent("Downloads", isDirectory: true)
+    }
+
     /// Where the documents are, as Settings › About shows it.
     public var documentsLocation: String {
         switch documents {

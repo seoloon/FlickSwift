@@ -115,3 +115,14 @@ private func decode<T: Decodable>(_ type: T.Type, _ json: String) throws -> T {
     #expect((object["playback"] as? [String: Any])?["playerEngine"] as? String == "alwaysMpv")
 }
 
+
+/// D-C5-6: Wi-Fi only until the user allows cellular, under the `downloads` key.
+@Test func downloadsCellularDefaultsOff() throws {
+    #expect(!Settings().downloads.cellular)
+    #expect(try !decode(Settings.self, #"{}"#).downloads.cellular)
+    #expect(try decode(Settings.self, #"{"downloads":{"cellular":true}}"#).downloads.cellular)
+    var s = Settings()
+    s.downloads.cellular = true
+    let object = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(s)) as? [String: Any])
+    #expect((object["downloads"] as? [String: Any])?["cellular"] as? Bool == true)
+}

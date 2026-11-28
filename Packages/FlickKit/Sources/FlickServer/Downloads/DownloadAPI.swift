@@ -1,3 +1,4 @@
+#if !os(tvOS)
 import Foundation
 import FlickNet
 
@@ -208,3 +209,4 @@ public enum DownloadAPI {
         return .http(status: response.statusCode, code: code, retryAfter: retryAfter)
     }
 }
+#endif

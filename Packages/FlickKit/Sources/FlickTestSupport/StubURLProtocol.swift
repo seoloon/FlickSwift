@@ -42,14 +42,19 @@ public final class StubSession: Sendable {
 
     /// A client whose every request goes to this stub.
     public func client(settings: NetworkSettings = NetworkSettings(), streaming: Bool = false) -> HTTPClient {
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.protocolClasses = [StubURLProtocol.self]
-        configuration.httpAdditionalHeaders = [StubURLProtocol.header: id]
         do {
             return try HTTPClient(settings: settings, streaming: streaming, configuration: configuration)
         } catch {
             preconditionFailure("stubbed client: \(error)")
         }
+    }
+
+    /// A session configuration whose every request goes to this stub (any task kind).
+    public var configuration: URLSessionConfiguration {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [StubURLProtocol.self]
+        configuration.httpAdditionalHeaders = [StubURLProtocol.header: id]
+        return configuration
     }
 }
 

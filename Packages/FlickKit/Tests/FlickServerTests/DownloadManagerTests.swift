@@ -1,3 +1,4 @@
+#if !os(tvOS)
 import Foundation
 import Testing
 import FlickCore
@@ -31,6 +32,7 @@ import FlickStorage
     }
 
     static func harness(size: Int = 3500, root: URL? = nil, preload: [DownloadItem] = [],
+                        sleep: (@Sendable (Duration) async throws -> Void)? = nil,
                         create: @escaping @Sendable (Int) -> FakeAnswer? = { _ in nil },
                         hook: @escaping @Sendable (Int) -> FakeAnswer? = { _ in nil }) throws -> Harness {
         let root = root ?? temporaryRoot()
@@ -41,7 +43,7 @@ import FlickStorage
         let sleeps = Recorder<Duration>()
         let events = Recorder<DownloadEvent>()
         let manager = DownloadManager(source: fake, transport: fake, store: store,
-                                      sleep: { sleeps.append($0) }, unit: { 0.5 }, onEvent: { events.append($0) })
+                                      sleep: sleep ?? { sleeps.append($0) }, unit: { 0.5 }, onEvent: { events.append($0) })
         return Harness(root: root, dir: dir, store: store, fake: fake, manager: manager, sleeps: sleeps, events: events)
     }
 
@@ -287,11 +289,17 @@ import FlickStorage
     }
 
     @Test func aWrongFinalSizeRestarts() async throws {
-        // Every byte is counted, but the partial file is 100 bytes too long.
+        // Every byte is counted, but the partial file is 100 bytes too long. It grows after
+        // `start` (which cuts a longer file to its offset), while the grant is made.
         let record = Self.record(offset: 3500)
-        let h = try Self.harness(preload: [record])
+        let root = Self.temporaryRoot()
+        let part = root.appending(component: "downloads").appending(component: record.tempName)
+        let h = try Self.harness(root: root, preload: [record], create: { n in
+            if n == 1 { try? FakeFlickDD.content(3600).write(to: part) }
+            return nil
+        })
         try FileManager.default.createDirectory(at: h.dir, withIntermediateDirectories: true)
-        try FakeFlickDD.content(3600).write(to: h.part(record))
+        try Self.content.write(to: h.part(record))
         await h.manager.start()
         _ = try await Self.until(h, record.id, .done)
         #expect(try Data(contentsOf: h.dir.appending(component: "The Long Night (2021).mkv")) == Self.content)
@@ -375,3 +383,4 @@ import FlickStorage
         #expect(FileManager.default.fileExists(atPath: victim.path))
     }
 }
+#endif

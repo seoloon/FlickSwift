@@ -1,3 +1,4 @@
+#if !os(tvOS)
 import Foundation
 
 // How one segment travels (D-C5-3): the manager builds the ranged request
@@ -26,4 +27,12 @@ public protocol SegmentTransport: Sendable {
     func fetch(_ request: URLRequest, download id: String, offset: UInt64) async throws(DownloadFailure) -> SegmentResult
     /// Stops the segment of download `id` in flight, if any.
     func cancel(download id: String)
+    /// A segment of download `id` at `offset` that finished while nobody was waiting for it
+    /// (the background session went on after the app was killed), taken out of the transport.
+    func pendingResult(download id: String, offset: UInt64) -> SegmentResult?
 }
+
+extension SegmentTransport {
+    public func pendingResult(download id: String, offset: UInt64) -> SegmentResult? { nil }
+}
+#endif

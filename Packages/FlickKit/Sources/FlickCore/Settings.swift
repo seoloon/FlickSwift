@@ -20,12 +20,13 @@ public struct Settings: Hashable, Codable, Sendable {
     public var notifications = NotificationSettings()
     public var privacy = PrivacySettings()
     public var flickSync = FlickSyncSettings()
+    public var downloads = DownloadSettings()
     public var advanced = AdvancedSettings()
 
     public init() {}
 
     enum CodingKeys: String, CodingKey {
-        case general, appearance, playback, audio, video, subtitles, network, cache, controller, notifications, privacy, advanced
+        case general, appearance, playback, audio, video, subtitles, network, cache, controller, notifications, privacy, downloads, advanced
         case flickSync = "flicksync"
     }
 
@@ -44,6 +45,7 @@ public struct Settings: Hashable, Codable, Sendable {
         try c.fill(&notifications, .notifications)
         try c.fill(&privacy, .privacy)
         try c.fill(&flickSync, .flickSync)
+        try c.fill(&downloads, .downloads)
         try c.fill(&advanced, .advanced)
     }
 }
@@ -544,6 +546,20 @@ public struct FlickSyncSettings: Hashable, Codable, Sendable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         try c.fill(&enabled, .enabled)
         try c.fill(&displayName, .displayName)
+    }
+}
+
+/// FlickDD downloads (D-C5-6). Not a desktop setting: the iOS "Download over cellular".
+public struct DownloadSettings: Hashable, Codable, Sendable {
+    /// Also on cellular and Low Data Mode networks; Wi-Fi only by default.
+    public var cellular = false
+
+    public init() {}
+
+    public init(from decoder: any Decoder) throws {
+        self.init()
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        try c.fill(&cellular, .cellular)
     }
 }
 

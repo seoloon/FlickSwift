@@ -1,3 +1,4 @@
+#if !os(tvOS)
 import Foundation
 
 // One download, as it is persisted (`downloads.json`) and shown. Port of
@@ -96,3 +97,4 @@ public struct DownloadItem: Codable, Identifiable, Equatable, Sendable {
         createdMs = nowMs
     }
 }
+#endif

@@ -1,3 +1,4 @@
+#if !os(tvOS)
 import Foundation
 import Testing
 import FlickNet
@@ -134,3 +135,4 @@ import FlickTestSupport
         #expect(try JSONDecoder().decode(DownloadItem.self, from: Data(withMissing.utf8)).missing == false)
     }
 }
+#endif

@@ -1,3 +1,4 @@
+#if !os(tvOS)
 import Foundation
 import OSLog
 import FlickCore
@@ -20,6 +21,10 @@ import FlickStorage
 // * Failures are classified (guide, section 5): retried with full-jitter
 //   back-off, a grant that died is recreated, and after `giveUp` failures
 //   without a received byte the download is paused, not failed.
+// * A hold (no Wi-Fi, Low Power Mode, heat: `DownloadConditions`, D-C5-6)
+//   stops the workers and frees their grants; the queue waits, never fails.
+// * At launch, each record is made to agree with its partial file again,
+//   and a segment the background session finished meanwhile is appended.
 
 /// The app side: where the server is, and where files go.
 public protocol DownloadSource: Sendable {
@@ -60,6 +65,8 @@ public actor DownloadManager {
         /// The worker that owns this slot: a cancelled one that wakes up late never touches it.
         var run = 0
         var emitted: ContinuousClock.Instant?
+        /// A back-off after a connection problem, which the network's return cuts short.
+        var sleeper: Task<Void, Never>?
     }
 
     private enum Step { case more, done }
@@ -74,6 +81,10 @@ public actor DownloadManager {
     private var slots: [Slot]
     private var saved = ContinuousClock.now
     private var runs = 0
+    /// Why the queue waits (`DownloadConditions.hold`), nil when it may run.
+    private var held: String?
+    /// In the background, segments are as large as the server allows (D-C5-3).
+    private var appActive = true
 
     /// Loads the saved downloads. Nothing runs until `start()`.
     public init(source: any DownloadSource, transport: any SegmentTransport, store: Store,
@@ -98,7 +109,49 @@ public actor DownloadManager {
 
     /// Resumes what was queued or running when the app last closed.
     public func start() {
+        for i in slots.indices where slots[i].item.state != .done {
+            recover(i)
+        }
+        persist()
         pump()
+    }
+
+    /// Holds the queue for `why` (shown as each download's note), or lets it run again
+    /// with nil. Running downloads stop and free their grants; nothing fails.
+    public func hold(_ why: String?) {
+        guard why != held else { return }
+        held = why
+        for i in slots.indices where [.queued, .active].contains(slots[i].item.state) {
+            if why != nil {
+                stopWorker(i)
+                slots[i].item.state = .queued
+                slots[i].item.speed = nil
+            }
+            slots[i].item.note = why
+            changed(i, save: false)
+        }
+        persist()
+        pump()
+    }
+
+    /// The network is back: back-offs after a connection problem end now, and start over from zero.
+    public func connectivityRestored() {
+        for i in slots.indices {
+            slots[i].fails = 0
+            slots[i].sleeper?.cancel()
+        }
+    }
+
+    /// Whether the app is in front: in the background, a segment is the largest range the server allows.
+    public func setAppActive(_ active: Bool) {
+        appActive = active
+    }
+
+    /// The last byte of the next segment: `chunkBytes` while the app is active, the server's
+    /// `maxRangeBytes` (never less) in the background, where the system spaces out the tasks.
+    public static func segmentEnd(grant: Grant, offset: UInt64, appActive: Bool) -> UInt64 {
+        let length = appActive ? grant.chunkBytes : max(grant.chunkBytes, grant.maxRangeBytes ?? grant.chunkBytes)
+        return min(offset + length, grant.size) - 1
     }
 
     public func list() -> [DownloadItem] {
@@ -120,7 +173,8 @@ public actor DownloadManager {
         for id in slots.filter({ $0.item.backend == r.backend && $0.item.itemID == r.itemID }).map(\.item.id) {
             discard(id)
         }
-        let item = DownloadItem(r, nowMs: Int64(Date().timeIntervalSince1970 * 1000))
+        var item = DownloadItem(r, nowMs: Int64(Date().timeIntervalSince1970 * 1000))
+        item.note = held
         slots.append(Slot(item: item))
         persist()
         emit(item)
@@ -150,7 +204,7 @@ public actor DownloadManager {
         if let i = index(id), [.paused, .failed].contains(slots[i].item.state) {
             slots[i].item.state = .queued
             slots[i].item.error = nil
-            slots[i].item.note = nil
+            slots[i].item.note = held
             slots[i].fails = 0
             slots[i].changes = 0
             changed(i, save: true)
@@ -261,6 +315,7 @@ public actor DownloadManager {
 
     /// Starts queued downloads while a slot is free.
     private func pump() {
+        guard held == nil else { return }
         var running = slots.filter { $0.task != nil }.count
         var started: [DownloadItem] = []
         for i in slots.indices {
@@ -319,6 +374,47 @@ public actor DownloadManager {
         return false
     }
 
+    /// After a kill, or a wake by the background session: the record and its partial file agree again.
+    private func recover(_ i: Int) {
+        let item = slots[i].item
+        let temp = url(item.tempName)
+        let onDisk = DownloadFiles.size(of: temp)
+        if let size = item.size, item.offset == size, onDisk == 0, let name = renamed(item, size: size) {
+            // A kill between the rename and the save in `finish`: the file is there under its final name.
+            slots[i].item.state = .done
+            slots[i].item.finalName = name
+            slots[i].item.error = nil
+            changed(i, save: false)
+            return
+        }
+        if onDisk < item.offset {
+            // Bytes were lost: start over rather than pad the file with zeros.
+            slots[i].item.offset = 0
+        } else if onDisk > item.offset, let handle = try? DownloadFiles.open(temp, at: item.offset) {
+            // Bytes past the saved offset were never accounted for.
+            try? handle.close()
+        }
+        // A background session may have written bytes the app never accounted for.
+        let offset = slots[i].item.offset
+        if let size = item.size, offset < size, let result = transport.pendingResult(download: item.id, offset: offset) {
+            defer { try? FileManager.default.removeItem(at: result.body) }
+            let range = result.response.value(forHTTPHeaderField: "Content-Range").flatMap(DownloadAPI.parseContentRange)
+            if result.response.statusCode == 206, let range, range.0 == offset, range.2 == size,
+               let written = try? Self.write(result.body, limit: min(result.bytes, size - offset), to: temp, at: offset) {
+                slots[i].item.offset = offset + written
+            }
+        }
+        if slots[i].item != item { changed(i, save: false) }
+    }
+
+    /// The final name `finish` gives `item`, when a file of its size is there and no other record has it.
+    private func renamed(_ item: DownloadItem, size: UInt64) -> String? {
+        guard let filename = item.filename else { return nil }
+        let name = DownloadFiles.mediaFilename(filename)
+        guard DownloadFiles.size(of: url(name)) == size, !slots.contains(where: { $0.item.finalName == name }) else { return nil }
+        return name
+    }
+
     // MARK: Worker
 
     private func worker(_ id: String, run: Int) async {
@@ -330,6 +426,8 @@ public actor DownloadManager {
             }
         }
         guard owns(id, run) else { return }
+        // Nothing of it is in flight now; this also tells a background wake that it is settled.
+        transport.cancel(download: id)
         // Whatever ended the loop, the slot on the server is not needed any more.
         await dropGrant(id)
         guard owns(id, run), let i = index(id) else { return }
@@ -387,13 +485,13 @@ public actor DownloadManager {
         self.changed(i, save: true)
     }
 
-    /// One segment: `Range: bytes=<offset>-<offset + chunk - 1>`, written to the partial file.
+    /// One segment (`segmentEnd`), written to the partial file.
     private func segment(_ id: String, _ run: Int) async throws(DownloadFailure) {
         guard let i = index(id), let grant = slots[i].grant, let link = slots[i].link else { return }
         _ = keepsItsBytes(i)
         let offset = slots[i].item.offset
         let temp = url(slots[i].item.tempName)
-        let end = min(offset + grant.chunkBytes, grant.size) - 1
+        let end = Self.segmentEnd(grant: grant, offset: offset, appActive: appActive)
         let request = try DownloadAPI.segmentRequest(link, grant, offset: offset, end: end)
         let began = ContinuousClock.now
         let result = try await transport.fetch(request, download: id, offset: offset)
@@ -466,8 +564,7 @@ public actor DownloadManager {
             throw .network("the downloaded file has the wrong size")
         }
         let target = DownloadFiles.uniqueURL(in: source.directory, name: DownloadFiles.mediaFilename(grant.filename))
-        // shortcut: a kill between this rename and the save below leaves a record whose `.part` is gone,
-        // so it downloads again from 0; Task 10's relaunch could look for the final name first.
+        // A kill between this rename and the save below is found again by `recover` (first name only).
         do {
             try FileManager.default.moveItem(at: temp, to: target)
         } catch {
@@ -563,7 +660,8 @@ public actor DownloadManager {
         }
         var retryAfter = Duration.zero
         if case .http(_, _, let seconds?) = f { retryAfter = .seconds(seconds) }
-        await wait(id, run, max(backoff(fails), retryAfter), "Connection problem, retrying")
+        // The network's return cuts the wait short, never a server's Retry-After.
+        await wait(id, run, max(backoff(fails), retryAfter), "Connection problem, retrying", wakeable: retryAfter == .zero)
         return .proceed
     }
 
@@ -571,15 +669,21 @@ public actor DownloadManager {
         DownloadBackoff.delay(failures: n, unit: unit())
     }
 
-    private func wait(_ id: String, _ run: Int, _ d: Duration, _ why: String) async {
+    private func wait(_ id: String, _ run: Int, _ d: Duration, _ why: String, wakeable: Bool = false) async {
         let note = "\(why) (\(max(1, d.components.seconds)) s)"
+        let sleep = self.sleep
+        let sleeper = Task { _ = try? await sleep(d) }
         update(id, save: false) {
             $0.item.note = note
             $0.item.speed = nil
+            if wakeable { $0.sleeper = sleeper }
         }
-        try? await sleep(d)
+        await withTaskCancellationHandler { await sleeper.value } onCancel: { sleeper.cancel() }
         guard owns(id, run) else { return }
-        update(id, save: false) { $0.item.note = nil }
+        update(id, save: false) {
+            $0.item.note = nil
+            $0.sleeper = nil
+        }
     }
 
     /// A sentence for the user about why a download keeps failing.
@@ -596,3 +700,4 @@ public actor DownloadManager {
         }
     }
 }
+#endif

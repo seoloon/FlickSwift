@@ -15,6 +15,8 @@ enum InfoPlistOrientations {
 
 #if os(iOS)
 import UIKit
+import FlickServer
+import FlickStorage
 
 extension InfoPlistOrientations {
     /// The mask for `names` (unknown names are ignored).
@@ -46,6 +48,19 @@ public final class FlickAppDelegate: NSObject, UIApplicationDelegate {
 
     public func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
         PlayerOrientation.lock ?? listed
+    }
+
+    /// The download session has news (D-C5-3). The handler is kept until the session has told
+    /// everything; the session is made again here when the app was launched just for this.
+    public func application(_ application: UIApplication, handleEventsForBackgroundURLSession identifier: String,
+                            completionHandler: @escaping () -> Void) {
+        guard identifier == URLSessionTransport.identifier, let paths = try? Paths.standard(), let directory = paths.downloads else {
+            completionHandler()
+            return
+        }
+        URLSessionTransport.handleEvents(completionHandler)
+        let cellular = (try? Store(paths: paths))?.loadSettings().downloads.cellular ?? false
+        _ = URLSessionTransport.shared(directory: directory, cellular: cellular)
     }
 }
 #endif

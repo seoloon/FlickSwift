@@ -1,3 +1,4 @@
+#if !os(tvOS)
 import Foundation
 
 /// File names and the partial file. Port of `DESK/crates/flickdd/src/files.rs`.
@@ -84,3 +85,4 @@ public enum DownloadFiles {
         FileManager.default.fileExists(atPath: url.path(percentEncoded: false))
     }
 }
+#endif

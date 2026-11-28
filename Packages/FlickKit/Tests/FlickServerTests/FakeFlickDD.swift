@@ -1,3 +1,4 @@
+#if !os(tvOS)
 import Foundation
 import Synchronization
 import FlickNet
@@ -47,6 +48,8 @@ final class FakeFlickDD: SegmentTransport, DownloadSource {
         var cancelled: Set<String> = []
         /// Rules of the guide the client broke.
         var problems: [String] = []
+        /// Segments a background session finished while the app was gone, by `<id>:<offset>`.
+        var pending: [String: SegmentResult] = [:]
     }
 
     final class Box: Sendable {
@@ -112,6 +115,17 @@ final class FakeFlickDD: SegmentTransport, DownloadSource {
 
     func cancel(download id: String) {
         box.state.withLock { _ = $0.cancelled.insert(id) }
+    }
+
+    func pendingResult(download id: String, offset: UInt64) -> SegmentResult? {
+        box.state.withLock { $0.pending.removeValue(forKey: "\(id):\(offset)") }
+    }
+
+    /// Leaves bytes `start...end` of the file as a segment the background session finished for `id`.
+    func leavePending(id: String, start: Int, end: Int) throws {
+        let headers = ["Content-Range": "bytes \(start)-\(end)/\(data.count)", "Content-Length": "\(end - start + 1)"]
+        let result = try respond(206, headers, data.subdata(in: start..<end + 1), URLRequest(url: Self.base))
+        box.state.withLock { $0.pending["\(id):\(start)"] = result }
     }
 
     func fetch(_ request: URLRequest, download id: String, offset: UInt64) async throws(DownloadFailure) -> SegmentResult {
@@ -185,3 +199,4 @@ final class Recorder<T: Sendable>: Sendable {
     func append(_ value: T) { items.withLock { $0.append(value) } }
     var all: [T] { items.withLock { $0 } }
 }
+#endif

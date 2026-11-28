@@ -1,3 +1,4 @@
+#if !os(tvOS)
 /// Full-jitter back-off between download retries: `random(0, min(60 s, 1 s · 2ⁿ))`.
 /// Port of `backoff` in `DESK/crates/flickdd/src/engine.rs`; the random part
 /// comes in as `unit`, so a test can pin it.
@@ -9,3 +10,4 @@ public enum DownloadBackoff {
         return .milliseconds(Int(Double(cap) * u))
     }
 }
+#endif

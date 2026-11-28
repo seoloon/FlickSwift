@@ -1,3 +1,4 @@
+#if !os(tvOS)
 import Foundation
 import Testing
 @testable import FlickServer
@@ -62,3 +63,4 @@ import Testing
         }
     }
 }
+#endif
