@@ -73,6 +73,13 @@ public final class Router {
     /// field, and nothing is saved until Connect. In memory only, until taken.
     private(set) var invitationDraft: String?
 
+    #if os(tvOS)
+    /// Bumped when the remote leaves the bar down into Settings (`FrameShell`):
+    /// the screen puts focus on its open section (`SettingsView`).
+    private(set) var settingsEntry = 0
+    func enterSettingsFromBar() { settingsEntry += 1 }
+    #endif
+
     public init() {}
 
     /// The route on screen.

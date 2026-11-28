@@ -123,6 +123,10 @@ struct SettingsView: View {
         .onAppear { select(section) }
         .onChange(of: section) { _, new in select(new) }
         .onChange(of: personal) { select(section) }
+        #if os(tvOS)
+        // Down from the bar lands on the open section of the column (`FrameShell`).
+        .onChange(of: router.settingsEntry) { if wide { sectionFocus = current } }
+        #endif
         // A `flickserver://` link while another section is open: the route is
         // already Settings › Flick Server, so `section` does not change.
         .onChange(of: router.invitationDraft) { _, draft in if draft != nil { select(SettingsSection.flickserver.rawValue) } }

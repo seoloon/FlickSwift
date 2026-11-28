@@ -51,7 +51,19 @@ struct FrameShell: View {
         }
         .modifier(ProfileSwitcherHost(opening: .below))
         // Once focus is in the bar, it stays shown by itself (`focusInside`).
-        .onChange(of: focus) { _, now in if now != nil { revealBar = false } }
+        .onChange(of: focus) { was, now in
+            if now != nil { revealBar = false }
+            #if os(tvOS)
+            // Down from the bar into Settings: the engine lands on whatever row
+            // lies under the entry (the gear sits far right, over the rows), and
+            // neither `defaultFocus(priority: .userInitiated)` nor a focus scope
+            // changed that. Settings moves it to its open section itself.
+            if let was, was != "profile", now == nil, case .settings = router.current,
+               router.dialog == nil, router.player == nil, !router.showsSwitcher {
+                router.enterSettingsFromBar()
+            }
+            #endif
+        }
         #if os(tvOS)
         .focusScope(scope)
         // The intro held the remote's focus: once it is gone, the active tab takes it.
