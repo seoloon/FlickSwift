@@ -1,6 +1,7 @@
 import SwiftUI
 import FlickCore
 import FlickCatalog
+import FlickServer
 
 /// A title's page: the artwork fills the top with the actions on it, then
 /// seasons or children, cast, similar titles and the file's technical
@@ -123,7 +124,9 @@ struct DetailView: View {
 
     /// Where the title is, and the other servers that have it.
     @ViewBuilder private var sourcesRow: some View {
-        if let first = model.sources.first {
+        if model.id.isLocal {
+            LocalBadge(fontSize: 14)
+        } else if let first = model.sources.first {
             FlowLayout(spacing: 8, lineSpacing: 6) {
                 ServerBadge(server: first, fontSize: 14)
                 let others = model.alsoOn
@@ -142,15 +145,17 @@ struct DetailView: View {
             ForEach(Array(Self.playButtons(item: item, resume: app.settings.playback.resume).enumerated()), id: \.offset) { _, button in
                 switch button.role {
                 case .play, .resume:
-                    FlickButton(button.label, icon: "play", iconFilled: true, variant: .primary, size: .lg) { Self.press(button, router: router) }
+                    FlickButton(button.label, icon: "play", iconFilled: true, variant: .primary, size: .lg) { start(button) }
                         // The page opens on Play with the remote, not on the tab bar,
                         // and Play takes it back when the player closes (`remembersRemoteFocus`).
                         .takesRemoteFocusOnAppear(!playTookFocus)
                         .onAppear { playTookFocus = true }
                 case .startOver:
-                    FlickButton(button.label, icon: "arrow.counterclockwise", size: .lg, label: L("Start over")) { Self.press(button, router: router) }
+                    FlickButton(button.label, icon: "arrow.counterclockwise", size: .lg, label: L("Start over")) { start(button) }
                 }
             }
+            watchButton(item)
+            downloadButton(item)
             FlickButton(icon: item.user.played ? "checkmark.circle" : "checkmark", iconFilled: item.user.played, size: .iconLarge,
                         label: item.user.played ? L("Mark as unwatched") : L("Mark as watched")) {
                 Task { await model.togglePlayed() }
@@ -161,6 +166,68 @@ struct DetailView: View {
             }
         }
     }
+
+    // MARK: Watch together and downloads
+
+    /// In a room only the host picks the title: a guest is told instead of getting an error screen.
+    private func start(_ button: PlayButton) {
+        if Self.guestMustWait(room: app.watch.room) {
+            app.show(L("Only the host can choose what the room watches."))
+        } else {
+            Self.press(button, router: router)
+        }
+    }
+
+    /// "Watch Together" (to the Watch screen) or, in a room as its host, "Watch in Room".
+    @ViewBuilder private func watchButton(_ item: MediaItem) -> some View {
+        switch Self.watchButton(item: item, room: app.watch.room, available: app.watch.status.available) {
+        case .together:
+            FlickButton(L("Watch Together"), icon: "person.2", size: .lg) { router.go(.watch) }
+        case .inRoom:
+            FlickButton(L("Watch in Room"), icon: "person.2", size: .lg) {
+                Task {
+                    do throws(FlickError) { try await app.watch.selectMedia(item.id) } catch { app.show(error.message) }
+                }
+            }
+        case nil:
+            EmptyView()
+        }
+    }
+
+    /// The Download button (not on tvOS): an icon, its progress while it downloads, and a way to the
+    /// downloads once it is done.
+    @ViewBuilder private func downloadButton(_ item: MediaItem) -> some View {
+        #if !os(tvOS)
+        let service = app.downloads
+        switch Self.downloadButton(item: item, configured: service?.configured ?? false, forbidden: service?.forbidden ?? false,
+                                   download: service?.download(of: item.id)) {
+        case .hidden:
+            EmptyView()
+        case .idle:
+            FlickButton(icon: "arrow.down.circle", size: .iconLarge, label: L("Download")) { enqueue(item) }
+        case .progress(let text):
+            FlickButton(text, icon: "arrow.down.circle", size: .lg, label: L("Downloads")) { router.go(Self.downloadsSettings) }
+        case .done:
+            FlickButton(icon: "arrow.down.to.line", size: .iconLarge, label: L("Downloaded: open in Flick Server settings")) {
+                router.go(Self.downloadsSettings)
+            }
+        }
+        #endif
+    }
+
+    #if !os(tvOS)
+    private func enqueue(_ item: MediaItem) {
+        guard let service = app.downloads else { return }
+        Task {
+            do throws(FlickError) {
+                let queued = try await service.enqueue(item.id)
+                app.show(queued.count > 1 ? L("\(queued.count) episodes added to downloads") : L("Added to downloads"))
+            } catch {
+                app.show(error.message)
+            }
+        }
+    }
+    #endif
 
     // MARK: Children
 
@@ -217,6 +284,24 @@ extension DetailView {
         return left.isEmpty ? L("Resume") : L("Resume · \(left)")
     }
 
+    /// Settings › Flick Server › Downloads.
+    static let downloadsSettings = Route.settings(section: "flickserver", tab: "downloads")
+
+    /// A guest cannot choose what a room watches.
+    static func guestMustWait(room: RoomState?) -> Bool {
+        room.map { !$0.isHost } ?? false
+    }
+
+    enum WatchButton: Equatable, Sendable { case together, inRoom }
+
+    /// Movies and episodes only: "Watch in Room" for the host of a room, "Watch Together" outside one
+    /// while Watch Together is available.
+    static func watchButton(item: MediaItem, room: RoomState?, available: Bool) -> WatchButton? {
+        guard item.kind == .movie || item.kind == .episode else { return nil }
+        if let room { return room.isHost ? .inRoom : nil }
+        return available ? .together : nil
+    }
+
     /// Opens the player over the page (`playPath`).
     static func press(_ button: PlayButton, router: Router) {
         router.play(button.intent)
@@ -269,3 +354,28 @@ private struct MediaInfo: View {
         return rows
     }
 }
+
+#if !os(tvOS)
+extension DetailView {
+    /// What the Download button shows.
+    enum DownloadButton: Equatable, Sendable {
+        case hidden
+        /// Nothing downloaded: the icon.
+        case idle
+        /// Downloading or paused: its text.
+        case progress(String)
+        /// On this device: opens the downloads.
+        case done
+    }
+
+    /// Hidden without a Flick Server link, for an account refused downloads (403), for a title that
+    /// already is a download, and for anything but a movie, an episode, a season or a series.
+    static func downloadButton(item: MediaItem, configured: Bool, forbidden: Bool, download: DownloadItem?) -> DownloadButton {
+        guard configured, !forbidden, !item.id.isLocal, [.movie, .episode, .season, .series].contains(item.kind) else { return .hidden }
+        guard let download else { return .idle }
+        if download.state == .done { return download.missing ? .idle : .done }
+        let share = "\(DownloadFormat.percent(download)) %"
+        return .progress(download.state == .paused ? L("Paused") : L("Downloading · \(share)"))
+    }
+}
+#endif

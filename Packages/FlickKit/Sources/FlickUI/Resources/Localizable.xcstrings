@@ -1,6 +1,69 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Watch room" : {
+
+    },
+    "Unread messages" : {
+
+    },
+    "Room" : {
+
+    },
+    "Copy" : {
+
+    },
+    "Room chat" : {
+
+    },
+    "Leave Room" : {
+
+    },
+    "Only the host can choose what the room watches and control playback." : {
+
+    },
+    "Someone" : {
+
+    },
+    "Local" : {
+
+    },
+    "Watch in Room" : {
+
+    },
+    "Download" : {
+
+    },
+    "Downloaded: open in Flick Server settings" : {
+
+    },
+    "Downloading · %@" : {
+
+    },
+    "%lld episodes added to downloads" : {
+
+    },
+    "Added to downloads" : {
+
+    },
+    "Starting downloads…" : {
+
+    },
+    " · +%lld more" : {
+
+    },
+    "Offline mode" : {
+
+    },
+    "· only downloaded titles are shown" : {
+
+    },
+    "Downloaded: %@" : {
+
+    },
+    "Download failed: %@" : {
+
+    },
     " (hidden)" : {
 
     },

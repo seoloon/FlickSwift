@@ -194,19 +194,7 @@ private struct RoomView: View {
         return n > 0 ? L("Chat (\(n))") : L("Chat")
     }
 
-    private func copy() {
-        let text = code
-        #if os(macOS)
-        NSPasteboard.general.clearContents()
-        let ok = NSPasteboard.general.setString(text, forType: .string)
-        #elseif os(iOS)
-        UIPasteboard.general.string = text
-        let ok = true
-        #else
-        let ok = false
-        #endif
-        app.show(ok ? L("Room code copied") : FlickCode.uiClipboard.tag(L("Couldn't copy the code")))
-    }
+    private func copy() { app.copyRoomCode(code) }
 }
 
 #if DEBUG

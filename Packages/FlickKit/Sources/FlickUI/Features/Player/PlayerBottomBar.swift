@@ -48,7 +48,9 @@ struct PlayerBottomBar: View {
                         .lineLimit(1)
                 }
             }
-            if let server = ServerSources.resolve([model.intent.item], entries: app.servers).first {
+            if model.intent.item.isLocal {
+                LocalBadge(quiet: true, fontSize: 13).padding(.leading, 4)
+            } else if let server = ServerSources.resolve([model.intent.item], entries: app.servers).first {
                 ServerBadge(server: server, quiet: true, fontSize: 13).padding(.leading, 4)
             }
             Spacer(minLength: 0)
@@ -166,13 +168,14 @@ struct PlayerBottomBar: View {
     /// screen (macOS: elsewhere the player is always full screen, D13).
     private var options: some View {
         HStack(spacing: 4) {
+            roomButtons
             #if !os(tvOS)
-            // The desktop's Cast button, absent from a preroll (D16: none on tvOS).
-            if model.intent.preroll == nil {
+            // The desktop's Cast button, absent from a preroll and from a room (D16: none on tvOS).
+            if model.intent.preroll == nil && !model.inRoom {
                 RoutePickerButton()
             }
             #endif
-            if model.item?.episode?.series != nil {
+            if model.canPick, model.item?.episode?.series != nil {
                 toggle(icon: "list.bullet.rectangle", label: L("Episodes"), on: model.episodesOpen) {
                     model.menuOpen = false
                     model.episodesOpen.toggle()
@@ -193,6 +196,24 @@ struct PlayerBottomBar: View {
                 model.toggleFullscreen()
             }
             #endif
+        }
+    }
+
+    /// Watch room and Chat, while in a room: the same button closes its card, the other switches tab.
+    @ViewBuilder private var roomButtons: some View {
+        if let room = app.watch.room {
+            toggle(icon: "person.2", label: L("Watch room"), on: model.shownPanel == .management) { model.togglePanel(.management) }
+            if room.chatEnabled {
+                let open = model.shownPanel == .chat
+                toggle(icon: "bubble.left", label: L("Chat"), on: open) { model.togglePanel(.chat) }
+                    .overlay(alignment: .topTrailing) {
+                        if !open && app.watch.unread > 0 {
+                            Circle().fill(.white).frame(width: 10, height: 10)
+                                .overlay(Circle().stroke(.black.opacity(0.6), lineWidth: 2))
+                                .accessibilityLabel(L("Unread messages"))
+                        }
+                    }
+            }
         }
     }
 

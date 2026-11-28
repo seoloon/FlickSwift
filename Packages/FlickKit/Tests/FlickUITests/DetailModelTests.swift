@@ -3,6 +3,7 @@ import Foundation
 import FlickCore
 import FlickCatalog
 import FlickStorage
+import FlickServer
 import FlickTestSupport
 @testable import FlickUI
 
@@ -188,4 +189,53 @@ import FlickTestSupport
         #expect(f.model.item == nil)
         #expect(f.model.loadError != nil)
     }
+
+    // MARK: Watch together and downloads (`Detail.tsx`)
+
+    private func room(host: Bool) -> RoomState {
+        var room = RoomState(roomID: "R", shareCode: "R-1", you: "me")
+        room.hostID = host ? "me" : "alice"
+        return room
+    }
+
+    @Test func watchTogetherFollowsTheRoomAndTheKindOfTitle() {
+        let movie = MediaItem(id: ItemRef(server: ServerID(), key: "m"), kind: .movie, title: "M")
+        let series = MediaItem(id: movie.id, kind: .series, title: "S")
+        #expect(DetailView.watchButton(item: movie, room: nil, available: true) == .together)
+        #expect(DetailView.watchButton(item: movie, room: nil, available: false) == nil, "not available")
+        #expect(DetailView.watchButton(item: series, room: nil, available: true) == nil, "movies and episodes only")
+        #expect(DetailView.watchButton(item: movie, room: room(host: true), available: true) == .inRoom)
+        #expect(DetailView.watchButton(item: movie, room: room(host: false), available: true) == nil, "a guest does not pick")
+        #expect(DetailView.guestMustWait(room: room(host: false)))
+        #expect(!DetailView.guestMustWait(room: room(host: true)) && !DetailView.guestMustWait(room: nil))
+    }
+
+    #if !os(tvOS)
+    @Test func downloadButtonFollowsTheDownloadState() {
+        let ref = ItemRef(server: ServerID(), key: "m")
+        let movie = MediaItem(id: ref, kind: .movie, title: "M")
+        func download(_ state: DownloadState, offset: UInt64 = 0, _ edit: (inout DownloadItem) -> Void = { _ in }) -> DownloadItem {
+            var d = DownloadItem(NewDownload(backend: .jellyfin, itemID: "m", itemRef: ref.description, title: "M", kind: .movie), nowMs: 0)
+            d.state = state
+            d.offset = offset
+            d.size = 1000
+            edit(&d)
+            return d
+        }
+        func button(_ item: MediaItem = movie, configured: Bool = true, forbidden: Bool = false, _ d: DownloadItem? = nil) -> DetailView.DownloadButton {
+            DetailView.downloadButton(item: item, configured: configured, forbidden: forbidden, download: d)
+        }
+        #expect(button() == .idle)
+        #expect(button(configured: false) == .hidden, "no Flick Server link")
+        #expect(button(forbidden: true) == .hidden, "this account may not download")
+        #expect(button(MediaItem(id: ItemRef(server: LocalLibrary.serverID, key: "x"), kind: .movie, title: "L")) == .hidden, "already a download")
+        #expect(button(MediaItem(id: ref, kind: .collection, title: "C")) == .hidden)
+        #expect(button(MediaItem(id: ref, kind: .series, title: "S")) == .idle)
+        #expect(button(download(.active, offset: 420)) == .progress("Downloading · 42 %"))
+        #expect(button(download(.queued)) == .progress("Downloading · 0 %"))
+        #expect(button(download(.paused, offset: 420)) == .progress("Paused"))
+        #expect(button(download(.done)) == .done)
+        #expect(button(download(.done) { $0.missing = true }) == .idle, "the file is gone: download again")
+    }
+    #endif
 }

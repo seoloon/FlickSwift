@@ -321,6 +321,11 @@ public final class AppModel {
             cellular: cellular
         )
         downloads = service
+        service.onChange = { [weak self] before, after in
+            let reaction = DownloadsService.reaction(before: before, after: after)
+            if let toast = reaction.toast { self?.show(toast.message, detail: toast.detail) }
+            if reaction.reloadLibraries { Task { await self?.reloadLibraries() } }
+        }
         offline = OfflineWatcher(catalog: catalog) { [weak self] _ in
             guard let self else { return }
             homeGeneration &+= 1

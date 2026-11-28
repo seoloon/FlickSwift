@@ -82,6 +82,7 @@ struct PlayerScreen: View {
 /// The screen over one `PlayerModel`.
 private struct PlayerContent: View {
     let model: PlayerModel
+    @Environment(AppModel.self) private var app
     @FocusState private var focus: PlayerFocus?
     /// Keys or the remote drive the player (focus shows); the pointer clears it.
     @State private var keys: Bool = {
@@ -142,7 +143,7 @@ private struct PlayerContent: View {
         .modifier(PlayerFullscreen(model: model))
         .defaultFocus($focus, .timeline)
         .onAppear { focus = .timeline }
-        .onChange(of: model.menuOpen || model.episodesOpen) { _, open in
+        .onChange(of: model.panelOpen) { _, open in
             // A panel closed (Back, its button, an episode picked): the
             // timeline takes focus again once the bar is enabled (tvOS).
             if !open && focus == nil { focus = .timeline }
@@ -152,7 +153,11 @@ private struct PlayerContent: View {
             // without Full Keyboard Access) must not leave the player's
             // keys without a focused view: back to the timeline. Not under
             // a panel (its rows hold focus) nor "Playback stopped" (its Back).
-            if now == nil && !model.menuOpen && !model.episodesOpen && model.error == nil { focus = .timeline }
+            if now == nil && !model.panelOpen && model.error == nil { focus = .timeline }
+        }
+        // The room ended or was left: its card goes with it.
+        .onChange(of: app.watch.room == nil) { _, gone in
+            if gone { model.roomPanel = nil }
         }
         .onChange(of: visible) { _, shown in
             // Hidden controls give focus back to the timeline: the next
@@ -236,6 +241,7 @@ private struct PlayerContent: View {
 
     /// Bottom right, over the bar's band, with or without the controls.
     @ViewBuilder private var prompts: some View {
+        ChatBanner()
         SkipButton(model: model, focus: $focus)
         ZStack(alignment: .bottomTrailing) {
             Color.clear
@@ -299,10 +305,11 @@ private struct PlayerContent: View {
                 #if os(tvOS)
                 // A panel keeps focus while open: Down from its last row
                 // finds nothing below (the desktop's `FocusGroup boundary`).
-                .disabled(model.menuOpen || model.episodesOpen)
+                .disabled(model.panelOpen)
                 #endif
                 .overlay(alignment: .topTrailing) { menu }
                 .overlay(alignment: .topTrailing) { episodes }
+                .overlay(alignment: .topTrailing) { room }
                 .padding(.horizontal, 32)
                 .padding(.bottom, 20)
                 .opacity(visible ? 1 : 0)
@@ -329,6 +336,20 @@ extension PlayerContent {
         }
         .alignmentGuide(.top) { $0[.bottom] + 4 }
         .flickAnimation(Motion.panel, value: model.menuOpen)
+    }
+
+    /// The room card (`RoomPanel`), where the menu opens.
+    @ViewBuilder fileprivate var room: some View {
+        ZStack {
+            if let tab = model.shownPanel, let room = app.watch.room {
+                RoomPanel(room: room, tab: tab, maxHeight: height * 0.5)
+                    .transition(.asymmetric(
+                        insertion: .opacity.combined(with: .scale(scale: 0.94, anchor: .bottomTrailing)).combined(with: .offset(y: 12)),
+                        removal: .opacity.combined(with: .scale(scale: 0.96, anchor: .bottomTrailing)).combined(with: .offset(y: 8))))
+            }
+        }
+        .alignmentGuide(.top) { $0[.bottom] + 4 }
+        .flickAnimation(Motion.panel, value: model.shownPanel)
     }
 
     /// The Episodes panel, where the menu opens and moving the same way

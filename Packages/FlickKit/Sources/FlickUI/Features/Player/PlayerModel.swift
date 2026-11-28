@@ -43,14 +43,24 @@ final class PlayerModel {
         didSet {
             // A menu opens on its root page (the desktop remounts it); on
             // close the page stays, so the card fades out as it is.
-            if !oldValue && menuOpen { menuPage = .root }
+            if !oldValue && menuOpen { menuPage = .root; roomPanel = nil }
             if oldValue && !menuOpen { poke() }
         }
     }
     /// The player menu's page; Back or Left on another page returns to the root.
     var menuPage: PlayerMenu.Page = .root
     var episodesOpen = false {
-        didSet { if oldValue && !episodesOpen { poke() } }
+        didSet {
+            if episodesOpen { roomPanel = nil }
+            if oldValue && !episodesOpen { poke() }
+        }
+    }
+    /// The room card the Watch room / Chat buttons open (`RoomPanel`); opening it closes the menu and the episodes.
+    var roomPanel: RoomPanel.Tab? {
+        didSet {
+            if roomPanel != nil { menuOpen = false; episodesOpen = false }
+            if oldValue != nil && roomPanel == nil { poke() }
+        }
     }
     /// The position under the finger while the timeline is dragged.
     var scrubMs: Int?
@@ -218,6 +228,27 @@ final class PlayerModel {
     var next: MediaItem? { adjacent?.next }
     var previous: MediaItem? { adjacent?.previous }
 
+    /// A watch room is open: the host chooses what plays, nothing starts by itself (`inRoom`).
+    var inRoom: Bool { app.watch.inRoom }
+
+    /// A guest does not pick titles (`canPick`): no episode switching, no Up Next.
+    var canPick: Bool { app.watch.room?.isHost ?? true }
+
+    /// The room card on screen: gone with the room, and the chat tab with the chat.
+    var shownPanel: RoomPanel.Tab? {
+        guard let room = app.watch.room, let tab = roomPanel else { return nil }
+        return tab == .chat && !room.chatEnabled ? .management : tab
+    }
+
+    /// Any panel over the bar (menu, episodes, room).
+    var panelOpen: Bool { menuOpen || episodesOpen || shownPanel != nil }
+
+    /// The Watch room and Chat buttons: open that tab, or close the card when it already shows it.
+    func togglePanel(_ tab: RoomPanel.Tab) {
+        poke()
+        roomPanel = shownPanel == tab ? nil : tab
+    }
+
     /// The marker a Skip applies to now (`PlaybackFlow.activeMarker`).
     var activeMarker: Marker? {
         PlaybackFlow.activeMarker(markers, positionMs: positionMs, hasNext: next != nil)
@@ -236,11 +267,11 @@ final class PlayerModel {
     }
 
     /// The Up Next card gives way to a Skip button; none in Picture in Picture.
-    var nextUpVisible: Bool { showsNextUp && !showsSkip && !pipActive }
+    var nextUpVisible: Bool { showsNextUp && canPick && !showsSkip && !pipActive }
 
     /// The controls show: the timer, or not playing, or a panel open.
     /// While casting the controls stay, as the desktop's cast overlay.
-    var chromeVisible: Bool { chrome || phase != .playing || menuOpen || episodesOpen || casting != nil }
+    var chromeVisible: Bool { chrome || phase != .playing || panelOpen || casting != nil }
 
     /// The AirPlay receiver showing the video (`AirPlayCoordinator.casting`).
     var casting: AirPlayRoute? { displaced ? nil : airPlay.casting }
@@ -306,7 +337,7 @@ final class PlayerModel {
         finished = true
         if intent.preroll != nil {
             advancePreroll()
-        } else if next != nil && app.settings.playback.autoplayNext {
+        } else if next != nil && !inRoom && app.settings.playback.autoplayNext {
             playNext()
         } else {
             leave()
@@ -321,7 +352,7 @@ final class PlayerModel {
         hideTask?.cancel()
         hideTask = Task { [weak self, clock] in
             do { try await clock.sleep(for: PlaybackFlow.hideAfter) } catch { return }
-            guard let self, self.phase == .playing, !self.menuOpen, !self.episodesOpen else { return }
+            guard let self, self.phase == .playing, !self.panelOpen else { return }
             self.chrome = false
         }
     }
@@ -462,13 +493,14 @@ final class PlayerModel {
         if let clip = chain.rest.first {
             restart(PlayIntent(item: clip, startMs: 0, lookForPrerolls: false, preroll: PrerollChain(main: chain.main, rest: Array(chain.rest.dropFirst()))))
         } else {
-            switchTo(chain.main)
+            restart(PlayIntent(item: chain.main, startMs: 0, lookForPrerolls: false))
         }
     }
 
     /// Plays another item in this player (an episode picked, the next one),
     /// without looking for prerolls.
     func switchTo(_ item: ItemRef, startMs: Int = 0) {
+        guard canPick else { return }
         restart(PlayIntent(item: item, startMs: startMs, lookForPrerolls: false))
     }
 
@@ -906,7 +938,7 @@ final class PlayerModel {
         } else {
             autoSkipped = nil
         }
-        if showsNextUp && app.settings.playback.autoplayNext && countdown == nil { startCountdown() }
+        if showsNextUp && !inRoom && app.settings.playback.autoplayNext && countdown == nil { startCountdown() }
     }
 
     /// Next Episode fills over *Countdown* seconds; when it is full, the next episode starts.

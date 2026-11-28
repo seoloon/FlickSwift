@@ -450,4 +450,95 @@ private let link = "flickserver://sync.example.com/?v=1&tls=1#k=bWFpbjpkZWZhdWx0
         #expect(room.hub.client === second, "not while in a room")
         #expect(room.hub.status.inRoom)
     }
+
+    // MARK: The player in a room (Task 16)
+
+    private func withNeighbours(_ room: Room) {
+        let ref = { ItemRef(server: room.main.server, key: $0) }
+        room.provider.configure {
+            $0.adjacent = Adjacent(previous: MediaItem(id: ref("ep-0"), kind: .episode, title: "Before"),
+                                   next: MediaItem(id: ref("ep-2"), kind: .episode, title: "After"))
+        }
+    }
+
+    /// #20: in a room nothing starts by itself, with the setting on: no
+    /// countdown near the end, and the end of the title leaves the player
+    /// without choosing (or announcing) another title.
+    @Test func noAutoplayInARoom() async throws {
+        let room = try await Room(host: true)
+        room.app.settings.playback.autoplayNext = true
+        room.app.settings.playback.autoplayCountdownSecs = 5
+        withNeighbours(room)
+        let socket = try await room.join()
+        socket.push(Room.roomState("paused", 0, 1, host: "me", media: nil))
+        await room.settle(socket)
+        try await room.openPlayer(PlayIntent(item: room.main, lookForPrerolls: false))
+        let model = try #require(room.model)
+        await eventually { model.next != nil }
+        #expect(model.canPick, "the host could: it is the room that stops it")
+
+        room.engine.emit(.position(ms: 1_775_000))
+        await eventually { model.positionMs == 1_775_000 }
+        #expect(model.showsNextUp, "the card is there for the host's button")
+        await room.ticks(1)
+        #expect(model.countdown == nil, "no countdown")
+
+        room.engine.emit(.endReached)
+        await eventually { model.closed }
+        #expect(model.intent.item == room.main, "no next episode")
+        #expect(room.sent.filter { $0.contains(#""type":"select_media""#) }.count == 1, "only the host's own start")
+    }
+
+    /// A guest has no previous / next, no Episodes, and no Up Next card; the
+    /// model refuses a switch whatever asks.
+    @Test func aGuestCannotPickTheNextEpisode() async throws {
+        let room = try await Room()
+        withNeighbours(room)
+        let socket = try await room.join()
+        socket.push(Room.roomState("playing", 100, 3))
+        try await room.openRequestedPlayer(at: 100)
+        let model = try #require(room.model)
+        await eventually { model.next != nil && model.previous != nil }
+        #expect(!model.canPick)
+        room.engine.emit(.position(ms: 1_775_000))
+        await eventually { model.positionMs == 1_775_000 }
+        #expect(model.showsNextUp && !model.nextUpVisible, "no Up Next card for a guest")
+
+        model.playNext()
+        model.playPrevious()
+        model.switchTo(ItemRef(server: room.main.server, key: "other"))
+        #expect(model.intent.item == room.main)
+        #expect(room.engines.made.count == 1 && room.engine.loads.count == 1, "nothing was loaded")
+    }
+
+    /// Back closes the room card first (then the player on the next one);
+    /// Play / Pause passes whatever is open; opening a card closes the others.
+    @Test func backClosesTheRoomPanelFirst() async throws {
+        let room = try await Room()
+        let socket = try await room.join()
+        socket.push(Room.roomState("playing", 100, 3))
+        try await room.openRequestedPlayer(at: 100)
+        let model = try #require(room.model)
+
+        model.menuOpen = true
+        model.togglePanel(.chat)
+        #expect(model.shownPanel == .chat && !model.menuOpen, "opening a card closes the menu")
+        model.togglePanel(.management)
+        #expect(model.shownPanel == .management, "the other button switches")
+        model.episodesOpen = true
+        #expect(model.shownPanel == nil && model.episodesOpen, "and the menus close it")
+        model.episodesOpen = false
+        model.togglePanel(.management)
+        model.togglePanel(.management)
+        #expect(model.shownPanel == nil, "the same button closes")
+
+        model.togglePanel(.chat)
+        #expect(model.chromeVisible && model.panelOpen)
+        #expect(model.handle(.playPause, onTimeline: true) == .handled)
+        #expect(model.shownPanel == .chat, "play / pause leaves the card")
+        #expect(model.handle(.back, onTimeline: false) == .focusTimeline)
+        #expect(model.shownPanel == nil && !model.closed, "Back closed the card only")
+        _ = model.handle(.back, onTimeline: true)
+        #expect(model.closed, "the next Back leaves the player")
+    }
 }

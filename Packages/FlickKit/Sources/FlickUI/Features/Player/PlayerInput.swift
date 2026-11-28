@@ -43,6 +43,14 @@ extension PlayerModel {
         if miniPlayer { return handleInMiniPlayer(key) }
         let wasHidden = !chrome
         poke()
+        // Back closes the room card first; Play / Pause always passes.
+        if shownPanel != nil {
+            switch key {
+            case .back: roomPanel = nil; return .focusTimeline
+            case .playPause: togglePause(); return .handled
+            default: return .ignored
+            }
+        }
         if episodesOpen {
             switch key {
             case .back: episodesOpen = false; return .focusEpisodes

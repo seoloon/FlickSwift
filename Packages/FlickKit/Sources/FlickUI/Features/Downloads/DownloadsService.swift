@@ -43,6 +43,33 @@ public final class DownloadsService {
         return server.invitation.map { $0.link.hashValue } == forbiddenLink
     }
 
+    /// Told of every change with the download before and after it (`nil` before: new; `nil` after: removed),
+    /// for the toasts and the libraries (`DownloadEvents.tsx`). Set once at launch.
+    @ObservationIgnored public var onChange: (@MainActor (_ before: DownloadItem?, _ after: DownloadItem?) -> Void)?
+
+    /// What the app does about a change (`DownloadEvents.tsx`): the Local block of Libraries comes, changes
+    /// or goes with the downloads, and a download that finishes or fails says so.
+    struct Reaction: Equatable {
+        var reloadLibraries = false
+        var toast: (message: String, detail: String?)?
+
+        static func == (a: Self, b: Self) -> Bool {
+            a.reloadLibraries == b.reloadLibraries && a.toast?.message == b.toast?.message && a.toast?.detail == b.toast?.detail
+        }
+    }
+
+    static func reaction(before: DownloadItem?, after: DownloadItem?) -> Reaction {
+        guard let after else { return Reaction(reloadLibraries: true) }
+        guard let before, before.state != after.state else { return Reaction() }
+        var reaction = Reaction(reloadLibraries: after.state == .done || before.state == .done)
+        if after.state == .done {
+            reaction.toast = (L("Downloaded: \(after.title)"), after.subtitle)
+        } else if after.state == .failed {
+            reaction.toast = (L("Download failed: \(after.title)"), after.error)
+        }
+        return reaction
+    }
+
     /// The link refused (its hash: never the secret itself).
     private var forbiddenLink: Int?
 
@@ -209,7 +236,9 @@ public final class DownloadsService {
         switch event {
         case .changed(let item):
             touched?.insert(item.id)
+            let before = items[item.id]
             items[item.id] = item
+            defer { onChange?(before, item) }
             if item.state == .failed, item.error == DownloadManager.forbidden, let invitation = server.invitation {
                 forbiddenLink = invitation.link.hashValue
             } else if item.state == .done {
@@ -219,6 +248,7 @@ public final class DownloadsService {
         case .removed(let id):
             touched?.insert(id)
             items[id] = nil
+            onChange?(nil, nil)
         }
     }
 

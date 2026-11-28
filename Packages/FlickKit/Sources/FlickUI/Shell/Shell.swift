@@ -51,6 +51,7 @@ struct Shell: View {
     #if !os(tvOS)
     private var frameShell: some View {
         FrameShell(showsExit: true, exit: { Task { await app.toggleFrame() } })
+            .overlay(alignment: .bottom) { StatusBars() }
     }
     #endif
 }
@@ -146,6 +147,9 @@ private struct DesktopShell: View {
             #if os(macOS)
             WindowDragStrip()
             #endif
+            #if !os(tvOS)
+            StatusBars().frame(maxHeight: .infinity, alignment: .bottom)
+            #endif
             Sidebar(items: app.navItems, section: router.section, collapsed: collapsed,
                     go: { router.go($0.route) },
                     toggle: { withAnimation(Motion.reduced(sidebarCurve, intensity: intensity, reduceMotion: reduceMotion)) { collapsed.toggle() } },
@@ -183,6 +187,7 @@ private struct PhoneShell: View {
         ZStack {
             AmbientBackdrop(strength: app.settings.appearance.backgroundIntensity)
             RouteStack()
+                .overlay(alignment: .bottom) { StatusBars() }
                 .safeAreaBar(edge: .bottom) {
                     PhoneTabBar(items: NavItems.phone(app.navItems), section: router.section) { router.go($0.route) }
                         .padding(.horizontal, 16)

@@ -9,7 +9,7 @@ struct TransportButtons: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            if model.previous != nil {
+            if model.canPick && model.previous != nil {
                 button("backward.end", L("Previous episode")) { model.playPrevious() }
             }
             button("arrow.counterclockwise", L("Back 10 seconds")) { model.seek(by: -PlaybackFlow.seekStepMs) }
@@ -23,7 +23,7 @@ struct TransportButtons: View {
             if model.intent.preroll != nil {
                 button("forward.end", L("Skip")) { model.advancePreroll() }
             }
-            if model.next != nil {
+            if model.canPick && model.next != nil {
                 button("forward.end", L("Next episode")) { model.playNext() }
             }
         }

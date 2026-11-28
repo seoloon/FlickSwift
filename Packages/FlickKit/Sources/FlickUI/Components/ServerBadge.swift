@@ -1,6 +1,7 @@
 import SwiftUI
 import FlickCore
 import FlickCatalog
+import FlickServer
 
 /// Which server an item comes from (port of `lib/servers.ts`). Playback
 /// always uses the item's own reference, so its server is the source;
@@ -42,6 +43,33 @@ struct ServerBadge: View {
         .help(Text(verbatim: "\(server.name) · \(server.kind.label)"))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: "\(server.name), \(server.kind.label)"))
+    }
+}
+
+/// A title played from the files downloaded on this device (`LocalBadge`).
+struct LocalBadge: View {
+    var quiet: Bool = false
+    var fontSize: CGFloat = 15
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "internaldrive").font(.flick(size: fontSize * 1.05)).accessibilityHidden(true)
+            Text(L("Local")).font(.flick(size: fontSize, weight: .medium)).lineLimit(1)
+        }
+        .foregroundStyle(.white.opacity(quiet ? 0.6 : 0.9))
+        .help(Text(L("Downloaded on this computer")))
+        .accessibilityElement(children: .combine)
+    }
+}
+
+extension ItemRef {
+    /// The title is one of the downloads (`LocalLibrary`); never on tvOS, which has none.
+    var isLocal: Bool {
+        #if os(tvOS)
+        false
+        #else
+        server == LocalLibrary.serverID
+        #endif
     }
 }
 
