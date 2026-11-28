@@ -23,7 +23,9 @@ struct SettingsRows: View {
         case .network: NetworkRows()
         case .controls: ControlsRows()
         case .privacy: PrivacyRows()
-        case .advanced: AboutRows(showLicences: showLicences)
+        case .advanced:
+            ManagementRows()
+            AboutRows(showLicences: showLicences)
         case .profiles: ProfilesRows(actions: .of(app, window: router, keeping: true))
         case .metadata: MetadataRows()
         case .servers: EmptyView()
@@ -137,6 +139,24 @@ private struct PrivacyRows: View {
                       hint: L("Needed for resume points and watched status on your other devices."),
                       isOn: $app.settings.privacy.reportProgress)
         }
+    }
+}
+
+// MARK: Advanced › Server Management
+
+/// The iPhone's way to Admin (D-C5-13), when an account administers a server.
+private struct ManagementRows: View {
+    @Environment(AppModel.self) private var app
+    @Environment(Router.self) private var router
+
+    var body: some View {
+        #if os(iOS)
+        if app.servers.contains(where: { $0.connected && $0.server.user.isAdmin }) {
+            SettingsGroup {
+                LinkRow(L("Server Management")) { router.go(.admin) }
+            }
+        }
+        #endif
     }
 }
 

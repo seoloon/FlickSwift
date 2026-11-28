@@ -184,7 +184,7 @@ private struct PhoneShell: View {
             AmbientBackdrop(strength: app.settings.appearance.backgroundIntensity)
             RouteStack()
                 .safeAreaBar(edge: .bottom) {
-                    PhoneTabBar(items: app.navItems, section: router.section) { router.go($0.route) }
+                    PhoneTabBar(items: NavItems.phone(app.navItems), section: router.section) { router.go($0.route) }
                         .padding(.horizontal, 16)
                         .padding(.bottom, 4)
                 }
@@ -286,6 +286,7 @@ private struct RouteScreen: View {
         case .favorites: FavoritesRoute()
         case .person(let id, let name, let from): PersonRoute(id: id, name: name, from: from).id(id)
         case .search: SearchRoute()
+        case .admin: AdminRoute()
         case .genre(let kind, let name): GenreRoute(kind: kind, genre: name)
         case .settings(let section, let personal):
             SettingsView(section: section, personal: personal)
@@ -358,6 +359,15 @@ private struct FavoritesRoute: View {
         #else
         FavoritesView(model: FavoritesModel(catalog: app.catalog))
         #endif
+    }
+}
+
+/// Server management over the real catalogue.
+private struct AdminRoute: View {
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        AdminView(model: AdminModel(admin: { try? app.catalog.provider($0) as? any AdminProvider }, toast: { app.show($0) }))
     }
 }
 

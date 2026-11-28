@@ -30,12 +30,27 @@ private func libraries(_ kinds: [LibraryKind], on id: ServerID = serverA) -> [Se
         #expect(none.map(\.id) == ["home", "libraries", "search", "settings"])
     }
 
-    /// Watch Together and Admin have no screen before chantier 5.
-    @Test func watchTogetherAndAdminStayHidden() {
-        let servers = [ServerEntry(server: descriptor(serverA, admin: true), connected: true)]
-        let ids = NavItems.items(libraries: libraries([.movies]), servers: servers).map(\.id)
-        #expect(!ids.contains("watch"))
-        #expect(!ids.contains("admin"))
+    /// Port of `hasAdmin`: a connected administrator account, after Search.
+    @Test func adminShowsForAConnectedAdministrator() {
+        let admin = [ServerEntry(server: descriptor(serverA, admin: true), connected: true)]
+        let items = NavItems.items(libraries: libraries([.movies]), servers: admin)
+        #expect(items.map(\.id) == ["home", "movies", "libraries", "favorites", "search", "admin", "settings"])
+        let entry = items.first { $0.id == "admin" }
+        #expect(entry?.label == "Admin" && entry?.route == .admin && entry?.icon == "checkmark.shield")
+        #expect(NavItems.section(for: .admin) == "admin")
+        let user = [ServerEntry(server: descriptor(serverA), connected: true)]
+        #expect(!NavItems.items(libraries: [], servers: user).map(\.id).contains("admin"))
+        let down = [ServerEntry(server: descriptor(serverA, admin: true), connected: false)]
+        #expect(!NavItems.items(libraries: [], servers: down).map(\.id).contains("admin"))
+    }
+
+    /// D-C5-13: the equal-width bar of the phone has no Admin tab.
+    @Test func adminIsNotATabOnThePhone() {
+        let admin = [ServerEntry(server: descriptor(serverA, admin: true), connected: true)]
+        let items = NavItems.items(libraries: [], servers: admin)
+        #expect(items.map(\.id).contains("admin"))
+        #expect(!NavItems.phone(items).map(\.id).contains("admin"))
+        #expect(NavItems.phone(items).count == items.count - 1)
     }
 
     @Test func itemsCarryTheDesktopLabelsAndRoutes() {

@@ -16,9 +16,8 @@ enum NavItems {
     /// that kind exists.
     ///
     /// Favourites shows with a connected server that is not turned off (Jellyfin
-    /// favourites, or the Plex user's Watchlist). Watch Together and Admin
-    /// (chantier 5) have no screen yet and stay hidden; `servers` will drive
-    /// Admin (`user.isAdmin`).
+    /// favourites, or the Plex user's Watchlist). Admin shows for a connected
+    /// administrator account (`hasAdmin`). Watch Together has its own entry.
     static func items(libraries: [ServerLibraries], servers: [ServerEntry]) -> [NavItem] {
         func has(_ kind: LibraryKind) -> Bool { libraries.contains { $0.libraries.contains { $0.kind == kind } } }
         var items = [NavItem(id: "home", route: .home, label: L("Home"), icon: "house")]
@@ -29,9 +28,16 @@ enum NavItems {
             items.append(NavItem(id: "favorites", route: .favorites, label: L("Favourites"), icon: "heart"))
         }
         items.append(NavItem(id: "search", route: .search, label: L("Search"), icon: "magnifyingglass"))
+        if servers.contains(where: { $0.connected && $0.server.user.isAdmin }) {
+            items.append(NavItem(id: "admin", route: .admin, label: L("Admin"), icon: "checkmark.shield"))
+        }
         items.append(NavItem(id: "settings", route: .settings(section: nil), label: L("Settings"), icon: "gearshape"))
         return items
     }
+
+    /// The iPhone's tab bar (equal widths) has no Admin tab (D-C5-13): it is
+    /// reached from Settings › Advanced.
+    static func phone(_ items: [NavItem]) -> [NavItem] { items.filter { $0.id != "admin" } }
 
     /// Port of `navSection`: which entry a page belongs to. A detail page has
     /// no section of its own: it stays in the one it was opened from, and
@@ -48,6 +54,7 @@ enum NavItems {
         case .person: "home"
         case .favorites: "favorites"
         case .search, .genre: "search"
+        case .admin: "admin"
         case .settings: "settings"
         }
     }

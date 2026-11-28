@@ -123,6 +123,9 @@
     "%@, PIN protected" : {
 
     },
+    "%@: started" : {
+
+    },
     "%@: up to %lld channels" : {
       "localizations" : {
         "en" : {
@@ -267,6 +270,12 @@
 
     },
     "Add to favourites" : {
+
+    },
+    "Admin" : {
+
+    },
+    "Administrator" : {
 
     },
     "Advanced" : {
@@ -565,6 +574,9 @@
 
     },
     "Died %@" : {
+
+    },
+    "Disabled" : {
 
     },
     "DTS-HD MA / DTS:X" : {
@@ -898,6 +910,9 @@
     "Keyboard & Remote" : {
 
     },
+    "last run: %@" : {
+
+    },
     "LGPL-2.1-or-later in this build · FFmpeg's licence notice" : {
 
     },
@@ -953,6 +968,9 @@
 
     },
     "Local Decode" : {
+
+    },
+    "Log Files" : {
 
     },
     "Look" : {
@@ -1145,7 +1163,13 @@
     "No tracks." : {
 
     },
+    "Nobody is watching right now." : {
+
+    },
     "None" : {
+
+    },
+    "None of your accounts administers a connected server." : {
 
     },
     "Not accepted by this device" : {
@@ -1193,6 +1217,9 @@
     "On" : {
 
     },
+    "on %@" : {
+
+    },
     "On a device already signed in, open Quick Connect and enter" : {
 
     },
@@ -1203,6 +1230,9 @@
 
     },
     "Online · %lld ms" : {
+
+    },
+    "Only actions your account is allowed to perform are shown. The server checks every request." : {
 
     },
     "Only changes how the picture is drawn on this computer, to ease the graphics card; the processor works more. It does not change what is downloaded: for that, use the network limit." : {
@@ -1334,6 +1364,9 @@
     "Player engine" : {
 
     },
+    "Playing Now" : {
+
+    },
     "Plex PIN" : {
 
     },
@@ -1430,6 +1463,9 @@
     "Resume · %@" : {
 
     },
+    "Run" : {
+
+    },
     "S%lld E%lld" : {
       "localizations" : {
         "en" : {
@@ -1439,6 +1475,12 @@
           }
         }
       }
+    },
+    "Scan %@" : {
+
+    },
+    "Scheduled Tasks" : {
+
     },
     "SDH" : {
 
@@ -1471,6 +1513,9 @@
 
     },
     "Server" : {
+
+    },
+    "Server Management" : {
 
     },
     "Server Transcode" : {
@@ -1593,6 +1638,9 @@
     "Switch to this profile to add its servers." : {
 
     },
+    "System" : {
+
+    },
     "System default" : {
 
     },
@@ -1615,6 +1663,9 @@
 
     },
     "Toggle Flick Frame" : {
+
+    },
+    "Transcoding" : {
 
     },
     "TV Show Genres" : {
@@ -1732,6 +1783,9 @@
     "Unknown (%@)" : {
 
     },
+    "Unknown user" : {
+
+    },
     "Unmute" : {
 
     },
@@ -1742,6 +1796,9 @@
 
     },
     "Up next" : {
+
+    },
+    "Update available" : {
 
     },
     "Use %@ as %@" : {
@@ -1764,6 +1821,9 @@
 
     },
     "Username" : {
+
+    },
+    "Users" : {
 
     },
     "Version" : {

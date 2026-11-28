@@ -91,3 +91,104 @@ extension MediaProvider {
         throw FlickError.unsupported("person search")
     }
 }
+
+// MARK: Administration
+
+/// A client connected to the server (`AdminSession` of the desktop).
+public struct AdminSession: Hashable, Codable, Sendable {
+    public var id: String
+    public var user: String
+    public var client: String
+    public var device: String
+    public var title: String?
+    public var state: String?
+    public var transcoding: Bool?
+
+    public init(id: String, user: String, client: String, device: String, title: String? = nil, state: String? = nil, transcoding: Bool? = nil) {
+        self.id = id
+        self.user = user
+        self.client = client
+        self.device = device
+        self.title = title
+        self.state = state
+        self.transcoding = transcoding
+    }
+}
+
+/// A scheduled task (Jellyfin) or butler task (Plex).
+public struct AdminTask: Hashable, Codable, Sendable {
+    public var id: String
+    public var name: String
+    public var category: String?
+    public var state: String
+    /// Percent, 0…100.
+    public var progress: Double?
+    public var lastResult: String?
+
+    public init(id: String, name: String, category: String? = nil, state: String, progress: Double? = nil, lastResult: String? = nil) {
+        self.id = id
+        self.name = name
+        self.category = category
+        self.state = state
+        self.progress = progress
+        self.lastResult = lastResult
+    }
+}
+
+public struct AdminUser: Hashable, Codable, Sendable {
+    public var id: String
+    public var name: String
+    public var isAdmin: Bool
+    public var isDisabled: Bool
+    public var lastActivity: String?
+
+    public init(id: String, name: String, isAdmin: Bool, isDisabled: Bool, lastActivity: String? = nil) {
+        self.id = id
+        self.name = name
+        self.isAdmin = isAdmin
+        self.isDisabled = isDisabled
+        self.lastActivity = lastActivity
+    }
+}
+
+public struct AdminServerInfo: Hashable, Codable, Sendable {
+    public var name: String
+    public var version: String
+    public var os: String?
+    public var updateAvailable: Bool?
+    public var transcodeHwAccel: String?
+    /// Provider-specific facts shown as a label / value list.
+    public var extra: [AdminFact]
+
+    public init(name: String, version: String, os: String? = nil, updateAvailable: Bool? = nil,
+                transcodeHwAccel: String? = nil, extra: [AdminFact] = []) {
+        self.name = name
+        self.version = version
+        self.os = os
+        self.updateAvailable = updateAvailable
+        self.transcodeHwAccel = transcodeHwAccel
+        self.extra = extra
+    }
+}
+
+public struct AdminFact: Hashable, Codable, Sendable {
+    public var label: String
+    public var value: String
+
+    public init(_ label: String, _ value: String) {
+        self.label = label
+        self.value = value
+    }
+}
+
+/// Server management. Every call is authorised by the server: a 401 or 403
+/// is `FlickError.forbidden`, never worked around. Port of `AdminProvider`.
+public protocol AdminProvider: MediaProvider {
+    func serverInfo() async throws -> AdminServerInfo
+    func sessions() async throws -> [AdminSession]
+    func users() async throws -> [AdminUser]
+    func tasks() async throws -> [AdminTask]
+    func runTask(_ id: String) async throws
+    func scanLibrary(_ library: ItemRef) async throws
+    func logs() async throws -> [String]
+}

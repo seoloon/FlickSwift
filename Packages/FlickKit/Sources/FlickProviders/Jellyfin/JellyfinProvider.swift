@@ -46,7 +46,7 @@ public final class JellyfinProvider: PlaybackProvider {
         try await http.json(for: request("GET", path, query))
     }
 
-    private func sendEmpty(_ method: String, _ path: String, _ query: Query = []) async throws(FlickError) {
+    func sendEmpty(_ method: String, _ path: String, _ query: Query = []) async throws(FlickError) {
         _ = try await http.data(for: request(method, path, query))
     }
 
