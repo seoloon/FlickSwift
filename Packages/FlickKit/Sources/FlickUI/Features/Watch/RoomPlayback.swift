@@ -24,8 +24,8 @@ final class RoomPlayback: PlaybackController {
     /// How long a joining player waits for a window to open the player.
     static let openTimeout: Duration = .seconds(20)
 
-    /// The app owns the hub, which owns this.
-    private unowned let app: AppModel
+    /// The app owns the hub, which owns this; a room task may outlive it (tests).
+    private weak var app: AppModel?
     private let clock: any Clock<Duration>
     /// A player screen the room is waiting for: its `play` call answers the load.
     private var gate: (id: Int, item: ItemRef, done: CheckedContinuation<LoadResult, Never>)?
@@ -39,7 +39,7 @@ final class RoomPlayback: PlaybackController {
         self.clock = clock
     }
 
-    private var session: PlayerSession { app.player }
+    private var session: PlayerSession? { app?.player }
 
     /// The room is left: nothing is waited for any more.
     func reset() {
@@ -71,8 +71,8 @@ final class RoomPlayback: PlaybackController {
 
     /// Ready only on the room's title, playing, paused or buffering.
     func local() -> LocalPlayback {
-        let (item, phase) = session.nowPlaying
-        guard let current, item == current, [.playing, .paused, .buffering].contains(phase), let t = session.liveTiming() else {
+        guard let session, let current, session.nowPlaying.item == current, [.playing, .paused, .buffering].contains(session.nowPlaying.phase),
+              let t = session.liveTiming() else {
             return LocalPlayback(ready: false, position: 0, paused: true, buffering: false, rate: 1)
         }
         var position = t.positionSecs
@@ -81,7 +81,7 @@ final class RoomPlayback: PlaybackController {
             let now = DispatchTime.now().uptimeNanoseconds
             if now > at { position += Double(now - at) / 1e9 * t.speed }
         }
-        return LocalPlayback(ready: true, position: position, paused: t.paused, buffering: t.buffering || phase == .buffering, rate: t.speed)
+        return LocalPlayback(ready: true, position: position, paused: t.paused, buffering: t.buffering || session.nowPlaying.phase == .buffering, rate: t.speed)
     }
 
     func play() { command(.setPause(false)) }
@@ -93,10 +93,12 @@ final class RoomPlayback: PlaybackController {
     /// started it, else a window is asked to open the player and its `play`
     /// call answers (`openTimeout`).
     func load(_ media: MediaRef) async -> LoadResult {
-        let catalog = app.catalog
-        guard let item = await MediaResolver.resolve(media, servers: app.servers, item: { (try? await catalog.item($0)) != nil }) else {
+        // Nothing of the app is held across the lookup: it is read again after.
+        guard let catalog = app?.catalog, let servers = app?.servers else { return .failed("app gone") }
+        guard let item = await MediaResolver.resolve(media, servers: servers, item: { (try? await catalog.item($0)) != nil }) else {
             return .unavailable
         }
+        guard let session else { return .failed("app gone") }
         let (playing, phase) = session.nowPlaying
         current = item
         if (playing == item && ![.idle, .ended, .error].contains(phase)) || hostStarted == item { return .loaded }
@@ -117,7 +119,7 @@ final class RoomPlayback: PlaybackController {
     func unload() {
         let was = current
         current = nil
-        if let was, session.nowPlaying.item == was { session.stop() }
+        if let was, let session, session.nowPlaying.item == was { session.stop() }
     }
 
     // MARK: -
@@ -132,7 +134,7 @@ final class RoomPlayback: PlaybackController {
 
     private func command(_ c: PlayerCommand) {
         do throws(FlickError) {
-            try session.command(c)
+            try session?.command(c)
         } catch {
             Self.log.debug("the player refused a sync action: \(error.message, privacy: .public)")
         }

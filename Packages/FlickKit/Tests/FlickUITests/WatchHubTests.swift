@@ -396,7 +396,7 @@ private let link = "flickserver://sync.example.com/?v=1&tls=1#k=bWFpbjpkZWZhdWx0
     @Test func unreadCountsOnlyWhileTheChatIsClosed() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("flick-watch-\(UUID().uuidString)")
         let app = try AppModel(paths: Paths(root: root), secrets: MemoryBackend())
-        let hub = app.watch  // held unowned by the hub: kept in a local
+        let hub = app.watch  // the hub holds the app weakly: kept in a local
         var state = RoomState(roomID: "R1", shareCode: "AAAA-1111", you: "me")
         var id: UInt64 = 0
         func message(_ room: inout RoomState) {

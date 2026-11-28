@@ -53,7 +53,7 @@ public final class WatchHub {
     @ObservationIgnored private var lastRoom: RoomState?
     @ObservationIgnored private var following: Task<Void, Never>?
     /// The app owns this hub.
-    @ObservationIgnored private unowned let app: AppModel
+    @ObservationIgnored private weak var app: AppModel?
     @ObservationIgnored private let sockets: any SyncSocketFactory
     @ObservationIgnored private let clock: any Clock<Duration>
 
@@ -87,7 +87,7 @@ public final class WatchHub {
 
     /// The client for the settings now, rebuilt when they changed and no room is open.
     private func makeClient() throws(FlickError) -> FlickSyncClient {
-        guard app.settings.flickSync.enabled, let invitation = app.server.invitation else { throw UserMessage.notConfigured.flickError }
+        guard let app, app.settings.flickSync.enabled, let invitation = app.server.invitation else { throw UserMessage.notConfigured.flickError }
         let who = app.watchIdentity
         let key = "invite|\(invitation.address)|\(invitation.tls)|\(invitation.key.kid)|\(who.displayName)"
         if let client, key == fingerprint || client.inRoom { return client }
@@ -117,7 +117,8 @@ public final class WatchHub {
     }
 
     private func mintToken() -> String? {
-        app.settings.flickSync.enabled ? app.server.token() : nil
+        guard let app, app.settings.flickSync.enabled else { return nil }
+        return app.server.token()
     }
 
     private func handle(_ event: ClientEvent) {
@@ -156,7 +157,7 @@ public final class WatchHub {
             if !available { available = await client.available() }
             status = WatchStatus(available: available, configured: true, inRoom: inRoom, message: available ? nil : .unavailable)
         } catch {
-            let configured = app.settings.flickSync.enabled && app.server.invitation != nil
+            let configured = app.map { $0.settings.flickSync.enabled && $0.server.invitation != nil } ?? false
             status = WatchStatus(available: false, configured: configured, inRoom: inRoom, message: configured ? .unavailable : nil)
         }
     }
@@ -187,11 +188,13 @@ public final class WatchHub {
     /// Host: the title the room watches, without opening the player first.
     func selectMedia(_ item: ItemRef) async throws(FlickError) {
         let client = try inRoomClient()
+        guard let app else { throw UserMessage.generic.flickError }
         guard let server = app.servers.first(where: { $0.server.id == item.server })?.server else {
             throw .notFound(FlickCode.dlServerGone.tag("The server of this title is no longer in Flick. Add it again in Settings › Servers."))
         }
+        let catalog = app.catalog
         let found: MediaItem
-        do { found = try await app.catalog.item(item) } catch { throw (error as? FlickError) ?? HTTPClient.map(error) }
+        do { found = try await catalog.item(item) } catch { throw (error as? FlickError) ?? HTTPClient.map(error) }
         let media = try MediaResolver.mediaRef(for: found, server: server)
         try command { () throws(SyncError) -> Void in try client.selectMedia(media) }
     }
@@ -252,7 +255,7 @@ public final class WatchHub {
     /// A joiner's play of `item` is over: it answers the room's load, and a
     /// failure is a notice in the room (`PendingLoad::finish`).
     func roomPlayDone(_ item: ItemRef, failure: (any Error)?) {
-        playback.playDone(item, failure: failure.map { String(describing: $0) })
+        playback.playDone(item, failure: failure.map { ($0 as? FlickError)?.message ?? String(describing: $0) })
     }
 
     /// The host's play of `item` is over (started or failed).
