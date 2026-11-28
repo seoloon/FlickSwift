@@ -3,8 +3,9 @@ import Foundation
 // The one canonical client-side room state. Port of `DESK/crates/flicksync/src/room.rs`.
 // The UI only ever reads copies of it; nothing else keeps its own.
 
-public enum ConnectionState: Sendable {
-    case disconnected, connecting, connected, reconnecting, authenticationFailed, unavailable, error
+/// Raw values as the desktop serializes them (`snake_case`), for `SyncDebugInfo`.
+public enum ConnectionState: String, Codable, Sendable {
+    case disconnected, connecting, connected, reconnecting, authenticationFailed = "authentication_failed", unavailable, error
 }
 
 public struct PlaybackView: Equatable, Sendable {
