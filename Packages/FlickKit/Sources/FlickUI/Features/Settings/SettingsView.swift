@@ -76,7 +76,7 @@ struct SettingsPane<Content: View>: View {
                     .padding(.top, config.wide ? 12 : 0)
                 content
             }
-            .frame(maxWidth: 768, alignment: .leading)
+            .frame(maxWidth: 768.ui, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.leading, config.wide ? 0 : metrics.gutter)
             .padding(.trailing, metrics.gutter)
@@ -189,7 +189,7 @@ struct SettingsView: View {
                 }
                 .scrollIndicators(.hidden)
             }
-            .frame(width: 240)
+            .frame(width: 240.ui)
             .padding(.leading, metrics.gutter)
             .padding(.top, metrics.pageTop)
             // Two columns the remote moves between whatever the heights: left
@@ -199,6 +199,10 @@ struct SettingsView: View {
             pane(for: current, back: nil)
                 .tvFocusSection()
         }
+        // tvOS: the whole screen, so "down" from any entry of the bar (the
+        // gear sits far right, past the rows) comes in.
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .tvFocusSection()
     }
 
     private var current: SettingsSection { selected ?? visibleSections[0] }

@@ -322,6 +322,105 @@ final class RemoteNavigationTests: XCTestCase {
         XCTAssertEqual(focusedLabel, avatar, "focus comes back to the avatar")
     }
 
+    /// Settings from its tab, as the author does it: along the bar to the
+    /// gear, Select, then down reaches the settings (whatever lies under the
+    /// gear), and left the sections column.
+    func testSettingsAreReachableFromTheirTab() {
+        // Favourites and Watch Together too: the gear sits further right, past the rows.
+        launch("-FlickDemo", "-FlickDemoFavorites", "-FlickDemoWatch")
+        XCTAssertTrue(app.buttons["Favourites"].waitForExistence(timeout: 15))
+        for _ in 0..<6 where !isBarEntry(focusedLabel) { press(.up) }
+        for _ in 0..<8 where focusedLabel != "Settings" { press(.right) }
+        XCTAssertEqual(focusedLabel, "Settings", "the bar lists Settings")
+        press(.select)
+        sleep(2)
+        press(.down)
+        XCTAssertFalse(isBarEntry(focusedLabel), "down from the gear comes into the settings (focus on \(focusedLabel))")
+        for _ in 0..<3 where !sections.contains(focusedLabel) { press(.left) }
+        XCTAssertEqual(focusedLabel, "Appearance", "left reaches the sections column, on the open section")
+    }
+
+    /// A pushed page's Back button: up from any control of the first row
+    /// under it reaches it, not only from the one straight below.
+    func testBackIsReachableFromEveryControlBelowIt() {
+        launch("-FlickDemo", "-FlickDemoGrid")
+        let sorts = ["A–Z", "Recently Added", "Release Date", "Rating", "All", "Unwatched"]
+        XCTAssertTrue(app.buttons["Unwatched"].waitForExistence(timeout: 15))
+        let down = moveDown(until: { sorts.contains($0) })
+        XCTAssertTrue(sorts.contains(focusedLabel), "the controls are reachable (focus went \(down))")
+        for _ in 0..<6 where focusedLabel != "A–Z" { press(.left) }
+        for target in ["Recently Added", "Rating", "Unwatched"] {
+            for _ in 0..<6 where focusedLabel != target { press(.right) }
+            XCTAssertEqual(focusedLabel, target)
+            press(.up)
+            XCTAssertEqual(focusedLabel, "Back", "up from \(target) reaches Back")
+            press(.down)
+            XCTAssertTrue(sorts.contains(focusedLabel), "down from Back comes back to the controls (focus on \(focusedLabel))")
+        }
+    }
+
+    /// A title's page from its right side: up from the last of the cast
+    /// reaches the actions, up again Back; the bar after that.
+    func testDetailRowsLeadUpFromTheRight() {
+        launch("-FlickDemo", "-FlickDemoDetail")
+        XCTAssertTrue(app.buttons["Shawn Levy"].waitForExistence(timeout: 15))
+        let down = moveDown(until: { $0 == "Amy Adams" })
+        XCTAssertEqual(focusedLabel, "Amy Adams", "down reaches the cast (focus went \(down))")
+        for _ in 0..<10 where focusedLabel != "Shawn Levy" { press(.right) }
+        XCTAssertEqual(focusedLabel, "Shawn Levy")
+        var trail: [String] = []
+        for _ in 0..<4 where focusedLabel != "Back" { press(.up); trail.append(focusedLabel) }
+        XCTAssertEqual(focusedLabel, "Back", "up from the right of the cast reaches Back (focus went \(trail))")
+        press(.up)
+        XCTAssertTrue(isBarEntry(focusedLabel), "up from Back reaches the bar (focus on \(focusedLabel))")
+    }
+
+    /// Watch Together: the page is reachable from the bar, its controls from each other.
+    func testWatchScreenControlsAreReachable() {
+        launch("-FlickDemoWatch")
+        XCTAssertTrue(app.buttons["Leave"].waitForExistence(timeout: 15))
+        for _ in 0..<6 where !isBarEntry(focusedLabel) { press(.up) }
+        press(.down)
+        XCTAssertFalse(isBarEntry(focusedLabel), "down from the bar comes into the page (focus on \(focusedLabel))")
+        var seen: Set<String> = [focusedLabel]
+        for move in [XCUIRemote.Button.up, .right, .down, .down, .left, .down, .down, .right] {
+            press(move)
+            seen.insert(focusedLabel)
+        }
+        XCTContext.runActivity(named: "watch: \(seen.sorted())") { _ in }
+        XCTAssertTrue(seen.contains("Leave"), "Leave is reachable: \(seen.sorted())")
+        XCTAssertTrue(seen.contains { $0.hasPrefix("Chat") }, "the chat is reachable: \(seen.sorted())")
+    }
+
+    /// Search: up from a genre on the right reaches the field.
+    func testSearchFieldFromTheRight() {
+        launch("-FlickDemo", "-FlickDemoSearch")
+        XCTAssertTrue(app.buttons["Drama"].waitForExistence(timeout: 15))
+        for _ in 0..<6 where !isBarEntry(focusedLabel) { press(.up) }
+        for _ in 0..<6 where focusedLabel != "Search" { press(.right) }
+        for _ in 0..<6 where focusedLabel != "Drama" && focusedLabel != "Action" { press(.down) }
+        for _ in 0..<8 where focusedLabel != "Drama" { press(.right) }
+        XCTAssertEqual(focusedLabel, "Drama")
+        var trail: [String] = []
+        for _ in 0..<4 where focusedLabel != "Titles, people, collections" { press(.up); trail.append(focusedLabel) }
+        XCTAssertEqual(focusedLabel, "Titles, people, collections", "up from the right reaches the field (focus went \(trail))")
+    }
+
+    /// The player's Playback Info with its technical details: the remote
+    /// moves down through every line (the page scrolls) to Fewer Details.
+    func testPlaybackInfoScrollsWithTheRemote() throws {
+        let media = try XCTUnwrap(ProcessInfo.processInfo.environment["FLICK_UITEST_MEDIA"], "TEST_RUNNER_FLICK_UITEST_MEDIA=<sdr-h264.mp4>")
+        launch("-FlickDemoPlayer", media, "-FlickDemoPlayerMenu", "details")
+        let fewer = app.buttons["Fewer Details"]
+        XCTAssertTrue(fewer.waitForExistence(timeout: 20), "the menu opens on the technical details")
+        // The sample lasts 10 s: paused, the player stays open while the remote reads.
+        press(.playPause)
+        var trail: [String] = []
+        for _ in 0..<40 where !fewer.hasFocus { press(.down); trail.append(focusedLabel) }
+        XCTAssertTrue(fewer.hasFocus, "down goes through the lines to Fewer Details (focus went \(trail))")
+        XCTAssertGreaterThan(Set(trail).count, 6, "line by line: \(trail)")
+    }
+
     /// A library's grid: up from a card on the right of the first row, past
     /// the end of the sort and filter strips, reaches them.
     func testLibraryGridControlsAreReachableFromAnyCard() {

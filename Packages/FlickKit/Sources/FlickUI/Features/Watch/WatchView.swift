@@ -151,6 +151,7 @@ private struct RoomScreen: View {
                 #endif
                 FlickButton(L("Leave"), icon: "rectangle.portrait.and.arrow.right", variant: .danger) { Task { await hub.leave() } }
             }
+            .tvFocusRow()
 
             Panels {
                 Panel(L("Participants")) { ParticipantsList(room: room) }
@@ -164,7 +165,7 @@ private struct RoomScreen: View {
                 if chat {
                     Panel(L("Chat")) { ChatView(room: room) }
                 } else {
-                    FlickButton(chatTitle(hub.unread), icon: "bubble.left") { chat = true }.tvFocusSection()
+                    FlickButton(chatTitle(hub.unread), icon: "bubble.left") { chat = true }.tvFocusRow()
                 }
             }
         }

@@ -17,6 +17,17 @@ extension View {
         #endif
     }
 
+    /// tvOS: this row's controls are reachable from anywhere above or below
+    /// across the whole width, not only from what sits straight in line
+    /// (a lone button at the left: Back, Leave, the chat).
+    func tvFocusRow() -> some View {
+        #if os(tvOS)
+        frame(maxWidth: .infinity, alignment: .leading).focusSection()
+        #else
+        self
+        #endif
+    }
+
     /// tvOS: this control takes the remote's focus when it appears (a page's
     /// main action, such as a title's Play), unless `take` is false. It also
     /// remembers it, as `remembersRemoteFocus`.

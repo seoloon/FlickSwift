@@ -8,6 +8,8 @@ struct BackButton: View {
 
     var body: some View {
         FlickButton(icon: "arrow.left", size: .icon, label: L("Back")) { router?.goBack() }
+            // "Up" from any control under it reaches it (the sort strip's right end).
+            .tvFocusRow()
     }
 }
 
