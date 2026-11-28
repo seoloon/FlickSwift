@@ -13,6 +13,8 @@ public enum Route: Hashable, Sendable {
     /// `navSection` in the history state); empty when opened directly.
     case item(ItemRef, section: String)
     case favorites
+    /// Watch Together: create or join a room, then follow it.
+    case watch
     /// A person (`personPath`): `name` is what the title's credit said, `from`
     /// the title whose cast they were opened from (it helps TMDB find them).
     /// Stays in the section it was opened from, like a library.
@@ -31,7 +33,7 @@ public enum Route: Hashable, Sendable {
     /// The navigation entries: Back from their content does not leave them.
     var isTopLevel: Bool {
         switch self {
-        case .home, .libraries, .favorites, .search, .admin, .settings: true
+        case .home, .libraries, .favorites, .watch, .search, .admin, .settings: true
         case .library, .item, .person, .genre, .debug: false
         }
     }

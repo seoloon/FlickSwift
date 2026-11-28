@@ -116,6 +116,7 @@ public struct RootView: View {
             if args.contains("-FlickDemoProfiles") || args.contains("-FlickDemoPickerPin") { app.showsPicker = true }
             if args.contains("-FlickDemoEditor") { router.go(.settings(section: SettingsSection.profiles.rawValue)) }
             if args.contains("-FlickDemoDownloads") { router.go(.settings(section: "flickserver", tab: "downloads")) }
+            if args.contains("-FlickDemoWatch") { router.go(.watch) }
             if args.contains("-FlickDemoServers") { router.go(.settings(section: "servers")) }
             if let i = args.firstIndex(of: "-FlickDemoPreferences") {
                 router.go(.settings(section: i + 1 < args.count && args[i + 1] == "root" ? nil : "playback", personal: true))

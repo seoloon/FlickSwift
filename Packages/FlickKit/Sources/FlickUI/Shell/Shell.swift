@@ -284,6 +284,7 @@ private struct RouteScreen: View {
         case .library(let id): LibraryByID(id: id)
         case .item(let id, _): DetailRoute(id: id).id(id)
         case .favorites: FavoritesRoute()
+        case .watch: WatchView()
         case .person(let id, let name, let from): PersonRoute(id: id, name: name, from: from).id(id)
         case .search: SearchRoute()
         case .admin: AdminRoute()

@@ -17,8 +17,9 @@ enum NavItems {
     ///
     /// Favourites shows with a connected server that is not turned off (Jellyfin
     /// favourites, or the Plex user's Watchlist). Admin shows for a connected
-    /// administrator account (`hasAdmin`). Watch Together has its own entry.
-    static func items(libraries: [ServerLibraries], servers: [ServerEntry]) -> [NavItem] {
+    /// administrator account (`hasAdmin`). Watch Together (`watch`: FlickSync is
+    /// available or a room is open) follows Favourites.
+    static func items(libraries: [ServerLibraries], servers: [ServerEntry], watch: Bool = false) -> [NavItem] {
         func has(_ kind: LibraryKind) -> Bool { libraries.contains { $0.libraries.contains { $0.kind == kind } } }
         var items = [NavItem(id: "home", route: .home, label: L("Home"), icon: "house")]
         if has(.movies) { items.append(NavItem(id: "movies", route: .libraries(kind: .movies), label: L("Movies"), icon: "movieclapper")) }
@@ -27,6 +28,7 @@ enum NavItems {
         if servers.contains(where: { $0.connected && !$0.server.disabled }) {
             items.append(NavItem(id: "favorites", route: .favorites, label: L("Favourites"), icon: "heart"))
         }
+        if watch { items.append(NavItem(id: "watch", route: .watch, label: L("Watch Together"), icon: "person.2")) }
         items.append(NavItem(id: "search", route: .search, label: L("Search"), icon: "magnifyingglass"))
         if servers.contains(where: { $0.connected && $0.server.user.isAdmin }) {
             items.append(NavItem(id: "admin", route: .admin, label: L("Admin"), icon: "checkmark.shield"))
@@ -53,6 +55,7 @@ enum NavItems {
         // Kept from where it was opened (`Router.go`); Home when it is shown directly.
         case .person: "home"
         case .favorites: "favorites"
+        case .watch: "watch"
         case .search, .genre: "search"
         case .admin: "admin"
         case .settings, .debug: "settings"

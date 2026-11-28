@@ -467,6 +467,7 @@ public final class AppModel {
         }
         await reloadLibraries()
         openPickerIfNobodyIsPicked()
+        listenToWatch()
         followWatchSetup()
         #if !os(tvOS)
         // Once the servers are connected: there is something to probe.
@@ -495,13 +496,15 @@ public final class AppModel {
     }
 
     var navItems: [NavItem] {
+        let watching = watch.room != nil || watch.status.available
         #if DEBUG
         // `-FlickDemoFavorites…`: the sample's server counts as connected, so Favourites has its tab (UI tests).
         if ProcessInfo.processInfo.arguments.contains(where: { $0.hasPrefix("-FlickDemoFavorites") }) {
-            return NavItems.items(libraries: libraries, servers: [ServerEntry(server: DetailDemo.home, connected: true)])
+            return NavItems.items(libraries: libraries, servers: [ServerEntry(server: DetailDemo.home, connected: true)], watch: watching)
         }
+        if WatchDemo.isOn { return NavItems.items(libraries: libraries, servers: servers, watch: true) }
         #endif
-        return NavItems.items(libraries: libraries, servers: servers)
+        return NavItems.items(libraries: libraries, servers: servers, watch: watching)
     }
 
     /// The servers that answer, as a value: a screen reloads when it changes.

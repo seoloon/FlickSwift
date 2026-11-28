@@ -53,6 +53,21 @@ private func libraries(_ kinds: [LibraryKind], on id: ServerID = serverA) -> [Se
         #expect(NavItems.phone(items).count == items.count - 1)
     }
 
+    /// Port of `hasWatch`: after Favourites, when FlickSync is available or a room is open.
+    @Test func watchTogetherShowsWhenAvailableOrInARoom() {
+        let servers = [ServerEntry(server: descriptor(serverA), connected: true)]
+        #expect(!NavItems.items(libraries: [], servers: servers).map(\.id).contains("watch"))
+        let items = NavItems.items(libraries: [], servers: servers, watch: true)
+        #expect(items.map(\.id) == ["home", "libraries", "favorites", "watch", "search", "settings"])
+        let entry = items.first { $0.id == "watch" }
+        #expect(entry?.label == "Watch Together" && entry?.route == .watch && entry?.icon == "person.2")
+    }
+
+    @Test func watchHasItsOwnSection() {
+        #expect(NavItems.section(for: .watch) == "watch")
+        #expect(Route.watch.isTopLevel)
+    }
+
     @Test func itemsCarryTheDesktopLabelsAndRoutes() {
         let items = NavItems.items(libraries: libraries([.movies, .shows]), servers: [])
         #expect(items.map(\.label) == ["Home", "Movies", "TV Shows", "Libraries", "Search", "Settings"])

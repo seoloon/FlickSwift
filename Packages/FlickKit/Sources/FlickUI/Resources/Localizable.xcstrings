@@ -2234,6 +2234,153 @@
     },
     "· offline" : {
 
+    },
+    "(you)" : {
+
+    },
+    "Chat" : {
+
+    },
+    "Chat (%lld)" : {
+
+    },
+    "Chat is turned off in this room." : {
+
+    },
+    "Close Room for Everyone" : {
+
+    },
+    "Copy Code" : {
+
+    },
+    "Couldn't copy the code" : {
+
+    },
+    "Create Room" : {
+
+    },
+    "Create a room" : {
+
+    },
+    "Disconnected" : {
+
+    },
+    "Everyone can control playback" : {
+
+    },
+    "Everyone plays from their own server, in sync." : {
+
+    },
+    "Host" : {
+
+    },
+    "Join" : {
+
+    },
+    "Join a room" : {
+
+    },
+    "Leave" : {
+
+    },
+    "Lost the connection to the room. You can rejoin it." : {
+
+    },
+    "Message" : {
+
+    },
+    "No messages yet." : {
+
+    },
+    "Nothing yet." : {
+
+    },
+    "Only I control playback" : {
+
+    },
+    "Only the host can choose what the room watches." : {
+
+    },
+    "Only the host controls playback in this room." : {
+
+    },
+    "Open Player" : {
+
+    },
+    "Open any movie or episode and press Play, or use Watch Together on its page, to share it with the room." : {
+
+    },
+    "Others can still chat and leave." : {
+
+    },
+    "Participants" : {
+
+    },
+    "Paused" : {
+
+    },
+    "Reconnecting…" : {
+
+    },
+    "Room code" : {
+
+    },
+    "Room code copied" : {
+
+    },
+    "Room settings" : {
+
+    },
+    "Say something…" : {
+
+    },
+    "Send" : {
+
+    },
+    "Set Up" : {
+
+    },
+    "Share this code. Everyone watches from their own server." : {
+
+    },
+    "Shared title" : {
+
+    },
+    "The room expired." : {
+
+    },
+    "The room was closed." : {
+
+    },
+    "Waiting" : {
+
+    },
+    "Watch the same title at the same time as friends, each from their own server. Add the address of your Flick Server in Settings to turn it on." : {
+
+    },
+    "Watch together" : {
+
+    },
+    "Watching" : {
+
+    },
+    "When off, only you can play, pause and seek." : {
+
+    },
+    "You become the host and choose what everyone watches. Friends join with the code, and each plays the title from their own server." : {
+
+    },
+    "You joined this room from another device." : {
+
+    },
+    "You were removed from the room." : {
+
+    },
+    "You're still in the room." : {
+
+    },
+    "“%@” isn't available on your connected server." : {
+
     }
   },
   "version" : "1.0"

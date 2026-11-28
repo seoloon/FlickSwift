@@ -33,6 +33,8 @@ enum PlayRoute: Equatable, Sendable {
 @MainActor @Observable
 public final class WatchHub {
     private(set) var status = WatchStatus()
+    /// The status was read at least once: the Watch screen waits for it instead of showing "not set up".
+    private(set) var statusLoaded = false
     /// The room, while one is open.
     var room: RoomState? { client?.room }
     /// Chat messages received while the chat was not in view.
@@ -150,6 +152,7 @@ public final class WatchHub {
     /// Whether to offer rooms: configured and reachable. Configured but not
     /// answering is "unreachable", never "not set up".
     func refreshStatus() async {
+        defer { statusLoaded = true }
         let inRoom = self.inRoom
         do throws(FlickError) {
             let client = try makeClient()
