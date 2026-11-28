@@ -17,8 +17,11 @@ struct AccountPills: View {
 
     private struct Pill: View {
         var account: ProfileAccount
+        @Environment(\.onLightBackground) private var onLight
 
         var body: some View {
+            // Black ink on a white (focused) row: white at 50 % vanished there.
+            let ink: Color = onLight ? .black : .white
             HStack(spacing: 4) {
                 ProviderLogo(kind: account.kind, size: 12.ui)
                 Text(account.serverName).lineLimit(1).truncationMode(.tail)
@@ -26,13 +29,13 @@ struct AccountPills: View {
                 if account.state == .disabled { Text(L("· off")).fixedSize() }
             }
             .font(.flick(size: 12, weight: .medium))
-            .foregroundStyle(.white.opacity(0.5))
-            .padding(.horizontal, 8).padding(.vertical, 2)
+            .foregroundStyle(ink.opacity(onLight ? 0.65 : 0.5))
+            .padding(.horizontal, 8.ui).padding(.vertical, 2.ui)
             .background {
                 switch account.state {
-                case .connected: Capsule().fill(.white.opacity(0.07))
-                case .pending: Capsule().strokeBorder(.white.opacity(0.25), style: StrokeStyle(lineWidth: 1, dash: [3, 2]))
-                case .offline, .disabled: Capsule().fill(.white.opacity(0.04))
+                case .connected: Capsule().fill(ink.opacity(0.07))
+                case .pending: Capsule().strokeBorder(ink.opacity(0.25), style: StrokeStyle(lineWidth: 1, dash: [3, 2]))
+                case .offline, .disabled: Capsule().fill(ink.opacity(0.04))
                 }
             }
             .opacity(account.state == .offline || account.state == .disabled ? 0.5 : 1)
@@ -41,6 +44,11 @@ struct AccountPills: View {
             .accessibilityLabel(ProfileHelpers.accountTitle(account))
         }
     }
+}
+
+extension EnvironmentValues {
+    /// The content sits on a white surface (a focused row): quiet text turns dark.
+    @Entry var onLightBackground = false
 }
 
 /// Wrapping rows (`flex flex-wrap`), centred unless told otherwise; never

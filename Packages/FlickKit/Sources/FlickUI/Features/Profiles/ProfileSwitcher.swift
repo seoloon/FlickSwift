@@ -157,6 +157,7 @@ private struct SwitcherRow<Icon: View, Label: View>: View {
                     icon.frame(width: 40.ui)
                     label.frame(maxWidth: .infinity, alignment: .leading)
                 }
+                .environment(\.onLightBackground, focused)
                 .font(.flick(size: 15))
                 .foregroundStyle(focused ? Color.black : .white)
                 .padding(.horizontal, 12).padding(.vertical, 8)
