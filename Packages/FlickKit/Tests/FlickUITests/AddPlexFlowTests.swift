@@ -17,7 +17,7 @@ private func json(_ object: Any) -> (Int, [String: String], Data) {
 }
 
 @MainActor @Suite struct AddPlexFlowTests {
-    private func rig(approvedAfter: Int = 2) throws -> (AddPlexModel, ServerRegistry, StubSession, Opened) {
+    private func rig(approvedAfter: Int = 2, opensBrowser: Bool = true) throws -> (AddPlexModel, ServerRegistry, StubSession, Opened) {
         let polls = StubCounter()
         let session = StubSession { request in
             switch request.url?.path {
@@ -43,7 +43,7 @@ private func json(_ object: Any) -> (Int, [String: String], Data) {
             makeProvider: { d, _, _ in FakeProvider(descriptor: d) }
         )
         let opened = Opened()
-        let model = AddPlexModel(registry: registry, pollInterval: .milliseconds(1), openURL: { opened.open($0) }, onAdded: {})
+        let model = AddPlexModel(registry: registry, opensBrowser: opensBrowser, pollInterval: .milliseconds(1), openURL: { opened.open($0) }, onAdded: {})
         return (model, registry, session, opened)
     }
 
@@ -68,6 +68,17 @@ private func json(_ object: Any) -> (Int, [String: String], Data) {
         await model.add()
         #expect(model.step == .done)
         #expect(registry.entries.map(\.server.name) == ["Home PMS"])
+    }
+
+    @Test func tvOSFlowNeverOpensABrowser() async throws {
+        let (model, _, session, opened) = try rig(opensBrowser: false)
+        await model.start()
+        #expect(model.step == .waiting(code: "ABCD"))
+        model.reopenSignIn()
+        #expect(opened.urls.isEmpty)
+        let create = try #require(session.requests.first { $0.url?.path == "/api/v2/pins" })
+        #expect(create.url?.query?.contains("strong") != true, "a short PIN")
+        model.stop()
     }
 
     @Test func plexPollingStopsOnStop() async throws {

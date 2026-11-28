@@ -85,8 +85,9 @@ public struct PlexAuth: Sendable {
         return request
     }
 
-    public func startPin() async throws(FlickError) -> PinChallenge {
-        let pin: PlexPin = try await http.json(for: request("POST", "api/v2/pins", [("strong", "true")], token: nil))
+    /// `strong: false` asks for the short 4-character code that plex.tv/link accepts (TVs, no browser).
+    public func startPin(strong: Bool = true) async throws(FlickError) -> PinChallenge {
+        let pin: PlexPin = try await http.json(for: request("POST", "api/v2/pins", strong ? [("strong", "true")] : [], token: nil))
         // The fragment is what app.plex.tv reads; characters of the URL fragment set
         // (space, quotes, angle brackets, backtick) are percent-encoded like `Url::set_fragment` does.
         let fragment = "?clientID=\(identity.clientIdentifier)&code=\(pin.code)&context%5Bdevice%5D%5Bproduct%5D=\(identity.product)"

@@ -40,6 +40,14 @@ import FlickTestSupport
         #expect(request.value(forHTTPHeaderField: "X-Plex-Token") == nil, "no token before sign-in")
     }
 
+    @Test func shortPinOmitsStrong() async throws {
+        let (auth, session) = PlexStub.auth { _ in Stub.json(["id": 7, "code": "ABCD", "authToken": NSNull()]) }
+        _ = try await auth.startPin(strong: false)
+        let request = try #require(session.requests.first)
+        #expect(request.url?.path == "/api/v2/pins")
+        #expect(request.param("strong") == nil, "the short code plex.tv/link accepts")
+    }
+
     @Test func pollingWaitsForTheTokenThenReadsTheAccount() async throws {
         let approved = LockedFlag()
         let (auth, session) = PlexStub.auth { request in

@@ -31,6 +31,18 @@ final class AddPlexModel {
     @ObservationIgnored var fake = false
     #endif
 
+    /// No browser on tvOS: the code is typed on plex.tv/link from another device.
+    static let platformOpensBrowser: Bool = {
+        #if os(tvOS)
+        false
+        #else
+        true
+        #endif
+    }()
+
+    /// false: a short PIN, and `openURL` is never called.
+    let opensBrowser: Bool
+
     @ObservationIgnored private let registry: ServerRegistry
     @ObservationIgnored private let pollInterval: Duration
     @ObservationIgnored private let sleep: @Sendable (Duration) async throws -> Void
@@ -40,10 +52,11 @@ final class AddPlexModel {
     @ObservationIgnored private var polling: PollHandle?
     @ObservationIgnored private let log = Logger(subsystem: "com.seoloon.flick", category: "servers")
 
-    init(registry: ServerRegistry, pollInterval: Duration = .milliseconds(2500),
+    init(registry: ServerRegistry, opensBrowser: Bool = AddPlexModel.platformOpensBrowser, pollInterval: Duration = .milliseconds(2500),
          sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
          openURL: @escaping @MainActor (URL) -> Void, onAdded: @escaping @MainActor () async -> Void) {
         self.registry = registry
+        self.opensBrowser = opensBrowser
         self.pollInterval = pollInterval
         self.sleep = sleep
         self.openURL = openURL
@@ -60,10 +73,10 @@ final class AddPlexModel {
         error = nil
         defer { isBusy = false }
         do {
-            let pin = try await registry.plexAuth().startPin()
+            let pin = try await registry.plexAuth().startPin(strong: opensBrowser)
             authURL = pin.authURL
             step = .waiting(code: pin.code)
-            openURL(pin.authURL)
+            if opensBrowser { openURL(pin.authURL) }
             poll(pinID: pin.id)
         } catch {
             self.error = errorText(error)
@@ -72,7 +85,7 @@ final class AddPlexModel {
 
     /// The link on the PIN screen, for a browser that did not open.
     func reopenSignIn() {
-        if let authURL { openURL(authURL) }
+        if opensBrowser, let authURL { openURL(authURL) }
     }
 
     private func poll(pinID: Int) {

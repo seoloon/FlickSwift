@@ -9,12 +9,24 @@ struct AddPlexView: View {
         VStack(alignment: .leading, spacing: 16) {
             switch model.step {
             case .intro:
-                Text(L("You sign in on plex.tv in your browser. Flick never sees your Plex password."))
+                Text(model.opensBrowser ? L("You sign in on plex.tv in your browser. Flick never sees your Plex password.") : L("You sign in on plex.tv from another device. Flick never sees your Plex password."))
                     .foregroundStyle(Theme.mutedForeground)
                 HStack {
                     FlickButton(L("Open Plex Sign-In"), variant: .primary) { Task { await model.start() } }.disabled(model.isBusy)
                         .takesRemoteFocusOnAppear()
                 }
+            case .waiting(let code) where !model.opensBrowser:
+                HStack(spacing: 48.ui) {
+                    VStack(spacing: 16) {
+                        Text(L("On another device, go to plex.tv/link and enter this code:"))
+                            .foregroundStyle(Theme.mutedForeground).multilineTextAlignment(.center)
+                        CodeBadge(code: code)
+                        Spinner(label: L("Waiting for Plex"))
+                    }
+                    QRCode(text: "https://plex.tv/link")
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 8)
             case .waiting(let code):
                 VStack(spacing: 16) {
                     Text(L("Approve the request in your browser. If asked, the code is"))
