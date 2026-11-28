@@ -21,6 +21,7 @@ struct SettingsRows: View {
         case .video: VideoRows()
         case .subtitles: SubtitleRows(open: open)
         case .network: NetworkRows()
+        case .controls: ControlsRows()
         case .privacy: PrivacyRows()
         case .advanced: AboutRows(showLicences: showLicences)
         case .profiles: ProfilesRows(actions: .of(app, window: router, keeping: true))
@@ -30,7 +31,8 @@ struct SettingsRows: View {
     }
 }
 
-private func percent(_ v: Double) -> String { "\(Int((v * 100).rounded())) %" }
+/// `pct` of `Settings.tsx`.
+func percent(_ v: Double) -> String { "\(Int((v * 100).rounded())) %" }
 
 // MARK: Appearance
 

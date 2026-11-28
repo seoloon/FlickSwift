@@ -15,6 +15,14 @@ public struct RootView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The intro run this window has shown (`App.tsx` `shown`): -1, so the launch's (0) plays.
     @State private var introShown = -1
+    /// This window's actions from the game controllers (`nav/input.ts`).
+    @State private var input = InputRouter()
+    #if os(macOS)
+    @Environment(\.appearsActive) private var active
+    #else
+    @Environment(\.scenePhase) private var scenePhase
+    private var active: Bool { scenePhase == .active }
+    #endif
 
     public init() {}
 
@@ -44,8 +52,18 @@ public struct RootView: View {
             }
         }
         .animation(Motion.reduced(Motion.enter, intensity: appearance.animationIntensity, reduceMotion: reduceMotion), value: app.showsPicker)
-        .environment(\.introShowing, introShown != app.intro.run
-                     && !LaunchIntro.skips(intensity: appearance.animationIntensity, reduceMotion: reduceMotion))
+        // R-C4-1: nothing moves under the intro (`LaunchIntro.tsx` swallows every action).
+        .onInput(enabled: introShowing, pinned: true) { _ in true }
+        // The shell is out of reach under "Who's watching?" too; View still toggles Flick Frame.
+        .onInput(enabled: app.showsPicker, pinned: true) { $0 != .menu }
+        .environment(\.introShowing, introShowing)
+        .environment(\.inputRouter, input)
+        // The active window takes the controllers; Back and View are its own (`GlobalActions`).
+        .onChange(of: active, initial: true) { _, active in
+            guard active else { return }
+            input.fallback = InputRouter.global(app: app, window: router)
+            GamepadInput.shared.attach(input, app: app)
+        }
         .environment(app)
         .environment(router)
         .environment(app.ambient)
@@ -113,12 +131,37 @@ public struct RootView: View {
     }
 }
 
+extension InputRouter {
+    /// What no screen takes (`GlobalActions` in `App.tsx`): View toggles
+    /// Flick Frame (nothing on tvOS, always in it), Back is the window's.
+    static func global(app: AppModel, window: Router) -> Handler {
+        { action in
+            switch action {
+            case .menu:
+                Task { await app.toggleFrame() }
+                return true
+            case .back:
+                window.back()
+                return true
+            default:
+                return false
+            }
+        }
+    }
+}
+
 extension EnvironmentValues {
     /// The launch intro covers this window: nothing under it claims the remote's focus.
     @Entry var introShowing = false
 }
 
 extension RootView {
+    /// The launch intro covers this window (`LaunchIntro.skips`: none at all).
+    private var introShowing: Bool {
+        introShown != app.intro.run
+            && !LaunchIntro.skips(intensity: app.settings.appearance.animationIntensity, reduceMotion: reduceMotion)
+    }
+
     /// The picker's profiles and switch: the app's, or in debug builds
     /// `-FlickDemoProfiles` / `-FlickDemoPickerPin` the sample ones.
     private var pickerServices: ProfilePickerModel.Services {

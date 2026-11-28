@@ -2,7 +2,8 @@ import FlickPlayer
 
 /// A key or remote button, as the player reads it: the actions of
 /// `DESK/ui/src/nav/input.ts` (Space and the play / pause button, arrows and
-/// swipes, Return and select, Escape and Menu). The media keys
+/// swipes, Return and select, Escape and Menu, and a game controller's
+/// through `InputRouter`). The media keys
 /// (`MediaPlayPause`, `MediaFastForward`, `MediaRewind`) come through the
 /// system's command center instead, with the lock screen and Control
 /// Center (`NowPlaying`).
@@ -12,7 +13,7 @@ enum PlayerKey: Hashable, Sendable {
     case back
     case move(Direction)
 
-    enum Direction: Hashable, Sendable { case up, down, left, right }
+    typealias Direction = InputAction.Direction
 }
 
 /// What the screen does after a key.

@@ -28,14 +28,16 @@ import Synchronization
     }
 
     /// The sections of chantiers 1 to 4 so far, in the desktop's order
-    /// (Metadata and Profiles after Servers); the later chantiers' sections are absent.
+    /// (Metadata and Profiles after Servers, Controls after Network & Cache);
+    /// the later chantiers' sections are absent.
     @Test func laterChantiersSectionsAreAbsent() {
         let ids = SettingsSection.allCases.map(\.rawValue)
-        #expect(ids == ["general", "appearance", "playback", "audio", "video", "subtitles", "servers", "metadata", "profiles", "network", "privacy", "advanced"])
+        #expect(ids == ["general", "appearance", "playback", "audio", "video", "subtitles", "servers", "metadata", "profiles", "network", "controls", "privacy", "advanced"])
         #expect(SettingsSection.video.title == "Video & HDR")
+        #expect(SettingsSection.controls.title == "Controls")
         #expect(SettingsSection(param: "profiles") == .profiles)
         #expect(SettingsSection(param: "metadata") == .metadata)
-        for later in ["flickserver", "controls", "updates"] {
+        for later in ["flickserver", "updates"] {
             #expect(SettingsSection(param: later) == nil)
         }
     }
@@ -63,6 +65,8 @@ import Synchronization
         #expect(SettingsSection(param: "cache") == .network)
         #expect(SettingsSection(param: "notifications") == .privacy)
         #expect(SettingsSection(param: "performance") == .appearance)
+        #expect(SettingsSection(param: "keyboard") == .controls)
+        #expect(SettingsSection(param: "controller") == .controls)
         #expect(SettingsSection(param: "servers") == .servers)
         #expect(SettingsSection(param: nil) == nil)
     }

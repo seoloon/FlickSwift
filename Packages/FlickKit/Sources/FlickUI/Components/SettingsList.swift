@@ -35,11 +35,14 @@ struct SettingsGroup<Content: View, Note: View>: View {
                     .padding(.horizontal, 20)
                     .accessibilityAddTraits(.isHeader)
             }
-            VStack(spacing: 0) { content }
-                .padding(6)
-                .flickGlass(in: RoundedRectangle(cornerRadius: metrics.radius2XL, style: .continuous))
-                .opacity(shown ? 1 : 0)
-                .task { withAnimation(.easeOut(duration: 0.4)) { shown = true } }
+            // A group of a note alone draws no empty panel (Controls on tvOS).
+            if Content.self != EmptyView.self {
+                VStack(spacing: 0) { content }
+                    .padding(6)
+                    .flickGlass(in: RoundedRectangle(cornerRadius: metrics.radius2XL, style: .continuous))
+                    .opacity(shown ? 1 : 0)
+                    .task { withAnimation(.easeOut(duration: 0.4)) { shown = true } }
+            }
             VStack(alignment: .leading, spacing: 8) { note }
                 .font(.flick(size: 13))
                 .lineSpacing(4)

@@ -77,6 +77,12 @@ struct FrameTabBar: View {
         // -140 % of the band, the safe area included: wholly out of the window.
         .offset(y: hidden ? -1.4 * travel : 0)
         .flickAnimation(Motion.panel, value: hidden)
+        // The controller's bumpers step through the entries (`TabBar.tsx`).
+        .onInput { action in
+            guard case .tab(let delta) = action else { return false }
+            if let next = FrameTabs.step(items: items, section: section, delta: delta) { go(next) }
+            return true
+        }
     }
 
     private func tab(id: String, label: String, icon: String?, active: Bool, action: @escaping () -> Void) -> some View {

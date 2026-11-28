@@ -6,7 +6,7 @@ import SwiftUI
 /// listed where Flick Frame can be left (macOS, iPad), and Updates is
 /// dropped (spec §5). Ids and titles are the desktop's (`Settings.tsx`).
 enum SettingsSection: String, CaseIterable, Hashable, Sendable {
-    case general, appearance, playback, audio, video, subtitles, servers, metadata, profiles, network, privacy, advanced
+    case general, appearance, playback, audio, video, subtitles, servers, metadata, profiles, network, controls, privacy, advanced
 
     var title: String {
         switch self {
@@ -20,6 +20,7 @@ enum SettingsSection: String, CaseIterable, Hashable, Sendable {
         case .metadata: L("Metadata")
         case .profiles: L("Profiles")
         case .network: L("Network & Cache")
+        case .controls: L("Controls")
         case .privacy: L("Notifications & Privacy")
         case .advanced: L("Advanced")
         }
@@ -29,7 +30,8 @@ enum SettingsSection: String, CaseIterable, Hashable, Sendable {
     /// another (old links still land); `nil` for anything else.
     init?(param: String?) {
         guard let param else { return nil }
-        let moved = ["hdr": "video", "cache": "network", "performance": "appearance", "notifications": "privacy", "debug": "advanced"]
+        let moved = ["hdr": "video", "cache": "network", "performance": "appearance", "keyboard": "controls", "controller": "controls",
+                     "notifications": "privacy", "debug": "advanced"]
         self.init(rawValue: moved[param] ?? param)
     }
 

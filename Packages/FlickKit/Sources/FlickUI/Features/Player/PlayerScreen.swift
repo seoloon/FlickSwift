@@ -435,6 +435,7 @@ private struct PlayerKeys: ViewModifier {
     func body(content: Content) -> some View {
         #if os(tvOS)
         content
+            .onInput(perform: input)
             .onMoveCommand { direction in
                 switch direction {
                 case .up: press(.move(.up))
@@ -448,6 +449,7 @@ private struct PlayerKeys: ViewModifier {
             .onExitCommand { back() }
         #else
         content
+            .onInput(perform: input)
             .onKeyPress(keys: [.space, .return, .upArrow, .downArrow, .leftArrow, .rightArrow]) { key in
                 let mapped: PlayerKey = switch key.key {
                 case .space: .playPause
@@ -471,6 +473,27 @@ private struct PlayerKeys: ViewModifier {
                 .accessibilityHidden(true)
             }
         #endif
+    }
+
+    /// A game controller's actions (`InputRouter`; on tvOS only the bumpers'
+    /// seeks get here, the system sends the rest as remote commands).
+    private func input(_ action: InputAction) -> Bool {
+        switch action {
+        case .playPause: return press(.playPause) != .ignored
+        case .activate: return press(.activate) != .ignored
+        case .move(let direction): return press(.move(direction)) != .ignored
+        case .back:
+            back()
+            return true
+        case .seek(let seconds):
+            // Always the player's: the bumpers never switch tabs under it.
+            keys = true
+            model.poke()
+            model.seek(by: Int((seconds * 1000).rounded()))
+            return true
+        case .tab, .menu:
+            return false
+        }
     }
 
     @discardableResult

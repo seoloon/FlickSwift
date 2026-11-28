@@ -11,7 +11,7 @@ final class RemoteNavigationTests: XCTestCase {
 
     /// The sections of Settings, in their order (`SettingsSection`).
     private let sections = ["Appearance", "Playback", "Audio", "Video & HDR", "Subtitles", "Servers", "Metadata",
-                            "Profiles", "Network & Cache", "Notifications & Privacy", "Advanced"]
+                            "Profiles", "Network & Cache", "Controls", "Notifications & Privacy", "Advanced"]
 
     // MARK: Tests
 

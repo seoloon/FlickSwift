@@ -335,6 +335,9 @@
     "Approve the request in your browser. If asked, the code is" : {
 
     },
+    "Arrows" : {
+
+    },
     "Artwork cache" : {
 
     },
@@ -537,6 +540,9 @@
     "Continue" : {
 
     },
+    "Controls" : {
+
+    },
     "Could not load Home" : {
 
     },
@@ -553,6 +559,9 @@
 
     },
     "Crew" : {
+
+    },
+    "D-pad or left stick moves, A opens, B goes back, Start plays or pauses, right stick scrolls, bumpers skip 10 seconds (or switch tabs in Flick Frame), View toggles Flick Frame." : {
 
     },
     "Died %@" : {
@@ -651,6 +660,9 @@
     "Engine" : {
 
     },
+    "Enter" : {
+
+    },
     "Enter %@’s PIN" : {
 
     },
@@ -670,6 +682,9 @@
 
     },
     "Episodes" : {
+
+    },
+    "Escape / Backspace" : {
 
     },
     "Every server you add joins one library. Titles found on several servers appear once and play from the best source. Sign-in tokens are stored in the system keychain." : {
@@ -774,6 +789,9 @@
     "Fullscreen on play" : {
 
     },
+    "Game Controller" : {
+
+    },
     "General" : {
 
     },
@@ -874,6 +892,9 @@
     "Keep" : {
 
     },
+    "Keyboard & Remote" : {
+
+    },
     "LGPL-2.1-or-later in this build · FFmpeg's licence notice" : {
 
     },
@@ -940,10 +961,19 @@
     "Loudness (EBU R128)" : {
 
     },
+    "Media keys" : {
+
+    },
+    "Menu key" : {
+
+    },
     "Metadata" : {
 
     },
     "MIT licence" : {
+
+    },
+    "Move between items. In the player, left and right skip 10 s when controls are hidden." : {
 
     },
     "MPL-2.0 · the root certificates mpv checks servers against on iOS and tvOS (curl's extract of Mozilla's certdata.txt); the licence text is Flick's, above" : {
@@ -1069,6 +1099,9 @@
     "Night mode" : {
 
     },
+    "Nintendo-style confirm button." : {
+
+    },
     "No %@ in %@ on your servers." : {
       "localizations" : {
         "en" : {
@@ -1187,6 +1220,9 @@
     "Open full screen in TV mode." : {
 
     },
+    "Open or activate" : {
+
+    },
     "Open Plex Sign-In" : {
 
     },
@@ -1263,6 +1299,12 @@
 
     },
     "Play next episode automatically" : {
+
+    },
+    "Play or pause" : {
+
+    },
+    "Play/pause, fast forward and rewind from remotes that send them." : {
 
     },
     "Playback" : {
@@ -1476,6 +1518,9 @@
     "Sign in as someone the server does not list. Plex Home members are listed already." : {
 
     },
+    "Siri Remote: swipe or press to move, click to open, Menu goes back, Play/Pause plays or pauses." : {
+
+    },
     "Size" : {
 
     },
@@ -1503,6 +1548,9 @@
     "Sound" : {
 
     },
+    "Space" : {
+
+    },
     "Spline" : {
 
     },
@@ -1521,10 +1569,16 @@
     "Stereo" : {
 
     },
+    "Stick dead zone" : {
+
+    },
     "Stop" : {
 
     },
     "Subtitles" : {
+
+    },
+    "Swap A and B" : {
 
     },
     "Switch to this profile to add its servers." : {
@@ -1549,6 +1603,9 @@
 
     },
     "TMDB connected" : {
+
+    },
+    "Toggle Flick Frame" : {
 
     },
     "TV Show Genres" : {
@@ -1687,6 +1744,9 @@
           }
         }
       }
+    },
+    "Use game controllers" : {
+
     },
     "Use Quick Connect" : {
 

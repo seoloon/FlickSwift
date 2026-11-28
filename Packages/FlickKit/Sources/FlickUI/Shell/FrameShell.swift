@@ -46,6 +46,12 @@ struct FrameShell: View {
         .onChange(of: router.showsSwitcher) { was, now in if was && !now { Task { @MainActor in focus = "profile" } } }
         #else
         .background { if let backToTop { escape(backToTop) } }
+        // The controller's B, likewise (`Shell.tsx`); else the window's Back.
+        .onInput { action in
+            guard action == .back, let backToTop else { return false }
+            backToTop()
+            return true
+        }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { FrameScale.shared.update(frame: true, width: $0) }
         .onDisappear { FrameScale.shared.update(frame: false, width: 0) }
         #endif
