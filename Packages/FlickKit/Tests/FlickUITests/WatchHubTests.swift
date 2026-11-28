@@ -230,6 +230,19 @@ private let link = "flickserver://sync.example.com/?v=1&tls=1#k=bWFpbjpkZWZhdWx0
         #expect(room.engine.commands.count == count, "nor applied here")
     }
 
+    /// The author's ruling (MAC-CHECKLIST §6): a pause the system makes
+    /// (the PiP window's button, headphones unplugged, an interruption) is
+    /// the person's own pause, sent to the room, not a drift the room undoes.
+    @Test func aSystemPauseIsThePersonsPause() async throws {
+        let room = try await Room()
+        let socket = try await room.join()
+        socket.push(Room.roomState("playing", 100, 3))
+        try await room.openRequestedPlayer(at: 100, nowPlaying: NowPlayingCenter(system: NowPlayingTests.FakeSystem()))
+        let pauses = room.sent.filter { $0.contains(#""type":"playback_pause""#) }.count
+        room.engine.emit(.paused(true))
+        await eventually { room.sent.filter { $0.contains(#""type":"playback_pause""#) }.count == pauses + 1 }
+    }
+
     /// #23-24: the same id on a Plex and a Jellyfin server, or on another
     /// server, is never taken for the shared title; nor a connection turned
     /// off, signed out or not loaded.

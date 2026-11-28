@@ -271,6 +271,8 @@ public final class AppModel {
     public var player: PlayerSession {
         if let session { return session }
         let made = makeSession(self)
+        // Only a room minds a pause the system made (`WatchHub.externalPause`).
+        made.onExternalPause = { [weak self] in self?.hub?.externalPause() }
         session = made
         return made
     }

@@ -281,6 +281,47 @@ private func has(_ d: PlaybackDecision?, _ code: String) -> Int {
         }
     }
 
+    /// A pause nobody asked for (PiP's button, headphones unplugged, an
+    /// interruption) is told apart from a commanded one: a watch room
+    /// treats it as the person's own pause.
+    @Test func aPauseNoCommandAskedForIsExternal() async throws {
+        let f = try Fixture()
+        var external = 0
+        f.session.onExternalPause = { external += 1 }
+        try await f.play()
+        await f.start()
+        await f.advance(seconds: 2)
+        // Commanded: not external, whichever command asked.
+        try f.session.command(.setPause(true))
+        await f.emit(.paused(true))
+        try f.session.command(.setPause(false))
+        await f.emit(.paused(false))
+        try f.session.command(.togglePause)
+        await f.emit(.paused(true))
+        try f.session.command(.togglePause)
+        await f.emit(.paused(false))
+        #expect(external == 0)
+        // The system's: external, once.
+        await f.emit(.paused(true))
+        #expect(external == 1)
+        // Already paused, or buffering: nothing more.
+        await f.emit(.paused(true), .buffering(true), .buffering(false))
+        #expect(external == 1)
+        await f.emit(.paused(false), .paused(true))
+        #expect(external == 2)
+    }
+
+    /// A title that opens paused (`startPaused`) was never playing: not external.
+    @Test func aTitleOpeningPausedIsNotAnExternalPause() async throws {
+        let f = try Fixture()
+        var external = 0
+        f.session.onExternalPause = { external += 1 }
+        try await f.play()
+        await f.emit(.paused(true))
+        await f.start()
+        #expect(external == 0)
+    }
+
     @Test func pauseSendsAnImmediateProgress() async throws {
         let f = try Fixture()
         var settings = Settings()

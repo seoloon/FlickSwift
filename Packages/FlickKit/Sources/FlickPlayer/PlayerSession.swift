@@ -84,6 +84,13 @@ public final class PlayerSession {
     /// What the engine last said of its pause (`paused` events of the current
     /// engine, title or not): the desktop reads mpv's `pause` at the start.
     @ObservationIgnored var enginePaused = false
+    /// What the last play / pause command asked for, until the engine reports a pause change.
+    @ObservationIgnored var pauseAsked: Bool?
+    /// A pause the engine reports that no command asked for, while the title
+    /// was playing: the system's (the PiP window's button, headphones
+    /// unplugged, an audio interruption). A watch room takes it as the
+    /// person's own pause, not a drift to undo.
+    @ObservationIgnored public var onExternalPause: (@MainActor () -> Void)?
     /// Engine events handled so far, from any engine (tests wait on it).
     @ObservationIgnored var handledEvents = 0
 
@@ -147,6 +154,11 @@ public final class PlayerSession {
         if case .stop = command {
             stop()
             return
+        }
+        switch command {
+        case .setPause(let on): pauseAsked = on
+        case .togglePause: pauseAsked = !enginePaused
+        default: break
         }
         try engine.send(command)
     }

@@ -268,6 +268,19 @@ public final class WatchHub {
         if playback.hostStarted == item { playback.hostStarted = nil }
     }
 
+    /// The system paused the room's title (the PiP window's button,
+    /// headphones unplugged, an audio interruption): the person's own pause,
+    /// for the whole room, as the author ruled. The desktop has no such path;
+    /// left alone, the room would start the title again.
+    func externalPause() {
+        guard let client = roomClient, playback.local().ready else { return }
+        do throws(SyncError) {
+            try client.userPause()
+        } catch {
+            onEvent(.notice(error.userMessage))
+        }
+    }
+
     /// While a room is open on the title playing, the player's own
     /// play / pause / seek / speed become room commands, not applied here:
     /// the room's answer comes back to everyone, the sender included. True

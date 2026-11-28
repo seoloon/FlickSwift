@@ -49,7 +49,11 @@ extension PlayerSession {
         case .volume, .muted:
             break
         case .paused(let paused):
+            let wasPlaying = snapshot.phase == .playing
+            let asked = pauseAsked == paused
+            pauseAsked = nil
             phaseChanged(pause: true, paused, s)
+            if paused, wasPlaying, s.started, !asked { onExternalPause?() }
         case .buffering(let buffering):
             phaseChanged(pause: false, buffering, s)
         case .endReached:
