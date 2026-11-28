@@ -74,10 +74,12 @@ func base64URL(_ data: Data) -> String {
         .replacingOccurrences(of: "=", with: "")
 }
 
-/// The bytes of unpadded base64url text; `nil` for anything else (padding included).
+/// The bytes of unpadded, canonical base64url text; `nil` for anything else
+/// (padding, or non-zero trailing bits Foundation would tolerate), like `URL_SAFE_NO_PAD`.
 func base64URLDecode(_ text: Substring) -> Data? {
     guard text.utf8.allSatisfy({ isASCIIAlphanumeric($0) || $0 == UInt8(ascii: "-") || $0 == UInt8(ascii: "_") }) else { return nil }
     var standard = text.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
     standard += String(repeating: "=", count: (4 - standard.utf8.count % 4) % 4)
-    return Data(base64Encoded: standard)
+    guard let data = Data(base64Encoded: standard), base64URL(data) == text else { return nil }
+    return data
 }

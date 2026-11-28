@@ -101,6 +101,7 @@ let testLink = "flickserver://sync.example.com/?v=1&tls=1#k=bWFpbjpkZWZhdWx0OjAx
         let enc = { (s: String) in base64URL(Data(s.utf8)) }
         #expect(throws: InviteError.badKey) { try with("not base64!") }
         #expect(throws: InviteError.badKey, "padding is not allowed") { try with("\(enc(testKey))=") }
+        #expect(throws: InviteError.badKey, "non-zero trailing bits") { try with(String(enc(testKey).dropLast()) + "h") }
         #expect(throws: InviteError.badKey, "two parts") { try with(enc("main:default")) }
         #expect(throws: InviteError.badKey, "secret under 32 characters") { try with(enc("main:default:tooshort")) }
         #expect(throws: InviteError.badKey, "space in the kid") { try with(enc("ma in:default:0123456789abcdef0123456789abcdef")) }
@@ -110,6 +111,10 @@ let testLink = "flickserver://sync.example.com/?v=1&tls=1#k=bWFpbjpkZWZhdWx0OjAx
         let insecure = { (a: String) in try Invitation.parse(self.link(a, "/?v=1&tls=0", self.k())).isInsecureRemote }
         #expect(try insecure("sync.example.com"))
         #expect(try insecure("8.8.8.8:8787"))
+        // Short and zero-padded IPv4 forms are names to the desktop, not private addresses.
+        for remote in ["10.1", "127.1", "010.0.0.1"] {
+            #expect(try insecure(remote), "\(remote)")
+        }
         for local in ["localhost:8787", "192.168.1.20:8787", "10.0.0.5", "172.16.3.4", "nas", "box.local", "[fd00::1]:8787", "[fe80::1]"] {
             #expect(try !insecure(local), "\(local)")
         }

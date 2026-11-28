@@ -145,6 +145,18 @@ private func param(_ text: Substring, _ name: String) -> Substring? {
         .first { $0.0 == name }?.1
 }
 
+/// Four dotted decimal octets without leading zeros: the only form Rust's `Ipv4Addr`
+/// reads (`Network` may also take `10.1` or `010.0.0.1`, inet_aton style).
+private func isStrictIPv4(_ s: Substring) -> Bool {
+    let parts = s.split(separator: ".", omittingEmptySubsequences: false)
+    return parts.count == 4 && parts.allSatisfy { p in
+        (1...3).contains(p.utf8.count)
+            && p.utf8.allSatisfy { (UInt8(ascii: "0")...UInt8(ascii: "9")).contains($0) }
+            && (p == "0" || !p.hasPrefix("0"))
+            && (Int(p) ?? 256) <= 255
+    }
+}
+
 private func validPort(_ p: Substring) -> Bool {
     !p.isEmpty && p.utf8.count <= 5 && p.utf8.allSatisfy { (UInt8(ascii: "0")...UInt8(ascii: "9")).contains($0) }
         && Int(p).map { (1...65535).contains($0) } == true
@@ -200,7 +212,7 @@ extension Invitation {
             return v6.isLoopback || first & 0xfe00 == 0xfc00 || first & 0xffc0 == 0xfe80
         }
         let host = cut(authority[...], at: ":")?.0 ?? authority[...]
-        if let v4 = IPv4Address(String(host)) {
+        if isStrictIPv4(host), let v4 = IPv4Address(String(host)) {
             let b = Array(v4.rawValue)
             let isPrivate = b[0] == 10 || (b[0] == 172 && (16...31).contains(b[1])) || (b[0] == 192 && b[1] == 168)
             return isPrivate || b[0] == 127 || (b[0] == 169 && b[1] == 254)
