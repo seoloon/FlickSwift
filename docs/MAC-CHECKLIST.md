@@ -149,7 +149,21 @@ Captures à nommer `chantier7-…` et à montrer à l'auteur. Aucune de ces vér
 2. **Montrer toutes les captures `chantier7-…` à l'auteur** (menu ouvert, feuille, balayage de retour, ondulation « +30 s », remplissage, fiche film et série, aperçu de carte, menus Go et Playback, À propos, bulle, liste ⌘ de l'iPad) ; selon ses retours, ajuster les replis de B2.
 3. **Avec son accord**, fusion dans `main` : la branche `chantier-7-touch-mac` contient le chantier 6, donc fusionner le chantier 6 puis le 7, ou le 7 seul (même résultat, fast-forward si possible ; commits signés ou non : voir §7). Puis `HANDOFF.md` §0.00 mis à jour (« compilé et fusionné »).
 4. TestFlight **0.1.x** (build 6) **avec le feu vert de l'auteur** : `CURRENT_PROJECT_VERSION` = 6 (et `MARKETING_VERSION` 0.1.1 s'il le veut), tag `v0.1.x` sur le commit envoyé. Jamais de 1.0 sans décision de l'auteur.
-5. **Ensuite seulement** : l'étape 2 de la vitrine (`-FlickShowcase`) puis ses captures, refaites après les chantiers 6 et 7 : `docs/superpowers/specs/2026-11-28-showcase-media-and-screenshots.md`.
+5. **Ensuite seulement** : l'étape 2 de la vitrine (`-FlickShowcase`, B4) puis ses captures, refaites après les chantiers 6 et 7 : `docs/superpowers/specs/2026-11-28-showcase-media-and-screenshots.md`.
+
+### B4. Vitrine, étape 2 : `-FlickShowcase <dossier>` (écrit sur le PC le 2026-11-29, non compilé)
+
+Branche **`showcase-catalog`**, partie de `chantier-7-touch-mac` (`94fe4a9`) : `2905b98` puis le correctif de relecture `95f1825`. Tout est `#if DEBUG`. Sans le drapeau, chaque démo garde exactement ses données (les tests d'interface tvOS en dépendent).
+
+| # | Quoi | Comment | Attendu | Repli |
+|---|---|---|---|---|
+| S2-1 | Tests | `swift test --filter ShowcaseCatalogTests` (7), puis tout `swift test` et les trois SDK en Debug et Release | verts ; la Release ne voit pas `ShowcaseCatalog` | — |
+| S2-2 | tvOS inchangé | `FlickTVUITests` sans le drapeau | verts | — |
+| S2-3 | Chemin du dossier | simulateurs : chemin **absolu** (`$PWD/.superpowers/showcase`) ; macOS : relatif depuis la racine du dépôt | un mauvais dossier écrit `showcase … unusable, the demos keep their sample` (catégorie `demo`) et montre la démo habituelle | sandbox macOS qui refuse le dossier : copier `.superpowers/showcase` dans le conteneur de l'app |
+| S2-4 | Chaque écran, `-FlickNoIntro -FlickShowcase <abs>` | `-FlickDemo` (Home : 4 rangées, carrousel Sintel / Tears of Steel / Wing It! / Cosmos Laundromat, **fonds et vignettes ≠ affiches**) ; `-FlickDemoDetail` (Tears of Steel, Resume, Ian Hubert réalisateur, serveur « Studio ») ; `-FlickDemoSeries` (Caminandes, 3 épisodes **avec images**, repli sur celles de la série) ; `-FlickDemoLibraries` / `-FlickDemoMovies` / `-FlickDemoGrid` ; `-FlickDemoSearch` / `-FlickDemoSearchResults` / `-FlickDemoGenre` ; `-FlickDemoFavorites` ; `-FlickDemoPlayer -FlickDemoPlayerAt 300` (joue `video/sintel.mkv` sous le nom « Sintel ») ; `-FlickDemoWatch` (salle sur Tears of Steel, Alex / Sam / Kids) ; `-FlickDemoDownloads` (pas sur TV) ; `-FlickDemoProfiles`, `-FlickDemoPin` | les films Blender et leurs vraies images partout ; aucun « Arrival », « Seoflix » ou nom de la démo d'origine | lecteur : la sonde AVFoundation ne lit pas le MKV ; la démo décrit alors le film d'après le catalogue (sans flux) et mpv l'ouvre. Si le menu Audio / Subtitles n'affiche que « Off » : `ffmpeg -i video/sintel.mkv -map 0:v -map 0:a -map 0:s -c:v copy -c:a copy -c:s mov_text -tag:v hvc1 video/sintel.mp4`, puis `"video": "video/sintel.mp4"` dans `catalog.json` |
+| S2-5 | Restent sur la démo d'origine (hors matrice) | page d'une personne, `-FlickDemoPerson`, `-FlickDemoAdmin`, `-FlickDemoPlayerSeries`, `-FlickDemoComponents` | ne pas les capturer pour la vitrine | — |
+
+Détail : `.superpowers/sdd/showcase-step-2/mac-steps.md` n'existe que sur le PC ; tout ce qu'il dit est ici. Ensuite : étape 3 de la spec (captures), sur les simulateurs réservés.
 
 ---
 

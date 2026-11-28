@@ -6,7 +6,8 @@
 > sur le Mac : chantiers 4 et 5 compilés, corrigés, testés, fusionnés, TestFlight build 4 (voir §0),
 > puis le 2026-11-28 tard sur le PC : finitions avant sortie (tvOS, Flick Server, îlot macOS), **non compilées** (voir §0.0),
 > puis le 2026-11-28 sur le PC : chantier 6 (design tvOS) écrit sur la branche `chantier-6-tvos`, **non compilé** (voir §0.00, §3 et §4),
-> puis le 2026-11-29 sur le PC : chantier 7 (toucher, conventions macOS) écrit sur la branche `chantier-7-touch-mac` (qui contient le chantier 6), **non compilé** (voir §0.00, §3 et §4).
+> puis le 2026-11-29 sur le PC : chantier 7 (toucher, conventions macOS) écrit sur la branche `chantier-7-touch-mac` (qui contient le chantier 6), **non compilé** (voir §0.00, §3 et §4),
+> puis le 2026-11-29 sur le PC : étape 2 de la vitrine (`-FlickShowcase`) écrite sur la branche `showcase-catalog` (qui contient les chantiers 6 et 7), **non compilée** (voir §0.00).
 > À lire en entier avant de toucher au dépôt. Ce document dit où on en est,
 > ce qui a été décidé, les règles à respecter et quoi faire ensuite.
 
@@ -30,7 +31,7 @@
    - Search : **5** tuiles de genre par ligne (grandes) ;
    - la façon fiable d'envoyer le focus sur un élément précis en entrant dans un écran depuis la barre : `FrameShell` → `Router.settingsEntry` → `SettingsView` (voir `fb8cdcd`). `defaultFocus(priority: .userInitiated)` et `focusScope` + `prefersDefaultFocus` **n'ont pas marché** pour ce cas.
 2. **Chantier 7** (iPhone / iPad au doigt, conventions macOS) : **écrit sur le PC, non compilé** (branche `chantier-7-touch-mac`, `docs/superpowers/{specs,plans}/2026-11-28-chantier-7-touch-mac.md`). Reste à le compiler, le vérifier et le fusionner : partie B de `MAC-CHECKLIST.md`, après la partie A.
-3. **Vitrine, étape 2** (`docs/superpowers/specs/2026-11-28-showcase-media-and-screenshots.md` §4) : `-FlickShowcase <dossier>` (DEBUG) et son test unitaire. **Le format réel du catalogue est dans `docs/showcase/catalog.json`**, copie de celui du Mac, à utiliser pour le décodeur et le test. Champs en plus de la spec :
+3. **Vitrine, étape 2** (`docs/superpowers/specs/2026-11-28-showcase-media-and-screenshots.md` §4) : **écrite sur le PC, non compilée**, branche `showcase-catalog` (de `chantier-7-touch-mac` 94fe4a9 : `2905b98`, correctif `95f1825`). `ShowcaseCatalog` (`Features/Home/ShowcaseCatalog.swift`, DEBUG), branché dans chaque démo de la liste, test `ShowcaseCatalogTests` (7). Vérifications : `MAC-CHECKLIST.md` B4. Points ouverts : la sonde de la démo du lecteur ne lit pas le MKV (repli : le film décrit d'après le catalogue, mpv l'ouvre ; si les menus de pistes restent vides, remux en MP4, commande en B4) ; page personne, Admin, `-FlickDemoPlayerSeries` restent sur l'ancienne démo (hors matrice). Spec d'origine : `-FlickShowcase <dossier>` (DEBUG) et son test unitaire. **Le format réel du catalogue est dans `docs/showcase/catalog.json`**, copie de celui du Mac, à utiliser pour le décodeur et le test. Champs en plus de la spec :
    - `kind: "series"` pour l'élément série, auquel les épisodes renvoient par `series: "<id>"` ;
    - `endYear`, `tagline`, `crew: [{name, job}]` ;
    - `video` (chemin relatif au dossier) ;
