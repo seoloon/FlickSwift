@@ -1,11 +1,27 @@
 # Flick Swift — Passation de session
 
 > Rédigé le 2026-11-15 à la fin du chantier 1, mis à jour le 2026-11-21 à la fin du chantier 3,
-> puis le 2026-11-28 avant un passage temporaire sur le PC de l'auteur (voir §0).
+> puis le 2026-11-28 avant un passage temporaire sur le PC de l'auteur (voir §0),
+> et le 2026-11-28 à la fin du chantier 4 (écrit sur le PC, non compilé).
 > À lire en entier avant de toucher au dépôt. Ce document dit où on en est,
 > ce qui a été décidé, les règles à respecter et quoi faire ensuite.
 
 ## 0. Passage PC ↔ Mac (2026-11-28)
+
+**Chantier 4 (Flick Frame) : écrit en entier sur le PC, RIEN n'a été compilé ni exécuté.**
+Tout est sur la branche `chantier-4-frame` (partie de `main` à `e48491d`), **non fusionnée dans `main`**.
+Les relectures n'ont fait que lire le code : une erreur de compilation Swift 6 est probable quelque part (R-C4-0).
+**À compiler et vérifier d'abord sur le Mac**, dans cet ordre :
+
+1. `git fetch && git checkout chantier-4-frame`, puis `swift test --package-path Packages/FlickKit --scratch-path "$SCRATCH/swiftpm"` et `scripts/build-all.sh` (trois SDK, aussi `CONFIGURATION=Release`) : corriger les erreurs de compilation. Points de compilation déjà signalés : `private static let` de type `GraphicsContext.Shading` (Sendable ? sinon propriété statique calculée), `full()` dans `withTaskGroup`, chaînage `NSApp?`, `CommandGroup(after: .toolbar)`, `deinit` isolé, `appearsActive`, `SettingsGroup` avec `EmptyView`, tests du mini-lecteur non enveloppés dans `#if os(macOS)` (compilation des tests iOS), closure `Canvas` non `@Sendable` ;
+2. tests d'interface tvOS `FlickTVUITests` (schéma du §7), dont les nouveaux tests Flick Frame ; `RemoteNavigationTests` a été réécrit sans exécution ;
+3. **MAC CHECK du journal** (`docs/superpowers/journals/chantier-4-frame-progress.md`) :
+   - tâche 1 (H2) : `-FlickDemo -FlickSnapshot`, barre latérale ouverte et repliée, au repos et défilé ; si une coupure pleine hauteur reste à `contentLeft`, regarder l'effet de bord de défilement système / le bord du verre ;
+   - tâche 3 : l'intro (rayon du flou = hypothèse sur `stdDeviation` du SVG), intro dans chaque fenêtre macOS, conflit de focus tvOS entre l'intro et la coque ;
+   - tâche 7 : le `simultaneousGesture(TapGesture)` à la racine iOS, bips de flèches de `GCKeyboard` sur macOS, autorisation `GCKeyboard`, double activation avec Full Keyboard Access ;
+   - tâche 9 : sur tvOS, `prefersDefaultFocus` sur toute la pile de routes (repli : `takesRemoteFocusOnAppear` sur le premier contrôle de chaque page) ;
+   - tâche 7b : l'écran reste allumé (Apple TV, iPhone, Mac) pendant une lecture, y compris après un tamponnage ou un changement d'épisode ;
+4. seulement ensuite, fusionner dans `main` (après accord de l'auteur) ; le plan du chantier 5 est prêt (§6).
 
 L'auteur reprend temporairement le travail sur son PC, puis reviendra sur le Mac.
 Le dépôt est poussé sur `origin` = `https://github.com/seoloon/FlickSwift.git`
@@ -70,9 +86,12 @@ FlickDD), et un rendu cloné au millimètre.
 | Plan du chantier 1 (fait) | `docs/superpowers/plans/2026-11-14-chantier-1-socle.md` |
 | Plan du chantier 2 (fait) | `docs/superpowers/plans/2026-11-15-chantier-2-lecteur.md` |
 | Plan du chantier 3 (fait) | `docs/superpowers/plans/2026-11-20-chantier-3-profils.md` |
+| Plan du chantier 4 (écrit, non compilé, branche `chantier-4-frame`) | `docs/superpowers/plans/2026-11-28-chantier-4-frame.md` |
+| Plan du chantier 5 (rédigé, pas encore validé ni commité ; fichier non suivi) | `docs/superpowers/plans/2026-11-28-chantier-5-server.md` |
 | Registre de parité | `docs/parity.md` (une ligne par élément du desktop, colonne Chantier 1-5, statut `todo` / `ported` / `adapted (raison)` / `dropped (raison)`) |
 | Journal d'exécution du chantier 2 (décisions, avancement : **fait foi**) | `docs/superpowers/journals/chantier-2-lecteur-progress.md` (copie ; dossier complet dans `.superpowers/sdd/2026-11-15-chantier-2-lecteur/`, ignoré par git, Mac seulement) |
 | Journal d'exécution du chantier 3 (décisions R-C3-x, points mineurs reportés : **fait foi**) | `docs/superpowers/journals/chantier-3-profils-progress.md` (copie ; dossier complet dans `.superpowers/sdd/2026-11-20-chantier-3-profils/`, Mac seulement) |
+| Journal d'exécution du chantier 4 (décisions R-C4-x, points mineurs reportés, MAC CHECK : **fait foi**) | `docs/superpowers/journals/chantier-4-frame-progress.md` (copie ; dossier complet dans `.superpowers/sdd/2026-11-28-chantier-4-frame/`, PC seulement) |
 | Vérifications de l'auteur sur ses appareils (chantier 2) | `docs/superpowers/journals/chantier-2-task-21-report.md` |
 | Captures finales du chantier 1 (4 plateformes × 5 écrans) | `.superpowers/screenshots/chantier-1/` (ignoré par git) |
 | Captures du chantier 3 (finales : dossier `final/`) | `.superpowers/screenshots/chantier-3/final/` (ignoré par git) |
@@ -88,7 +107,7 @@ L'auteur parle français. Les réponses se font en français, le code et les com
 - **Interface** :
   - macOS et iPad : clone du desktop (barre latérale en verre + Flick Frame) ;
   - iPhone : même design, barre d'onglets en bas ;
-  - **tvOS : Flick Frame uniquement** (en attendant le chantier 4 : un `TabView` système provisoire).
+  - **tvOS : Flick Frame uniquement** (barre Flick Frame du chantier 4, écrite mais non compilée).
 - **Verre natif SwiftUI** (`glassEffect`), monochrome, la couleur vient des œuvres.
 - Adaptation de fréquence et de HDR sur tvOS (`video.matchDisplay`) : réglage **optionnel, désactivé par défaut**.
 - **Compte Apple Developer prêté** par un ami (équipe `G7UL7XV2ZF`, « maxime CHEMIN »). Bundle `com.seoloon.flick`.
@@ -174,6 +193,29 @@ Tests : 338, tous verts (après la vague de corrections de la relecture finale).
 - **R-C3-6** Ne jamais capturer ni éteindre un simulateur que l'auteur utilise peut-être : captures sur un simulateur cloné réservé (« Flick Capture iPhone », « Flick UITest TV »).
 - **R-C3-7** Un utilisateur découvert (mode B) reste rattaché à son serveur physique : quand la connexion qu'il désigne est retirée, il passe sur une autre connexion au même serveur (même type, même `remoteID`), et ne disparaît qu'avec la dernière ; un membre Plex Home protégé reste donc soumis à son PIN Plex.
 
+### Ce que le chantier 4 ajoute (branche `chantier-4-frame`, NON COMPILÉ, non fusionné)
+
+Dix tâches (1 à 10, plus 7b), chacune relue ; **aucune n'a été compilée** (PC sans Xcode).
+- **H2** : fond continu derrière la barre latérale et la page (`Page.swift`) ; **H3** : échelle Flick Frame et marges sûres tvOS (`Design/FrameScale.swift`, `Metrics.frame(scale:)`, `Font.flick`, 151 `.system(size:)` convertis).
+- **Intro** F·lick (`Features/Intro/` : `Canvas` + `TimelineView`, ressort de Remotion repris à l'identique, `IntroController`, `LaunchIntro`) ; option `-FlickNoIntro` (DEBUG) pour les tests d'interface.
+- **Flick Frame** : `FrameMode` (macOS : `NSWindow.toggleFullScreen`, iPad : sans fenêtre), `FrameShell`, `FrameTabBar` (remplace l'onglet provisoire tvOS, avatar de profil compris), « Start in Flick Frame », commandes de menu, le lecteur suit le mode.
+- **Entrées** : `InputRouter` / `InputAction`, clavier (`GCKeyboard`), manettes (`GamepadInput`, `GamepadMapper`), section Controls des réglages ; moteur de focus spatial (`SpatialNav`, `SpatialFocus`, `flickFocusable(activate:)`) sur macOS et iPad.
+- **Écran allumé pendant la lecture** (tâche 7b, R-C4-6) : `ScreenAwake`, y compris pendant un tamponnage ou un changement d'épisode (bug de la build 2 sur Apple TV).
+- **Plex sur tvOS** : PIN court + QR code (`AddPlexFlow`, `AddPlexView`, `QRCode`), bouton « Get a new code » focalisable.
+- **tvOS** : focus au retour du lecteur et sur les pages poussées ; tests d'interface Flick Frame (`FlickTVUITests`).
+- Registre de parité : zéro `todo` pour le chantier 4.
+
+### Décisions du plan (chantier 4)
+
+- **R-C4-0** Rien ne compile sur le PC : les implémenteurs vérifient les règles Swift 6 en relisant, les relecteurs traitent une erreur de compilation probable comme Importante ; les corrections de build se font sur le Mac.
+- **R-C4-1** L'intro (`LaunchIntro`) avale seulement les entrées SwiftUI (tests de zone, focus et commandes tvOS) ; le gestionnaire du routeur qui avale toute action pendant une intro arrive à la tâche 6.
+- **R-C4-2** La tâche 7 convertit tous les `flickFocusable()` existants à ce moment-là, y compris ceux ajoutés aux tâches 4 à 6.
+- **R-C4-3** `IntroController.hold()` : couvre l'intro de lancement en cours sans en relancer une (Start in Flick Frame).
+- **R-C4-4** Dès la tâche 5, les implémenteurs préparent (`git add`) sans commiter ; le contrôleur commite (signature GPG impossible dans un sous-agent). Si la signature échoue sans personne pour taper la phrase secrète : `-c commit.gpgsign=false` sur les branches de chantier seulement ; l'auteur re-signe sur le Mac (`git rebase --exec 'git commit --amend --no-edit -S' main`).
+- **R-C4-5** Le défilement au stick droit n'est pas porté (SwiftUI n'a pas de défilement par delta pour une vue arbitraire ; les déplacements de focus font défiler) ; la note de la section Game Controller ne le promet plus ; ligne de parité `adapted`.
+- **R-C4-6** Écran allumé pendant la lecture : iOS / tvOS `isIdleTimerDisabled`, macOS `ProcessInfo.beginActivity([.idleDisplaySleepDisabled, .userInitiated])` ; tenu en lecture et tamponnage, relâché en pause, fin, erreur et fermeture ; un seul propriétaire.
+- Écarts `adapted` : flou de mouvement isotrope dans l'intro ; Menu key = ⇧⌘F et bouton View ; réglages de manette tvOS laissés au système ; Plex tvOS par PIN court + QR ; `set_fullscreen` = `NSWindow.toggleFullScreen`.
+
 ### Points mineurs reportés qui méritent un coup d'œil de l'auteur
 
 (Liste complète : `progress.md` du chantier 3, lignes « minor (deferred) ».)
@@ -202,7 +244,7 @@ Tests : 338, tous verts (après la vague de corrections de la relecture finale).
   - les pages de genre appartiennent à la section Search ;
   - Plex n'envoie plus le jeton du compte aux serveurs partagés (`adapted`) ;
   - `FlickDialog` : `transformPreference`, le premier dialogue présenté l'emporte ;
-  - la section General est masquée jusqu'au chantier 4.
+  - la section General (réglage « Start in Flick Frame ») est visible depuis le chantier 4.
 - **Réglages réseau appliqués à chaud**, 300 ms après le dernier changement (un curseur reconstruit les connexions une fois, pas à chaque cran ; l'enregistrement, lui, reste immédiat). Un réglage refusé revient à la politique réellement appliquée (*fail closed*).
 - **Textes de l'interface : String Catalog de FlickUI, convention `L("…")`.**
   - Tout texte lisible écrit en dur dans `FlickUI` passe par `L("…")` (`Components/L10n.swift` = `String(localized:bundle: .module)`) : `Text(L("Try again"))`, `FlickButton(L("Add a server"))`, `app.show(L("…"))`, `.accessibilityLabel(L("…"))`. Un littéral passé tel quel à SwiftUI se résout contre le bundle de l'app, jamais contre le catalogue du paquet.
@@ -264,7 +306,16 @@ Réglé le 2026-11-15 : place disque, compte Jellyfin débloqué, D11 et D12 acc
    - **Photos de profil** : avatars Jellyfin / Plex réels (images servies avec le jeton), initiales de repli ;
    - **Your Preferences** : réglages personnels propres à chaque profil, réglages partagés visibles par tous ;
    - Favoris sur un vrai serveur, après une bascule depuis une fiche.
-5. Peut supprimer `~/Library/Developer/Xcode/DerivedData/FlickKit-alugggzgjlttnlauejufttcjhvcv` (2 Go, créé par erreur pendant la vague finale).
+5. **Chantier 4, sur ses appareils** (rien n'a encore tourné) :
+   - **Décider** : fusionner `chantier-4-frame` dans `main` une fois compilée et vérifiée sur le Mac ;
+   - **Intro** : l'animation de lancement (rythme, flou de mouvement isotrope jugé acceptable ?), son passage sur Apple TV ;
+   - **Échelle tvOS (H3)** : textes, cartes et barre à la bonne taille sur une vraie télé, aucun contenu rogné par l'overscan ;
+   - **Barre Flick Frame** : pilule en haut, masquée au-delà de 40 pt de défilement, retrouvée avec « haut » ou Menu ; avatar et changement de profil ;
+   - **Manette Xbox / DualSense** sur Mac et sur iPad : déplacements, A / B, gâchettes, Menu, réglages Controls (zone morte, A / B inversés) ; sur Apple TV : gâchettes et View ;
+   - **Flick Frame sur Mac et iPad** : bouton de la barre latérale, ⇧⌘F, « Start in Flick Frame », lecteur plein écran dans le mode ;
+   - **Écran allumé** : une lecture longue sur Apple TV sans économiseur d'écran, y compris après un saut ou un changement d'épisode ;
+   - **Plex sur Apple TV** : ajout par code court et QR code.
+6. Peut supprimer `~/Library/Developer/Xcode/DerivedData/FlickKit-alugggzgjlttnlauejufttcjhvcv` (2 Go, créé par erreur pendant la vague finale).
 
 ## 6. Prochaines étapes, dans l'ordre
 
@@ -274,10 +325,8 @@ Réglé le 2026-11-15 : place disque, compte Jellyfin débloqué, D11 et D12 acc
    - **H3 — interface tvOS mal proportionnée** (barre d'onglets énorme qui déborde, texte minuscule, haut du contenu rogné par l'overscan) : décision de l'auteur, c'est la **première tâche du chantier 4** (tailles Flick Frame pour la télé, marge de sécurité, barre Flick Frame).
    - Une fois les builds validées par l'auteur, supprimer `.superpowers/sdd/2026-11-15-chantier-2-lecteur/` et `.superpowers/sdd/2026-11-20-chantier-3-profils/`.
    - Prochain envoi TestFlight : augmenter `CURRENT_PROJECT_VERSION` (actuellement 2), feu vert de l'auteur à chaque fois.
-2. **Chantier 4 (suivant : Flick Frame)**, puis 5 : pas encore de plan. Pour chacun : relire la spec §7 et les lignes du registre de ce chantier, écrire le plan (`superpowers:writing-plans`), puis l'exécuter de la même façon.
-   - ~~3 : profils et PIN, favoris, pages personnes TMDB, réglages TMDB~~ : fait. Reste pour le 4 : remplacer l'onglet profil de la barre tvOS provisoire par l'avatar de Flick Frame (D4).
-   - 4 : **d'abord H3** (mise à l'échelle tvOS), puis Flick Frame, intro, focus, manettes, vraie interface tvOS ; reprendre les points tvOS reportés (focus au retour du lecteur sur Lecture, pages qui s'ouvrent sur la barre d'onglets, tests UI des écrans non couverts).
-   - 5 : Flick Server (FlickSync, FlickDD, hors ligne), Admin, Debug, préparation App Store.
+2. **Chantier 4 écrit mais non compilé** : voir §0 pour l'ordre des vérifications sur le Mac. H2 et H3 y sont traités (à confirmer sur appareil).
+3. **Chantier 5 (suivant : Flick Server)** : plan rédigé dans `docs/superpowers/plans/2026-11-28-chantier-5-server.md` (17 tâches, D-C5-1 à D-C5-13), non suivi par git. À relire et valider avant de l'exécuter (en particulier D-C5-5, abandon du scellement / relais, face aux exigences de FlickServer, et D-C5-2, abandon des téléchargements sur tvOS). FlickServer : `/d/DEV/FlickServer` sur le PC. Contenu : FlickSync, FlickDD, hors ligne, Admin, Debug, préparation App Store.
 
 ### Plus tard / idées en attente
 
@@ -294,6 +343,7 @@ xcodebuild -project FlickSwift.xcodeproj -scheme FlickSwift \
   -derivedDataPath "$SCRATCH/dd" CODE_SIGNING_ALLOWED=NO build                  # idem tvOS ('Apple TV …'), macOS ('platform=macOS')
 grep -E "\| 1 \|.*\| todo" docs/parity.md                                       # doit être vide (chantier 1)
 awk -F'|' '$4 ~ /^ *3 *$/ && $5 ~ /todo/' docs/parity.md                       # doit être vide (chantier 3)
+awk -F'|' '$4 ~ /^ *4 *$/ && $5 ~ /todo/' docs/parity.md                       # doit être vide (chantier 4)
 ```
 
 Simulateurs installés (runtimes iOS 27 et tvOS 27) : « iPhone 17 », « iPad Pro 13-inch (M5) », et une Apple TV tvOS 27.
