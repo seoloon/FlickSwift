@@ -7,6 +7,7 @@ import FlickStorage
 import FlickCatalog
 import FlickCapabilities
 import FlickPlayer
+import FlickServer
 #if os(macOS)
 import AppKit
 #else
@@ -187,17 +188,24 @@ public final class AppModel {
     @ObservationIgnored private var terminationObserver: (any NSObjectProtocol)?
     /// A `switchProfile` call is running: only it moves `switchPhase`.
     @ObservationIgnored private var switching = false
+    /// The network client in force (`applyNetwork`), for what is built on demand (watch rooms).
+    @ObservationIgnored var http: HTTPClient
+    @ObservationIgnored private let secrets: any SecretsBackend
+    @ObservationIgnored private var flickServer: FlickServerService?
+    @ObservationIgnored private let makeWatch: @MainActor (AppModel) -> WatchHub
+    @ObservationIgnored private var hub: WatchHub?
 
     /// Builds everything under `paths`. A broken cache database or image
     /// folder degrades to memory / temporary storage instead of failing.
     /// `makeProvider` replaces the real Jellyfin/Plex providers, `makeSession`
-    /// the real playback session (tests).
+    /// the real playback session, `makeWatch` the watch rooms' (tests).
     public init(
         paths: Paths,
         secrets: any SecretsBackend = KeychainBackend(),
         makeProvider: ServerRegistry.MakeProvider? = nil,
         capabilities: CapabilityManager = CapabilityManager(),
-        makeSession: (@MainActor (AppModel) -> PlayerSession)? = nil
+        makeSession: (@MainActor (AppModel) -> PlayerSession)? = nil,
+        makeWatch: (@MainActor (AppModel) -> WatchHub)? = nil
     ) throws {
         let store = try Store(paths: paths)
         var settings = store.loadSettings()
@@ -239,6 +247,9 @@ public final class AppModel {
         self.ambient = AmbientState(images: images)
         self.capabilities = capabilities
         self.makeSession = makeSession ?? Self.systemSession
+        self.makeWatch = makeWatch ?? { WatchHub(app: $0) }
+        self.http = http
+        self.secrets = secrets
         // The bundled subtitle fonts, for the Subtitles preview (D17).
         SubtitleFonts.registerBundled()
         observeTermination()
@@ -254,6 +265,53 @@ public final class AppModel {
         let made = makeSession(self)
         session = made
         return made
+    }
+
+    /// The Flick Server link (Keychain), its connection test and tokens, built on first use.
+    public var server: FlickServerService {
+        if let flickServer { return flickServer }
+        let made = FlickServerService(
+            link: ServerLink(secrets: secrets),
+            http: { [unowned self] in self.http },
+            identity: { [unowned self] in self.watchIdentity },
+            enabled: { [unowned self] in self.settings.flickSync.enabled }
+        )
+        flickServer = made
+        return made
+    }
+
+    /// Watch together (`Hub`), built on first use.
+    var watch: WatchHub {
+        if let hub { return hub }
+        let made = makeWatch(self)
+        hub = made
+        return made
+    }
+
+    /// Who this device is in a room (D-C5-12, `Hub::identity`).
+    var watchIdentity: FlickServer.Identity {
+        let state = profiles.state
+        return FlickServerService.identity(
+            displayName: settings.flickSync.displayName,
+            profileName: state.profiles.first { $0.id == state.active }?.name,
+            accountName: servers.first { !$0.server.disabled }?.server.user.name,
+            deviceID: (try? store.identity().deviceId) ?? ""
+        )
+    }
+
+    /// Watch together's status is read again at launch, when it is turned
+    /// on or off, and when the link changes (`WatchEvents.tsx`).
+    private func followWatchSetup() {
+        let server = self.server
+        Task { [weak self] in
+            var seen: (link: InvitationInfo?, enabled: Bool)?
+            for await (link, enabled) in Observations({ @MainActor [weak self] in (server.info, self?.settings.flickSync.enabled ?? false) }) {
+                guard let self else { return }
+                if let seen, seen.link == link, seen.enabled == enabled { continue }
+                seen = (link, enabled)
+                await self.watch.refreshStatus()
+            }
+        }
     }
 
     // MARK: Quitting
@@ -374,6 +432,7 @@ public final class AppModel {
         }
         await reloadLibraries()
         openPickerIfNobodyIsPicked()
+        followWatchSetup()
     }
 
     /// After servers change (added, removed, turned on or off). An answer
@@ -663,6 +722,7 @@ public final class AppModel {
             return
         }
         appliedNetwork = settings.network
+        http = client
         enqueue { [images, registry, people] in
             await images.setHTTP(client)
             people.apply(http: client)

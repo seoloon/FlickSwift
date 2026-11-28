@@ -77,6 +77,7 @@ public struct RootView: View {
         // and the spatial focus are its own (`GlobalActions`).
         .onChange(of: active, initial: true) { _, active in
             guard active else { return }
+            openRoomPlayer()
             input.fallback = InputRouter.global(app: app, window: router, focus: focus)
             GamepadInput.shared.attach(input, app: app)
             #if !os(tvOS)
@@ -105,6 +106,8 @@ public struct RootView: View {
         .onChange(of: app.switchPhase) { _, phase in if phase == .leaving { router.closePlayer() } }
         // "Who's watching?" replaces the app: no player stays open under it.
         .onChange(of: app.showsPicker, initial: true) { _, shown in if shown { router.closePlayer() } }
+        // The watch room asks for its title: the active window opens the player on it.
+        .onChange(of: app.watch.openRequest) { openRoomPlayer() }
         #if DEBUG
         .task {
             let args = ProcessInfo.processInfo.arguments
@@ -184,6 +187,12 @@ extension RootView {
     private var introShowing: Bool {
         introShown != app.intro.run
             && !LaunchIntro.skips(intensity: app.settings.appearance.animationIntensity, reduceMotion: reduceMotion)
+    }
+
+    /// The player on the title the watch room asks for, in place of the one open (`WatchEvents.tsx`).
+    private func openRoomPlayer() {
+        guard active, let item = app.watch.takeOpenRequest() else { return }
+        router.play(PlayIntent(item: item, lookForPrerolls: false))
     }
 
     /// The picker's profiles and switch: the app's, or in debug builds

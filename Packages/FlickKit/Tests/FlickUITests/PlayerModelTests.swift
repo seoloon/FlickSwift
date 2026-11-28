@@ -83,7 +83,7 @@ import AppKit
         f.model.start()
     }
 
-    private static func report() -> CapabilityReport {
+    static func report() -> CapabilityReport {
         let display = DisplayCapabilities(id: "1", name: "Display", isPrimary: true, width: 1920, height: 1080, refreshHz: 60, bitsPerColor: 8, hdr: .unsupported)
         let speakers = AudioDevice(id: "spk", name: "Speakers", connection: .builtin, channels: 2, passthrough: .notSupportedByPlatform(reason: "test"))
         return CapabilityReport(
@@ -1057,7 +1057,9 @@ final class ScriptedEngine: PlayerEngine {
     func correctVideoOutput(_ plan: VideoOutputPlan, display: DisplayCapabilities?) {}
     func fallBackToPCM(exclusive: Bool) {}
     func stats() -> LiveStats { LiveStats() }
-    func liveTiming() -> LiveTiming? { nil }
+    /// What `liveTiming` answers (watch-together tests set it).
+    var timing: LiveTiming?
+    func liveTiming() -> LiveTiming? { timing }
     func stop() {}
     func shutdown() { continuation.finish() }
 }

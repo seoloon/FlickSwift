@@ -25,7 +25,7 @@ let package = Package(
         .package(url: "https://github.com/jedisct1/swift-sodium", exact: "0.11.0"),
     ],
     targets: [
-        .target(name: "FlickTestSupport", dependencies: ["FlickCore", "FlickNet"], path: "Sources/FlickTestSupport"),
+        .target(name: "FlickTestSupport", dependencies: ["FlickCore", "FlickNet", "FlickServer"], path: "Sources/FlickTestSupport"),
         .target(name: "FlickCore", dependencies: []),
         .testTarget(name: "FlickCoreTests", dependencies: ["FlickCore", "FlickTestSupport"]),
         .target(name: "FlickNet", dependencies: ["FlickCore"]),

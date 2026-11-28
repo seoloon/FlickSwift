@@ -571,7 +571,8 @@ final class PlayerModel {
         // The title, its markers and its neighbours load at once, as on the
         // desktop (the poster and the title show while prerolls are looked for).
         loadDetails(intent, provider: provider, mine)
-        if intent.lookForPrerolls && intent.preroll == nil && intent.startMs == 0 {
+        // In a watch room the host chooses what plays: no prerolls.
+        if intent.lookForPrerolls && intent.preroll == nil && intent.startMs == 0 && !app.watch.inRoom {
             // The server's prerolls (cinema intros) lead into the title.
             let found = await Self.prerolls(of: intent.item, from: provider, within: PlaybackFlow.prerollLookup, clock: clock)
             guard mine == generation else { return }
@@ -579,11 +580,26 @@ final class PlayerModel {
                 return restart(PlayIntent(item: clip, startMs: 0, lookForPrerolls: false, preroll: PrerollChain(main: intent.item, rest: Array(found.dropFirst()))))
             }
         }
-        let request = PlayRequest(item: intent.item, startMs: intent.startMs > 0 ? intent.startMs : nil, silent: intent.preroll != nil)
+        var request = PlayRequest(item: intent.item, startMs: intent.startMs > 0 ? intent.startMs : nil, silent: intent.preroll != nil)
+        // In a watch room the room decides what plays and where: the host's
+        // title is announced to everybody, a guest's play answers the room.
+        let route: PlayRoute
+        do throws(FlickError) {
+            route = try await app.watch.routePlay(intent.item)
+        } catch {
+            guard mine == generation else { return }
+            // A guest opening something the room is not watching: say so and go back.
+            guard error.code == FlickCode.syncOnlyHostMedia.id else { return fail(error) }
+            app.show(errorText(error))
+            return leave()
+        }
+        defer { if route == .host { app.watch.hostPlayDone(intent.item) } }
+        guard mine == generation else { return }
+        if route != .normal { request.startMs = nil }
         listening = true
         playing = intent.item
         askedAt = Date()
-        loadStartMs = intent.startMs
+        loadStartMs = request.startMs ?? 0
         // Under system Picture in Picture the next title plays for it, on
         // the system player when it can (its layer is what PiP shows). With
         // an AirPlay receiver chosen it plays there; one that cannot take it
@@ -768,8 +784,10 @@ final class PlayerModel {
         app.commitPlayback(patch, of: intent.item, since: askedAt, epoch: profileEpoch)
     }
 
+    /// The one way the player's controls reach the session: in a watch room,
+    /// on its title, play / pause / seek / speed become room commands instead.
     private func send(_ command: PlayerCommand) {
-        guard ownsSession else { return }
+        guard ownsSession, !app.watch.intercept(command) else { return }
         try? session.command(command)
     }
 
