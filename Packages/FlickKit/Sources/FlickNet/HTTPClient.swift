@@ -91,6 +91,26 @@ public final class HTTPClient: Sendable {
         return (data, http)
     }
 
+    /// Same session and policy as `data(for:)`, but every status comes back
+    /// with its body (FlickSync and FlickDD read `error.code` and
+    /// `Retry-After`), and a transport failure stays a `URLError` so a caller
+    /// can tell a refusal, DNS, TLS and a timeout apart.
+    public func exchange(_ request: URLRequest) async throws(URLError) -> (Data, HTTPURLResponse) {
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await session.data(for: request)
+        } catch let error as URLError {
+            throw error
+        } catch is CancellationError {
+            throw URLError(.cancelled)
+        } catch {
+            throw URLError(.unknown)
+        }
+        guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
+        return (data, http)
+    }
+
     public func data(from url: URL) async throws(FlickError) -> (Data, HTTPURLResponse) {
         try await data(for: URLRequest(url: url))
     }

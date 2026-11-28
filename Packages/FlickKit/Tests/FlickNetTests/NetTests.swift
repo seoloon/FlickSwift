@@ -139,6 +139,31 @@ import FlickTestSupport
         }
     }
 
+    /// FlickSync and FlickDD read the server's `error.code` and `Retry-After`; the connection test needs the `URLError` kind.
+    @Test func exchangeReturnsErrorStatusesWithTheirBody() async throws {
+        let origin = URL(string: "https://sync.example/api/v1/rooms")!
+        let (client, session) = HTTPClient.recordingStub { request in
+            request.url == origin
+                ? (302, ["Location": "https://elsewhere.example/x"], Data())
+                : (429, ["Retry-After": "7"], Data(#"{"error":{"code":"TOO_MANY"}}"#.utf8))
+        }
+        var request = URLRequest(url: origin)
+        request.setValue("Bearer jwt", forHTTPHeaderField: "Authorization")
+        let (data, response) = try await client.exchange(request)
+        #expect(response.statusCode == 429)
+        #expect(response.value(forHTTPHeaderField: "Retry-After") == "7")
+        #expect(String(decoding: data, as: UTF8.self) == #"{"error":{"code":"TOO_MANY"}}"#)
+        #expect(session.requests.last?.value(forHTTPHeaderField: "Authorization") == nil, "same redirect policy as data(for:)")
+
+        let down = HTTPClient.stubbed { _ in throw URLError(.cannotFindHost) }
+        do throws(URLError) {
+            _ = try await down.exchange(URLRequest(url: origin))
+            Issue.record("expected an error")
+        } catch {
+            #expect(error.code == .cannotFindHost)
+        }
+    }
+
     @Test func aRefusedPlainHTTPConnectionIsNotBlamedOnTheCertificate() {
         let error = HTTPClient.map(URLError(.appTransportSecurityRequiresSecureConnection))
         #expect(error.code == FlickCode.netInsecure.id)
