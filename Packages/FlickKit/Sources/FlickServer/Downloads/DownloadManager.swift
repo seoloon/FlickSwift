@@ -51,6 +51,8 @@ public actor DownloadManager {
     /// How often a state change that does not save by itself reaches the disk.
     static let saveEvery: Duration = .seconds(1)
     static let document = "downloads.json"
+    /// The error of a download refused with 403: the app hides downloads for this account (guide §3.5).
+    public static let forbidden = FlickCode.dlRefused.suffix("This account is not allowed to download.")
     private static let log = Logger(subsystem: "com.seoloon.flick", category: "flickdd")
 
     private struct Slot {
@@ -615,7 +617,7 @@ public actor DownloadManager {
         let (hadGrant, offset, size) = (s.grant != nil, s.item.offset, s.item.size)
         switch f.status {
         case 403:
-            fail(id, FlickCode.dlRefused.suffix("This account is not allowed to download."))
+            fail(id, Self.forbidden)
             return .stop
         case 400:
             fail(id, FlickCode.dlRefused.suffix("The server cannot download this title (it may be empty)."))

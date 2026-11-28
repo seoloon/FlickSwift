@@ -7,8 +7,8 @@ import FlickProviders
 
 /// Fetches artwork through the provider that owns it, caching bytes on disk.
 /// Port of `load` in `DESK/app/src/images.rs` (the `oneshot-img` protocol is
-/// replaced by direct calls). Downloaded titles' local artwork (`LOCAL_SERVER`)
-/// belongs to the downloads chantier.
+/// replaced by direct calls). Downloaded titles' artwork (`LocalLibrary`) is
+/// a `file://` URL, read from disk (`local_image`).
 public actor ImageLoader {
     /// The largest picture accepted from a server (a 4K PNG backdrop fits).
     static let maxBytes = 32 << 20
@@ -38,6 +38,9 @@ public actor ImageLoader {
             if let hit = await cache.get(key) { return hit }
             let provider = try await catalog.provider(image.item.server)
             let url = try provider.imageURL(image, size: size)
+            // A download's own picture (only the downloads' provider lives at `file:///`):
+            // already on disk, not cached twice.
+            if url.isFileURL, provider.descriptor.baseURL.isFileURL { return try Data(contentsOf: url) }
             var request = URLRequest(url: url)
             // Defence in depth: credentials only go to the server's own origin
             // (scheme, host and port: never in clear over plain HTTP).

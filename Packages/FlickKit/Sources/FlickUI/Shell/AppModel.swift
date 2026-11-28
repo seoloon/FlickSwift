@@ -194,6 +194,14 @@ public final class AppModel {
     @ObservationIgnored private var flickServer: FlickServerService?
     @ObservationIgnored private let makeWatch: @MainActor (AppModel) -> WatchHub
     @ObservationIgnored private var hub: WatchHub?
+    #if !os(tvOS)
+    /// Downloads (`Downloads` in `app/src/downloads.rs`); nil until `enableDownloads`, which only
+    /// the running app calls: tests, previews and demo launches have none. Never on tvOS (D-C5-2).
+    /// Set once at launch, before any screen, so not tracked (both are observable themselves).
+    @ObservationIgnored public private(set) var downloads: DownloadsService?
+    /// Offline mode, with the downloads.
+    @ObservationIgnored public private(set) var offline: OfflineWatcher?
+    #endif
 
     /// Builds everything under `paths`. A broken cache database or image
     /// folder degrades to memory / temporary storage instead of failing.
@@ -299,6 +307,29 @@ public final class AppModel {
         )
     }
 
+    #if !os(tvOS)
+    /// Starts the downloads in `directory` on the app's one background session (D-C5-3), and
+    /// offline mode. Once.
+    func enableDownloads(directory: URL) {
+        guard downloads == nil else { return }
+        let cellular = settings.downloads.cellular
+        let service = DownloadsService(
+            directory: directory, store: store, catalog: catalog, images: images, server: server,
+            http: { [unowned self] in self.http },
+            // One background session per identifier: never a second transport.
+            transport: URLSessionTransport.shared(directory: directory, cellular: cellular),
+            cellular: cellular
+        )
+        downloads = service
+        offline = OfflineWatcher(catalog: catalog) { [weak self] _ in
+            guard let self else { return }
+            homeGeneration &+= 1
+            await reloadLibraries()
+        }
+        service.start()
+    }
+    #endif
+
     /// Watch together's status is read again at launch, when it is turned
     /// on or off, and when the link changes (`WatchEvents.tsx`).
     private func followWatchSetup() {
@@ -396,7 +427,11 @@ public final class AppModel {
         do {
             let paths = try Paths.standard()
             paths.removeLegacyCaches()
-            return try AppModel(paths: paths)
+            let model = try AppModel(paths: paths)
+            #if !os(tvOS)
+            if let downloads = paths.downloads { model.enableDownloads(directory: downloads) }
+            #endif
+            return model
         } catch {
             Logger(subsystem: "com.seoloon.flick", category: "app")
                 .fault("storage unusable, running from a temporary folder: \(String(describing: error), privacy: .public)")
@@ -433,6 +468,10 @@ public final class AppModel {
         await reloadLibraries()
         openPickerIfNobodyIsPicked()
         followWatchSetup()
+        #if !os(tvOS)
+        // Once the servers are connected: there is something to probe.
+        offline?.start()
+        #endif
     }
 
     /// After servers change (added, removed, turned on or off). An answer

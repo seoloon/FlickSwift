@@ -29,6 +29,8 @@ public final class FakeProvider: PlaybackProvider, Sendable {
         public var byGenre: [MediaItem]?
         public var item: MediaItem?
         public var children: [MediaItem]?
+        /// Children by parent, ahead of `children` (a series' seasons, each season's episodes).
+        public var childrenByParent: [ItemRef: [MediaItem]]?
         public var adjacent: Adjacent?
         /// Pages served by `items(_:)`, by the first requested kind.
         public var itemsByKind: [ItemKind: [MediaItem]]?
@@ -139,7 +141,9 @@ public final class FakeProvider: PlaybackProvider, Sendable {
     }
 
     public func item(_ id: ItemRef) async throws -> MediaItem { try await answer("item", \.item) }
-    public func children(_ id: ItemRef, kind: ItemKind) async throws -> [MediaItem] { try await answer("children", \.children) }
+    public func children(_ id: ItemRef, kind: ItemKind) async throws -> [MediaItem] {
+        try await answer("children") { $0.childrenByParent?[id] ?? $0.children }
+    }
     public func search(_ term: String, limit: Int) async throws -> [MediaItem] { try await answer("search", \.search) }
     public func similar(_ id: ItemRef, limit: Int) async throws -> [MediaItem] { try await answer("similar", \.similar) }
     public func adjacentEpisodes(_ id: ItemRef) async throws -> Adjacent { try await answer("adjacent", \.adjacent) }

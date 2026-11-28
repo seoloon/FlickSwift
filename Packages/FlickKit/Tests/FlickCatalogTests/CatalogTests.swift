@@ -147,3 +147,38 @@ private func movie(_ server: ServerID, _ key: String, _ title: String) -> MediaI
     await catalog.add(FakeProvider(descriptor: d))
     #expect(try await catalog.playbackProvider(d.id).descriptor.id == d.id)
 }
+
+/// Offline mode (`set_local`, `set_offline` in DESK `crates/catalog/src/lib.rs`): the
+/// downloads alone are browsed, the servers stay registered.
+@Test func offlineModeBrowsesOnlyTheDownloads() async throws {
+    let (catalog, _) = try makeCatalog()
+    let server = FakeProvider.makeDescriptor(name: "jf")
+    let local = FakeProvider.makeDescriptor(name: "Local")
+    let online = HomeRow(kind: .recentlyAdded(library: nil), title: "Recently Added", items: [movie(server.id, "1", "On the server")])
+    let offline = HomeRow(kind: .custom(key: "downloads-movies"), title: "Downloaded movies", items: [movie(local.id, "d1", "Downloaded")])
+    await catalog.add(FakeProvider(descriptor: server, homeRows: [online], search: [movie(server.id, "1", "On the server")]))
+    await catalog.setLocal(FakeProvider(descriptor: local, homeRows: [offline], search: [movie(local.id, "d1", "Downloaded")]))
+
+    #expect(await catalog.home().data.map(\.title) == ["Recently Added"], "online, the downloads are not browsed")
+    await catalog.setOffline(true)
+    #expect(await catalog.isOffline)
+    #expect(await catalog.home().data.map(\.title) == ["Downloaded movies"])
+    #expect(await catalog.search("d", limit: 10).data.map(\.title) == ["Downloaded"])
+    #expect(await catalog.providers.map(\.descriptor.id) == [local.id])
+    #expect(await catalog.servers.map(\.descriptor.id) == [server.id], "the servers stay connected")
+    await catalog.setOffline(false)
+    #expect(await catalog.home().data.map(\.title) == ["Recently Added"])
+}
+
+@Test func theLocalProviderIsFoundOnlineToo() async throws {
+    let (catalog, _) = try makeCatalog()
+    let local = FakeProvider.makeDescriptor(name: "Local")
+    let downloaded = movie(local.id, "d1", "Downloaded")
+    await catalog.add(FakeProvider(descriptor: FakeProvider.makeDescriptor(name: "jf")))
+    await catalog.setLocal(FakeProvider(descriptor: local, item: downloaded))
+    #expect(!(await catalog.isOffline))
+    #expect(try await catalog.provider(local.id).descriptor.id == local.id)
+    #expect(try await catalog.item(downloaded.id).title == "Downloaded")
+    #expect(try await catalog.playbackProvider(local.id).descriptor.id == local.id)
+    #expect(await catalog.local?.descriptor.id == local.id)
+}

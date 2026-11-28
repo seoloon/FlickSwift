@@ -18,6 +18,11 @@ public actor Catalog {
     private static let similarPerSeed = 24
 
     private var registry: [any MediaProvider] = []
+    /// The downloaded titles, as a library of their own (`LocalLibrary`). Always
+    /// reachable by id; browsed (home, search…) only in offline mode, where it
+    /// is the one provider asked.
+    private var localProvider: (any MediaProvider)?
+    private var offlineMode = false
     private let cache: MetadataCache
     private var ttlSecs: Int
     private let serverTimeout: Duration
@@ -52,9 +57,32 @@ public actor Catalog {
         registry = providers
     }
 
-    public var providers: [any MediaProvider] { registry }
+    /// Registers the provider of downloaded titles.
+    public func setLocal(_ provider: (any MediaProvider)?) {
+        localProvider = provider
+    }
 
+    /// The provider of downloaded titles, whatever the mode.
+    public var local: (any MediaProvider)? { localProvider }
+
+    /// Offline mode: the servers are out of reach, so only downloaded titles are browsed.
+    public func setOffline(_ offline: Bool) {
+        offlineMode = offline
+    }
+
+    public var isOffline: Bool { offlineMode }
+
+    /// The connected servers, whatever the mode.
+    public var servers: [any MediaProvider] { registry }
+
+    /// What is browsed: the servers, or in offline mode the downloads alone.
+    public var providers: [any MediaProvider] {
+        offlineMode ? (localProvider.map { [$0] } ?? []) : registry
+    }
+
+    /// The server, or the downloads, by id (whatever the mode).
     public func provider(_ id: ServerID) throws -> any MediaProvider {
+        if let localProvider, localProvider.descriptor.id == id { return localProvider }
         guard let found = registry.first(where: { $0.descriptor.id == id }) else {
             throw FlickError.notFound(FlickCode.srvNotConnected.tag("This server is not connected right now. Reconnect it in Settings › Servers."))
         }
@@ -96,7 +124,7 @@ public actor Catalog {
     /// Runs `body` on every provider concurrently with a timeout. Successes
     /// come back in provider order; each failure becomes an issue.
     private func fanOut<T: Sendable>(_ body: @escaping @Sendable (any MediaProvider) async throws -> T) async -> (ok: [(provider: any MediaProvider, value: T)], issues: [ServerIssue]) {
-        let providers = registry
+        let providers = self.providers
         let timeout = serverTimeout
         let results = await withTaskGroup(of: (Int, Result<T, any Error>).self) { group in
             for (index, p) in providers.enumerated() {

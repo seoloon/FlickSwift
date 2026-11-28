@@ -51,7 +51,7 @@ public final class FlickAppDelegate: NSObject, UIApplicationDelegate {
     }
 
     /// The download session has news (D-C5-3). The handler is kept until the session has told
-    /// everything; the session is made again here when the app was launched just for this.
+    /// everything; the session and the downloads are made again here when the app was launched just for this.
     public func application(_ application: UIApplication, handleEventsForBackgroundURLSession identifier: String,
                             completionHandler: @escaping () -> Void) {
         guard identifier == URLSessionTransport.identifier, let paths = try? Paths.standard(), let directory = paths.downloads else {
@@ -61,6 +61,9 @@ public final class FlickAppDelegate: NSObject, UIApplicationDelegate {
         URLSessionTransport.handleEvents(completionHandler)
         let cellular = (try? Store(paths: paths))?.loadSettings().downloads.cellular ?? false
         _ = URLSessionTransport.shared(directory: directory, cellular: cellular)
+        // A launch made just for these events builds the app model: its downloads take what
+        // arrived and ask for the next segments before the handler lets the app sleep again.
+        Task { await AppModel.shared.downloads?.finishBackgroundEvents() }
     }
 }
 #endif

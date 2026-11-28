@@ -115,3 +115,22 @@ private func setup(url: String, headers: [String: String] = [:]) async throws ->
     #expect(await cache.get(tmdbCacheKey(URL(string: "https://image.tmdb.org/t/p/w185/abc.jpg")!)) == png)
     await #expect(throws: FlickError.self) { _ = try await loader.tmdbPalette(path: "/../x.jpg") }
 }
+
+/// A download's own picture (`LocalLibrary`, at `file:///`) is read from disk: no request, no second copy.
+@Test func loaderReadsADownloadsPictureFromDisk() async throws {
+    let catalog = Catalog(cache: try MetadataCache(path: nil), ttlSecs: 60)
+    var local = FakeProvider.makeDescriptor(name: "Local")
+    local.baseURL = URL(string: "file:///")!
+    let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try Data([4, 2]).write(to: file)
+    let provider = FakeProvider(descriptor: local)
+    provider.configure { $0.imageURL = file }
+    await catalog.add(provider)
+    let cache = try tempCache()
+    let (client, session) = HTTPClient.recordingStub { _ in (500, [:], Data()) }
+    let loader = ImageLoader(cache: cache, catalog: catalog, http: client)
+    let ref = ImageRef(item: ItemRef(server: local.id, key: "1"), kind: .poster, tag: "poster")
+    #expect(try await loader.data(ref, size: .large) == Data([4, 2]))
+    #expect(session.requests.isEmpty)
+    #expect(await cache.get(cacheKey(ref, size: .large)) == nil, "not cached twice")
+}
