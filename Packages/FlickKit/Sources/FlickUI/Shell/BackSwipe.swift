@@ -14,6 +14,11 @@ struct BackSwipe: Equatable {
         canGoBack && x >= 0 && x <= edge
     }
 
+    /// Rightward more than up or down: a vertical drag in the band stays a scroll.
+    static func isHorizontal(_ translation: CGSize) -> Bool {
+        abs(translation.height) < translation.width
+    }
+
     /// 0…1, how far across the page has gone.
     static func progress(translation: CGFloat, width: CGFloat) -> CGFloat {
         guard width > 0 else { return 0 }

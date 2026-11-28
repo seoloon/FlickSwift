@@ -278,7 +278,9 @@ struct RouteStack: View {
         }
         .animation(Motion.reduced(Motion.enter, intensity: intensity, reduceMotion: reduceMotion), value: entries)
         #if os(iOS)
-        .overlay(alignment: .leading) { backEdge }
+        // Simultaneous, on the pages themselves: a tap within the edge band still
+        // reaches the control under it, and the sidebar (iPad) is outside RouteStack.
+        .simultaneousGesture(backGesture, including: canGoBack ? .all : .subviews)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .onChange(of: dragging) { _, now in
             if !now, !settling, swipe > 0 { settle(back: false) }
@@ -309,30 +311,25 @@ struct RouteStack: View {
         return 0
     }
 
-    /// The 20 pt band at the left edge: touches further in (shelves) keep their scrolls.
     /// Not on the root page, under a dialog or under the player.
-    @ViewBuilder private var backEdge: some View {
-        let canGoBack = router.hasAppHistory && router.dialog == nil && router.player == nil
-        if canGoBack {
-            Color.clear
-                .frame(width: BackSwipe.edge)
-                .contentShape(Rectangle())
-                .gesture(backGesture(canGoBack: canGoBack))
-                .accessibilityHidden(true)
-        }
+    private var canGoBack: Bool {
+        router.hasAppHistory && router.dialog == nil && router.player == nil
     }
 
-    private func backGesture(canGoBack: Bool) -> some Gesture {
+    /// Only a drag starting within 20 pt of the page's left edge, and going right
+    /// (drags further in, or vertical ones, are the page's own scrolls).
+    private var backGesture: some Gesture {
         DragGesture(minimumDistance: 10)
             .updating($dragging) { _, state, _ in state = true }
             .onChanged { drag in
-                guard !settling, BackSwipe.starts(at: drag.startLocation.x, canGoBack: canGoBack) else { return }
+                guard !settling, BackSwipe.starts(at: drag.startLocation.x, canGoBack: canGoBack),
+                      BackSwipe.isHorizontal(drag.translation) else { return }
                 swipe = max(0, drag.translation.width)
             }
             .onEnded { drag in
-                guard !settling, BackSwipe.starts(at: drag.startLocation.x, canGoBack: canGoBack),
-                      drag.translation.width > 0 else { return }
-                settle(back: BackSwipe.commits(translation: drag.translation.width, velocity: drag.velocity.width, width: width))
+                guard !settling, BackSwipe.starts(at: drag.startLocation.x, canGoBack: canGoBack) else { return }
+                settle(back: BackSwipe.isHorizontal(drag.translation)
+                    && BackSwipe.commits(translation: drag.translation.width, velocity: drag.velocity.width, width: width))
             }
     }
 

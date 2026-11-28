@@ -1,4 +1,5 @@
 import Testing
+import CoreGraphics
 @testable import FlickUI
 
 @Suite("BackSwipe")
@@ -22,6 +23,12 @@ struct BackSwipeTests {
 
     @Test func aShortSlowSwipeStays() {
         #expect(BackSwipe.commits(translation: 60, velocity: 100, width: 390) == false)
+    }
+
+    @Test func onlyARightwardDragCounts() {
+        #expect(BackSwipe.isHorizontal(CGSize(width: 60, height: 10)))
+        #expect(!BackSwipe.isHorizontal(CGSize(width: 30, height: 80)))
+        #expect(!BackSwipe.isHorizontal(CGSize(width: -60, height: 0)))
     }
 
     @Test func progressIsClamped() {
