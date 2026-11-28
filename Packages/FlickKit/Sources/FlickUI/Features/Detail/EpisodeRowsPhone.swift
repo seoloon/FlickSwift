@@ -18,11 +18,20 @@ struct EpisodeRowsPhone: View {
                 .tracking(-0.4)
                 .foregroundStyle(.white)
                 .accessibilityAddTraits(.isHeader)
-            LazyVStack(alignment: .leading, spacing: 12) {
-                ForEach(episodes, id: \.id) { EpisodeRow(item: $0) }
-            }
+            EpisodeRowList(episodes: episodes)
         }
         .padding(.horizontal, metrics.gutter)
+    }
+}
+
+/// The rows for any list of episodes (a season's page uses it for its children).
+struct EpisodeRowList: View {
+    var episodes: [MediaItem]
+
+    var body: some View {
+        LazyVStack(alignment: .leading, spacing: 12) {
+            ForEach(episodes, id: \.id) { EpisodeRow(item: $0) }
+        }
     }
 }
 

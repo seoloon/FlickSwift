@@ -61,13 +61,17 @@ final class HomeModel {
         guard let catalog else { return }
         let home = await catalog.home()
         guard !Task.isCancelled else { return }
-        rows = home.data
-        featured = Self.pickFeatured(rows: home.data, seed: seed)
+        // Every server failed on a reload: keep what is shown, say why.
+        let failed = home.data.isEmpty && !home.issues.isEmpty && loaded
+        if !failed {
+            rows = home.data
+            featured = Self.pickFeatured(rows: home.data, seed: seed)
+        }
         issues = home.issues
         loaded = true
         let found = await catalog.recommendations()
         guard !Task.isCancelled else { return }
-        recommendations = found.data
+        if !(found.data.isEmpty && !found.issues.isEmpty) { recommendations = found.data }
         for issue in found.issues where !issues.contains(where: { $0.server == issue.server }) { issues.append(issue) }
     }
 

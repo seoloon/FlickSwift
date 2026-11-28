@@ -72,7 +72,7 @@ struct FlickButton: View {
         .accessibilityLabel(label ?? title ?? "")
         #if os(macOS)
         // An icon without its title says what it does on hover.
-        .help(Text(verbatim: size.isIcon || title == nil ? label ?? "" : ""))
+        .modifier(IconTooltip(text: size.isIcon || title == nil ? label : nil))
         #endif
     }
 
@@ -161,3 +161,13 @@ private struct DisabledDim: ViewModifier {
     .padding(60)
     .background(LinearGradient(colors: [.indigo, .black], startPoint: .top, endPoint: .bottom))
 }
+
+#if os(macOS)
+/// `.help` only when there is a tooltip to show (an icon without its title).
+private struct IconTooltip: ViewModifier {
+    var text: String?
+    func body(content: Content) -> some View {
+        if let text, !text.isEmpty { content.help(Text(verbatim: text)) } else { content }
+    }
+}
+#endif

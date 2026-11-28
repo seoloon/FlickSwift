@@ -67,11 +67,9 @@ struct ItemMenu: View {
         case "series": if let series = item.episode?.series { router?.go(.item(series, section: section)) }
         case "season": if let season = item.episode?.season { router?.go(.item(season, section: section)) }
         case "played":
-            Haptic.success()
-            Task { await app?.toggle(.played, of: item) }
+            Task { if await app?.toggle(.played, of: item) == true { Haptic.success() } }
         case "favorite":
-            Haptic.success()
-            Task { await app?.toggle(.favorite, of: item) }
+            Task { if await app?.toggle(.favorite, of: item) == true { Haptic.success() } }
         default: break
         }
     }

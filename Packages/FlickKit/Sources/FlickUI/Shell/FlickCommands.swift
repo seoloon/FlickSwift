@@ -68,10 +68,10 @@ public struct FlickCommands: Commands {
             Button(item.label) { window?.go(item.route) }
                 .keyboardShortcut(entries[i].1, modifiers: .command)
         }
-        .disabled(window == nil)
+        .disabled(window == nil || window?.player != nil)
         Button(L("Search")) { window?.go(.search) }
             .keyboardShortcut("f", modifiers: .command)
-            .disabled(window == nil)
+            .disabled(window == nil || window?.player != nil)
         Divider()
         // Escape stays in the window (`BackCommands`); the player reads its own Back.
         Button(L("Back")) { window?.back() }

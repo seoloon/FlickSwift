@@ -34,7 +34,7 @@ struct FlickDialog<Icon: View, Content: View>: View {
     @Environment(\.metrics) private var metrics
     @Environment(\.animationIntensity) private var intensity
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var drag: CGFloat = 0
+    @GestureState private var drag: CGFloat = 0
     #endif
 
     var body: some View {
@@ -85,6 +85,7 @@ struct FlickDialog<Icon: View, Content: View>: View {
                 Color.clear.frame(height: 28).contentShape(Rectangle()).gesture(sheetDragGesture)
             }
             .offset(y: drag)
+        .animation(drag == 0 ? Motion.reduced(Motion.panel, intensity: intensity, reduceMotion: reduceMotion) : nil, value: drag)
     }
 
     /// iPhone: anchored to the bottom, full width, top corners rounded, a handle
@@ -105,22 +106,21 @@ struct FlickDialog<Icon: View, Content: View>: View {
         }
         .background { Color.clear.flickGlass(.strong, in: shape).ignoresSafeArea(edges: .bottom) }
         .offset(y: drag)
+        .animation(drag == 0 ? Motion.reduced(Motion.panel, intensity: intensity, reduceMotion: reduceMotion) : nil, value: drag)
         .frame(maxHeight: .infinity, alignment: .bottom)
         .accessibilityAddTraits(.isModal)
     }
 
     private var sheetDragGesture: some Gesture {
         DragGesture()
-            .onChanged { value in
+            // A locked sheet only gives a little, then comes back; a cancelled drag resets by itself.
+            .updating($drag) { value, state, _ in
                 let down = max(0, value.translation.height)
-                // A locked sheet only gives a little, then comes back.
-                drag = dismissible ? down : down * 0.15
+                state = dismissible ? down : down * 0.15
             }
             .onEnded { value in
                 if SheetDrag.dismisses(translation: value.translation.height, velocity: value.velocity.height, dismissible: dismissible) {
                     onClose()
-                } else {
-                    withAnimation(Motion.reduced(Motion.panel, intensity: intensity, reduceMotion: reduceMotion)) { drag = 0 }
                 }
             }
     }

@@ -29,7 +29,8 @@ final class FavoritesModel {
         guard let catalog else { return }
         let found = await catalog.favorites(limit: Self.limit)
         guard !Task.isCancelled else { return }
-        items = found.data
+        // Every server failed on a reload: keep what is shown, say why.
+        if !(found.data.isEmpty && !found.issues.isEmpty && loaded) { items = found.data }
         issues = found.issues
         loaded = true
     }

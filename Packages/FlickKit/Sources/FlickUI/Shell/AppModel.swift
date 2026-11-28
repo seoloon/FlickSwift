@@ -881,7 +881,9 @@ public final class AppModel {
 
     /// Toggles watched or favourite on the server, then everywhere it shows.
     /// A failure leaves everything as it was and says so.
-    func toggle(_ flag: ItemFlag, of listed: MediaItem) async {
+    /// True when the server accepted the change.
+    @discardableResult
+    func toggle(_ flag: ItemFlag, of listed: MediaItem) async -> Bool {
         let item = overridden(listed)
         let patch = FlagOverride.toggling(flag, of: item.user)
         let epoch = profileEpoch
@@ -891,8 +893,10 @@ public final class AppModel {
             case .favorite: try await catalog.setFavorite(item.id, patch.favorite ?? false)
             }
             commit(patch, of: item.id, epoch: epoch)
+            return true
         } catch {
             show((error as? FlickError)?.message ?? error.localizedDescription)
+            return false
         }
     }
 

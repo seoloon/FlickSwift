@@ -32,7 +32,8 @@ struct DetailPhone: View {
                     .padding(.bottom, 32)
                     VStack(alignment: .leading, spacing: 16) {
                         if item.kind == .series { EpisodeList(model: model, rows: true) }
-                        if item.kind == .season || item.kind == .collection || item.kind == .playlist { DetailView.childrenShelf(item, model: model) }
+                        if item.kind == .season { seasonEpisodes(model) }
+                        if item.kind == .collection || item.kind == .playlist { DetailView.childrenShelf(item, model: model) }
                         if !item.credits.isEmpty { CastRow(credits: Array(item.credits.prefix(30)), from: item.id) }
                         if !model.similar.isEmpty { Shelf(title: L("More Like This"), items: model.similar, shape: .poster, index: 2) }
                         if !item.sources.isEmpty { MediaInfo(sources: item.sources) }
@@ -41,6 +42,25 @@ struct DetailPhone: View {
                 }
             }
             .contentBleedsUnderTop()
+        }
+    }
+
+    /// A season's episodes as the rows of a series page.
+    @ViewBuilder private func seasonEpisodes(_ model: DetailModel) -> some View {
+        if let children = model.children {
+            if !children.isEmpty {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text(L("Episodes"))
+                        .font(.flick(size: 21, weight: .semibold))
+                        .tracking(-0.4)
+                        .foregroundStyle(.white)
+                        .accessibilityAddTraits(.isHeader)
+                    EpisodeRowList(episodes: children)
+                }
+                .padding(.horizontal, metrics.gutter)
+            }
+        } else {
+            CenteredSpinner()
         }
     }
 

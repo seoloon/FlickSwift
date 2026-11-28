@@ -53,4 +53,19 @@ import FlickTestSupport
         #expect(model.items.count == LibraryGridModel.limit, "only the first page is kept")
         #expect(provider.itemQueries.last?.start == 0)
     }
+
+    @Test func aFailedHomeRefreshKeepsTheRows() async throws {
+        let provider = FakeProvider()
+        let item = MediaItem(id: ItemRef(server: provider.descriptor.id, key: "1"), kind: .movie, title: "Arrival")
+        provider.configure { $0.homeRows = [HomeRow(kind: .popular, title: "Popular", items: [item])] }
+        let catalog = Catalog(cache: try MetadataCache(path: nil), ttlSecs: 3600)
+        await catalog.add(provider)
+        let model = HomeModel(catalog: catalog)
+        await model.load()
+        #expect(model.rows.count == 1)
+        provider.error = .network("down")
+        await model.load()
+        #expect(model.rows.count == 1, "the page is kept")
+        #expect(!model.issues.isEmpty)
+    }
 }

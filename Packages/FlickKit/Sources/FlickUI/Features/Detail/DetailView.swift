@@ -253,16 +253,14 @@ struct DetailActions: View {
     private var watchedButton: some View {
         FlickButton(icon: item.user.played ? "checkmark.circle" : "checkmark", iconFilled: item.user.played, size: .iconLarge,
                     label: item.user.played ? L("Mark as unwatched") : L("Mark as watched")) {
-            Haptic.success()
-            Task { await model.togglePlayed() }
+            Task { await model.togglePlayed(); if model.notice == nil { Haptic.success() } }
         }
     }
 
     private var favouriteButton: some View {
         FlickButton(icon: "heart", iconFilled: item.user.favorite, size: .iconLarge,
                     label: item.user.favorite ? L("Remove from favourites") : L("Add to favourites")) {
-            Haptic.success()
-            Task { await model.toggleFavorite() }
+            Task { await model.toggleFavorite(); if model.notice == nil { Haptic.success() } }
         }
     }
 
