@@ -28,6 +28,28 @@ extension View {
         #endif
     }
 
+    /// tvOS: a button row under a full-width field. "Down" from the field aims
+    /// at the button nearest its centre, so the row designates the one to land
+    /// on (`first`, tagged with `tvFocusTag`). Unverified on a device: HANDOFF
+    /// §0.00 found `defaultFocus(priority: .userInitiated)` ineffective for
+    /// entering Settings from the bar; the section itself is the fallback.
+    func tvEntersOnFirst<V: Hashable>(_ focus: FocusState<V?>.Binding, _ first: V) -> some View {
+        #if os(tvOS)
+        focusSection().defaultFocus(focus, first, priority: .userInitiated)
+        #else
+        self
+        #endif
+    }
+
+    /// tvOS: tags a button for `tvEntersOnFirst`.
+    func tvFocusTag<V: Hashable>(_ focus: FocusState<V?>.Binding, _ value: V) -> some View {
+        #if os(tvOS)
+        focused(focus, equals: value)
+        #else
+        self
+        #endif
+    }
+
     /// tvOS: this control takes the remote's focus when it appears (a page's
     /// main action, such as a title's Play), unless `take` is false. It also
     /// remembers it, as `remembersRemoteFocus`.

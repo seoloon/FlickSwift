@@ -21,6 +21,8 @@ struct CodeBadge: View {
 /// The body of the "Add a Jellyfin Server" dialog.
 struct AddJellyfinView: View {
     @Bindable var model: AddJellyfinModel
+    private enum RowButton: Hashable { case signIn, quickConnect }
+    @FocusState private var rowFocus: RowButton?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -75,9 +77,12 @@ struct AddJellyfinView: View {
                 .font(.flick(size: 13)).lineSpacing(4).foregroundStyle(Theme.mutedForeground)
             FlowLayout(spacing: 12, lineSpacing: 12) {
                 FlickButton(L("Sign In"), variant: .primary) { Task { await model.login() } }.disabled(!model.canSignIn)
+                    .tvFocusTag($rowFocus, .signIn)
                 FlickButton(L("Use Quick Connect"), variant: .ghost) { Task { await model.startQuickConnect() } }.disabled(model.isBusy)
+                    .tvFocusTag($rowFocus, .quickConnect)
                 FlickButton(L("Change Server"), variant: .ghost) { model.changeServer() }
             }
+            .tvEntersOnFirst($rowFocus, model.canSignIn ? .signIn : .quickConnect)
         }
     }
 
