@@ -95,12 +95,10 @@ final class RemoteNavigationTests: XCTestCase {
         shot("task17-add-jellyfin-sign-in")
         press(.down)
         XCTAssertEqual(focusedLabel, "Password")
-        // Sign In waits for a user name (disabled): down skips it, onto the
-        // button nearest the field's centre (Change Server at the TV scale).
+        // Sign In waits for a user name (disabled): down lands on the row's
+        // first button, not the one nearest the field's centre.
         press(.down)
-        XCTAssertTrue(["Use Quick Connect", "Change Server"].contains(focusedLabel), "down reaches the buttons (focus on \(focusedLabel))")
-        for _ in 0..<2 where focusedLabel != "Use Quick Connect" { press(.left) }
-        XCTAssertEqual(focusedLabel, "Use Quick Connect")
+        XCTAssertEqual(focusedLabel, "Use Quick Connect", "down from the field lands on the row's first button")
         press(.select)
         XCTAssertTrue(app.staticTexts["Waiting for approval"].waitForExistence(timeout: 5), "Quick Connect shows its code")
         XCTAssertEqual(focusedLabel, "Cancel")
@@ -154,6 +152,17 @@ final class RemoteNavigationTests: XCTestCase {
         let refusal = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'points at localhost'")).firstMatch
         XCTAssertTrue(refusal.waitForExistence(timeout: 20), "a link to the server's own machine is refused, and says why")
         shot("flickserver-connection-loopback")
+
+        // The Watch Together tab: up to the tabs, right, select; its controls are reachable.
+        for _ in 0..<8 where !["Connection", "Watch Together"].contains(focusedLabel) { press(.up) }
+        if focusedLabel == "Connection" { press(.right) }
+        XCTAssertEqual(focusedLabel, "Watch Together", "the Watch Together tab is reached with the remote")
+        press(.select)
+        let watchTrail = moveDown { $0 == "Enable watch together" }
+        XCTAssertEqual(focusedLabel, "Enable watch together", "its switch is reachable (focus went \(watchTrail))")
+        let saveTrail = moveDown { $0 == "Save" }
+        XCTAssertEqual(focusedLabel, "Save", "down reaches the name field, then Save (focus went \(saveTrail))")
+        shot("flickserver-watch-together")
     }
 
     /// A `flickserver://` link opened while another section of Settings is on
@@ -697,6 +706,48 @@ final class RemoteNavigationTests: XCTestCase {
         XCTAssertFalse(app.buttons["Start over"].exists, "watched: Play only")
         sleep(1)
         XCTAssertEqual(focusedLabel, "Mark as unwatched", "focus stays on the button pressed")
+    }
+
+    /// Settings › Server Management over a fake administered server
+    /// (`-FlickDemoAdmin`): each action (a library scan, a task's Run) takes
+    /// focus; the page scrolls to the last of them.
+    func testAdminReachesEveryControl() {
+        launch("-FlickDemoAdmin")
+        XCTAssertTrue(app.staticTexts["Server Management"].waitForExistence(timeout: 10))
+        var seen = Set<String>()
+        var last = ""
+        for _ in 0..<40 {
+            press(.down)
+            let now = signature
+            if now == last { break }
+            last = now
+            seen.insert(focusedLabel)
+        }
+        XCTAssertTrue(seen.contains { $0.hasPrefix("Scan ") }, "a library scan is reachable (focus went \(seen))")
+        XCTAssertTrue(seen.contains("Run"), "a task's Run is reachable (focus went \(seen))")
+        XCTAssertTrue(seen.contains { $0.contains("log") }, "the last lines are reachable (focus went \(seen))")
+        shot("admin-last-control")
+    }
+
+    /// Diagnostics (`-FlickDemoDiagnostics`) on its Last Playback tab: each
+    /// line of the report takes focus, so the page scrolls one line at a time.
+    func testDiagnosticsScrollsLineByLine() {
+        launch("-FlickDemoDiagnostics")
+        XCTAssertTrue(app.staticTexts["Diagnostics"].waitForExistence(timeout: 10))
+        for _ in 0..<4 where !["Logs", "This Device", "Last Playback", "Watch Room"].contains(focusedLabel) { press(.down) }
+        for _ in 0..<4 where focusedLabel != "Last Playback" { press(.right) }
+        XCTAssertEqual(focusedLabel, "Last Playback")
+        press(.select)
+        var lines = [String]()
+        var top = [CGFloat]()
+        for _ in 0..<8 {
+            press(.down)
+            lines.append(focusedLabel)
+            top.append(focused.frame.minY)
+        }
+        XCTAssertEqual(Set(lines).count > 3, true, "each press lands on another line (focus went \(lines))")
+        XCTAssertTrue(zip(top, top.dropFirst()).allSatisfy { $0 <= $1 }, "the lines are walked in order (y: \(top))")
+        shot("diagnostics-lines")
     }
 
     // MARK: Helpers

@@ -386,7 +386,15 @@ private struct AdminRoute: View {
     @Environment(AppModel.self) private var app
 
     var body: some View {
+        #if DEBUG
+        if AdminDemo.isOn {
+            AdminView(model: AdminModel(admin: { _ in AdminDemo.Provider() }, toast: { app.show($0) }))
+        } else {
+            AdminView(model: AdminModel(admin: { try? await app.catalog.provider($0) as? any AdminProvider }, toast: { app.show($0) }))
+        }
+        #else
         AdminView(model: AdminModel(admin: { try? await app.catalog.provider($0) as? any AdminProvider }, toast: { app.show($0) }))
+        #endif
     }
 }
 

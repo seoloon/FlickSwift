@@ -61,6 +61,7 @@ struct DebugView: View {
                     Text(verbatim: entry.message).foregroundStyle(Self.color(entry.level))
                 }
                 .font(.flick(size: 12, design: .monospaced))
+                .readableLine()
             }
             if shown.isEmpty {
                 Text(L("No entries yet.")).font(.flick(size: 14)).foregroundStyle(Theme.mutedForeground)
@@ -94,7 +95,21 @@ struct DebugView: View {
 
     // MARK: JSON views
 
-    private var jsonPanel: some View {
+    @ViewBuilder private var jsonPanel: some View {
+        #if os(tvOS)
+        // One focusable line each: the page scrolls with the remote line by line.
+        let lines = (json.isEmpty ? "null" : json).split(separator: "\n", omittingEmptySubsequences: false)
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
+                Text(verbatim: String(line)).readableLine()
+            }
+        }
+        .font(.flick(size: 12, design: .monospaced))
+        .foregroundStyle(.white.opacity(0.85))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16)
+        .flickGlass()
+        #else
         Text(verbatim: json.isEmpty ? "null" : json)
             .font(.flick(size: 12, design: .monospaced))
             .foregroundStyle(.white.opacity(0.85))
@@ -102,6 +117,7 @@ struct DebugView: View {
             .padding(16)
             .flickGlass()
             .selectable()
+        #endif
     }
 
     /// The watch room is read every 500 ms; the others once per visit.

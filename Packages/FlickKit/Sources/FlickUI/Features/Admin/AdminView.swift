@@ -28,7 +28,12 @@ struct AdminView: View {
             }
             content
         }
-        .onChange(of: app.serversKey, initial: true) { model.setServers(app.servers) }
+        .onChange(of: app.serversKey, initial: true) {
+            #if DEBUG
+            if AdminDemo.isOn { model.setServers(AdminDemo.entries); return }
+            #endif
+            model.setServers(app.servers)
+        }
         .task(id: LoadKey(ready: app.ready, server: model.server)) {
             guard app.ready else { return }
             await model.load()
@@ -91,6 +96,9 @@ struct AdminView: View {
     }
 
     private var libraries: [Library] {
+        #if DEBUG
+        if AdminDemo.isOn { return AdminDemo.libraries }
+        #endif
         app.libraries.first { $0.server.id == model.server }?.libraries ?? []
     }
 
@@ -130,6 +138,7 @@ private struct SessionRow: View {
         }
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .readableLine()
     }
 }
 
@@ -169,6 +178,7 @@ private struct UserRow: View {
         }
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .readableLine()
     }
 }
 
@@ -182,5 +192,6 @@ private struct LogRow: View {
             .lineLimit(1)
             .padding(.vertical, 8)
             .frame(maxWidth: .infinity, alignment: .leading)
+            .readableLine()
     }
 }
