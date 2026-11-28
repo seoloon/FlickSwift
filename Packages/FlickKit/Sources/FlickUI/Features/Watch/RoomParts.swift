@@ -170,6 +170,7 @@ struct ChatView: View {
     private var composer: some View {
         HStack(alignment: .bottom, spacing: 8) {
             FlickTextField(L("Message"), text: $text, prompt: L("Say something…"), onSubmit: send)
+                .takesRemoteFocusOnAppear()
             FlickButton(icon: "paperplane", size: .icon, label: L("Send"), action: send)
                 .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }

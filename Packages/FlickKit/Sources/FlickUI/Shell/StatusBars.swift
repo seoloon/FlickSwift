@@ -85,8 +85,7 @@ struct StatusBars: View {
     private var offlineBar: some View {
         HStack(spacing: 8) {
             Image(systemName: "wifi.slash").accessibilityHidden(true)
-            Text(L("Offline mode"))
-            Text(L("· only downloaded titles are shown")).foregroundStyle(.white.opacity(0.5))
+            Text(L("Offline mode · only downloaded titles are shown"))
         }
         .font(.flick(size: 14))
         .foregroundStyle(.white.opacity(0.85))

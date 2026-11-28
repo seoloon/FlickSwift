@@ -51,7 +51,8 @@ struct Shell: View {
     #if !os(tvOS)
     private var frameShell: some View {
         FrameShell(showsExit: true, exit: { Task { await app.toggleFrame() } })
-            .overlay(alignment: .bottom) { StatusBars() }
+            // FrameShell's metrics are its own: the bars start at the edge here.
+            .overlay(alignment: .bottom) { StatusBars().environment(\.metrics, .frame(scale: FrameScale.shared.factor)) }
     }
     #endif
 }

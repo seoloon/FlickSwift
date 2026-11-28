@@ -1,6 +1,9 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Offline mode · only downloaded titles are shown" : {
+
+    },
     "Watch room" : {
 
     },
@@ -50,12 +53,6 @@
 
     },
     " · +%lld more" : {
-
-    },
-    "Offline mode" : {
-
-    },
-    "· only downloaded titles are shown" : {
 
     },
     "Downloaded: %@" : {
