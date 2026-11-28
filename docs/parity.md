@@ -181,10 +181,10 @@ Une ligne par commande enregistrée dans `generate_handler!`. Le client Swift n'
 | `DESK/ui/src/features/server/Connection.tsx` | Connection (invitation, Test Connection) | 5 | todo |  |
 | `DESK/ui/src/features/admin/Admin.tsx` | Admin (tâches, scan de bibliothèque) | 5 | todo |  |
 | `DESK/ui/src/features/debug/Debug.tsx` | Debug (diagnostics) | 5 | todo |  |
-| `DESK/ui/src/features/intro/FlickIntro.tsx` | FlickIntro (intro Remotion) | 4 | todo |  |
-| `DESK/ui/src/features/intro/LaunchIntro.tsx` | LaunchIntro | 4 | todo |  |
-| `DESK/ui/src/features/intro/mark.ts` | mark (tracé de la marque) | 4 | todo |  |
-| `DESK/ui/src/features/intro/wordmark.ts` | wordmark (tracé du mot-symbole) | 4 | todo |  |
+| `DESK/ui/src/features/intro/FlickIntro.tsx` | FlickIntro (intro Remotion) | 4 | adapted (`Canvas` + `TimelineView` ; le `spring` et `Easing.bezier` de Remotion portés à l'identique ; flous de mouvement directionnels `feGaussianBlur` x ≠ y devenus un flou isotrope de rayon `max(x, y) × 0.5`, le `Canvas` n'ayant pas de flou directionnel) | `Packages/FlickKit/Sources/FlickUI/Features/Intro/FlickIntroView.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Intro/IntroTimeline.swift` ; `Packages/FlickKit/Tests/FlickUITests/IntroTimelineTests.swift` |
+| `DESK/ui/src/features/intro/LaunchIntro.tsx` | LaunchIntro | 4 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Intro/LaunchIntro.swift`, `Packages/FlickKit/Sources/FlickUI/Shell/RootView.swift` |
+| `DESK/ui/src/features/intro/mark.ts` | mark (tracé de la marque) | 4 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Intro/IntroGeometry.swift` |
+| `DESK/ui/src/features/intro/wordmark.ts` | wordmark (tracé du mot-symbole) | 4 | ported | `Packages/FlickKit/Sources/FlickUI/Features/Intro/IntroGeometry.swift` |
 | `DESK/ui/src/features/settings/TmdbSettings.tsx` | TmdbSettings (section Metadata) | 3 | ported (section placée après Servers comme `Settings.tsx` ; état Connected + Remove Key, champ de clé, « Test & Save » qui vérifie auprès de TMDB avant d'enregistrer, erreurs mot pour mot, attribution TMDB) | `Packages/FlickKit/Sources/FlickUI/Features/Settings/MetadataRows.swift`, `Packages/FlickKit/Sources/FlickUI/Features/Settings/SettingsView.swift` |
 | `DESK/ui/src/features/settings/UpdateSettings.tsx` | UpdateSettings (Settings › Updates) | 1 | dropped (App Store ; spec §5) | — |
 | `DESK/ui/src/features/updates/UpdatePrompt.tsx` | UpdatePrompt (invite de mise à jour) | 1 | dropped (App Store ; spec §5) | — |

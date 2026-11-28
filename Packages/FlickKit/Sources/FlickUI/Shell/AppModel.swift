@@ -149,6 +149,8 @@ public final class AppModel {
     /// "Who's watching?" covers the app (D9: an overlay of `RootView`, not a
     /// route). Opened at startup by the gate (`start()`), or by the person.
     var showsPicker = false
+    /// The launch animation over every window (`RootView`).
+    let intro = IntroController()
     /// The profile the picker opens at once (`/profiles?pick=`: the quick
     /// switch's way in for someone who needs something typed).
     private(set) var pickerPick: ProfileID?

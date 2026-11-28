@@ -13,6 +13,8 @@ public struct RootView: View {
     /// Where profile avatars fly in this window (picker ↔ shell).
     @Namespace private var avatarFlight
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The intro run this window has shown (`App.tsx` `shown`): -1, so the launch's (0) plays.
+    @State private var introShown = -1
 
     public init() {}
 
@@ -31,6 +33,14 @@ public struct RootView: View {
                     .flickDialogHost()
                     .transition(.opacity)
                     .zIndex(1)
+            }
+            // Over everything, the picker included: at launch, and each time
+            // `app.intro.play` asks; the app starts and loads underneath.
+            let run = app.intro.run
+            if introShown != run {
+                LaunchIntro { introShown = run }
+                    .id(run)
+                    .zIndex(2)
             }
         }
         .animation(Motion.reduced(Motion.enter, intensity: appearance.animationIntensity, reduceMotion: reduceMotion), value: app.showsPicker)
