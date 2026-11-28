@@ -25,6 +25,26 @@ enum SettingsSection: String, CaseIterable, Hashable, Sendable {
         }
     }
 
+    /// The SF Symbol drawn large at the head of the sections column (tvOS).
+    var symbol: String {
+        switch self {
+        case .general: "gearshape"
+        case .appearance: "paintbrush"
+        case .playback: "play.rectangle"
+        case .audio: "speaker.wave.2"
+        case .video: "sparkles.tv"
+        case .subtitles: "captions.bubble"
+        case .servers: "server.rack"
+        case .metadata: "text.magnifyingglass"
+        case .flickserver: "person.2.wave.2"
+        case .profiles: "person.crop.circle"
+        case .network: "network"
+        case .controls: "gamecontroller"
+        case .privacy: "hand.raised"
+        case .advanced: "wrench.and.screwdriver"
+        }
+    }
+
     /// Port of `sectionFromParam`: a section id, or one that was merged into
     /// another (old links still land); `nil` for anything else.
     init?(param: String?) {
@@ -173,6 +193,14 @@ struct SettingsView: View {
     private var split: some View {
         HStack(alignment: .top, spacing: 40) {
             VStack(alignment: .leading, spacing: 16) {
+                #if os(tvOS)
+                Image(systemName: current.symbol)
+                    .font(.flick(size: 64, weight: .semibold))
+                    .frame(height: 80.ui, alignment: .leading)
+                    .padding(.horizontal, 16)
+                    .contentTransition(.symbolEffect(.replace))
+                    .accessibilityHidden(true)
+                #endif
                 // "Preferences" at 44 pt is wider than the column: smaller, so it never breaks inside the word.
                 Text(Self.title(personal: personal))
                     .font(.flick(size: personal ? 36 : 44, weight: .bold))

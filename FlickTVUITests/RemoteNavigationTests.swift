@@ -173,6 +173,41 @@ final class RemoteNavigationTests: XCTestCase {
         shot("flickserver-link-opened")
     }
 
+    /// Settings › Subtitles › Font (five choices on tvOS, past `OptionList.inlineLimit`):
+    /// Select opens the list on the checked choice, picking another checks it
+    /// and closes the list, and the row shows the new value.
+    func testLongSelectOpensAList() {
+        launch("-FlickDemoSettings", "subtitles")
+        focus("Subtitles")
+        press(.right)
+        let trail = moveDown { $0 == "Font" }
+        XCTAssertEqual(focusedLabel, "Font", "the Font row is reachable (focus went \(trail))")
+        let before = focused.value as? String ?? ""
+        XCTAssertFalse(before.isEmpty, "the row shows its value")
+        press(.select)
+        XCTAssertTrue(app.buttons["Inter"].waitForExistence(timeout: 5), "Select opens the list of fonts")
+        XCTAssertEqual(focusedLabel, before, "the list opens on the checked choice")
+        XCTAssertTrue(focused.isSelected, "the checked choice reads as selected")
+        shot("chantier6-settings-option-list")
+        press(.down)
+        if focusedLabel == before { press(.up) }
+        let picked = focusedLabel
+        XCTAssertNotEqual(picked, before, "the remote moves to another choice")
+        press(.select)
+        XCTAssertTrue(app.buttons["Inter"].waitForNonExistence(timeout: 5), "choosing closes the list")
+        XCTAssertEqual(focusedLabel, "Font", "focus comes back to the row")
+        XCTAssertEqual(focused.value as? String, picked, "the row shows the choice")
+        // Back closes the list without changing anything.
+        press(.select)
+        XCTAssertTrue(app.buttons["Inter"].waitForExistence(timeout: 5))
+        XCTAssertEqual(focusedLabel, picked, "the list opens on the new choice")
+        press(.down)
+        press(.menu)
+        XCTAssertTrue(app.buttons["Inter"].waitForNonExistence(timeout: 5), "Back closes the list")
+        XCTAssertEqual(app.state, .runningForeground)
+        XCTAssertEqual(focused.value as? String, picked, "Back changes nothing")
+    }
+
     /// A dialog open at launch closes with Menu, and Menu does not leave the app.
     func testDialogsCloseWithMenu() {
         launch("-FlickDemoDialog")

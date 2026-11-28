@@ -59,7 +59,8 @@ struct CompactRows<Content: View>: View {
 }
 
 /// One focus target: white under focus, a faint fill under the pointer.
-private struct RowShell<Trailing: View>: View {
+/// Internal: the tvOS choice list (`OptionListTV`) draws its options with it.
+struct RowShell<Trailing: View>: View {
     var label: String
     var hint: String?
     var action: (() -> Void)?
@@ -200,13 +201,24 @@ struct ToggleRow: View {
     }
 }
 
+/// When a `SelectRow` stops cycling in place (tvOS): past `inlineLimit`
+/// options, a click opens the list of them instead of stepping one by one.
+enum OptionList {
+    static let inlineLimit = 3
+    static func opensList(optionCount: Int) -> Bool { optionCount > inlineLimit }
+}
+
 /// A value picked by cycling: click / Return steps forward, left / right
-/// step either way. Never a popup.
+/// step either way. Never a popup, but on tvOS past three options a click
+/// opens the list of them (`OptionListTV`).
 struct SelectRow<T: Hashable>: View {
     var label: String
     var hint: String?
     @Binding var selection: T
     var options: [Choice<T>]
+    #if os(tvOS)
+    @State private var listing = false
+    #endif
 
     init(_ label: String, hint: String? = nil, selection: Binding<T>, options: [Choice<T>]) {
         self.label = label
@@ -223,14 +235,26 @@ struct SelectRow<T: Hashable>: View {
         selection = options[(i + step + options.count) % options.count].value
     }
 
+    private func click() {
+        #if os(tvOS)
+        if OptionList.opensList(optionCount: options.count) { listing = true; return }
+        #endif
+        cycle(1)
+    }
+
     var body: some View {
-        RowShell(label: label, hint: hint, action: { cycle(1) }, onArrow: cycle) { focused in
+        RowShell(label: label, hint: hint, action: click, onArrow: cycle) { focused in
             SelectValue(current: current, focused: focused) { cycle(-1) }
         }
         .accessibilityValue(current)
         .accessibilityAdjustableAction { direction in
             cycle(direction == .increment ? 1 : -1)
         }
+        #if os(tvOS)
+        .flickDialog(isPresented: $listing, title: label) {
+            OptionListTV(title: label, options: options, selection: $selection) { listing = false }
+        }
+        #endif
     }
 
     private struct SelectValue: View {
@@ -294,9 +318,18 @@ struct SliderRow: View {
     var body: some View {
         RowShell(label: label, hint: hint, onArrow: { value = Self.clamp(value + Double($0) * step, range: range, step: step) }) { focused in
             Track(value: $value, range: range, step: step, focused: focused)
+            #if os(tvOS)
+            // "‹ value ›" under focus: left / right step it.
+            Image(systemName: "chevron.left").font(.flick(size: 12, weight: .semibold))
+                .frame(width: 16.ui).opacity(focused ? 1 : 0)
+            #endif
             // The slot is as wide as the widest value, so "1024 MiB" never wraps.
             Text(widest).monospacedDigit().lineLimit(1).fixedSize().hidden()
                 .overlay(alignment: .trailing) { Text(format(value)).monospacedDigit().lineLimit(1).fixedSize() }
+            #if os(tvOS)
+            Image(systemName: "chevron.right").font(.flick(size: 12, weight: .semibold))
+                .frame(width: 16.ui).opacity(focused ? 1 : 0)
+            #endif
         }
         .accessibilityValue(format(value))
         .accessibilityAdjustableAction { direction in
