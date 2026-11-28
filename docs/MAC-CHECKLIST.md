@@ -1,18 +1,116 @@
 # Retour sur le Mac : guide pour Claude
 
-## A. Passage PC du 2026-11-28 au soir (finitions avant sortie) — À FAIRE EN PREMIER
+## A. Chantier 6 (design tvOS), écrit sur le PC le 2026-11-28 — À FAIRE EN PREMIER
+
+> Écrit sur le PC (Windows, **sans Xcode ni Swift : rien n'a été compilé, lancé, testé ni capturé**). Tout est sur la branche **`chantier-6-tvos`** (de `main` b743904, jusqu'à `ccd7bfb`, plus le commit de la tâche 9). Relu par lecture seule (une relecture par tâche et une relecture finale de tout le diff : aucune erreur de compilation trouvée, mais attends-toi à quelques-unes). Méthode : comme §2 plus bas (erreurs une par une, sans changer l'intention ; si un test échoue, soupçonner d'abord le test). Contexte : `HANDOFF.md` §0.00 et §3 « Ce que le chantier 6 ajoute » ; détail par tâche : `docs/superpowers/journals/chantier-6-tvos-progress.md`.
+
+### A1. Compiler, tester
+
+```sh
+cd /Users/seoloon/Documents/FlickSwift && git fetch && git switch chantier-6-tvos && git pull --ff-only
+df -h /                                                         # > 15 Gio libres
+swift build --package-path Packages/FlickKit --scratch-path "$SCRATCH/swiftpm"
+FLICK_MPV_TESTS=1 swift test --package-path Packages/FlickKit --scratch-path "$SCRATCH/swiftpm"
+DERIVED_DATA="$SCRATCH/dd" SPM_DIR="$SCRATCH/spm" scripts/build-all.sh                         # 3 SDK, 0 avertissement nouveau
+CONFIGURATION=Release DERIVED_DATA="$SCRATCH/dd" SPM_DIR="$SCRATCH/spm" scripts/build-all.sh
+```
+
+Tests attendus en plus : `HomeTVLayoutTests`, `ScrubTests`, `PlayerModelTests` (`backCancelsWithoutSeeking`, `backClosesTheInfoPanelFirst`, `aTinyDriftLeavesTheClicksAlone`), `OptionListTests`, `TopShelfWriterTests`, `FlickShelfTests` (`ShelfLinkTests`, `ShelfSnapshotTests`). `noBareLiteralReachesSwiftUI` et `textComesFromThePackageCatalog` doivent rester verts (clés nouvelles : « Info », « Continue Watching », « Next Up », « This title is no longer available. » ; catalogue : ne garder que les ajouts, HANDOFF §0.00 « Rappels »).
+
+Points à surveiller en premier si ça casse :
+
+- `CardFocusTV` (`Components/CardFocusTV.swift`) : `.hoverEffect(.highlight)` posé dans un `ButtonStyle` maison, utilisé par six vues ; l'interrupteur est `static let native`.
+- `onGeometryChange(for:of:action:)` dans l'espace `.scrollView` (`DetailTV.heading`) : si le voile ne bouge jamais, passer à `.global`.
+- `RemoteTouchSurface` (`Features/Player/`) : `GameController`, gestionnaire `GCMicroGamepadValueChangedHandler` construit dans une `nonisolated static func`, fermetures `NotificationCenter` (`GCControllerDidConnect`), `controller.handlerQueue = .main` puis `MainActor.assumeIsolated`, et **`isolated deinit`** (Swift 6.2).
+- `Task.detached { TopShelfWriter.jpeg(data) }` dans `TopShelfWriter.entry` (Sendable, isolation) et `AppModel.homeLoaded(_:generation:)`.
+- `TVTopShelfContentProvider.topShelfContentDidChange()` (`import TVServices`, tvOS seulement) appelé après chaque écriture du cliché et dans le crochet du code PIN (`ProfileActions.of`, `setPIN`).
+- `searchable` dans `SearchTV` (`Features/Search/SearchTV.swift`) : clavier en grille du système ; interrupteur `SearchView.inlineKeyboard`.
+- `defaultFocus` dans `tvEntersOnFirst` / `tvFocusTag` (`Components/RemoteFocus.swift`) : utilisés par `SettingsView` et `AddJellyfinView`.
+- `Packages/FlickKit/Package.swift` : nouveaux produit et cibles `FlickShelf` (bibliothèque), `FlickShelfTests` ; `FlickUI` dépend de `FlickShelf`. Si le paquet ne se résout pas, commencer par là.
+- iOS et macOS (compilation seulement) : `DetailView` a été refactoré sans changement de comportement (`DetailHeading`, `DetailActions`, `childrenShelf` statique, `MediaInfo` plus `private`) ; `RowShell` est interne ; `PlayerModel` a gagné `scrub` / `infoPanelOpen`. Rien ne doit changer à l'écran sur ces deux plateformes.
+
+### A2. Tests d'interface tvOS
+
+Commande du §3 plus bas (simulateur réservé « Flick UITest TV »), avec `TEST_RUNNER_FLICK_UITEST_SHOTS=<dossier>` pour les captures et `TEST_RUNNER_FLICK_UITEST_MEDIA=<sdr-h264.mp4>` pour le lecteur.
+
+Nouveaux : `testFocusedCardIsVisiblyLifted` (le cadre XCUITest peut ne pas contenir le soulèvement : si le test échoue alors que la capture le montre, assouplir ou retirer l'assertion), `testDetailActionsAndOverview`, `testSeriesSeasonTabs`, `testInfoPanelOpensFromTheTimeline`, `testLongSelectOpensAList`, `testSearchTypesAndReachesResults`, `testAdminReachesEveryControl`, `testDiagnosticsScrollsLineByLine` (fragile : `Set(lines).count > 3`, ordre `minY`, focus supposé sur un onglet).
+
+Adaptés : `testSeriesSeasonPickerIsReachableFromAnyEpisode` (Haut depuis les onglets de saison arrive sur le synopsis, puis les actions), `testSearchTypesAndOpensAResult` et `testSearchFieldFromTheRight` (clavier du système ; versions « champ » : `git show f72d2d8:FlickTVUITests/RemoteNavigationTests.swift`), `testPlaybackInfoScrollsWithTheRemote` (commentaire seulement), `testInvitationLinkOpensConnection` (le focus arrive sur « Flick Server » ou dans Connection, pas sur « Appearance »), `testFlickServerConnectionIsReachable` (finit sur l'onglet Watch Together), `testServersAddFlowIsReachable` (Bas depuis Password arrive **directement** sur « Use Quick Connect »).
+
+Doivent rester verts : `testDetailRowsLeadUpFromTheRight`, `testMarkAsWatchedKeepsTheFocus`, `testHomeDetailAndPlayerAreReachable`, `testPersonPageFromCast`, `testSettingsSidebarReachesEveryControl`, `testSettingsAreReachableFromTheirTab`.
+
+### A3. Interrupteurs et vérifications (toutes les lignes de `mac-steps.md`, par tâche)
+
+Captures à nommer `chantier6-…` et à montrer à l'auteur. Aucune de ces vérifications n'a pu être faite sur le PC.
+
+| Tâche | Quoi | Comment | Attendu | Repli si ça ne marche pas |
+|---|---|---|---|---|
+| T1 | Focus natif des cartes | Simulateur tvOS, `-FlickDemo`, carte de Home qui a le focus ; puis avatar de profil, portraits de distribution, tuiles de genre / de bibliothèque | la carte se soulève avec parallaxe et éclat (`.hoverEffect(.highlight)` dans `CardFocusTV.tvCardFocus`) | `static let native = false` dans la branche tvOS de `Components/CardFocusTV.swift` : le focus dessiné (échelle 1,1, ombre, `Sheen`, anneau) revient dans les six vues |
+| T1 | `testFocusedCardIsVisiblyLifted` | A2 | vert ; captures Home, page d'un titre (Cast & Crew), grille d'une bibliothèque, choix du profil | assouplir ou retirer l'assertion si la capture montre le soulèvement |
+| T2 | Home tvOS | `swift test --filter HomeTVLayoutTests` (2 tests) ; `-FlickDemo` | héros plein écran, seul le titre de la première rangée affleure (96 pt) ; après un Bas les rangées montent ; cartes Continue Watching 25 % plus larges (455 pt) ; hauteur du héros ≈ 1080 | si le héros n'a pas la hauteur de l'écran, vérifier le `GeometryReader` + `ignoresSafeArea(edges: .top)` de `HomeTV` ; compilation : `HomeView.shape(of:)` interne, `Shelf(thumbWidth:)` |
+| T3 | Compilation iOS / macOS / tvOS de la fiche | build des trois SDK ; `swift test` (`DetailModelTests`, `noBareLiteralReachesSwiftUI`) | sur iOS et macOS la fiche est **identique** à avant (Play prend le focus, bouton de téléchargement, pastille Watch Together) | corriger sans changer le comportement |
+| T3 | Fond fixe et voile | `-FlickDemo -FlickDemoDetail` | le fond ne bouge pas pendant le défilement ; un voile noir passe de 0 à 0,85 quand le bloc titre sort | `frame(in: .scrollView)` → `.global` dans `DetailTV.heading` |
+| T3 | Sélection sur le synopsis | Select sur le synopsis qui a le focus ; Retour | le dialogue s'ouvre ; au Retour le focus revient sur le synopsis | remplacer `.onTapGesture { readingOverview = true }` de `DetailTV.overviewLine` par un `Button` (retirer `readableLine()` / `remembersRemoteFocus()`, lui donner le fond blanc 14 % au focus) |
+| T3 | Saisons | `-FlickDemo -FlickDemoSeries` | onglets de texte, l'ouvert souligné (3 pt), le focalisé en pastille blanche à texte noir ; cartes « S2 E1 » puis « Good News About Hell · 47 min » ; deux lignes du résumé de l'épisode ayant le focus (lues dans `AmbientState.item`, posé par `MediaCard`) | résumé toujours vide : le focus natif ne signale pas `lifted`, regarder `CardFocusTV` |
+| T3 | Synopsis très long | passer temporairement le synopsis du film de démo (`DetailDemo.film()`) à ~30 lignes, 4-5 paragraphes ; `-FlickDemoDetail`, Bas jusqu'au synopsis, Select | le dialogue reste dans sa carte de verre, 640 pt de texte, Bas descend paragraphe par paragraphe ; un synopsis court donne un dialogue à sa hauteur ; **remettre la démo ensuite** | — |
+| T3 | Captures | A2 | `chantier6-detail-film`, `chantier6-detail-overview`, `chantier6-detail-series` | — |
+| T4 | Panneau d'infos | `swift test --filter ScrubTests` (3) et `PlayerModelTests` ; compilation tvOS Swift 6 (voir A1) ; `-FlickDemoPlayer <fichier>` | commandes **au-dessus** de la barre (Bas sur la barre ouvre le panneau) ; panneau de verre sur ~40 % de la hauteur, onglets Info / Audio / Subtitles / Playback ; l'engrenage l'ouvre ; Select sur Audio liste les pistes puis Volume Boost, Subtitles les flux | — |
+| T4 | Sens de `onMoveCommand` | simulateur ou vrai Apple TV | Haut depuis un onglet ferme le panneau ; Bas vers une liste puis Haut vers les onglets ne le ferme **pas** ; Retour sur une page Playback revient à la liste Playback, Retour encore ferme le panneau, focus sur la barre | si monter vers les onglets ferme le panneau : `onMoveCommand` voit le **nouveau** focus, retirer le bloc `#if os(tvOS)` en tête de `PlayerKeys.press` (`PlayerScreen.swift`) ; Retour le ferme toujours |
+| T4 | Balayage (vraie Siri Remote seulement) | commandes ouvertes, focus sur la barre, poser le doigt et glisser | bulle d'heure au-dessus de la barre à la cible, remplissage qui suit ; largeur du pavé = 5 min ; butée à 0 et à la fin ; clic = va à l'heure ; Retour = abandon sans mouvement, lecteur ouvert ; clic sans glisser = pause ; clics de bord ±10 s. Capture `chantier6-player-scrub` | rien ne se déclenche : journaliser `GCController.current` / `controllers()` dans `RemoteTouchSurface.start` (il faut une manette `microGamepad` sans `extendedGamepad`) ; ajuster `RemoteTouchSurface.slop` (0,08) |
+| T4 | Salle Watch Together tvOS | vraie salle avec un Flick Server (aucun drapeau de démo) | les boutons salle et discussion ouvrent `RoomPanel` à droite, 480 pt, toute la hauteur ; Retour ferme ; un balayage validé cherche dans la salle comme ±10 s. Capture `chantier6-player-room` | — |
+| T4 fix | Aperçu jamais cherché seul | télécommande réelle : plusieurs balayages **sans** clic ; puis balayage, Haut vers les commandes, retour sur la barre, clic | aucune recherche de 10 s par balayage ; le clic met en pause (aperçu abandonné quand la barre perd le focus ou qu'un panneau s'ouvre) ; balayage puis clic Bas : le panneau s'ouvre sans aperçu, premier Retour le ferme | — |
+| T4 fix | Bandeau de discussion | message d'un autre dans une salle | en haut **à droite** sur tvOS (64 pt du haut, 32 pt de la droite), jamais sur les onglets ; à gauche sur iOS / macOS ; télécommande éteinte au lancement puis allumée : les balayages marchent (`GCControllerDidConnect`) | — |
+| T4 | Captures | A2 | `chantier6-player-controls`, `chantier6-player-info-panel` | — |
+| T5 | Listes de réglages | `swift test --filter OptionListTests` (3) ; compilation iOS / macOS (`RowShell` interne, `OptionList` et `SettingsSection.symbol` partagés) ; compilation tvOS (`OptionListTV`, `SelectRow` + `.flickDialog`, `@Namespace focusScope`, `resetFocus`, `scenePhase`) | iOS / macOS : un clic fait défiler comme avant, aucun chevron ajouté ; tvOS : Settings › Subtitles › Font (5 choix) ouvre un dialogue « Font » à lignes pleine largeur, focus sur le choix coché ; Select sur un autre le coche, ferme, focus sur la ligne Font ; Retour ferme sans changement ; ≤ 3 options défilent encore (vérifier Audio / Video / Playback) | si la liste ne s'ouvre pas sur le choix coché : `takesRemoteFocusOnAppear` a perdu contre la première ligne du dialogue, le dire |
+| T5 | Symboles et curseurs | Settings › Subtitles ; Subtitles › Size | colonne coiffée du symbole `captions.bubble` (64 pt) ; chaque section rend le sien (`sparkles.tv`, `person.2.wave.2`, `server.rack`, `text.magnifyingglass` sont les inhabituels) ; curseur focalisé « ‹ 100 % ›», chevrons seulement au focus. Capture `chantier6-settings-option-list` | — |
+| T5 | Lien `flickserver://` | `testInvitationLinkOpensConnection` ; ouvrir le lien, puis dans la seconde appuyer à droite vers Connection | le focus arrive sur « Flick Server » ou dans Connection, pas sur « Appearance » ; il **reste** dans Connection (aucun saut vers la colonne) | focus encore sur Appearance : journaliser `scenePhase` et `sectionFocus` dans `landOnFlickServer` ; si `.active` arrive avant la restitution du focus par tvOS, augmenter la pause d'1 s (un nombre) ; si `resetFocus` atterrit ailleurs, retirer ce repli et retenter `sectionFocus = .flickserver` après 300 ms ; si le focus revient à « rien », dire où il atterrit |
+| T6 | Recherche au clavier du système | `-FlickDemo -FlickDemoSearch` (jamais lancé) | le clavier en grille en haut, résultats dessous (genres et recommandations avant de taper) ; Haut depuis le clavier atteint la barre ; Retour d'une page de résultat revient à Search, texte gardé ; les tuiles de genre ouvrent encore leurs pages ; marge du haut (`metrics.pageTop` dans `SearchView.page`) : régler d'après la capture | `SearchView.inlineKeyboard = false` (une ligne) ; **puis** rétablir `testSearchTypesAndOpensAResult` et `testSearchFieldFromTheRight` (version `git show f72d2d8:FlickTVUITests/RemoteNavigationTests.swift`) et supprimer `testSearchTypesAndReachesResults` et `goToSearchField` |
+| T6 | Tests de recherche | A2 | verts ; hypothèses : `app.searchFields.firstMatch` existe et prend le focus par Bas depuis la barre, `typeText` tape, la valeur du champ est le texte ; seul `searchFields.firstMatch.hasFocus` sert de signe de focus (si `app.keyboards.buttons` ne voit pas les touches, trouver un autre signe pour « focus dans le clavier ») ; captures `chantier6-search-results` et l'état vide (clavier sur les genres) | — |
+| T7 | Compilation et tests du Top Shelf | `swift test --filter FlickShelfTests`, `--filter TopShelfWriterTests` (dont `anEmptyShelfThatCannotBeWrittenFailsClosed`, `snapshotIsEmptyForAProtectedProfile`, PNG 40×30 → JPEG 1280×720) ; compilation iOS / macOS / tvOS | `FlickShelf` est un produit nouveau ; `RootView.onOpenURL` prend `flick://` sur **toutes** les plateformes (R-C6-5) ; `flickserver://` inchangé | — |
+| T7 | Cliché sur le simulateur (Debug) | après A4 (cible et App Group) ; vrai serveur Jellyfin / Plex, profil sans PIN ; `xcrun simctl get_app_container booted com.seoloon.flick group.com.seoloon.flick` | `TopShelf/shelf.json` + `TopShelf/Images/*.jpg` écrits ; ne contient que des titres, `S… E…`, `<hash>.jpg`, liens `flick://` et ids `<uuid>:<key>` : **aucun** `http`, jeton ni adresse de serveur | conteneur `nil` sur simulateur sans groupe signé : rien n'est écrit, image statique, pas de plantage ; sinon tester `ContentProvider` en pointant un `ShelfStore` sur un dossier temporaire |
+| T7 | Top Shelf à l'écran | Home, puis écran d'accueil de l'Apple TV, Flick en rangée du haut | sections « Continue Watching » puis « Next Up », tuiles 16:9, 10 au plus, barre de progression sur les titres commencés, titre « Série · S2 E1 · Épisode » ; Select ouvre la page du titre ; Play ouvre le lecteur au point de reprise (*Resume* : Always resume / Ask → premier bouton Reprendre ; Always start over → depuis 0). Capture `chantier6-top-shelf` | — |
+| T7 | Échec fermé | profil à PIN (ou Plex Home avec PIN) ; retirer le dernier serveur ; mettre tous les serveurs hors service ; donner un PIN au profil actif dans Settings › Profiles | Top Shelf **vide aussitôt** (image statique), pas les titres d'avant ; vide aussi après rechargement de Home pour les serveurs coupés | tvOS garde les anciennes sections : `topShelfContentDidChange()` n'arrive pas, le dire |
+| T7 | Liens `flick://` | `xcrun simctl openurl booted "flick://play?server=00000000-0000-0000-0000-000000000000&key=x"` et `flick://item?key=x` ; lancement à froid par un bon lien | les deux premiers atterrissent sur Home avec « This title is no longer available. », sans plantage ; le bon lien attend les serveurs (10 s au plus) avant d'ouvrir | — |
+| T8 | Écrans restants | A2 : `testAdminReachesEveryControl` (`-FlickDemoAdmin`), `testDiagnosticsScrollsLineByLine` (`-FlickDemoDiagnostics`), `testFlickServerConnectionIsReachable`, `testServersAddFlowIsReachable` | tous verts ; Bas depuis Password arrive directement sur « Use Quick Connect » | `defaultFocus(priority: .userInitiated)` de `tvEntersOnFirst` n'a pas pris : `.prefersDefaultFocus` + `focusScope`, ou faire que « Change Server » ne soit plus le plus proche |
+| T8 | Captures | `TEST_RUNNER_FLICK_UITEST_SHOTS` | Libraries (`-FlickDemo -FlickDemoLibraries`), Favourites (`-FlickDemoFavorites`), Person (`-FlickDemoPerson`), Watch Together (`-FlickDemoWatch`), Profiles (`-FlickDemoSettings profiles`) ; plus `admin-last-control`, `diagnostics-lines`, `flickserver-watch-together` écrites par les tests ; chercher les contrôles rognés ou inaccessibles | — |
+| Final 1 | Clics de bord de la télécommande | vraie Siri Remote : cliquer bord gauche, droit et centre en glissant un peu | chaque clic cherche ±10 s ou met en pause (un aperçu de moins de 10 s est abandonné, `PlayerInput`) ; un vrai balayage prévisualise encore ; `swift test --filter aTinyDriftLeavesTheClicksAlone` vert | ajuster `RemoteTouchSurface.slop` (0,08) |
+| Final 2 | Settings, entrée par la barre | Bas depuis la barre, Gauche depuis le contenu | le focus arrive sur la section ouverte (`tvEntersOnFirst` / `tvFocusTag`, même comportement que les modificateurs privés retirés) | — |
+| Final 3 | Onglet Info du panneau | synopsis long | Bas / Haut avance ligne par ligne par ses paragraphes (pastille de focus) et le panneau défile ; la ligne « Ends at » est atteignable ; VoiceOver lit les paragraphes | — |
+| Final 4 | VoiceOver, saisons | fiche de série | lit « Seasons » sur le groupe d'onglets de saison | — |
+| Final 5 | Siri Remote vue comme `microGamepad` | `FlickSwift/Info.plist` ne liste que `ExtendedGamepad` sous `GCSupportedGameControllers` | `RemoteTouchSurface` trouve la télécommande | sinon **décider avec l'auteur** avant d'ajouter `MicroGamepad` (règle de l'App Store sur les manettes) |
+| R-C6-3 | Grille | `-FlickDemo`, grille d'une bibliothèque | 7 affiches par rangée (200 pt / 32 pt, valeurs de l'auteur) ; 8 si l'auteur le demande : une ligne de `Metrics` | — |
+
+### A4. Cible Top Shelf dans Xcode et démarches de compte
+
+Jamais de `project.pbxproj` modifié à la main depuis le PC. **Accord de l'auteur d'abord**, puis l'ami (compte développeur).
+
+1. Xcode : File › New › Target › tvOS › TV Top Shelf Extension, produit `FlickTopShelf`, identifiant `com.seoloon.flick.TopShelf`, embarquée dans l'app tvOS `Flick`. Supprimer les fichiers générés par Xcode (son `ContentProvider.swift`, `Info.plist`, entitlements) et pointer la cible sur ceux de `FlickTopShelf/` : `INFOPLIST_FILE = FlickTopShelf/Info.plist` (garder `GENERATE_INFOPLIST_FILE = YES` : le fichier porte `NSExtension` › `com.apple.tv-top-shelf` et `$(PRODUCT_MODULE_NAME).ContentProvider`), `CODE_SIGN_ENTITLEMENTS = FlickTopShelf/FlickTopShelf.entitlements` en Debug seulement pour l'instant, cible de déploiement tvOS 26, mode Swift 6, équipe `G7UL7XV2ZF`. Frameworks : **uniquement** le produit `FlickShelf` du paquet local (jamais `FlickUI`).
+2. Dans la phase « Embed Foundation Extensions » de l'app : l'extension n'est embarquée **qu'en Debug** tant que l'étape suivante n'est pas faite (cocher Debug seulement). Vérifier que `scripts/archive-*` et l'archive tvOS s'exportent toujours.
+3. Compte : enregistrer `com.seoloon.flick.TopShelf`, créer l'App Group `group.com.seoloon.flick`, l'activer sur `com.seoloon.flick` (tvOS) et sur `com.seoloon.flick.TopShelf`, régénérer les profils tvOS App Store (app et extension). **Alors seulement** : ajouter `com.apple.security.application-groups` = [`group.com.seoloon.flick`] aux entitlements de l'app tvOS (**pas** à `FlickSwift/Flick.entitlements` tant qu'il est partagé avec iOS / macOS dont les profils n'ont pas le groupe : fichier réservé à tvOS ou surcharge `CODE_SIGN_ENTITLEMENTS[sdk=appletvos*]`), régler les entitlements de l'extension aussi en Release, l'embarquer en Release et ajouter `<key>com.seoloon.flick.TopShelf</key><string>…</string>` (nom réel du profil, par exemple « Flick TopShelf tvOS App Store ») à `provisioningProfiles` de `scripts/ExportOptions-tvos.plist`.
+4. Tant que l'étape 3 n'est pas faite : le Top Shelf n'existe qu'en Debug, le journal le dit.
+
+### A5. Ensuite
+
+1. Commits de correction de build (`fix(build): …`) sur `chantier-6-tvos`, poussés.
+2. **Montrer toutes les captures `chantier6-…` à l'auteur** ; selon ses retours, ajuster les interrupteurs de A3.
+3. **Avec son accord**, fusion de `chantier-6-tvos` dans `main` (fast-forward si possible ; commits signés ou non : voir §7), puis `HANDOFF.md` §0.00 mis à jour (« compilé et fusionné »).
+4. TestFlight **0.1.x** **avec le feu vert de l'auteur** : `CURRENT_PROJECT_VERSION` = 6 (et `MARKETING_VERSION` 0.1.1 s'il le veut), tag `v0.1.x` sur le commit envoyé. Jamais de 1.0 sans décision de l'auteur.
+5. Chantier 7 ensuite (HANDOFF §6), puis étape 2 de la vitrine et les captures.
+
+
+## B. Passage PC du 2026-11-28 au soir (finitions avant sortie)
 
 > **Fait le 2026-11-28 au soir sur le Mac** (détail : `HANDOFF.md` §0.0, « Sur le Mac ») :
-> A1 entier (le paquet et les trois SDK ont compilé **du premier coup**, 1 112 tests verts, Debug et Release sans avertissement nouveau, catalogue de textes complété à la main : `xcstringstool sync` depuis une compilation macOS **supprime** les textes propres à iOS / tvOS, ne garder que les ajouts) ;
-> A2 entier (23 tests d'interface tvOS verts) ; A3 en partie (voir HANDOFF) ; version passée à **0.1.0 (5)** à la demande de l'auteur.
-> TestFlight 0.1.0 (5) envoyé avec le feu vert de l'auteur, tag `v0.1.0` posé. Reste : A3 #4 à #10 interactifs, confiés à l'auteur sur ses appareils (`HANDOFF.md` §0.00). **Partie A terminée** : le prochain retour du PC écrira sa propre partie en tête de ce fichier.
+> B1 entier (le paquet et les trois SDK ont compilé **du premier coup**, 1 112 tests verts, Debug et Release sans avertissement nouveau, catalogue de textes complété à la main : `xcstringstool sync` depuis une compilation macOS **supprime** les textes propres à iOS / tvOS, ne garder que les ajouts) ;
+> B2 entier (23 tests d'interface tvOS verts) ; B3 en partie (voir HANDOFF) ; version passée à **0.1.0 (5)** à la demande de l'auteur.
+> TestFlight 0.1.0 (5) envoyé avec le feu vert de l'auteur, tag `v0.1.0` posé. Reste : B3 #4 à #10 interactifs, confiés à l'auteur sur ses appareils (`HANDOFF.md` §0.00). **Partie B terminée** : le prochain retour du PC écrira sa propre partie en tête de ce fichier.
 
 > Écrit sur le PC (Windows, **sans Xcode : rien n'a été compilé ni lancé**). Tout est sur `main`.
 > Relu par lecture seule (deux audits et une relecture du diff), mais attends-toi à quelques
 > erreurs de compilation. Méthode : comme §2 plus bas (erreurs une par une, sans changer
 > l'intention ; si un test échoue, soupçonner d'abord le test). Contexte : `HANDOFF.md` §0.
 
-### A1. Compiler, tester
+### B1. Compiler, tester
 
 ```sh
 cd /Users/seoloon/Documents/FlickSwift && git pull --ff-only
@@ -33,12 +131,12 @@ Points à surveiller en premier si ça casse :
 - Le catalogue de textes : nouvelles clés `L("…")` (Close, Minimize, Full Screen, Exit Full Screen, le message « this link points at … »). Lancer `xcstringstool sync` (HANDOFF §4).
 - Nouveau test `InvitationTests.aLinkToThisMachineIsRecognised` (vérifie qu'`Invitation.parse` accepte bien `0.0.0.0:8080` et `[::1]:8080` ; sinon corriger le test, pas le parseur).
 
-### A2. Tests d'interface tvOS
+### B2. Tests d'interface tvOS
 
 Commande du §3 plus bas. `testSettingsAreReachableFromTheirTab` est **durci** : « bas » depuis la roue crantée doit maintenant arriver **sur la section ouverte de la colonne** (« Appearance »). S'il échoue, la correction de `SettingsView.swift` (`SectionListFocus` posé aussi sur tout l'écran) ne suffit pas : essayer `.prefersDefaultFocus` sur la section ouverte dans un `focusScope`, ou revenir à l'ancienne assertion et le noter.
 Ajouter un test pour Settings › Flick Server › Connection (champ du lien, Connect, Test Connection atteints à la télécommande) : c'était l'écran vide.
 
-### A3. Vérifier à l'œil (simulateurs réservés, captures à montrer à l'auteur)
+### B3. Vérifier à l'œil (simulateurs réservés, captures à montrer à l'auteur)
 
 | # | Quoi | Comment | Attendu |
 |---|---|---|---|
@@ -54,7 +152,7 @@ Ajouter un test pour Settings › Flick Server › Connection (champ du lien, Co
 | 9 | **macOS, îlot des feux** | `scripts/run.sh mac` | plus de feux natifs en haut à gauche ; capsule de verre en haut à droite (rouge / jaune / vert, gris quand la fenêtre est inactive, symboles au survol) ; fermer, réduire, plein écran (⌥ = zoom) marchent ; en plein écran un seul bouton « Exit Full Screen » ; caché dans Flick Frame ; dans le lecteur il disparaît avec les contrôles ; absent du mini-lecteur ; présent par-dessus « Who's watching? » (`-FlickDemoProfiles`, second îlot posé dans `RootView`) ; à 10 pt du haut de la fenêtre (pas sous la bande de 28 pt de la barre de titre) ; ne masque aucun bouton en haut à droite d'une page ; ⌘W / ⌘M marchent ; la barre latérale commence en haut (plus de marge pour les feux) |
 | 10 | macOS : plein écran ↔ fenêtre, mini-lecteur aller-retour | | les feux natifs **ne réapparaissent jamais** |
 
-### A4. Ensuite
+### B4. Ensuite
 
 1. Commits de correction de build (`fix(build): …`), push.
 2. TestFlight **0.1.0 (5)** **avec le feu vert de l'auteur** (`MARKETING_VERSION` = 0.1.0, `CURRENT_PROJECT_VERSION` = 5 : faits), puis tag `v0.1.0` sur le commit envoyé, pour qu'il voie ce passage sur ses appareils.
@@ -63,7 +161,7 @@ Ajouter un test pour Settings › Flick Server › Connection (champ du lien, Co
 
 ---
 
-## B. Guide précédent (chantiers 4 et 5, fait le 2026-11-28 sur le Mac)
+## C. Guide précédent (chantiers 4 et 5, fait le 2026-11-28 sur le Mac)
 
 > **Fait le 2026-11-28 sur le Mac** : §1 à §3, §7 (fusion sans re-signature : aucune clé GPG sur ce Mac) et §8 (TestFlight 1.0 (3), puis 1.0 (4)). §4 (captures) remplacé par les tests de l'auteur sur ses appareils ; §5 reste à faire par l'auteur. §6 tranché par l'auteur (voir `HANDOFF.md` §2). Ce guide reste comme méthode pour le prochain retour du PC.
 
