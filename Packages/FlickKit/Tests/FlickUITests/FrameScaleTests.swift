@@ -11,7 +11,7 @@ struct FrameScaleTests {
     @Test func frameScaleFollowsTheDesktopRootFontSize() {
         #expect(abs(FrameScale.factor(frame: true, width: 1920) - 1.275) < 0.0001) // Apple TV: 20.4 / 16
         #expect(FrameScale.factor(frame: true, width: 1000) == 15.3 / 16) // clamp low
-        #expect(FrameScale.factor(frame: true, width: 4000) == 34 / 16) // clamp high
+        #expect(FrameScale.factor(frame: true, width: 4000) == 34.0 / 16) // clamp high
     }
 
     @Test func frameMetricsScaleEveryLength() {
@@ -30,7 +30,7 @@ struct FrameScaleTests {
         let before = scale.factor
         defer { scale.update(frame: before != 1, width: 1920) }
         scale.update(frame: true, width: 4000)
-        #expect(scale.factor == 34 / 16)
+        #expect(scale.factor == 34.0 / 16)
         scale.update(frame: false, width: 4000)
         #expect(scale.factor == 1)
     }

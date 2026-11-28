@@ -45,16 +45,20 @@ import FlickTestSupport
         }
     }
 
+    private static func joinError(_ rest: SyncREST, code: String) async -> SyncError? {
+        do throws(SyncError) {
+            _ = try await rest.joinRoom(token: "t", code: code)
+            return nil
+        } catch {
+            return error
+        }
+    }
+
     @Test func restErrorsKeepTheServerCode() async throws {
         let base = URL(string: "https://flick.example.com/sync/")!
         func failure(_ status: Int, _ body: String, code: String = "ABC") async -> SyncError? {
             let rest = SyncREST(http: .stubbed { _ in (status, ["Content-Type": "application/json"], Data(body.utf8)) }, base: base)
-            do throws(SyncError) {
-                _ = try await rest.joinRoom(token: "t", code: code)
-                return nil
-            } catch {
-                return error
-            }
+            return await Self.joinError(rest, code: code)
         }
         #expect(await failure(409, #"{"error":{"code":"ROOM_FULL","message":"full"}}"#) == .server(code: "ROOM_FULL"))
         #expect(await failure(410, #"{"error":{"code":"ROOM_CLOSED","message":"closed"}}"#) == .server(code: "ROOM_CLOSED"))

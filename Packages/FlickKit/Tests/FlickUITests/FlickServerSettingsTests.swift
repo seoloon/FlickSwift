@@ -133,12 +133,16 @@ private let link = "flickserver://sync.example.com/?v=1&tls=1#k=bWFpbjpkZWZhdWx0
     @Test func cleanNeedsTwoPresses() {
         var clean = ClearArming()
         #expect(!clean.armed)
-        #expect(!clean.press() && clean.armed, "the first press only arms it")
+        var deleted = clean.press()
+        #expect(!deleted && clean.armed, "the first press only arms it")
         clean.disarm()
         #expect(!clean.armed, "it gives up by itself")
-        #expect(!clean.press())
-        #expect(clean.press() && !clean.armed, "the second press deletes, and arms nothing")
-        #expect(!clean.press(), "and the next one starts over")
+        deleted = clean.press()
+        #expect(!deleted)
+        deleted = clean.press()
+        #expect(deleted && !clean.armed, "the second press deletes, and arms nothing")
+        deleted = clean.press()
+        #expect(!deleted, "and the next one starts over")
         #expect(ClearArming.window == .seconds(4))
     }
     #endif

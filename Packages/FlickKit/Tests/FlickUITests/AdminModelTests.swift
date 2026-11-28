@@ -36,7 +36,7 @@ private final class FakeAdmin: AdminProvider, Sendable {
     func status() async -> ServerStatus { .unauthorized }
     func libraries() async throws -> [Library] { [] }
     func home() async throws -> [HomeRow] { [] }
-    func items(_ query: ItemQuery) async throws -> Page<MediaItem> { throw FlickError.unsupported("items") }
+    func items(_ query: ItemQuery) async throws -> FlickCore.Page<MediaItem> { throw FlickError.unsupported("items") }
     func item(_ id: ItemRef) async throws -> MediaItem { throw FlickError.unsupported("item") }
     func children(_ id: ItemRef, kind: ItemKind) async throws -> [MediaItem] { [] }
     func search(_ term: String, limit: Int) async throws -> [MediaItem] { [] }

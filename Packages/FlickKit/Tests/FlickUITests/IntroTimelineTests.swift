@@ -27,7 +27,7 @@ struct IntroTimelineTests {
         for frame in 0...IntroTimeline.frames {
             let v = IntroTimeline.values(frame: frame, height: 1080)
             let all = [v.stemRest, v.stemV, v.topX, v.topV, v.midX, v.midV, v.slide, v.out, v.wordScale, v.glow, v.sweep] + v.letters
-            #expect(all.allSatisfy(\.isFinite), "frame \(frame)")
+            #expect(all.allSatisfy { $0.isFinite }, "frame \(frame)")
         }
     }
 

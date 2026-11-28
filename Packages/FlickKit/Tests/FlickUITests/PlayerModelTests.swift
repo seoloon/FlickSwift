@@ -173,7 +173,7 @@ import AppKit
     #if os(macOS)
     /// *Fullscreen on play* is skipped in Flick Frame: it is already full screen.
     @Test func fullscreenOnPlayIsSkippedInFrame() async throws {
-        let f = try fixture { $0.playback.fullscreenOnPlay = true }
+        let f = try fixture(settings: { $0.playback.fullscreenOnPlay = true })
         _ = await inFrame(f)
         await started(f)
         #expect(!f.model.fullscreen)

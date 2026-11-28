@@ -92,7 +92,7 @@ private func exists(_ url: URL) -> Bool {
         for s in 1...3 {
             let season = MediaItem(id: ref("s\(s)"), kind: .season, title: "Season \(s)")
             children[series.id]?.append(season)
-            children[season.id] = (1...150).map { n in
+            children[season.id] = (1...150).map { (n: Int) -> MediaItem in
                 MediaItem(id: ref("e\(s)-\(n)"), kind: .episode, title: "Ep \(n)",
                           episode: EpisodeInfo(seriesTitle: "Show", seasonNumber: s, episodeNumber: n))
             }

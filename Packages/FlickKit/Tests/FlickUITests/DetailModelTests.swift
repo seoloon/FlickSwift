@@ -236,11 +236,11 @@ import FlickTestSupport
         #expect(button(MediaItem(id: ItemRef(server: LocalLibrary.serverID, key: "x"), kind: .movie, title: "L")) == .hidden, "already a download")
         #expect(button(MediaItem(id: ref, kind: .collection, title: "C")) == .hidden)
         #expect(button(MediaItem(id: ref, kind: .series, title: "S")) == .idle)
-        #expect(button(download(.active, offset: 420)) == .progress("Downloading · 42 %"))
-        #expect(button(download(.queued)) == .progress("Downloading · 0 %"))
-        #expect(button(download(.paused, offset: 420)) == .progress("Paused"))
-        #expect(button(download(.done)) == .done)
-        #expect(button(download(.done) { $0.missing = true }) == .idle, "the file is gone: download again")
+        #expect(button(movie, download(.active, offset: 420)) == .progress("Downloading · 42 %"))
+        #expect(button(movie, download(.queued)) == .progress("Downloading · 0 %"))
+        #expect(button(movie, download(.paused, offset: 420)) == .progress("Paused"))
+        #expect(button(movie, download(.done)) == .done)
+        #expect(button(movie, download(.done) { $0.missing = true }) == .idle, "the file is gone: download again")
     }
     #endif
 }

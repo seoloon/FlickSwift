@@ -3,7 +3,7 @@ import Foundation
 @testable import FlickUI
 
 @Suite struct LogReaderTests {
-    private func entry(_ seq: Int, _ category: String = "playback", _ level: LogLevel = .info, _ message: String = "m") -> LogEntry {
+    private func entry(_ seq: Int, _ category: String = "playback", _ level: LogLevel = .info, message: String = "m") -> LogEntry {
         LogEntry(seq: seq, time: Date(timeIntervalSince1970: Double(seq)), level: level, category: category, message: message)
     }
 
@@ -31,7 +31,7 @@ import Foundation
     }
 
     @Test func displayedEntriesAreRedacted() {
-        let shown = LogReader.shown([entry(1, message: "GET /x?token=abc&a=1")], area: .all, detail: "info")
+        let shown = LogReader.shown([self.entry(1, message: "GET /x?token=abc&a=1")], area: .all, detail: "info")
         #expect(shown.first?.message == "GET /x?token=***&a=1")
     }
 }

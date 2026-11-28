@@ -49,7 +49,7 @@ import FlickServer
         // Chat: off, empty, then messages.
         #expect(RoomParts.chatContent(room { $0.chatEnabled = false }) == .disabled)
         #expect(RoomParts.chatContent(room()) == .empty)
-        guard case .messages(let lines) = RoomParts.chatContent(r) else { return Issue.record("expected messages") }
+        guard case .messages(let lines) = RoomParts.chatContent(r) else { Issue.record("expected messages"); return }
         #expect(lines.map(\.text) == ["hi"])
     }
 
