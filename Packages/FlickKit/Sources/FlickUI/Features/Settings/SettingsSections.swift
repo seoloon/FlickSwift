@@ -6,6 +6,8 @@ import FlickPlayer
 /// goes through `AppModel.settings`, which saves it and applies it at once.
 struct SettingsRows: View {
     var section: SettingsSection
+    /// The tab of Flick Server.
+    var tab: String?
     var showLicences: () -> Void
     /// Opens another section (a row that points elsewhere).
     var open: (SettingsSection) -> Void
@@ -28,6 +30,7 @@ struct SettingsRows: View {
             DiagnosticsRows()
         case .profiles: ProfilesRows(actions: .of(app, window: router, keeping: true))
         case .metadata: MetadataRows()
+        case .flickserver: FlickServerRows(tab: tab)
         case .servers: EmptyView()
         }
     }

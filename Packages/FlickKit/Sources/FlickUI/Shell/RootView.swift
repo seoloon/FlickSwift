@@ -97,6 +97,8 @@ public struct RootView: View {
         .tint(.white)
         .preferredColorScheme(.dark)
         .task { await app.start() }
+        // A `flickserver://` link: Settings › Flick Server › Connection with the field filled (D-C5-9).
+        .onOpenURL { _ = router.openInvitation($0) }
         // The profile in use changed: this window goes back to Home (its
         // pages are built afresh by `RouteStack`), the player included;
         // the window whose Settings › Profiles made the change stays there,
@@ -113,6 +115,7 @@ public struct RootView: View {
             let args = ProcessInfo.processInfo.arguments
             if args.contains("-FlickDemoProfiles") || args.contains("-FlickDemoPickerPin") { app.showsPicker = true }
             if args.contains("-FlickDemoEditor") { router.go(.settings(section: SettingsSection.profiles.rawValue)) }
+            if args.contains("-FlickDemoDownloads") { router.go(.settings(section: "flickserver", tab: "downloads")) }
             if args.contains("-FlickDemoServers") { router.go(.settings(section: "servers")) }
             if let i = args.firstIndex(of: "-FlickDemoPreferences") {
                 router.go(.settings(section: i + 1 < args.count && args[i + 1] == "root" ? nil : "playback", personal: true))

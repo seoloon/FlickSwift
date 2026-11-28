@@ -1,3 +1,4 @@
+import Foundation
 import Observation
 import FlickCore
 
@@ -24,7 +25,8 @@ public enum Route: Hashable, Sendable {
     case genre(ItemKind, String)
     /// `personal`: "Your Preferences" (the desktop's `?personal=1`), only
     /// the sections saved for the profile in use.
-    case settings(section: String?, personal: Bool = false)
+    /// `tab`: the tab of Settings › Flick Server (`connection`, `watch`, `downloads`).
+    case settings(section: String?, personal: Bool = false, tab: String? = nil)
 
     /// The navigation entries: Back from their content does not leave them.
     var isTopLevel: Bool {
@@ -64,6 +66,10 @@ public final class Router {
 
     /// Section of each `path` entry, so Back restores the highlight.
     @ObservationIgnored private var sections: [String] = []
+
+    /// A `flickserver://` link that was opened (D-C5-9): Connection puts it in its
+    /// field, and nothing is saved until Connect. In memory only, until taken.
+    private(set) var invitationDraft: String?
 
     public init() {}
 
@@ -113,6 +119,22 @@ public final class Router {
         path.removeLast()
         sections.removeLast()
         section = sections.last ?? NavItems.section(for: root)
+    }
+
+    /// A `flickserver://` link opened from outside: Settings › Flick Server › Connection with the
+    /// field filled, never saved by this (a link from a web page must not replace the server silently).
+    @discardableResult
+    func openInvitation(_ url: URL) -> Bool {
+        guard url.scheme?.lowercased() == "flickserver" else { return false }
+        invitationDraft = url.absoluteString
+        go(.settings(section: SettingsSection.flickserver.rawValue, tab: FlickServerTab.connection.rawValue))
+        return true
+    }
+
+    /// The opened link, once: it is not kept after the field has it.
+    func takeInvitationDraft() -> String? {
+        defer { invitationDraft = nil }
+        return invitationDraft
     }
 
     /// The Back button (`goBack`): one step back, or Home when there is no

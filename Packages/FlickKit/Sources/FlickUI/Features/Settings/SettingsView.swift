@@ -1,12 +1,10 @@
 import SwiftUI
 
-/// The sections of Settings so far, in the desktop's order. The desktop's
-/// other sections (Flick Server, Controls) arrive with
-/// their chantier; General only holds *Start in Flick Frame*, so it is
+/// The sections of Settings, in the desktop's order. General only holds *Start in Flick Frame*, so it is
 /// listed where Flick Frame can be left (macOS, iPad), and Updates is
 /// dropped (spec §5). Ids and titles are the desktop's (`Settings.tsx`).
 enum SettingsSection: String, CaseIterable, Hashable, Sendable {
-    case general, appearance, playback, audio, video, subtitles, servers, metadata, profiles, network, controls, privacy, advanced
+    case general, appearance, playback, audio, video, subtitles, servers, metadata, flickserver, profiles, network, controls, privacy, advanced
 
     var title: String {
         switch self {
@@ -18,6 +16,7 @@ enum SettingsSection: String, CaseIterable, Hashable, Sendable {
         case .subtitles: L("Subtitles")
         case .servers: L("Servers")
         case .metadata: L("Metadata")
+        case .flickserver: L("Flick Server")
         case .profiles: L("Profiles")
         case .network: L("Network & Cache")
         case .controls: L("Controls")
@@ -31,7 +30,7 @@ enum SettingsSection: String, CaseIterable, Hashable, Sendable {
     init?(param: String?) {
         guard let param else { return nil }
         let moved = ["hdr": "video", "cache": "network", "performance": "appearance", "keyboard": "controls", "controller": "controls",
-                     "notifications": "privacy", "debug": "advanced"]
+                     "notifications": "privacy", "debug": "advanced", "watch": "flickserver", "downloads": "flickserver"]
         self.init(rawValue: moved[param] ?? param)
     }
 
@@ -101,6 +100,8 @@ struct SettingsView: View {
     var section: String?
     /// "Your Preferences" (`Route.settings(personal:)`): the profile's own sections.
     var personal = false
+    /// The tab of Flick Server (`Route.settings(tab:)`).
+    var tab: String?
     @Environment(AppModel.self) private var app
     @Environment(\.metrics) private var metrics
     /// The width this screen has (after the sidebar): the sections column needs room for the rows beside it.
@@ -230,7 +231,7 @@ struct SettingsView: View {
             ServersView(pane: PaneConfig(title: item.title, back: back, wide: wide))
         } else {
             SettingsPane(PaneConfig(title: item.title, back: back, wide: wide)) {
-                SettingsRows(section: item, showLicences: { licences = true }, open: { open($0) })
+                SettingsRows(section: item, tab: tab, showLicences: { licences = true }, open: { open($0) })
             }
         }
     }

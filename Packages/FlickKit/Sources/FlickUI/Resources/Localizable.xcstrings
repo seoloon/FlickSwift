@@ -20,6 +20,9 @@
     "%@ (Atmos/DTS:X objects not reproduced)" : {
 
     },
+    "%@ (not encrypted)" : {
+
+    },
     "%@ Mb/s" : {
 
     },
@@ -65,6 +68,9 @@
         }
       }
     },
+    "%@ of %@" : {
+
+    },
     "%@ passed through to %@" : {
       "localizations" : {
         "en" : {
@@ -76,6 +82,12 @@
       }
     },
     "%@ sent to the display" : {
+
+    },
+    "%@ · %@ left" : {
+
+    },
+    "%@ · %@/s" : {
 
     },
     "%@ · %lld %%" : {
@@ -167,6 +179,9 @@
           }
         }
       }
+    },
+    "%lld s" : {
+
     },
     "%lld sign-ins are no longer used by any profile. Remove them from this computer?" : {
 
@@ -389,6 +404,9 @@
     "Automatic uses the system player when it plays a file better: Dolby Vision, Atmos, Picture in Picture, AirPlay." : {
 
     },
+    "Available" : {
+
+    },
     "A–Z" : {
 
     },
@@ -441,6 +459,9 @@
     "Cancel" : {
 
     },
+    "Cancel and delete" : {
+
+    },
     "Capabilities" : {
 
     },
@@ -480,6 +501,9 @@
     "Checking…" : {
 
     },
+    "Checks the saved settings step by step and tells you what to fix. Nothing is created on the server." : {
+
+    },
     "Choose Who’s Watching…" : {
 
     },
@@ -504,10 +528,16 @@
     "Chosen in Playback, with the default audio." : {
 
     },
+    "Clean" : {
+
+    },
     "Clear artwork cache" : {
 
     },
     "Clip" : {
+
+    },
+    "Clock" : {
 
     },
     "Close" : {
@@ -540,10 +570,16 @@
     "Confirm the PIN" : {
 
     },
+    "Connect" : {
+
+    },
     "Connect a server to start" : {
 
     },
     "Connected" : {
+
+    },
+    "Connected to %@" : {
 
     },
     "Connecting…" : {
@@ -556,6 +592,9 @@
 
     },
     "Controls" : {
+
+    },
+    "Could not be downloaded" : {
 
     },
     "Could not load Home" : {
@@ -580,6 +619,15 @@
 
     },
     "Decisions" : {
+
+    },
+    "Defaults to your profile name" : {
+
+    },
+    "Delete all downloads" : {
+
+    },
+    "Delete everything?" : {
 
     },
     "Detailed" : {
@@ -675,10 +723,37 @@
     "Dolby Vision processed locally, output as %@" : {
 
     },
+    "Download over cellular" : {
+
+    },
+    "Downloaded" : {
+
+    },
+    "Downloaded on this computer" : {
+
+    },
+    "Downloaded on this device" : {
+
+    },
+    "Downloaded · %@" : {
+
+    },
+    "Downloads" : {
+
+    },
+    "Downloads are kept in Flick's own data folder. Deleting a download frees its space at once." : {
+
+    },
+    "Downloads go through your Flick Server. Add its invitation link in the Connection tab first." : {
+
+    },
     "Edit" : {
 
     },
     "Enable passthrough" : {
+
+    },
+    "Enable watch together" : {
 
     },
     "Ends at %@" : {
@@ -723,6 +798,9 @@
     "Everything" : {
 
     },
+    "Everything checks out. Watch together is ready to use." : {
+
+    },
     "Exclusive mode" : {
 
     },
@@ -738,7 +816,22 @@
     "External" : {
 
     },
+    "Failed" : {
+
+    },
     "Favourites" : {
+
+    },
+    "Files are fetched through your Flick Server, a piece at a time, and resume by themselves after a network drop or a restart. Open a title and use its download button; for a series, every episode is added." : {
+
+    },
+    "Flick Server" : {
+
+    },
+    "FlickDD · Queue" : {
+
+    },
+    "Folder" : {
 
     },
     "Free key at themoviedb.org › Settings › API. Used for biographies, photos and filmographies on person pages." : {
@@ -922,6 +1015,12 @@
     "Intros and recaps" : {
 
     },
+    "Invitation" : {
+
+    },
+    "Invitation link" : {
+
+    },
     "Keep" : {
 
     },
@@ -940,16 +1039,82 @@
     "Logs" : {
 
     },
+    "Name shown to others" : {
+
+    },
+    "No Flick Server is set up yet: add its invitation link in the Connection tab." : {
+
+    },
+    "No downloaded titles yet." : {
+
+    },
     "No entries yet." : {
 
     },
     "Normal" : {
 
     },
+    "Not set up" : {
+
+    },
+    "Nothing is downloading." : {
+
+    },
+    "Nothing was saved: the server didn't answer or isn't ready yet. Check the link, then try again." : {
+
+    },
     "Open diagnostics" : {
 
     },
+    "Open folder" : {
+
+    },
+    "Passed" : {
+
+    },
+    "Paste the invitation link from your Flick Server's administrator: it holds the address and the key, and serves watch together and downloads alike. It is stored in the system keychain." : {
+
+    },
+    "Paused · %@" : {
+
+    },
     "Probe Again" : {
+
+    },
+    "Remove Link" : {
+
+    },
+    "Replace with a new link" : {
+
+    },
+    "Server reachable" : {
+
+    },
+    "Server ready" : {
+
+    },
+    "Sign-in key" : {
+
+    },
+    "Skipped" : {
+
+    },
+    "Starting…" : {
+
+    },
+    "Status" : {
+
+    },
+    "Storage" : {
+
+    },
+    "Test Connection" : {
+
+    },
+    "Testing…" : {
+
+    },
+    "The file is no longer there" : {
 
     },
     "This Computer" : {
@@ -958,10 +1123,37 @@
     "This Device" : {
 
     },
+    "This server is reached without encryption across the Internet: your sign-in tokens travel in the clear. Ask for an https link." : {
+
+    },
+    "Time left for everything" : {
+
+    },
+    "Used" : {
+
+    },
+    "Waiting to start" : {
+
+    },
     "Watch" : {
 
     },
     "Watch Room" : {
+
+    },
+    "Watch Together" : {
+
+    },
+    "Watch the same title as friends, each playing from their own server. Only the room and the playback position are shared: never your library or your sign-ins." : {
+
+    },
+    "Watch together needs your Flick Server: add its invitation link in the Connection tab first." : {
+
+    },
+    "Wi-Fi only by default. A change applies the next time Flick opens." : {
+
+    },
+    "You" : {
 
     },
     "last run: %@" : {
