@@ -41,6 +41,7 @@ public enum SyncConnection {
         // `path`, not `percentEncodedPath`: the setter encodes instead of trapping on a hostile string.
         parts.path = prefix + wsPath
         parts.query = nil
+        parts.fragment = nil
         guard let url = parts.url else { throw .protocol("unexpected websocket path") }
         return url
     }
@@ -105,7 +106,7 @@ public struct SyncREST: Sendable {
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         let data: Data
         let response: HTTPURLResponse
-        do {
+        do throws(URLError) {
             (data, response) = try await http.exchange(request)
         } catch {
             // Only the kind: the description could carry the room code.

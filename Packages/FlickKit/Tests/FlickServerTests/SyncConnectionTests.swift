@@ -34,7 +34,7 @@ import FlickTestSupport
             == "wss://flick.example.com/sync/api/v1/rooms/ABC/ws")
         let deep = URL(string: "http://h:8080/a/b/")!
         #expect(try SyncConnection.wsURL(base: deep, wsPath: "/api/v1/rooms/ABC/ws").absoluteString == "ws://h:8080/a/b/api/v1/rooms/ABC/ws")
-        // The prefix cannot be used to smuggle a different path in.
+        // A path outside /api/v1/rooms/ is refused, even one that starts with the base's prefix.
         #expect(throws: SyncError.self) { try SyncConnection.wsURL(base: base, wsPath: "/sync/../x") }
     }
 
