@@ -10,11 +10,21 @@ final class FakeKeychain: KeychainAPI, @unchecked Sendable {
     var entitled: Bool
     var dataProtection: [String: Data] = [:]
     var legacy: [String: Data] = [:]
+    /// A sandboxed, entitled app on recent macOS: a query without the data
+    /// protection flag reaches the data protection keychain too (the logs
+    /// show every call going to `SecItem…_ios`).
+    var unified = false
 
-    init(entitled: Bool) { self.entitled = entitled }
+    init(entitled: Bool, unified: Bool = false) {
+        self.entitled = entitled
+        self.unified = unified
+    }
+
+    private func routed(_ dp: Bool) -> Bool { dp || (unified && entitled) }
 
     func set(_ data: Data, key: String, dataProtection dp: Bool) -> OSStatus {
-        lock.withLock {
+        let dp = routed(dp)
+        return lock.withLock {
             if dp {
                 guard entitled else { return errSecMissingEntitlement }
                 dataProtection[key] = data
@@ -24,7 +34,8 @@ final class FakeKeychain: KeychainAPI, @unchecked Sendable {
     }
 
     func get(key: String, dataProtection dp: Bool) -> (status: OSStatus, data: Data?) {
-        lock.withLock {
+        let dp = routed(dp)
+        return lock.withLock {
             // Unentitled, the data protection keychain just finds nothing.
             let found = dp ? (entitled ? dataProtection[key] : nil) : legacy[key]
             return found.map { (errSecSuccess, $0) } ?? (errSecItemNotFound, nil)
@@ -32,7 +43,8 @@ final class FakeKeychain: KeychainAPI, @unchecked Sendable {
     }
 
     func delete(key: String, dataProtection dp: Bool) -> OSStatus {
-        lock.withLock {
+        let dp = routed(dp)
+        return lock.withLock {
             if dp {
                 guard entitled else { return errSecMissingEntitlement }
                 return dataProtection.removeValue(forKey: key) == nil ? errSecItemNotFound : errSecSuccess
@@ -65,6 +77,19 @@ final class FakeKeychain: KeychainAPI, @unchecked Sendable {
         try backend.remove(key: "k")
         #expect(try backend.get(key: "k") == nil)
         #expect(fake.legacy.isEmpty && fake.dataProtection.isEmpty)
+    }
+
+    /// TestFlight 1.0 (3) on macOS: the token was written, then the clean-up
+    /// of the "legacy" copy, which reached the same keychain, deleted it.
+    @Test func aSaveSurvivesWhenBothKeychainsAreOne() throws {
+        let fake = FakeKeychain(entitled: true, unified: true)
+        let backend = KeychainBackend(api: fake)
+        try backend.set("t1", key: "k")
+        #expect(try backend.get(key: "k") == "t1")
+        try backend.set("t2", key: "k")
+        #expect(try backend.get(key: "k") == "t2")
+        try backend.remove(key: "k")
+        #expect(try backend.get(key: "k") == nil)
     }
 
     @Test func removeClearsBothKeychains() throws {

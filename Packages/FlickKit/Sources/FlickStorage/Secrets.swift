@@ -104,17 +104,18 @@ public struct KeychainBackend: SecretsBackend {
 
     public func set(_ secret: String, key: String) throws {
         let data = Data(secret.utf8)
+        #if os(macOS)
+        // An older copy in the legacy keychain must not outlive this one, so
+        // it goes first: in a sandboxed, entitled app a query without the
+        // data protection flag reaches the data protection keychain too, and
+        // deleting after the save erased the token just saved (TestFlight
+        // 1.0 (3): "Sign in again" after every relaunch).
+        _ = api.delete(key: key, dataProtection: false)
+        #endif
         var status = api.set(data, key: key, dataProtection: true)
         #if os(macOS)
         if status == errSecMissingEntitlement {
             status = api.set(data, key: key, dataProtection: false)
-            guard status == errSecSuccess else { throw saveError(status) }
-            _ = api.delete(key: key, dataProtection: true)
-            return
-        }
-        if status == errSecSuccess {
-            // An older copy in the legacy keychain must not outlive this one.
-            _ = api.delete(key: key, dataProtection: false)
         }
         #endif
         guard status == errSecSuccess else { throw saveError(status) }
