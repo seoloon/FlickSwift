@@ -530,8 +530,9 @@ final class RemoteNavigationTests: XCTestCase {
         for _ in 0..<8 where focusedLabel != "Crime" { press(.right) }
         XCTAssertEqual(focusedLabel, "Crime")
         var trail: [String] = []
-        for _ in 0..<12 where !app.searchFields.firstMatch.hasFocus && !app.keyboards.firstMatch.exists { press(.up); trail.append(focusedLabel) }
-        XCTAssertTrue(app.searchFields.firstMatch.hasFocus || app.keyboards.firstMatch.exists, "up from the right reaches the search field (focus went \(trail))")
+        for _ in 0..<12 where !app.searchFields.firstMatch.hasFocus && !app.keyboards.firstMatch.buttons[focusedLabel].hasFocus { press(.up); trail.append(focusedLabel) }
+        XCTAssertFalse(["Crime", "Action"].contains(focusedLabel) || isBarEntry(focusedLabel), "focus left the genres without reaching the bar")
+        XCTAssertTrue(app.searchFields.firstMatch.hasFocus || app.keyboards.firstMatch.buttons[focusedLabel].hasFocus, "up from the right reaches the search field (focus went \(trail))")
     }
 
     /// The player's Playback Info with its technical details (the info
@@ -784,7 +785,7 @@ final class RemoteNavigationTests: XCTestCase {
     private func goToSearchField() {
         for _ in 0..<6 where !isBarEntry(focusedLabel) { press(.up) }
         for _ in 0..<6 where focusedLabel != "Search" { press(.right) }
-        for _ in 0..<4 where !app.searchFields.firstMatch.hasFocus && !app.keyboards.firstMatch.exists { press(.down) }
+        for _ in 0..<4 where !app.searchFields.firstMatch.hasFocus { press(.down) }
     }
 
     /// The system keyboard covers the app while typing: Menu returns to it.

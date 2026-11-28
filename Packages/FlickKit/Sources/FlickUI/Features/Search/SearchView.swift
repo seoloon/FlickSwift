@@ -29,21 +29,21 @@ struct SearchView: View {
             VStack(alignment: .leading, spacing: 32) {
                 VStack(alignment: .leading, spacing: 32) {
                     if showsField {
-                    PageHeader(L("Search"))
-                    FlickTextField(L("Titles, people, collections"), text: $model.term, kind: .search,
-                                   prompt: L("Titles, people, collections"), large: true, autofocus: Self.autofocus)
-                        .frame(maxWidth: 672)
-                        // tvOS: the whole row, so "down" from any entry of the bar reaches the field.
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .tvFocusSection()
+                        PageHeader(L("Search"))
+                        FlickTextField(L("Titles, people, collections"), text: $model.term, kind: .search,
+                                       prompt: L("Titles, people, collections"), large: true, autofocus: Self.autofocus)
+                            .frame(maxWidth: 672)
+                            // tvOS: the whole row, so "down" from any entry of the bar reaches the field.
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .tvFocusSection()
                     }
                     results
                 }
                 .padding(.horizontal, metrics.gutter)
                 if model.showsGenres { discover }
             }
-            // Inline keyboard: the system's search bar already sits at the top.
-            .padding(.top, showsField ? metrics.pageTop : 0)
+            // Clears the Flick Frame bar, over the system search field too (tune from the capture).
+            .padding(.top, metrics.pageTop)
             .padding(.bottom, 96)
         }
         // Once the stored servers are connected: before that every answer is empty.
@@ -54,7 +54,7 @@ struct SearchView: View {
     }
 
     /// The desktop focuses the field on arrival. On macOS and iPad; not on
-    /// iPhone, where the keyboard would cover the genres, nor on tvOS.
+    /// iPhone, where the keyboard would cover the genres, nor on tvOS (its field, when `inlineKeyboard` is off).
     private static var autofocus: Bool {
         #if os(macOS)
         true
