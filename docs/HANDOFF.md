@@ -1,8 +1,58 @@
 # Flick Swift — Passation de session
 
-> Rédigé le 2026-11-15 à la fin du chantier 1, mis à jour le 2026-11-21 à la fin du chantier 3.
+> Rédigé le 2026-11-15 à la fin du chantier 1, mis à jour le 2026-11-21 à la fin du chantier 3,
+> puis le 2026-11-28 avant un passage temporaire sur le PC de l'auteur (voir §0).
 > À lire en entier avant de toucher au dépôt. Ce document dit où on en est,
 > ce qui a été décidé, les règles à respecter et quoi faire ensuite.
+
+## 0. Passage PC ↔ Mac (2026-11-28)
+
+L'auteur reprend temporairement le travail sur son PC, puis reviendra sur le Mac.
+Le dépôt est poussé sur `origin` = `https://github.com/seoloon/FlickSwift.git`
+(privé, branche `main`). Le Mac de développement reste la référence pour compiler.
+
+**Ce qui n'est PAS dans git (reste seulement sur le Mac) :**
+
+- `AppleDev/` : certificats, profils et clé d'API d'envoi (secrets, jamais commités) ;
+- `.env.local` : identifiants du serveur Jellyfin de test (secrets) ;
+- `.superpowers/` : captures d'écran (~110 Mo) et journaux SDD complets (briefs,
+  rapports, diffs de relecture). Les deux journaux `progress.md` (qui **font foi**)
+  et `task-21-report.md` sont recopiés dans `docs/superpowers/journals/`
+  (identifiants de clé masqués) ;
+- la mémoire de l'assistant (`~/.claude/projects/...`) : son contenu utile est
+  repris dans ce document (§2, §3, §4 et « Notes de la mémoire » ci-dessous).
+
+**Sur le PC (Windows) :** pas de Xcode, donc ni compilation ni tests Swift.
+On peut y écrire des plans (chantier 4), de la doc, le registre de parité, ou
+du code Swift non compilé (à vérifier au retour sur le Mac). `.gitattributes`
+force les fins de ligne LF (scripts, `project.pbxproj`, `.xcstrings`) : ne pas
+le contourner. Ne jamais recréer `.env.local` ni `AppleDev/` dans le dépôt.
+
+**Au retour sur le Mac, dans l'ordre :**
+
+1. `cd /Users/seoloon/Documents/FlickSwift && git status` (doit être propre), puis `git pull` ;
+2. lire les commits faits sur le PC (`git log --oneline c947e56..HEAD` ou plus récent) ;
+3. si du Swift a été modifié sur le PC : `swift test --package-path Packages/FlickKit --scratch-path "$SCRATCH/swiftpm"`
+   et `scripts/build-all.sh` (trois SDK, sans avertissement) avant toute autre chose ;
+4. vérifier que `.env.local` et `AppleDev/` sont toujours là (ils ne passent pas par git) ;
+5. reprendre au §6.
+
+**Notes de la mémoire de l'assistant (sans secret) :**
+
+- Compte Apple prêté : ne toucher que `com.seoloon.flick` ; ne jamais créer,
+  révoquer ou modifier certificats, identifiants, appareils ou profils ; si la
+  signature exige un certificat ou une étape de distribution, dire à l'auteur
+  quoi demander à l'ami. Chaque envoi TestFlight demande le feu vert de l'auteur.
+  Clé d'API individuelle (identifiant dans la mémoire du Mac et dans le nom du
+  fichier `.p8` de `AppleDev/`). Si un export échoue avec « Cloud signing
+  permission error », l'auteur passera en signature manuelle avec un CSR.
+- Disque du Mac petit (~228 Go, souvent < 40 Go libres ; il est déjà tombé à
+  0 octet) : l'assistant nettoie lui-même les caches régénérables, garde un
+  seul jeu de caches (`$SCRATCH/dd`, `spm`, `swiftpm`), vérifie `df -h /`
+  avant les grosses compilations ; ne jamais supprimer archives signées,
+  `AppleDev/`, le dépôt ; demander avant d'effacer des simulateurs (~15 Go).
+- Méthode : un chantier à la fois avec superpowers:subagent-driven-development ;
+  l'auteur parle français.
 
 ## 1. Le projet en une minute
 
@@ -21,8 +71,9 @@ FlickDD), et un rendu cloné au millimètre.
 | Plan du chantier 2 (fait) | `docs/superpowers/plans/2026-11-15-chantier-2-lecteur.md` |
 | Plan du chantier 3 (fait) | `docs/superpowers/plans/2026-11-20-chantier-3-profils.md` |
 | Registre de parité | `docs/parity.md` (une ligne par élément du desktop, colonne Chantier 1-5, statut `todo` / `ported` / `adapted (raison)` / `dropped (raison)`) |
-| Journal d'exécution du chantier 2 (décisions, avancement : **fait foi**) | `.superpowers/sdd/2026-11-15-chantier-2-lecteur/progress.md` (ignoré par git) |
-| Journal d'exécution du chantier 3 (décisions R-C3-x, points mineurs reportés : **fait foi**) | `.superpowers/sdd/2026-11-20-chantier-3-profils/progress.md` (ignoré par git) |
+| Journal d'exécution du chantier 2 (décisions, avancement : **fait foi**) | `docs/superpowers/journals/chantier-2-lecteur-progress.md` (copie ; dossier complet dans `.superpowers/sdd/2026-11-15-chantier-2-lecteur/`, ignoré par git, Mac seulement) |
+| Journal d'exécution du chantier 3 (décisions R-C3-x, points mineurs reportés : **fait foi**) | `docs/superpowers/journals/chantier-3-profils-progress.md` (copie ; dossier complet dans `.superpowers/sdd/2026-11-20-chantier-3-profils/`, Mac seulement) |
+| Vérifications de l'auteur sur ses appareils (chantier 2) | `docs/superpowers/journals/chantier-2-task-21-report.md` |
 | Captures finales du chantier 1 (4 plateformes × 5 écrans) | `.superpowers/screenshots/chantier-1/` (ignoré par git) |
 | Captures du chantier 3 (finales : dossier `final/`) | `.superpowers/screenshots/chantier-3/final/` (ignoré par git) |
 
@@ -53,8 +104,8 @@ L'auteur parle français. Les réponses se font en français, le code et les com
 - **Chantier 1 fusionné dans `main`** le 2026-11-15 (avance rapide jusqu'à `7d2d92a`, après relecture finale et une vague de corrections relue). La branche `chantier-1-socle` est supprimée.
 - **Chantier 2 terminé** sur la branche `chantier-2-lecteur` (partie de `main` à `7d2d92a`, tête `d6a8944`) : 21 tâches du plan + la tâche 21a (touches multimédia, écran verrouillé, Centre de contrôle) ajoutée par le contrôleur, chacune relue ; relecture finale de toute la branche + une vague de corrections relue. **Fusionné dans `main`** le 2026-11-20 (avance rapide jusqu'à `9f0dda7`), suivi de la tâche 21b (son multicanal vers un ampli sur Apple TV) et de `scripts/run.sh`.
 - **Chantier 3 terminé** sur la branche `chantier-3-profils` : 18 tâches, chacune relue (les 16 du plan, plus la tâche 17, navigation tvOS à la Siri Remote et tests d'interface `FlickTVUITests`, et la tâche 18, cadrage des images dans leurs cartes, ajoutées par R-C3-5 pour les blocages B1 et B2 signalés par l'auteur), puis relecture finale de la branche et une vague de corrections. Elle contient aussi `main` (fusion `432b1b2` : icônes, manifeste de confidentialité, signature Release, option `CONFIGURATION` de `build-all`, `ExportOptions-*.plist`). Registre de parité : zéro `todo` pour le chantier 3. **Fusionné dans `main`** le 2026-11-21 (avance rapide jusqu'à `e55990c`) ; branche supprimée. Puis `7e68ef7` : catégorie Mac App Store (Divertissement).
-- **Aucun push** n'a été fait (le dépôt n'a pas de remote).
-- `FlickSwift.xcodeproj/xcuserdata/.../xcschememanagement.plist` est modifié localement par l'auteur. On le laisse hors de tout commit.
+- **Remote** : `origin` = `https://github.com/seoloon/FlickSwift.git` (privé), premier push le 2026-11-28.
+- `FlickSwift.xcodeproj/xcuserdata/` n'est plus suivi par git depuis le 2026-11-28 (réglages propres à l'utilisateur, déjà dans `.gitignore`) ; le fichier local reste en place.
 - `.env.local`, ignoré par git, contient l'adresse, l'utilisateur et le mot de passe du **serveur Jellyfin de test** (Seoflix, Jellyfin 12.1). Ces valeurs ne doivent jamais être affichées ni commitées.
 
 ### Ce que le chantier 1 contient (19 tâches, toutes relues)
