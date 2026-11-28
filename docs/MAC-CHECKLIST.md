@@ -1,5 +1,7 @@
 # Retour sur le Mac : guide pour Claude
 
+> **Fait le 2026-11-28 sur le Mac** : §1 à §3, §7 (fusion sans re-signature : aucune clé GPG sur ce Mac) et §8 (TestFlight 1.0 (3), puis 1.0 (4)). §4 (captures) remplacé par les tests de l'auteur sur ses appareils ; §5 reste à faire par l'auteur. §6 tranché par l'auteur (voir `HANDOFF.md` §2). Ce guide reste comme méthode pour le prochain retour du PC.
+
 > Écrit le 2026-11-28 sur le PC de l'auteur, à la fin des chantiers 4 et 5.
 > **Rien de ces deux chantiers n'a été compilé ni exécuté** (pas de Xcode sur le PC).
 > Les relectures ont seulement lu le code : attends-toi à des erreurs de compilation.
