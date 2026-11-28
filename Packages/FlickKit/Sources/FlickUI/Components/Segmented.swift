@@ -84,6 +84,7 @@ struct Segmented<T: Hashable>: View {
                         .flickAnimation(Motion.focus, value: active)
                         .onChange(of: active) { _, new in onActive(new) }
                 }
+                .touchTarget(CGSize(width: TouchTarget.minimum, height: (size == .sm ? 32 : 36).ui))
             }
             .buttonStyle(FlickPressStyle(pressedScale: 0.97))
             .tint(.white)

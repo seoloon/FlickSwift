@@ -246,6 +246,24 @@ struct SelectRow<T: Hashable>: View {
     }
 
     var body: some View {
+        #if os(iOS)
+        // A touch opens the system menu, current value checked; the row's own tap is inert.
+        RowShell(label: label, hint: hint, action: nil, onArrow: cycle) { _ in
+            Text(current)
+            Image(systemName: "chevron.up.chevron.down").font(.flick(size: 12, weight: .semibold)).opacity(0.6)
+        }
+        .overlay {
+            Menu {
+                Picker(label, selection: $selection) {
+                    ForEach(options, id: \.value) { Text(verbatim: $0.label).tag($0.value) }
+                }
+            } label: { Color.clear.contentShape(Rectangle()) }
+        }
+        .accessibilityValue(current)
+        .accessibilityAdjustableAction { direction in
+            cycle(direction == .increment ? 1 : -1)
+        }
+        #else
         RowShell(label: label, hint: hint, action: click, onArrow: cycle) { focused in
             SelectValue(current: current, focused: focused) { cycle(-1) }
         }
@@ -257,6 +275,7 @@ struct SelectRow<T: Hashable>: View {
         .flickDialog(isPresented: $listing, title: label) {
             OptionListTV(title: label, options: options, selection: $selection) { listing = false }
         }
+        #endif
         #endif
     }
 
@@ -272,6 +291,7 @@ struct SelectRow<T: Hashable>: View {
                     .font(.flick(size: 12, weight: .semibold))
                     .frame(width: 24, height: 24)
                     .contentShape(Circle())
+                    .touchTarget(CGSize(width: 24, height: 24))
                     .onTapGesture(perform: back)
                     .opacity(focused || hovering ? 1 : 0)
                 Text(current)

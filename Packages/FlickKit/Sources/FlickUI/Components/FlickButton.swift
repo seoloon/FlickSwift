@@ -62,6 +62,7 @@ struct FlickButton: View {
             FlickInteractive { active in
                 content(active: active)
             }
+            .touchTarget(CGSize(width: size.isIcon ? size.height : TouchTarget.minimum, height: size.height))
         }
         .buttonStyle(FlickPressStyle())
         .tint(.white)

@@ -139,6 +139,7 @@ private struct SidebarButtonStyle: ButtonStyle {
                 }
             }
             .contentShape(Rectangle())
+            .touchTarget(CGSize(width: TouchTarget.minimum, height: 40))
             .scaleEffect(configuration.isPressed ? 0.97 : focused ? 1.04 : 1)
             .flickAnimation(Motion.focus, value: focused)
             .flickAnimation(.easeOut(duration: 0.2), value: hovering)
