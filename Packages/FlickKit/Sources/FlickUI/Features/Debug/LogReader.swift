@@ -97,11 +97,13 @@ struct LogReader: Sendable {
         for case let e as OSLogEntryLog in raw where e.date > from {
             out.append(LogEntry(seq: 0, time: e.date, level: Self.level(e.level), category: e.category, message: e.composedMessage))
         }
-        return cursor.withLock { c in
-            for i in out.indices { c.seq += 1; out[i].seq = c.seq }
-            if let last = out.last { c.last = last.time }
-            return out
+        let count = out.count, lastTime = out.last?.time
+        let first = cursor.withLock { c in
+            defer { c.seq += count; if let lastTime { c.last = lastTime } }
+            return c.seq + 1
         }
+        for i in out.indices { out[i].seq = first + i }
+        return out
     }
 
     /// The 500 most recent entries at or above `detail`, newest first, with

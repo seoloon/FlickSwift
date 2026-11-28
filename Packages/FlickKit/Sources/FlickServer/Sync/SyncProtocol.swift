@@ -362,7 +362,7 @@ public enum ClientMessage: Equatable, Sendable {
         // NaN and infinities have no JSON form: serde writes them as null, which is then dropped.
         p.clientTime = p.clientTime.flatMap(finite); p.rttMs = p.rttMs.flatMap(finite)
         p.position = p.position.flatMap(finite); p.rate = p.rate.flatMap(finite)
-        p.media?.durationSecs = p.media?.durationSecs.flatMap(finite)
+        if let duration = p.media?.durationSecs { p.media?.durationSecs = finite(duration) }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
         // Only strings, integers, booleans and finite doubles: encoding cannot fail.

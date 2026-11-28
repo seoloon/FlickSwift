@@ -78,7 +78,7 @@ struct AdminView: View {
                 .tvFocusSection()
             }
             section(L("Scheduled Tasks"), o.tasks) { tasks in
-                rows(tasks.map { TaskRow(task: $0) { Task { await model.runTask($0) } } })
+                rows(tasks.map { TaskRow(task: $0) { task in Task { await model.runTask(task) } } })
                     .tvFocusSection()
             }
             section(L("Users"), o.users) { users in
