@@ -87,13 +87,13 @@ struct Positioned: View {
 
     /// Where the picture is drawn inside a box of `box` size: scaled to fit or
     /// fill, positioned by `anchor` (centred by default).
-    static func placement(_ image: CGSize, in box: CGSize, _ mode: ContentMode, _ anchor: UnitPoint) -> CGRect {
+    nonisolated static func placement(_ image: CGSize, in box: CGSize, _ mode: ContentMode, _ anchor: UnitPoint) -> CGRect {
         let size = scaled(image, into: box, mode)
         return CGRect(x: (box.width - size.width) * anchor.x, y: (box.height - size.height) * anchor.y,
                       width: size.width, height: size.height)
     }
 
-    static func scaled(_ image: CGSize, into box: CGSize, _ mode: ContentMode) -> CGSize {
+    nonisolated static func scaled(_ image: CGSize, into box: CGSize, _ mode: ContentMode) -> CGSize {
         guard image.width > 0, image.height > 0 else { return box }
         let ratios = (box.width / image.width, box.height / image.height)
         let scale = mode == .fill ? max(ratios.0, ratios.1) : min(ratios.0, ratios.1)

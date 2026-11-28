@@ -53,7 +53,7 @@ struct Shelf<Action: View>: View {
                     .padding(.top, 24)
                     .padding(.bottom, 40)
                     // The focused card along the shelf, then the shelf down the page.
-                    .environment(\.scrollTarget, { id in
+                    .environment(\.scrollTarget, ScrollTarget { id in
                         withAnimation(Motion.reduced(Motion.panel, intensity: intensity, reduceMotion: reduceMotion)) { proxy.scrollTo(id) }
                         pageTarget?(rowID)
                     })

@@ -32,7 +32,7 @@ struct ScreenScroll<Content: View>: View {
         ScrollView(.vertical) {
             content.frame(maxWidth: .infinity, alignment: .leading)
                 // The spatial focus's target, by the least scroll that shows it (`scrollIntoView`, "nearest").
-                .environment(\.scrollTarget, { id in
+                .environment(\.scrollTarget, ScrollTarget { id in
                     withAnimation(Motion.reduced(Motion.panel, intensity: intensity, reduceMotion: reduceMotion)) { proxy.scrollTo(id) }
                 })
         }

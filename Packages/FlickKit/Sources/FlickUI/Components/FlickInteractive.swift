@@ -87,7 +87,14 @@ extension EnvironmentValues {
     /// switch raise it, and only the top one is reachable.
     @Entry var focusLayer = 0
     /// Brings a target into view (the `ScrollViewReader`s of `Shelf` and `ScreenScroll`).
-    @Entry var scrollTarget: (@MainActor (AnyHashable) -> Void)? = nil
+    @Entry var scrollTarget: ScrollTarget? = nil
+}
+
+/// Brings a target into view: set by a `ScrollViewReader`, called with the target's id.
+struct ScrollTarget {
+    let scroll: @MainActor (AnyHashable) -> Void
+    init(_ scroll: @escaping @MainActor (AnyHashable) -> Void) { self.scroll = scroll }
+    @MainActor func callAsFunction(_ id: AnyHashable) { scroll(id) }
 }
 
 /// The shown spatial focus is on a target inside (Norigin's `hasFocusedChild`).
