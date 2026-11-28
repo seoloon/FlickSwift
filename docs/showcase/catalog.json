@@ -1,0 +1,374 @@
+{
+  "server": {
+    "name": "Studio",
+    "kind": "jellyfin"
+  },
+  "items": [
+    {
+      "id": "sintel",
+      "kind": "movie",
+      "title": "Sintel",
+      "year": 2010,
+      "runtimeMin": 15,
+      "genres": [
+        "Fantasy",
+        "Adventure",
+        "Animation"
+      ],
+      "tagline": "A girl, a dragon, and the lengths she will go to.",
+      "overview": "Sintel tells the story of a friendship between a girl named Sintel, a baby dragon and the desperate lengths she will go to when that friendship is taken from her.",
+      "played": false,
+      "positionMin": 0,
+      "favorite": true,
+      "cast": [
+        {
+          "name": "Halina Reijn",
+          "character": "Sintel (voice)"
+        },
+        {
+          "name": "Thom Hoffman",
+          "character": "Shaman (voice)"
+        }
+      ],
+      "video": "video/sintel.mkv"
+    },
+    {
+      "id": "tears-of-steel",
+      "kind": "movie",
+      "title": "Tears of Steel",
+      "year": 2012,
+      "runtimeMin": 12,
+      "genres": [
+        "Science Fiction",
+        "Action"
+      ],
+      "overview": "A live-action and CGI short written and directed by Ian Hubert. It chronicles a meeting between two people, recreated from the past, in an attempt to stop the present robot apocalypse.",
+      "played": false,
+      "positionMin": 4,
+      "favorite": false,
+      "cast": [
+        {
+          "name": "Derek de Lint",
+          "character": "Old Thom"
+        }
+      ],
+      "crew": [
+        {
+          "name": "Ian Hubert",
+          "job": "Director"
+        }
+      ]
+    },
+    {
+      "id": "big-buck-bunny",
+      "kind": "movie",
+      "title": "Big Buck Bunny",
+      "year": 2008,
+      "runtimeMin": 10,
+      "genres": [
+        "Comedy",
+        "Animation",
+        "Family"
+      ],
+      "overview": "Tired of being picked on by Frankie the squirrel and his band of puny forest creatures, a big-hearted bunny finally decides to fight back.",
+      "played": false,
+      "positionMin": 6,
+      "favorite": false
+    },
+    {
+      "id": "cosmos-laundromat",
+      "kind": "movie",
+      "title": "Cosmos Laundromat",
+      "year": 2015,
+      "runtimeMin": 12,
+      "genres": [
+        "Fantasy",
+        "Comedy",
+        "Animation"
+      ],
+      "overview": "On a desolate island, a suicidal sheep named Franck meets his fate in a quirky salesman, who offers him the gift of a lifetime. The first cycle of Blender's most ambitious open movie.",
+      "played": false,
+      "positionMin": 0,
+      "favorite": false
+    },
+    {
+      "id": "spring",
+      "kind": "movie",
+      "title": "Spring",
+      "year": 2019,
+      "runtimeMin": 8,
+      "genres": [
+        "Fantasy",
+        "Animation"
+      ],
+      "overview": "A shepherd girl and her dog face ancient spirits in order to continue the cycle of life. A poetic short written and directed by Andy Goralczyk, inspired by his childhood in the mountains of Germany.",
+      "played": true,
+      "positionMin": 0,
+      "favorite": true,
+      "crew": [
+        {
+          "name": "Andy Goralczyk",
+          "job": "Director"
+        }
+      ]
+    },
+    {
+      "id": "sprite-fright",
+      "kind": "movie",
+      "title": "Sprite Fright",
+      "year": 2021,
+      "runtimeMin": 10,
+      "genres": [
+        "Horror",
+        "Comedy",
+        "Animation"
+      ],
+      "overview": "An 80s-inspired horror comedy set in Britain: when a group of rowdy teenagers trek into an isolated forest, they discover peaceful mushroom creatures that turn out to be an unexpected force of nature.",
+      "played": false,
+      "positionMin": 0,
+      "favorite": false
+    },
+    {
+      "id": "charge",
+      "kind": "movie",
+      "title": "Charge",
+      "year": 2022,
+      "runtimeMin": 3,
+      "genres": [
+        "Action",
+        "Science Fiction"
+      ],
+      "overview": "A high-impact, action-packed short inspired by game cinematics and real-time demos, made to push realism in Blender.",
+      "played": false,
+      "positionMin": 0,
+      "favorite": false
+    },
+    {
+      "id": "wing-it",
+      "kind": "movie",
+      "title": "Wing It!",
+      "year": 2023,
+      "runtimeMin": 4,
+      "genres": [
+        "Comedy",
+        "Animation",
+        "Family"
+      ],
+      "overview": "An entertaining, stylised cartoon about the polarised relationship between a cat and a dog, mixing 2D and 3D animation.",
+      "played": false,
+      "positionMin": 0,
+      "favorite": false
+    },
+    {
+      "id": "coffee-run",
+      "kind": "movie",
+      "title": "Coffee Run",
+      "year": 2020,
+      "runtimeMin": 3,
+      "genres": [
+        "Drama",
+        "Animation"
+      ],
+      "overview": "Fuelled by caffeine, a young woman runs through the bittersweet memories of her past relationship. Directed by Hjalti Hjalmarsson.",
+      "played": true,
+      "positionMin": 0,
+      "favorite": false,
+      "crew": [
+        {
+          "name": "Hjalti Hjalmarsson",
+          "job": "Director"
+        }
+      ]
+    },
+    {
+      "id": "hero",
+      "kind": "movie",
+      "title": "Hero",
+      "year": 2018,
+      "runtimeMin": 4,
+      "genres": [
+        "Action",
+        "Animation"
+      ],
+      "overview": "A showcase for Grease Pencil: 2D animation tools within a full 3D pipeline. Directed by Daniel Martínez Lara.",
+      "played": false,
+      "positionMin": 0,
+      "favorite": false,
+      "crew": [
+        {
+          "name": "Daniel Martínez Lara",
+          "job": "Director"
+        }
+      ]
+    },
+    {
+      "id": "glass-half",
+      "kind": "movie",
+      "title": "Glass Half",
+      "year": 2015,
+      "runtimeMin": 3,
+      "genres": [
+        "Comedy",
+        "Animation"
+      ],
+      "overview": "Two amateur art critics meet in a gallery and argue passionately about the pieces they see, causing chaos for everyone else, until they finally find a piece on which they can agree.",
+      "played": false,
+      "positionMin": 0,
+      "favorite": false,
+      "crew": [
+        {
+          "name": "Beorn Leonard",
+          "job": "Director"
+        }
+      ]
+    },
+    {
+      "id": "elephants-dream",
+      "kind": "movie",
+      "title": "Elephants Dream",
+      "year": 2006,
+      "runtimeMin": 11,
+      "genres": [
+        "Science Fiction",
+        "Animation"
+      ],
+      "overview": "Emo and Proog, two people with different visions of the surreal world they live in, journey through strange mechanical birds, technological vistas and machinery that seems to have a life of its own.",
+      "played": false,
+      "positionMin": 0,
+      "favorite": true,
+      "cast": [
+        {
+          "name": "Cas Jansen",
+          "character": "Emo (voice)"
+        },
+        {
+          "name": "Tygo Gernandt",
+          "character": "Proog (voice)"
+        }
+      ]
+    },
+    {
+      "id": "caminandes",
+      "kind": "series",
+      "title": "Caminandes",
+      "year": 2013,
+      "endYear": 2016,
+      "genres": [
+        "Comedy",
+        "Animation",
+        "Family"
+      ],
+      "overview": "Some llamas have no luck. Inspired by the classic cartoons, these shorts follow Koro, one particularly persistent llama, as he hunts for the good life on the other side of the road. Or fence.",
+      "favorite": false,
+      "crew": [
+        {
+          "name": "Pablo Vazquez",
+          "job": "Director"
+        }
+      ]
+    },
+    {
+      "id": "caminandes-1",
+      "kind": "episode",
+      "series": "caminandes",
+      "season": 1,
+      "episode": 1,
+      "title": "Llama Drama",
+      "year": 2013,
+      "runtimeMin": 2,
+      "played": true,
+      "positionMin": 0,
+      "overview": "Koro wants to cross a road in Patagonia. The road has other plans."
+    },
+    {
+      "id": "caminandes-2",
+      "kind": "episode",
+      "series": "caminandes",
+      "season": 1,
+      "episode": 2,
+      "title": "Gran Dillama",
+      "year": 2013,
+      "runtimeMin": 3,
+      "played": false,
+      "positionMin": 1,
+      "overview": "The grass is always greener on the other side of the fence. Especially when the fence is electric."
+    },
+    {
+      "id": "caminandes-3",
+      "kind": "episode",
+      "series": "caminandes",
+      "season": 1,
+      "episode": 3,
+      "title": "Llamigos",
+      "year": 2016,
+      "runtimeMin": 3,
+      "played": false,
+      "positionMin": 0,
+      "overview": "Winter in Patagonia, and food is getting scarce. Koro and Oti, a pesky penguin, fight over the last tasty berry."
+    }
+  ],
+  "rows": [
+    {
+      "kind": "continueWatching",
+      "title": "Continue Watching",
+      "items": [
+        "big-buck-bunny",
+        "caminandes-2",
+        "tears-of-steel"
+      ]
+    },
+    {
+      "kind": "nextUp",
+      "title": "Next Up",
+      "items": [
+        "caminandes-3"
+      ]
+    },
+    {
+      "kind": "recentlyAdded",
+      "title": "Recently Added Movies",
+      "items": [
+        "wing-it",
+        "charge",
+        "sprite-fright",
+        "coffee-run",
+        "spring",
+        "hero",
+        "cosmos-laundromat"
+      ]
+    },
+    {
+      "kind": "popular",
+      "title": "Popular",
+      "items": [
+        "sintel",
+        "tears-of-steel",
+        "glass-half",
+        "elephants-dream",
+        "big-buck-bunny",
+        "cosmos-laundromat",
+        "spring",
+        "caminandes"
+      ]
+    }
+  ],
+  "featured": [
+    "sintel",
+    "tears-of-steel",
+    "wing-it",
+    "cosmos-laundromat"
+  ],
+  "watchTogether": {
+    "room": "tears-of-steel",
+    "participants": [
+      "Alex",
+      "Sam",
+      "Kids"
+    ]
+  },
+  "profiles": [
+    "Alex",
+    "Sam",
+    "Kids"
+  ]
+}

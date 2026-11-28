@@ -8,6 +8,51 @@
 > À lire en entier avant de toucher au dépôt. Ce document dit où on en est,
 > ce qui a été décidé, les règles à respecter et quoi faire ensuite.
 
+## 0.00 Pour le PC (écrit sur le Mac le 2026-11-28 au soir) — À LIRE EN PREMIER
+
+**État : tout est sur `main` et poussé, arbre propre.** Le passage PC « finitions avant sortie » (§0.0) a été compilé, testé, corrigé et envoyé.
+
+- **Version : 0.1.0 (5) sur TestFlight** (iOS, tvOS, macOS), tag `v0.1.0`. **Décision de l'auteur : l'app n'est pas en 1.0.** Toute build envoyée chez Apple reste en 0.1.x jusqu'à nouvel ordre. Prochain envoi : `CURRENT_PROJECT_VERSION` = 6 (et `MARKETING_VERSION` 0.1.1 si l'auteur le veut), tag `v0.1.x` sur le commit envoyé, feu vert de l'auteur avant chaque envoi.
+- **Tests au 2026-11-28 soir** : 1 112 tests du paquet, 23 tests d'interface tvOS (`FlickTVUITests`), trois SDK en Debug et Release sans avertissement nouveau.
+
+**À faire, dans l'ordre (décidé par l'auteur) :**
+
+1. **Chantier 6** (design tvOS dédié) : `docs/superpowers/{specs,plans}/2026-11-28-chantier-6-tvos.md`. Y ajouter les points vus sur le Mac :
+   - après un lien `flickserver://` ouvert depuis une autre section de Settings, le focus de la télécommande reste sur la section quittée. La boîte système « Ouvrir dans Flick ? » retire le focus à l'app, puis tvOS le rend à l'ancien élément. Un `sectionFocus = .flickserver` posé dans `onChange(of: invitationDraft)` ne suffit pas : il faut le poser quand l'app reprend le focus ;
+   - sous un champ pleine largeur, « bas » vise le bouton le plus proche du **centre** (ajout Jellyfin : « Change Server » plutôt que « Use Quick Connect »). Il faut une rangée de boutons qui désigne son entrée ;
+   - grille tvOS à **7** affiches par rangée (la spec visait environ 8) ;
+   - Search : **5** tuiles de genre par ligne (grandes) ;
+   - la façon fiable d'envoyer le focus sur un élément précis en entrant dans un écran depuis la barre : `FrameShell` → `Router.settingsEntry` → `SettingsView` (voir `fb8cdcd`). `defaultFocus(priority: .userInitiated)` et `focusScope` + `prefersDefaultFocus` **n'ont pas marché** pour ce cas.
+2. **Chantier 7** (iPhone / iPad au doigt, conventions macOS) : `docs/superpowers/{specs,plans}/2026-11-28-chantier-7-touch-mac.md`.
+3. **Vitrine, étape 2** (`docs/superpowers/specs/2026-11-28-showcase-media-and-screenshots.md` §4) : `-FlickShowcase <dossier>` (DEBUG) et son test unitaire. **Le format réel du catalogue est dans `docs/showcase/catalog.json`**, copie de celui du Mac, à utiliser pour le décodeur et le test. Champs en plus de la spec :
+   - `kind: "series"` pour l'élément série, auquel les épisodes renvoient par `series: "<id>"` ;
+   - `endYear`, `tagline`, `crew: [{name, job}]` ;
+   - `video` (chemin relatif au dossier) ;
+   - `watchTogether: {room, participants}` et `profiles`.
+   
+   Pas de `rating` : aucune classification d'âge inventée. Les images (`art/<id>/poster.jpg`, `backdrop.jpg`, `thumb.jpg`, sans `logo.png`) et `video/sintel.mkv` (film entier 1080p HEVC, 10 pistes de sous-titres) **restent sur le Mac** dans `.superpowers/showcase/` (hors git : 620 Mo, licences tenues à part). Le PC écrit le code ; le Mac le compile et prend les captures.
+4. **Captures de la vitrine** (étape 3 de la spec) : sur le Mac, **après les chantiers 6 et 7**. Écarts déjà actés : `docs/showcase/ATTRIBUTION.md` (pas de logos, *Agent 327* écarté car CC BY-ND, *The Daily Dweebs* introuvable, *Spring* hors du carrousel, pas de 4K sauf *Glass Half*). À confirmer avant publication : la version CC BY d'*Elephants Dream* et de *Caminandes*.
+
+**Encore à vérifier par l'auteur sur ses appareils (build 0.1.0 (5)) :**
+
+- macOS, îlot des feux :
+  - survol, fermer / réduire / plein écran, ⌥ = zoom ;
+  - « Exit Full Screen » en plein écran ;
+  - îlot caché dans Flick Frame, qui suit les contrôles du lecteur, absent du mini-lecteur ;
+  - ⌘W / ⌘M ;
+  - les feux natifs ne réapparaissent jamais (plein écran ↔ fenêtre, mini-lecteur aller-retour) ;
+  - fenêtre ultra-large : lire le journal `category == "window"` si elle revient.
+- tvOS :
+  - portraits réels de la distribution, avec leur focus (la démo n'a que des initiales) ;
+  - temps du lecteur au-delà d'une heure sur une ligne ;
+  - Licences et Media Info lus ligne par ligne à la télécommande.
+- Flick Server : se connecter à son vrai serveur. Un lien `localhost` / `0.0.0.0` est maintenant refusé avec FLK-LINK-006 : il faut alors régler l'URL publique du serveur, puis créer un nouveau lien.
+
+**Rappels :**
+
+- **Catalogue de textes** : `xcstringstool sync` depuis une compilation macOS **supprime** les textes propres à iOS / tvOS. N'ajouter que les nouvelles clés (comme fait dans `28e89c0`).
+- **Champ sécurisé sur tvOS** : il ouvre un clavier plein écran que `app.keyboards` ne voit pas, ce dont `leaveKeyboard` tient compte dans les tests.
+
 ## 0.0 Passage PC du 2026-11-28 tard — finitions avant sortie (compilé et testé sur le Mac le soir même)
 
 **À faire sur le Mac, dans l'ordre : `docs/MAC-CHECKLIST.md` partie A** (compiler, tests, vérifications à l'œil, captures, TestFlight 0.1.0 (5)).

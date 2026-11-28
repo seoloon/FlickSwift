@@ -5,7 +5,7 @@
 > **Fait le 2026-11-28 au soir sur le Mac** (détail : `HANDOFF.md` §0.0, « Sur le Mac ») :
 > A1 entier (le paquet et les trois SDK ont compilé **du premier coup**, 1 112 tests verts, Debug et Release sans avertissement nouveau, catalogue de textes complété à la main : `xcstringstool sync` depuis une compilation macOS **supprime** les textes propres à iOS / tvOS, ne garder que les ajouts) ;
 > A2 entier (23 tests d'interface tvOS verts) ; A3 en partie (voir HANDOFF) ; version passée à **0.1.0 (5)** à la demande de l'auteur.
-> Reste : A3 #4 à #10 interactifs (Mac : survol, plein écran, ⌘W / ⌘M, mini-lecteur ; l'écran de l'auteur était occupé), TestFlight 0.1.0 (5) avec son feu vert, tag `v0.1.0` sur le commit envoyé.
+> TestFlight 0.1.0 (5) envoyé avec le feu vert de l'auteur, tag `v0.1.0` posé. Reste : A3 #4 à #10 interactifs, confiés à l'auteur sur ses appareils (`HANDOFF.md` §0.00). **Partie A terminée** : le prochain retour du PC écrira sa propre partie en tête de ce fichier.
 
 > Écrit sur le PC (Windows, **sans Xcode : rien n'a été compilé ni lancé**). Tout est sur `main`.
 > Relu par lecture seule (deux audits et une relecture du diff), mais attends-toi à quelques
