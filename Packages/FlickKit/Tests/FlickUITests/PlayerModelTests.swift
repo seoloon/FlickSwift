@@ -278,6 +278,9 @@ import AppKit
         #expect(PlaybackFlow.skipLabel(.intro) == "Skip Intro")
         #expect(b.model.skipButtonVisible)
         #expect(!b.engine.commands.contains(.seekAbsolute(ms: 40_000)))
+        // Up from the timeline goes to the button above it, not to the menu.
+        #expect(b.model.handle(.move(.up), onTimeline: true) == .ignored)
+        #expect(!b.model.menuOpen)
         await until("timers") { b.clock.pending == 2 }
         b.clock.advance(by: .seconds(12))
         await until("expired") { b.model.skipExpired }

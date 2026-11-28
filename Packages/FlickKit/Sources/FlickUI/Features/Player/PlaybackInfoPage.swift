@@ -56,13 +56,14 @@ struct PlaybackInfoPage: View {
                 Pill(summary.strategy.title, tone: .strong)
                 Text(summary.strategy.body).foregroundStyle(.white.opacity(0.7)).fixedSize(horizontal: false, vertical: true)
             }
+            .readableLine()
             FactGrid {
                 fact(L("Picture"), summary.video)
                 fact(L("Sound"), summary.audio)
                 fact(L("Decoding"), Self.decoding(stats, decision: decision))
                 fact(L("Player"), Explain.engineText(model.snapshot?.engine ?? decision.engine))
                 if let server = ServerSources.resolve([model.intent.item], entries: app.servers).first {
-                    GridRow {
+                    FactRow {
                         FactKey(text: L("Server"))
                         ServerBadge(server: server, fontSize: 13)
                     }
@@ -75,6 +76,7 @@ struct PlaybackInfoPage: View {
                             Text(verbatim: "•")
                             Text(reason.message).fixedSize(horizontal: false, vertical: true)
                         }
+                        .readableLine()
                     }
                 }
                 .foregroundStyle(Theme.warning.opacity(0.9))
@@ -108,6 +110,7 @@ struct PlaybackInfoPage: View {
                         Text(reason.message).fixedSize(horizontal: false, vertical: true)
                     }
                     .foregroundStyle(Self.colour(reason.severity))
+                    .readableLine()
                 }
             }
             heading(L("Applied engine options"))
@@ -132,7 +135,7 @@ struct PlaybackInfoPage: View {
     }
 
     private func fact(_ key: String, _ value: String) -> some View {
-        GridRow {
+        FactRow {
             FactKey(text: key)
             Text(value)
                 .foregroundStyle(.white.opacity(0.9))
@@ -206,14 +209,36 @@ struct PlaybackInfoPage: View {
     }
 }
 
-/// Label / value facts with a view in the value column (`Facts`).
+/// Label / value facts with a view in the value column (`Facts`). On tvOS
+/// a stack of lines the remote moves through (`readableLine`): a grid's
+/// rows cannot each take focus.
 private struct FactGrid<Content: View>: View {
     var mono = false
     @ViewBuilder var content: Content
 
     var body: some View {
-        Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 24, verticalSpacing: 8) { content }
-            .font(mono ? .flick(size: 12, design: .monospaced) : .flick(size: 14))
+        Group {
+            #if os(tvOS)
+            VStack(alignment: .leading, spacing: 2) { content }
+            #else
+            Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 24, verticalSpacing: 8) { content }
+            #endif
+        }
+        .font(mono ? .flick(size: 12, design: .monospaced) : .flick(size: 14))
+    }
+}
+
+/// One fact: a grid row, or on tvOS a line of its own the remote can land on.
+private struct FactRow<Content: View>: View {
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        #if os(tvOS)
+        HStack(alignment: .firstTextBaseline, spacing: 24) { content }
+            .readableLine()
+        #else
+        GridRow { content }
+        #endif
     }
 }
 
@@ -221,6 +246,39 @@ private struct FactKey: View {
     var text: String
 
     var body: some View {
+        #if os(tvOS)
+        Text(text).foregroundStyle(Theme.mutedForeground).frame(width: 128.ui, alignment: .leading)
+        #else
         Text(text).foregroundStyle(Theme.mutedForeground).frame(minWidth: 128, alignment: .leading)
+        #endif
     }
 }
+
+private extension View {
+    /// tvOS: a line of text the remote can land on, so a long page scrolls
+    /// line by line (the focus engine only scrolls to what takes focus).
+    @ViewBuilder func readableLine() -> some View {
+        #if os(tvOS)
+        modifier(ReadableLine())
+        #else
+        self
+        #endif
+    }
+}
+
+#if os(tvOS)
+private struct ReadableLine: ViewModifier {
+    @FocusState private var focused: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(.white.opacity(focused ? 0.14 : 0), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .focusable()
+            .focused($focused)
+            .flickAnimation(.easeOut(duration: 0.15), value: focused)
+    }
+}
+#endif

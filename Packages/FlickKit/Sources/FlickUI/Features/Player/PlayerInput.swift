@@ -33,7 +33,8 @@ extension PlayerModel {
     /// left / right seek at once and select pauses, and any other move only
     /// shows them: the first press never lands on a button nobody sees. On
     /// the timeline (focused by default), left / right step 10 s, select
-    /// pauses and up opens the menu. Back closes an open panel (the Episodes
+    /// pauses and up opens the menu, unless a Skip button or Up Next sits
+    /// above it (up then goes to them). Back closes an open panel (the Episodes
     /// panel gives focus to its button), else leaves full screen (Escape on
     /// macOS), else leaves the player. In the mini player (macOS) only the
     /// transport answers, and Back returns to the full player.
@@ -81,6 +82,9 @@ extension PlayerModel {
             }
             if wasHidden { return .focusTimeline }
             if onTimeline && direction == .up {
+                // A Skip button or Up Next sits above the timeline: up goes
+                // there (focus navigation). Otherwise up is the menu's shortcut.
+                if skipButtonVisible || nextUpVisible { return .ignored }
                 menuOpen = true
                 return .handled
             }
