@@ -8,7 +8,7 @@ import FlickCore
 public final class HTTPClient: Sendable {
     public static let userAgent: String = {
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
-        return "Flick/\(version ?? "1.0")"
+        return "Flick/\(version ?? "0.1.0")"
     }()
 
     private let session: URLSession
