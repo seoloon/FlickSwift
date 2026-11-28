@@ -8,6 +8,6 @@ struct HomeTVLayoutTests {
     }
 
     @Test func resumeCardsAreAQuarterLarger() {
-        #expect(HomeTVLayout.resumeThumbWidth(.frame(scale: 1)) == CGFloat(Metrics.frame.thumbWidth * 1.25))
+        #expect(HomeTVLayout.resumeThumbWidth(.frame(scale: 1)) == CGFloat(Metrics.frame(scale: 1).thumbWidth * 1.25))
     }
 }
