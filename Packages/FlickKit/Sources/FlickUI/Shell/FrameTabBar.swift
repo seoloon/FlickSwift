@@ -66,6 +66,10 @@ struct FrameTabBar: View {
         }
         .padding(6.ui)
         .flickGlass(in: Capsule())
+        #if os(tvOS)
+        // The whole width above the page: "up" from a control far left or right of the pill reaches it.
+        .frame(maxWidth: .infinity)
+        #endif
         .tvFocusSection()
         #if os(tvOS)
         // Coming up from the page lands on the active tab (`preferredChildFocusKey`).

@@ -20,6 +20,9 @@ struct SearchView: View {
                     FlickTextField(L("Titles, people, collections"), text: $model.term, kind: .search,
                                    prompt: L("Titles, people, collections"), large: true, autofocus: Self.autofocus)
                         .frame(maxWidth: 672)
+                        // tvOS: the whole row, so "down" from any entry of the bar reaches the field.
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .tvFocusSection()
                     results
                 }
                 .padding(.horizontal, metrics.gutter)

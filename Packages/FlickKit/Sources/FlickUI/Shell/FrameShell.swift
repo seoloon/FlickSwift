@@ -21,6 +21,8 @@ struct FrameShell: View {
     @State private var scrolled = false
     /// Bumped to send the page on screen back to its top (`scrollToTop`).
     @State private var toTop = 0
+    /// Back is bringing focus up to the bar: it shows even over a scrolled page.
+    @State private var revealBar = false
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -37,19 +39,25 @@ struct FrameShell: View {
                 .prefersDefaultFocus(!router.current.isTopLevel, in: scope)
                 #endif
             // Kept in place while the quick switch hangs under its avatar.
-            FrameTabBar(items: app.navItems, section: router.section, scrolled: scrolled && !router.showsSwitcher,
+            FrameTabBar(items: app.navItems, section: router.section, scrolled: scrolled && !router.showsSwitcher && !revealBar,
                         showsExit: showsExit, pushed: !router.current.isTopLevel,
                         go: { router.go($0.route) }, exit: exit, focus: $focus, scope: scope)
                 .modifier(OutOfReachUnderSwitcher())
         }
         .modifier(ProfileSwitcherHost(opening: .below))
+        // Once focus is in the bar, it stays shown by itself (`focusInside`).
+        .onChange(of: focus) { _, now in if now != nil { revealBar = false } }
         #if os(tvOS)
         .focusScope(scope)
         // The intro held the remote's focus: once it is gone, the active tab takes it.
         .onChange(of: introShowing) { was, now in if was && !now { resetFocus(in: scope) } }
         .onExitCommand(perform: backToTop)
         // Back on the avatar once its quick switch closes (the bar is enabled again by then).
-        .onChange(of: router.showsSwitcher) { was, now in if was && !now { Task { @MainActor in focus = "profile" } } }
+        .onChange(of: router.showsSwitcher) { was, now in
+            if was && !now { Task { @MainActor in focus = "profile" } }
+            // The avatar under the panel is disabled but keeps the focus: the panel takes it.
+            if !was && now { Task { @MainActor in resetFocus(in: scope) } }
+        }
         #else
         .background { if let backToTop { escape(backToTop) } }
         // The controller's B, likewise (`Shell.tsx`); else the window's Back.
@@ -93,8 +101,17 @@ struct FrameShell: View {
             #endif
         }
         return {
-            focus = router.section
+            // A bar slid away cannot take focus: it shows until focus is in it.
+            revealBar = true
             toTop += 1
+            #if os(tvOS)
+            // `focus = section` is refused here once the page has moved (the
+            // card keeps it); the scope's default focus, the active tab on a
+            // top-level page, is taken on the next turn.
+            Task { @MainActor in resetFocus(in: scope) }
+            #else
+            focus = router.section
+            #endif
         }
     }
 
