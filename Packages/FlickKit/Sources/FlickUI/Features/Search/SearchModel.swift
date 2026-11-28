@@ -40,15 +40,19 @@ final class SearchModel {
     @ObservationIgnored private var searchTask: Task<Void, Never>?
     @ObservationIgnored private var covers: [String: ImageRef?] = [:]
     @ObservationIgnored private var discovered = false
+    /// Fixed content: the titles a typed term is looked up in (debug demo).
+    @ObservationIgnored private var searchable: [MediaItem]?
 
     init(catalog: Catalog, clock: any Clock<Duration> = ContinuousClock()) {
         self.catalog = catalog
         self.clock = clock
     }
 
-    /// Fixed content (debug demo, previews): nothing is asked of any server.
+    /// Fixed content (debug demo, previews): nothing is asked of any server;
+    /// a typed term finds the `searchable` titles that contain it.
     init(genres movies: [String], series: [String], recommendations: [HomeRow] = [], term: String = "", results: [MediaItem]? = nil,
-         covers: [String: ImageRef] = [:]) {
+         covers: [String: ImageRef] = [:], searchable: [MediaItem]? = nil) {
+        self.searchable = searchable
         self.covers = Dictionary(uniqueKeysWithValues: covers.map { ($0.key, .some($0.value)) })
         self.catalog = nil
         self.clock = ContinuousClock()
@@ -83,6 +87,7 @@ final class SearchModel {
         issues = []
         guard words.count >= Self.minLetters, let catalog else {
             searching = false
+            if words.count >= Self.minLetters, let searchable { results = searchable.filter { $0.title.localizedCaseInsensitiveContains(words) } }
             return
         }
         searching = true

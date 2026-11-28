@@ -31,9 +31,15 @@ struct FrameShell: View {
                     MainActor.assumeIsolated { scrolled = value }
                 }
                 .modifier(OutOfReachUnderSwitcher())
+                #if os(tvOS)
+                // A pushed page (a title, a grid, a person, a genre) takes the remote's
+                // focus on its first control; a top-level page leaves it to the bar.
+                .prefersDefaultFocus(!router.current.isTopLevel, in: scope)
+                #endif
             // Kept in place while the quick switch hangs under its avatar.
             FrameTabBar(items: app.navItems, section: router.section, scrolled: scrolled && !router.showsSwitcher,
-                        showsExit: showsExit, go: { router.go($0.route) }, exit: exit, focus: $focus, scope: scope)
+                        showsExit: showsExit, pushed: !router.current.isTopLevel,
+                        go: { router.go($0.route) }, exit: exit, focus: $focus, scope: scope)
                 .modifier(OutOfReachUnderSwitcher())
         }
         .modifier(ProfileSwitcherHost(opening: .below))

@@ -138,11 +138,13 @@ struct DetailView: View {
 
     private func actions(_ item: MediaItem) -> some View {
         FlowLayout(spacing: 12, lineSpacing: 12) {
-            ForEach(Self.playButtons(item: item, resume: app.settings.playback.resume), id: \.role) { button in
+            // By place: Play turning into Resume after the player keeps the button, and the focus it holds.
+            ForEach(Array(Self.playButtons(item: item, resume: app.settings.playback.resume).enumerated()), id: \.offset) { _, button in
                 switch button.role {
                 case .play, .resume:
                     FlickButton(button.label, icon: "play", iconFilled: true, variant: .primary, size: .lg) { Self.press(button, router: router) }
-                        // The page opens on Play with the remote, not on the tab bar.
+                        // The page opens on Play with the remote, not on the tab bar,
+                        // and Play takes it back when the player closes (`remembersRemoteFocus`).
                         .takesRemoteFocusOnAppear(!playTookFocus)
                         .onAppear { playTookFocus = true }
                 case .startOver:

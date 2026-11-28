@@ -28,6 +28,8 @@ struct FrameTabBar: View {
     var section: String
     var scrolled: Bool
     var showsExit: Bool
+    /// A pushed page is on screen: it takes the remote's focus by default, not the active tab.
+    var pushed = false
     var go: (NavItem) -> Void
     var exit: () -> Void
     /// The entry under focus (an item's id, "profile", "frame"), owned by
@@ -96,8 +98,8 @@ struct FrameTabBar: View {
             .flickFocusable(activate: action)
             .focused(focus, equals: id)
             #if os(tvOS)
-            // Never while the launch intro holds the remote's focus.
-            .prefersDefaultFocus(active && !introShowing, in: scope)
+            // Never while the launch intro holds the remote's focus, nor over a pushed page.
+            .prefersDefaultFocus(active && !introShowing && !pushed, in: scope)
             #endif
             .accessibilityLabel(label)
             .accessibilityAddTraits(active ? [.isSelected] : [])

@@ -180,6 +180,21 @@ final class ManualClock: Clock, Sendable {
         #expect(model.issues.map(\.name) == ["Seoflix"])
     }
 
+    /// The demo's fixed content (`SearchDemo`): a typed term finds its titles, without any server.
+    @Test func fixedContentFindsTheTypedTermInItsTitles() async {
+        let server = ServerID()
+        let titles = ["Moon", "Arrival", "Blue Moon"].enumerated().map {
+            MediaItem(id: ItemRef(server: server, key: "\($0.offset)"), kind: .movie, title: $0.element)
+        }
+        let model = SearchModel(genres: [], series: [], searchable: titles)
+        model.term = "moon"
+        await model.idle()
+        #expect(model.results?.map(\.title) == ["Moon", "Blue Moon"])
+        model.term = "m"
+        await model.idle()
+        #expect(model.results == nil, "one letter finds nothing")
+    }
+
     @Test func aGenreCoverIsADrawnPosterOfThatGenreAndIsKept() async throws {
         let descriptor = FakeProvider.makeDescriptor(name: "home")
         let id = ItemRef(server: descriptor.id, key: "9")

@@ -26,8 +26,8 @@ extension View {
 
     /// tvOS: a control that had the remote's focus when the screen under it
     /// went out of reach (a dialog over it, a page pushed on top, the
-    /// profile picker) takes it back when the screen is back, instead of
-    /// leaving it on the tab bar.
+    /// profile picker, the player's cover) takes it back when the screen is
+    /// back, instead of leaving it on the tab bar.
     func remembersRemoteFocus() -> some View {
         modifier(RemoteFocusMemory(takeOnAppear: false))
     }
@@ -40,6 +40,8 @@ private struct RemoteFocusMemory: ViewModifier {
     /// It had focus last while reachable.
     @State private var hadFocus = false
     @Environment(\.isEnabled) private var enabled
+    /// The player's cover leaves the screen under it enabled (`PlayerLayer`).
+    @Environment(Router.self) private var router: Router?
     #endif
 
     func body(content: Content) -> some View {
@@ -47,10 +49,15 @@ private struct RemoteFocusMemory: ViewModifier {
         content
             .focused($focused)
             // Losing focus because the screen went out of reach does not count.
-            .onChange(of: focused) { _, now in if enabled { hadFocus = now } }
-            .onChange(of: enabled) { _, now in
+            .onChange(of: focused) { _, now in if reachable { hadFocus = now } }
+            .onChange(of: reachable) { _, now in
                 guard now, hadFocus else { return }
-                Task { @MainActor in focused = true }
+                Task { @MainActor in
+                    focused = true
+                    // The player's cover may still be leaving and hold the focus: ask again once it is gone.
+                    try? await Task.sleep(for: .milliseconds(600))
+                    if hadFocus, !focused { focused = true }
+                }
             }
             // Once the page it belongs to is in the hierarchy and enabled.
             .onAppear { if takeOnAppear { Task { @MainActor in focused = true } } }
@@ -58,4 +65,8 @@ private struct RemoteFocusMemory: ViewModifier {
         content
         #endif
     }
+
+    #if os(tvOS)
+    private var reachable: Bool { enabled && router?.player == nil }
+    #endif
 }

@@ -1,9 +1,9 @@
 import XCTest
 
 /// The Siri Remote alone reaches every screen (Task 17). Each test starts the
-/// app on a debug demo (`-FlickDemo…`): no server, no network, nothing of the
-/// person's own settings. Run with the `FlickTVUITests` scheme on a tvOS
-/// simulator (HANDOFF §4).
+/// app with `-FlickNoIntro` on a debug demo (`-FlickDemo…`): no launch intro,
+/// no server, no network, nothing of the person's own settings. Run with the
+/// `FlickTVUITests` scheme on a tvOS simulator (HANDOFF §4).
 @MainActor
 final class RemoteNavigationTests: XCTestCase {
     private var app: XCUIApplication!
@@ -12,8 +12,29 @@ final class RemoteNavigationTests: XCTestCase {
     /// The sections of Settings, in their order (`SettingsSection`).
     private let sections = ["Appearance", "Playback", "Audio", "Video & HDR", "Subtitles", "Servers", "Metadata",
                             "Profiles", "Network & Cache", "Controls", "Notifications & Privacy", "Advanced"]
+    /// What the Flick Frame bar can list (`NavItems`), the avatar aside ("Profile: …").
+    private let barEntries: Set = ["Home", "Movies", "TV Shows", "Libraries", "Favourites", "Search", "Settings"]
+    /// The sample's films (`HomeDemo`): a card's label starts with its title.
+    private let demoTitles = ["Arrival", "Dune", "Her", "Moon", "Sicario", "Prisoners", "Annihilation", "Ex Machina", "Gravity", "Blade Runner"]
 
     // MARK: Tests
+
+    /// `-FlickNoIntro` alone (no demo): the intro, which holds the remote's
+    /// focus for 2.5 s as one element labelled "Flick", never shows; the
+    /// app has the focus at once.
+    func testIntroIsSkippedInUITests() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        self.app = app
+        addTeardownBlock { @MainActor in app.terminate() }
+        app.launchArguments = ["-FlickNoIntro"]
+        app.launch()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
+        let start = Date()
+        while Date().timeIntervalSince(start) < 1.5, !focused.exists || focusedLabel == "Flick" { usleep(100_000) }
+        XCTAssertTrue(focused.exists, "something of the app has the remote's focus")
+        XCTAssertNotEqual(focusedLabel, "Flick", "the launch intro is not over the app")
+    }
 
     /// Every section: right from the list lands in its content, down reaches
     /// its last control, left comes back to the section.
@@ -135,12 +156,110 @@ final class RemoteNavigationTests: XCTestCase {
         XCTAssertTrue(play.waitForExistence(timeout: 10), "the title's page opens")
         for _ in 0..<4 where !play.hasFocus { press(.up) }
         XCTAssertTrue(play.hasFocus, "Play takes focus (focus on \(focusedLabel))")
+        // No server behind the sample: the player opens on its error (or still loading).
+        press(.select)
+        let opened = app.staticTexts["Playback stopped"].waitForExistence(timeout: 10)
+            || app.descendants(matching: .any)["Loading"].exists
+        XCTAssertTrue(opened, "Play opens the player (focus on \(focusedLabel))")
+        press(.menu)
+        XCTAssertEqual(app.state, .runningForeground)
+        sleep(1)
+        XCTAssertTrue(play.hasFocus, "Play takes the focus back when the player closes (focus on \(focusedLabel))")
         press(.menu)
         XCTAssertEqual(app.state, .runningForeground)
         XCTAssertEqual(focusedLabel, card, "Menu goes back to Home, on the card that opened the page")
         press(.menu)
         XCTAssertEqual(app.state, .runningForeground, "Menu on Home's content stays in the app")
         XCTAssertEqual(focusedLabel, "Home", "Menu on Home's content goes up to the tab bar")
+    }
+
+    /// Back on a top-level page other than Home: from the page, focus goes
+    /// up to its tab; from the tab, Back stays put (only Home's leaves the app).
+    func testBackOnTopLevelReturnsToTheTabBar() {
+        launch("-FlickDemo")
+        XCTAssertTrue(app.staticTexts["Continue Watching"].waitForExistence(timeout: 15))
+        for _ in 0..<6 where focusedLabel != "Home" { press(.up) }
+        for _ in 0..<6 where focusedLabel != "Libraries" { press(.right) }
+        XCTAssertEqual(focusedLabel, "Libraries", "the bar lists Libraries")
+        press(.select)
+        sleep(2)
+        press(.down)
+        XCTAssertFalse(isBarEntry(focusedLabel), "down from the tab reaches the page (focus on \(focusedLabel))")
+        press(.menu)
+        XCTAssertEqual(app.state, .runningForeground, "Back on a top-level page stays in the app")
+        XCTAssertEqual(focusedLabel, "Libraries", "Back from the page goes up to its tab")
+        press(.menu)
+        XCTAssertEqual(app.state, .runningForeground, "Back on a tab other than Home stays in the app")
+        XCTAssertEqual(focusedLabel, "Libraries", "and stays on the tab")
+    }
+
+    /// Favourites has its tab with a connected server (`-FlickDemoFavorites`
+    /// counts the sample's): down reaches a favourite, Select opens it on
+    /// Play, Menu comes back on the card.
+    func testFavouritesTab() {
+        launch("-FlickDemo", "-FlickDemoFavorites")
+        let tab = app.buttons["Favourites"]
+        XCTAssertTrue(tab.waitForExistence(timeout: 15), "a connected server gives Favourites its tab")
+        XCTAssertTrue(tab.isSelected, "the page on screen is the active tab")
+        for _ in 0..<6 where focusedLabel != "Favourites" { press(.up) }
+        XCTAssertEqual(focusedLabel, "Favourites")
+        let down = moveDown(until: isDemoCard)
+        let card = focusedLabel
+        XCTAssertTrue(isDemoCard(card), "down from the tab reaches a favourite (focus went \(down))")
+        shot("frame-favourites")
+        press(.select)
+        let play = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Play' OR label BEGINSWITH 'Resume'")).firstMatch
+        XCTAssertTrue(play.waitForExistence(timeout: 10), "the favourite's page opens")
+        sleep(1)
+        XCTAssertTrue(play.hasFocus, "the page opens on Play (focus on \(focusedLabel))")
+        press(.menu)
+        XCTAssertEqual(focusedLabel, card, "Menu goes back to Favourites, on the card that opened the page")
+    }
+
+    /// A film's cast: a person opens their page, which takes the remote's
+    /// focus on its first control (not the bar); Menu comes back on them.
+    func testPersonPageFromCast() {
+        launch("-FlickDemo", "-FlickDemoDetail")
+        XCTAssertTrue(app.buttons["Amy Adams"].waitForExistence(timeout: 15))
+        let down = moveDown(until: { $0 == "Amy Adams" })
+        XCTAssertEqual(focusedLabel, "Amy Adams", "down from the actions reaches the cast (focus went \(down))")
+        press(.select)
+        XCTAssertTrue(app.staticTexts["Acting"].waitForExistence(timeout: 10), "the person's page opens")
+        sleep(1)
+        XCTAssertTrue(focused.exists, "something of the page has the remote's focus")
+        XCTAssertFalse(isBarEntry(focusedLabel), "the pushed page takes the focus, not the bar (focus on \(focusedLabel))")
+        shot("frame-person-from-cast")
+        press(.menu)
+        XCTAssertEqual(app.state, .runningForeground)
+        XCTAssertEqual(focusedLabel, "Amy Adams", "Menu goes back to the title, on the person that opened the page")
+    }
+
+    /// Search: the field takes what is typed, the sample's matching title
+    /// shows, Select opens its page on Play; Menu comes back on the result.
+    func testSearchTypesAndOpensAResult() {
+        launch("-FlickDemo", "-FlickDemoSearch")
+        let field = app.textFields["Titles, people, collections"]
+        XCTAssertTrue(field.waitForExistence(timeout: 15))
+        let down = moveDown(until: { $0 == "Titles, people, collections" })
+        XCTAssertEqual(focusedLabel, "Titles, people, collections", "the field is reachable (focus went \(down))")
+        press(.select)
+        app.typeText("moon")
+        leaveKeyboard()
+        XCTAssertEqual(field.value as? String, "moon", "typing reaches the field")
+        let result = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Moon'")).firstMatch
+        XCTAssertTrue(result.waitForExistence(timeout: 5), "the matching title shows")
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Arrival'")).firstMatch.exists, "only what matches")
+        let toResult = moveDown(until: { $0.hasPrefix("Moon") })
+        let card = focusedLabel
+        XCTAssertTrue(card.hasPrefix("Moon"), "down from the field reaches the result (focus went \(toResult))")
+        shot("frame-search-result")
+        press(.select)
+        let play = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Play' OR label BEGINSWITH 'Resume'")).firstMatch
+        XCTAssertTrue(play.waitForExistence(timeout: 10), "the result's page opens")
+        sleep(1)
+        XCTAssertTrue(play.hasFocus, "the page opens on Play (focus on \(focusedLabel))")
+        press(.menu)
+        XCTAssertEqual(focusedLabel, card, "Menu goes back to Search, on the result")
     }
 
     /// Each tab of the Flick Frame bar (buttons, not system tabs): Select
@@ -266,7 +385,7 @@ final class RemoteNavigationTests: XCTestCase {
         let app = XCUIApplication()
         self.app = app
         addTeardownBlock { @MainActor in app.terminate() }
-        app.launchArguments = arguments
+        app.launchArguments = ["-FlickNoIntro"] + arguments
         app.launch()
         // The demo writes its artwork and the screen rises into place.
         _ = app.wait(for: .runningForeground, timeout: 10)
@@ -293,6 +412,16 @@ final class RemoteNavigationTests: XCTestCase {
         let element = focused
         guard element.exists else { return "(nothing)" }
         return "\(element.label)@\(element.frame.integral)"
+    }
+
+    /// An entry of the Flick Frame bar, the avatar included.
+    private func isBarEntry(_ label: String) -> Bool {
+        barEntries.contains(label) || label.hasPrefix("Profile:")
+    }
+
+    /// A card of the sample's titles.
+    private func isDemoCard(_ label: String) -> Bool {
+        demoTitles.contains { label.hasPrefix($0) }
     }
 
     /// Moves focus onto the section `label` of Settings: down from the tab

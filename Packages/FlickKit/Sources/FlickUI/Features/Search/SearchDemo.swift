@@ -12,7 +12,7 @@ enum SearchDemo {
         let covers = Dictionary(uniqueKeysWithValues: (movieGenres.enumerated().map { ("movie|\($0.element)", $0.offset) }
             + seriesGenres.enumerated().map { ("series|\($0.element)", $0.offset + 3) }).map { ($0.0, HomeDemo.images($0.1).poster!) })
         return SearchModel(genres: movieGenres, series: seriesGenres, recommendations: HomeDemo.recommendations, term: term,
-                           results: results ? (0..<10).map { HomeDemo.movie($0) } : nil, covers: covers)
+                           results: results ? movies : nil, covers: covers, searchable: movies)
     }
 }
 

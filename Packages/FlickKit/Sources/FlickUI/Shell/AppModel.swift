@@ -396,7 +396,15 @@ public final class AppModel {
         return registry.entries(all: false)
     }
 
-    var navItems: [NavItem] { NavItems.items(libraries: libraries, servers: servers) }
+    var navItems: [NavItem] {
+        #if DEBUG
+        // `-FlickDemoFavorites…`: the sample's server counts as connected, so Favourites has its tab (UI tests).
+        if ProcessInfo.processInfo.arguments.contains(where: { $0.hasPrefix("-FlickDemoFavorites") }) {
+            return NavItems.items(libraries: libraries, servers: [ServerEntry(server: DetailDemo.home, connected: true)])
+        }
+        #endif
+        return NavItems.items(libraries: libraries, servers: servers)
+    }
 
     /// The servers that answer, as a value: a screen reloads when it changes.
     var serversKey: [String] { servers.map { "\($0.server.id)-\($0.connected)" } }
