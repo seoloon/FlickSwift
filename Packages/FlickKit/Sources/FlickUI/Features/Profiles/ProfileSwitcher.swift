@@ -316,8 +316,6 @@ struct TabBarProfile: View {
             }
             .buttonStyle(FlickPressStyle())
             .flickFocusable()
-            // tvOS: back on the avatar once the quick switch it opened closes.
-            .remembersRemoteFocus()
             .anchorPreference(key: ProfileSwitcherAnchor.self, value: .bounds) { $0 }
             .padding(.leading, 4.ui)
             .accessibilityLabel(L("Profile: \(card.name). Switch profile"))

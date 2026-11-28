@@ -12,6 +12,8 @@ struct ScreenScroll<Content: View>: View {
     @Environment(\.scrollToTop) private var scrollToTop
     @Environment(\.animationIntensity) private var intensity
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// False on the kept pages under the top one (`RouteStack`).
+    @Environment(\.isEnabled) private var isEnabled
     @State private var edges = Edges()
     @State private var position = ScrollPosition()
 
@@ -40,6 +42,7 @@ struct ScreenScroll<Content: View>: View {
         }
         .preference(key: PageScrolledKey.self, value: edges.scrolled)
         .onChange(of: scrollToTop) {
+            guard isEnabled else { return }
             withAnimation(Motion.reduced(Motion.panel, intensity: intensity, reduceMotion: reduceMotion)) { position.scrollTo(edge: .top) }
         }
         .overlay(alignment: .top) {

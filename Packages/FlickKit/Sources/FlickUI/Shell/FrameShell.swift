@@ -42,6 +42,8 @@ struct FrameShell: View {
         // The intro held the remote's focus: once it is gone, the active tab takes it.
         .onChange(of: introShowing) { was, now in if was && !now { resetFocus(in: scope) } }
         .onExitCommand(perform: backToTop)
+        // Back on the avatar once its quick switch closes (the bar is enabled again by then).
+        .onChange(of: router.showsSwitcher) { was, now in if was && !now { Task { @MainActor in focus = "profile" } } }
         #else
         .background { if let backToTop { escape(backToTop) } }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { FrameScale.shared.update(frame: true, width: $0) }
@@ -78,7 +80,7 @@ struct FrameShell: View {
     }
 
     #if !os(tvOS)
-    /// Escape, while `backToTop` applies (`BackCommands` leaves it free then).
+    /// Escape, while `backToTop` applies (`BackCommands(frame: true)` leaves it free then).
     private func escape(_ action: @escaping () -> Void) -> some View {
         Button(L("Back"), action: action)
             .keyboardShortcut(.cancelAction)
@@ -91,8 +93,7 @@ struct FrameShell: View {
 }
 
 /// tvOS: under the quick switch, the bar and the page are out of reach, so
-/// the remote stays in the panel; the avatar takes focus back after
-/// (`remembersRemoteFocus`).
+/// the remote stays in the panel; the avatar takes focus back after.
 private struct OutOfReachUnderSwitcher: ViewModifier {
     @Environment(Router.self) private var router
 

@@ -480,16 +480,18 @@ private struct LibraryByID: View {
 /// Menu at the top level is left to the system, which leaves the app.
 /// While the player is open, it reads Back itself (`PlayerScreen`).
 private struct BackCommands: ViewModifier {
+    /// Flick Frame is on screen (macOS, iPad: task 5 passes it).
+    var frame = false
     @Environment(Router.self) private var router
 
     func body(content: Content) -> some View {
         #if os(tvOS)
         content.onExitCommand(perform: router.hasAppHistory || router.dialog != nil || router.player != nil ? { router.back() } : nil)
         #else
-        // Not at the top level without a dialog, where Back has nothing to
-        // do: Flick Frame takes Escape there (`FrameShell.backToTop`).
+        // In Flick Frame, the top level without a dialog leaves Escape to
+        // `FrameShell.backToTop` (Back has nothing to do there).
         content.background {
-            if router.player == nil && (router.hasAppHistory || router.dialog != nil) { keys }
+            if router.player == nil && (!frame || router.hasAppHistory || router.dialog != nil) { keys }
         }
         #endif
     }
