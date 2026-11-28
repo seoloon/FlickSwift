@@ -44,7 +44,7 @@ struct Metrics: Hashable, Sendable {
 
     /// `frame` with every length multiplied by `scale`.
     static func frame(scale: CGFloat) -> Metrics {
-        let k = Double(scale), b = frame
+        let k = Double(scale), b: Metrics = Self.frame
         return Metrics(gutter: b.gutter * k, pageTop: b.pageTop * k, posterWidth: b.posterWidth * k,
                        thumbWidth: b.thumbWidth * k, cardGap: b.cardGap * k,
                        sidebarWidth: b.sidebarWidth * k, sidebarCollapsedWidth: b.sidebarCollapsedWidth * k,
@@ -53,7 +53,7 @@ struct Metrics: Hashable, Sendable {
     }
 
     static func desktop(_ density: Density) -> Metrics {
-        density == .compact ? .desktopCompact : .desktop
+        density == .compact ? Self.desktopCompact : Self.desktop
     }
 }
 
