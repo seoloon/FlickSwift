@@ -350,8 +350,8 @@ public final class AppModel {
     private func followWatchSetup() {
         let server = self.server
         Task { [weak self] in
-            var seen: (link: InvitationInfo?, enabled: Bool)?
-            for await (link, enabled) in Observations({ @MainActor [weak self] in (server.info, self?.settings.flickSync.enabled ?? false) }) {
+            var seen: (link: Int, enabled: Bool)?
+            for await (link, enabled) in Observations({ @MainActor [weak self] in (server.revision, self?.settings.flickSync.enabled ?? false) }) {
                 guard let self else { return }
                 if let seen, seen.link == link, seen.enabled == enabled { continue }
                 seen = (link, enabled)

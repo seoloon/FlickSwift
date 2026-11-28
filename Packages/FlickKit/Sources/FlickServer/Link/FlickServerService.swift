@@ -29,8 +29,12 @@ public struct InvitationAdded: Sendable {
 public final class FlickServerService {
     /// What the interface may know about the saved invitation: never the key.
     public private(set) var info: InvitationInfo?
-    /// The saved invitation, for the services that sign in with it.
-    @ObservationIgnored public private(set) var invitation: Invitation?
+    /// The saved invitation, for the services that sign in with it. Observed:
+    /// a new key for the same address must still reach downloads.
+    public private(set) var invitation: Invitation?
+    /// Bumped at every save or removal, even of an equal-looking link: the
+    /// desktop re-reads watch together's status after each one (`Connection.tsx`).
+    public private(set) var revision = 0
 
     @ObservationIgnored private let serverLink: ServerLink
     @ObservationIgnored private let http: @MainActor () -> HTTPClient
@@ -69,13 +73,14 @@ public final class FlickServerService {
         return InvitationAdded(info: InvitationInfo(invitation), saved: saved, report: report, saveFailure: saveFailure)
     }
 
-    /// Forgets the server.
-    public func clear() {
+    /// Forgets the server. A Keychain refusal is thrown: the person is told, the link stays.
+    public func clear() throws(FlickError) {
         do throws(FlickError) {
             try serverLink.clear()
             remember(nil)
         } catch {
             Self.log.error("the invitation could not be removed: \(String(describing: error), privacy: .public)")
+            throw error
         }
     }
 
@@ -108,5 +113,6 @@ public final class FlickServerService {
     private func remember(_ invitation: Invitation?) {
         self.invitation = invitation
         info = invitation.map { InvitationInfo($0) }
+        revision &+= 1
     }
 }

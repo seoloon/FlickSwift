@@ -48,6 +48,9 @@ final class ConnectionModel {
             } else if let failure = added.saveFailure {
                 // The server is fine but the Keychain refused the link: its own message and code.
                 error = errorText(failure)
+            } else if added.info.loopback {
+                // The server wrote its own bind address into the link (no public URL set on it).
+                error = FlickCode.linkNotSaved.suffix(L("Nothing was saved: this link points at \(added.info.address), the server's own machine, which no other device can reach. Set the server's public address, then create a new invitation link."))
             } else {
                 error = FlickCode.linkNotSaved.suffix(L("Nothing was saved: the server didn't answer or isn't ready yet. Check the link, then try again."))
             }
@@ -58,8 +61,13 @@ final class ConnectionModel {
     }
 
     func remove() {
-        server.clear()
-        report = nil
+        do throws(FlickError) {
+            try server.clear()
+            report = nil
+            testReport = nil
+        } catch {
+            toast(errorText(error))
+        }
     }
 
     func runTest() async {
@@ -74,15 +82,19 @@ struct ConnectionRows: View {
     @Environment(AppModel.self) private var app
     @State private var model: ConnectionModel?
 
+    // Built eagerly, as `MetadataRows`: a `Group` with no child yet never
+    // runs its `onAppear`, which left this tab empty on every platform.
     var body: some View {
-        Group {
-            if let model { ConnectionGroups(model: model) }
-        }
-        .onAppear {
-            guard model == nil else { return }
-            model = ConnectionModel(server: app.server, watchOn: { app.settings.flickSync.enabled },
-                                    turnWatchOn: { app.settings.flickSync.enabled = true }, toast: { app.show($0) })
-        }
+        let model = model ?? makeModel()
+        ConnectionGroups(model: model)
+            .onAppear { if self.model == nil { self.model = model } }
+    }
+
+    private func makeModel() -> ConnectionModel {
+        // The closures run long after `body` (once Connect's checks are back): the model, not the environment.
+        let app = self.app
+        return ConnectionModel(server: app.server, watchOn: { app.settings.flickSync.enabled },
+                               turnWatchOn: { app.settings.flickSync.enabled = true }, toast: { app.show($0) })
     }
 }
 

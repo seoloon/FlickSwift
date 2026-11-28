@@ -34,6 +34,18 @@ let testLink = "flickserver://sync.example.com/?v=1&tls=1#k=bWFpbjpkZWZhdWx0OjAx
         #expect(inv.link == testLink)
     }
 
+    /// A server without a public URL writes its bind address: no other device can reach it.
+    @Test func aLinkToThisMachineIsRecognised() throws {
+        let loopback = { (a: String) in try Invitation.parse(self.link(a, "/?v=1&tls=0", self.k())).isLoopback }
+        #expect(try loopback("localhost:8080"))
+        #expect(try loopback("127.0.0.1:8080"))
+        #expect(try loopback("[::1]:8080"))
+        #expect(try loopback("0.0.0.0:8080"))
+        #expect(try !loopback("192.168.1.20:8080"))
+        #expect(try !loopback("sync.example.com"))
+        #expect(InvitationInfo(try Invitation.parse(self.link("localhost:8080", "/?v=1&tls=0", self.k()))).loopback)
+    }
+
     @Test func pastedWhitespaceIsTolerated() throws {
         _ = try Invitation.parse("  \n\(testLink)\r\n")
     }

@@ -63,7 +63,7 @@ import FlickTestSupport
         #expect(await ready.diagnose().passed)
 
         await #expect(throws: InviteError.notAnInvitation) { try await ready.add(link: "https://example.com") }
-        ready.clear()
+        try ready.clear()
         #expect(ready.info == nil && ready.token() == nil)
         #expect(try backend.get(key: ServerLink.entry) == nil)
     }

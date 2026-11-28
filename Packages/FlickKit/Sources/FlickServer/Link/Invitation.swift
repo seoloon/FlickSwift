@@ -109,6 +109,13 @@ public struct Invitation: Sendable, CustomStringConvertible {
     /// the Internet in the clear.
     public var isInsecureRemote: Bool { !tls && !Self.isLocal(host) }
 
+    /// The link names this very machine (`localhost`, `127.x`, `::1`, `0.0.0.0`): what a
+    /// Flick Server writes when no public URL is set. No other device can reach it.
+    public var isLoopback: Bool {
+        let h = (baseURL.host() ?? "").lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "[]"))
+        return h == "localhost" || h.hasSuffix(".localhost") || h.hasPrefix("127.") || h == "::1" || h == "0.0.0.0"
+    }
+
     /// The address and the TLS setting only: the link and its key stay out.
     public var description: String { "Invitation(\(address), tls: \(tls))" }
 }
@@ -118,15 +125,18 @@ public struct InvitationInfo: Equatable, Sendable {
     public let address: String
     public let tls: Bool
     public let insecureRemote: Bool
+    /// `Invitation.isLoopback`.
+    public let loopback: Bool
 
-    public init(address: String, tls: Bool, insecureRemote: Bool) {
+    public init(address: String, tls: Bool, insecureRemote: Bool, loopback: Bool = false) {
         self.address = address
         self.tls = tls
         self.insecureRemote = insecureRemote
+        self.loopback = loopback
     }
 
     public init(_ invitation: Invitation) {
-        self.init(address: invitation.address, tls: invitation.tls, insecureRemote: invitation.isInsecureRemote)
+        self.init(address: invitation.address, tls: invitation.tls, insecureRemote: invitation.isInsecureRemote, loopback: invitation.isLoopback)
     }
 }
 
