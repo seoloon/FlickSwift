@@ -30,7 +30,7 @@
 		<true/>
 	</dict>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Flick connects to Jellyfin and Plex servers on your network.</string>
+	<string>Flick connects to Jellyfin, Plex and Flick servers on your network.</string>
 	<key>OSLogPreferences</key>
 	<dict>
 		<key>com.seoloon.flick</key>

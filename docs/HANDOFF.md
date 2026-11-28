@@ -2,11 +2,17 @@
 
 > Rédigé le 2026-11-15 à la fin du chantier 1, mis à jour le 2026-11-21 à la fin du chantier 3,
 > puis le 2026-11-28 avant un passage temporaire sur le PC de l'auteur (voir §0),
-> et le 2026-11-28 à la fin du chantier 4 (écrit sur le PC, non compilé).
+> et le 2026-11-28 à la fin des chantiers 4 et 5 (écrits sur le PC, non compilés).
 > À lire en entier avant de toucher au dépôt. Ce document dit où on en est,
 > ce qui a été décidé, les règles à respecter et quoi faire ensuite.
 
 ## 0. Passage PC ↔ Mac (2026-11-28)
+
+**État des branches (2026-11-28) : deux chantiers écrits sur le PC, RIEN n'a été compilé ni exécuté, ni l'un ni l'autre n'est fusionné dans `main`.**
+
+- `chantier-4-frame` : Flick Frame, partie de `main` à `e48491d`.
+- `chantier-5-server` : Flick Server (Watch Together, téléchargements FlickDD, hors ligne, Admin, Diagnostics), **construite sur `chantier-4-frame`** (partie de son dernier commit, `da32621` + journal `a7a21d5`). Elle contient donc aussi tout le chantier 4 : l'ordre de fusion est **`chantier-4-frame` puis `chantier-5-server`** dans `main`.
+- Les deux se compilent d'abord sur le Mac (checkout de `chantier-5-server` pour tout voir d'un coup, mais corriger les erreurs du chantier 4 sur sa propre branche si on veut les fusionner séparément). Liste des vérifications du chantier 5 : `docs/MAC-CHECKLIST.md` (écrite par le contrôleur) et journal `docs/superpowers/journals/chantier-5-server-progress.md`. Commits non signés : voir les lignes `UNSIGNED:` du journal et `git log --format='%h %G? %s'` (re-signature : commande de R-C4-4).
 
 **Chantier 4 (Flick Frame) : écrit en entier sur le PC, RIEN n'a été compilé ni exécuté.**
 Tout est sur la branche `chantier-4-frame` (partie de `main` à `e48491d`), **non fusionnée dans `main`**.
@@ -21,7 +27,7 @@ Les relectures n'ont fait que lire le code : une erreur de compilation Swift 6 e
    - tâche 7 : le `simultaneousGesture(TapGesture)` à la racine iOS, bips de flèches de `GCKeyboard` sur macOS, autorisation `GCKeyboard`, double activation avec Full Keyboard Access ;
    - tâche 9 : sur tvOS, `prefersDefaultFocus` sur toute la pile de routes (repli : `takesRemoteFocusOnAppear` sur le premier contrôle de chaque page) ;
    - tâche 7b : l'écran reste allumé (Apple TV, iPhone, Mac) pendant une lecture, y compris après un tamponnage ou un changement d'épisode ;
-4. seulement ensuite, fusionner dans `main` (après accord de l'auteur) ; le plan du chantier 5 est prêt (§6).
+4. seulement ensuite, fusionner dans `main` (après accord de l'auteur) `chantier-4-frame`, puis `chantier-5-server` (chantier 5 : §3, §5 et §6).
 
 L'auteur reprend temporairement le travail sur son PC, puis reviendra sur le Mac.
 Le dépôt est poussé sur `origin` = `https://github.com/seoloon/FlickSwift.git`
@@ -87,11 +93,13 @@ FlickDD), et un rendu cloné au millimètre.
 | Plan du chantier 2 (fait) | `docs/superpowers/plans/2026-11-15-chantier-2-lecteur.md` |
 | Plan du chantier 3 (fait) | `docs/superpowers/plans/2026-11-20-chantier-3-profils.md` |
 | Plan du chantier 4 (écrit, non compilé, branche `chantier-4-frame`) | `docs/superpowers/plans/2026-11-28-chantier-4-frame.md` |
-| Plan du chantier 5 (rédigé, pas encore validé ni commité ; fichier non suivi) | `docs/superpowers/plans/2026-11-28-chantier-5-server.md` |
+| Plan du chantier 5 (écrit, non compilé, branche `chantier-5-server`, construite sur `chantier-4-frame`) | `docs/superpowers/plans/2026-11-28-chantier-5-server.md` |
 | Registre de parité | `docs/parity.md` (une ligne par élément du desktop, colonne Chantier 1-5, statut `todo` / `ported` / `adapted (raison)` / `dropped (raison)`) |
 | Journal d'exécution du chantier 2 (décisions, avancement : **fait foi**) | `docs/superpowers/journals/chantier-2-lecteur-progress.md` (copie ; dossier complet dans `.superpowers/sdd/2026-11-15-chantier-2-lecteur/`, ignoré par git, Mac seulement) |
 | Journal d'exécution du chantier 3 (décisions R-C3-x, points mineurs reportés : **fait foi**) | `docs/superpowers/journals/chantier-3-profils-progress.md` (copie ; dossier complet dans `.superpowers/sdd/2026-11-20-chantier-3-profils/`, Mac seulement) |
 | Journal d'exécution du chantier 4 (décisions R-C4-x, points mineurs reportés, MAC CHECK : **fait foi**) | `docs/superpowers/journals/chantier-4-frame-progress.md` (copie ; dossier complet dans `.superpowers/sdd/2026-11-28-chantier-4-frame/`, PC seulement) |
+| Journal d'exécution du chantier 5 (décisions R-C5-x, points mineurs reportés, concerns de compilation par tâche : **fait foi**) | `docs/superpowers/journals/chantier-5-server-progress.md` (copie ; dossier complet dans `.superpowers/sdd/2026-11-28-chantier-5-server/`, PC seulement) |
+| Vérifications à faire sur le Mac pour le chantier 5 | `docs/MAC-CHECKLIST.md` |
 | Vérifications de l'auteur sur ses appareils (chantier 2) | `docs/superpowers/journals/chantier-2-task-21-report.md` |
 | Captures finales du chantier 1 (4 plateformes × 5 écrans) | `.superpowers/screenshots/chantier-1/` (ignoré par git) |
 | Captures du chantier 3 (finales : dossier `final/`) | `.superpowers/screenshots/chantier-3/final/` (ignoré par git) |
@@ -216,6 +224,36 @@ Dix tâches (1 à 10, plus 7b), chacune relue ; **aucune n'a été compilée** (
 - **R-C4-6** Écran allumé pendant la lecture : iOS / tvOS `isIdleTimerDisabled`, macOS `ProcessInfo.beginActivity([.idleDisplaySleepDisabled, .userInitiated])` ; tenu en lecture et tamponnage, relâché en pause, fin, erreur et fermeture ; un seul propriétaire.
 - Écarts `adapted` : flou de mouvement isotrope dans l'intro ; Menu key = ⇧⌘F et bouton View ; réglages de manette tvOS laissés au système ; Plex tvOS par PIN court + QR ; `set_fullscreen` = `NSWindow.toggleFullScreen`.
 
+### Ce que le chantier 5 ajoute (branche `chantier-5-server`, NON COMPILÉ, non fusionné)
+
+Dix-sept tâches, chacune relue ; **aucune n'a été compilée** (PC sans Xcode). Nouveau paquet `FlickServer` (`Link/`, `Sync/`, `Downloads/`) et colle dans `FlickUI` (`Features/{Watch,Downloads,Admin,Debug}`).
+- **Lien Flick Server** : `Invitation`, `SigningKey` (HMAC), `Token`, `ServerLink` (Keychain), `FlickServerService`, rapport de connexion pas à pas (`Diagnosis`) ; lien `flickserver://` (`onOpenURL`, rien n'est enregistré sans *Connect*).
+- **Watch Together** (FlickSync) : `SyncProtocol`, `SyncEngine` / `ClockSync` (dérive), `RoomState`, `SyncConnection` (recul, reconnexion), `FlickSyncClient`, `WebSocketConnection` ; `WatchHub` + `RoomPlayback` (le lecteur suit le salon, 26 cas limites du desktop) ; écran Watch, panneau de salon et bandeau de chat dans le lecteur ; onglet *Watch Together* des réglages.
+- **Téléchargements FlickDD** (iOS / iPadOS / macOS ; **absents sur tvOS**, D-C5-2) : `DownloadAPI`, `DownloadManager` (moteur du desktop), `DownloadBackoff`, `DownloadFiles`, `URLSessionTransport` (session d'arrière-plan sur iOS), `DownloadConditions` (Wi-Fi seulement, Low Power Mode, chaleur), `DownloadsService`, barres d'état, boutons Watch / Download de la fiche.
+- **Mode hors ligne** : `LocalLibrary` (fournisseur « Local »), `OfflineWatcher`, `Catalog` hors ligne.
+- **Admin** (`AdminProvider`, conformités Jellyfin et Plex, écran Admin) et **Diagnostics** (`DebugView`, `LogReader` sur `OSLogStore`, *Log detail*, `OSLogPreferences` dans `Info.plist`).
+- **App Store** : `NSLocalNetworkUsageDescription` mentionne les serveurs Flick ; aucune nouvelle bibliothèque (rien à ajouter aux licences) ; manifeste de confidentialité relu : le code nouveau ne lit que la taille des fichiers (`attributesOfItem(.size)`, couvert par `FileTimestamp` C617.1, déjà déclaré) et ne touche ni la capacité du volume ni l'uptime ; aucun mode d'arrière-plan, aucun entitlement, chiffrement inchangé (`ITSAppUsesNonExemptEncryption` = false : HMAC d'authentification et TLS du système, aucun fichier chiffré).
+- Registre de parité : zéro `todo` pour le chantier 5 (136 lignes). Non `ported` : tvOS sans téléchargements (D-C5-2), segment = bloc (D-C5-3), *Open folder* sur iOS (D-C5-4), `seal.rs`, `relay.rs`, deux tests de `download.rs`, test d'`app/src/downloads.rs` (D-C5-5), batterie faible = Low Power Mode (D-C5-6), *Log detail* (D-C5-10), `describe_transport` par code `URLError`.
+
+### Décisions du plan (chantier 5)
+
+- **D-C5-1** Un seul paquet `FlickServer`, sans dépendance à `FlickCatalog` ni à l'interface ; la colle va dans `FlickUI`.
+- **D-C5-2** tvOS : Watch Together, Admin et Diagnostics gardés ; **téléchargements et hors ligne `dropped`** (tvOS ne garantit aucun stockage persistant : Caches et tmp seulement, purgeables). À confirmer par l'auteur.
+- **D-C5-3** iOS / iPadOS : session `URLSession` d'arrière-plan, une tâche par segment, jeton dans `?token=` **et** l'en-tête ; segment = `chunk_bytes` app active, `max_range_bytes` inactive ; macOS : session par défaut. Adapté : le « bloc » de §10 est le segment.
+- **D-C5-4** Fichiers dans `Application Support/Flick/Downloads/` (exclu des sauvegardes, protection `.completeUntilFirstUserAuthentication`), enregistrements par **noms** relatifs ; *Open folder* seulement sur macOS.
+- **D-C5-5** `seal` (AES-CTR) et `relay` (boucle locale) : **`dropped`**, remplacés par le bac à sable et la Protection des données ; lecture directe d'un fichier en clair, sans serveur local ni entitlement, déclaration de chiffrement exemptée. Coût si l'auteur refuse : sur macOS une copie tirée du conteneur reste lisible ; il faudrait porter `Seal` (CommonCrypto CTR) et un relais `NWListener`.
+- **D-C5-6** Wi-Fi seulement par défaut, réglage iOS *Download over cellular* ; perte de condition, Low Power Mode ou chaleur `≥ .serious` : file **tenue** (jamais en échec). Batterie faible = Low Power Mode.
+- **D-C5-7** `LocalLibrary` est un `PlaybackProvider` (id fixe `00000000-0000-4000-8000-00000000F11C`), lecture directe seulement.
+- **D-C5-8** WebSocket : `URLSessionWebSocketTask`, `Authorization: Bearer` ; `FlickSyncClient` `@MainActor @Observable`, temps par `Clock<Duration>` injectée.
+- **D-C5-9** Lien `flickserver://` : ouvre *Settings › Flick Server › Connection* avec le lien saisi ; jamais d'enregistrement silencieux. `flicksync://` reste lu, non déclaré.
+- **D-C5-10** Journaux : OSLog (sous-système `com.seoloon.flick`), Diagnostics lit `OSLogStore(scope: .currentProcessIdentifier)` (cette exécution seulement) ; *Log detail* = niveau minimal affiché ; `OSLogPreferences` dans `Info.plist`.
+- **D-C5-11** `AdminProvider` dans `FlickCore`, montré pour un compte `isAdmin`, sur les quatre plateformes.
+- **D-C5-12** Identité dans un salon : participant = `Token.sanitizeUserID(deviceId)`, nom = `flickSync.displayName`, sinon profil actif, sinon compte du premier serveur, sinon « Flick » (64 caractères).
+- **D-C5-13** iPhone : Admin hors de la barre d'onglets ; « Server Management » dans *Settings › Advanced › Diagnostics* ; Watch Together reste un onglet.
+- **R-C5-0** Les implémenteurs lisent les briefs des tâches qu'ils consomment ; le contrôleur ajoute les noms réellement produits (un brief seul ne voit pas le code réel).
+- **R-C5-1** Modèles : opus pour les tâches de service / protocole (1 à 11), sonnet pour les écrans (12 à 16) ; relecteurs sonnet, relecture finale opus.
+- Points mineurs reportés et concerns de compilation tâche par tâche : `docs/superpowers/journals/chantier-5-server-progress.md` (lignes « minor (deferred) » et « Concerns »), à relire au moment de compiler. Exemples : `URLSessionWebSocketTask` Sendable et `next(isolation:)`, codes de fermeture lus 1006 si `receive` échoue d'abord, réglage cellulaire appliqué au lancement suivant, réveil d'arrière-plan sans gestionnaire de téléchargements avant le lancement suivant.
+
 ### Points mineurs reportés qui méritent un coup d'œil de l'auteur
 
 (Liste complète : `progress.md` du chantier 3, lignes « minor (deferred) ».)
@@ -315,7 +353,16 @@ Réglé le 2026-11-15 : place disque, compte Jellyfin débloqué, D11 et D12 acc
    - **Flick Frame sur Mac et iPad** : bouton de la barre latérale, ⇧⌘F, « Start in Flick Frame », lecteur plein écran dans le mode ;
    - **Écran allumé** : une lecture longue sur Apple TV sans économiseur d'écran, y compris après un saut ou un changement d'épisode ;
    - **Plex sur Apple TV** : ajout par code court et QR code.
-6. Peut supprimer `~/Library/Developer/Xcode/DerivedData/FlickKit-alugggzgjlttnlauejufttcjhvcv` (2 Go, créé par erreur pendant la vague finale).
+6. **Chantier 5, sur ses appareils** (rien n'a encore tourné ; détail pas à pas : `docs/MAC-CHECKLIST.md`) :
+   - **Décider** : fusionner `chantier-4-frame` puis `chantier-5-server` dans `main` une fois compilées et vérifiées ; confirmer D-C5-2 (pas de téléchargements sur Apple TV) et D-C5-5 (pas de chiffrement des fichiers téléchargés) ;
+   - **Un vrai Flick Server** : coller un lien d'invitation (et ouvrir un lien `flickserver://` depuis une page web / Messages), *Test Connection*, *Connect* / *Remove* ;
+   - **Watch Together à deux appareils** (Jellyfin et Plex, puis un titre présent des deux côtés) : créer / rejoindre, lecture / pause / saut synchronisés, **dérive** corrigée, coupure Wi-Fi pendant un salon puis retour (reconnexion), chat (bandeau, messages non lus), hôte qui part, titre absent chez un invité ;
+   - **Téléchargements FlickDD** (iPhone) : un film puis une série, **app fermée puis rouverte**, écran verrouillé, **Wi-Fi seulement** (et *Download over cellular*), **Low Power Mode**, reprise après kill de l'app ; Mac : *Open folder* ;
+   - **Mode hors ligne** : lecture d'un téléchargement en **mode avion**, bascule en ligne ↔ hors ligne, barre d'état ;
+   - **Admin** avec un **compte administrateur** Jellyfin et Plex (tâches, scan de bibliothèque) ; compte non administrateur : l'entrée n'apparaît pas ;
+   - **Diagnostics** avec *Log detail* = Everything (les messages de débogage apparaissent) ;
+   - **Apple TV** : Watch Together (focus du chat, saisie), Admin, Diagnostics ; aucun bouton de téléchargement.
+7. Peut supprimer `~/Library/Developer/Xcode/DerivedData/FlickKit-alugggzgjlttnlauejufttcjhvcv` (2 Go, créé par erreur pendant la vague finale).
 
 ## 6. Prochaines étapes, dans l'ordre
 
@@ -326,7 +373,11 @@ Réglé le 2026-11-15 : place disque, compte Jellyfin débloqué, D11 et D12 acc
    - Une fois les builds validées par l'auteur, supprimer `.superpowers/sdd/2026-11-15-chantier-2-lecteur/` et `.superpowers/sdd/2026-11-20-chantier-3-profils/`.
    - Prochain envoi TestFlight : augmenter `CURRENT_PROJECT_VERSION` (actuellement 2), feu vert de l'auteur à chaque fois.
 2. **Chantier 4 écrit mais non compilé** : voir §0 pour l'ordre des vérifications sur le Mac. H2 et H3 y sont traités (à confirmer sur appareil).
-3. **Chantier 5 (suivant : Flick Server)** : plan rédigé dans `docs/superpowers/plans/2026-11-28-chantier-5-server.md` (17 tâches, D-C5-1 à D-C5-13), non suivi par git. À relire et valider avant de l'exécuter (en particulier D-C5-5, abandon du scellement / relais, face aux exigences de FlickServer, et D-C5-2, abandon des téléchargements sur tvOS). FlickServer : `/d/DEV/FlickServer` sur le PC. Contenu : FlickSync, FlickDD, hors ligne, Admin, Debug, préparation App Store.
+3. **Chantier 5 écrit mais non compilé** (branche `chantier-5-server`, sur `chantier-4-frame`) : Flick Server complet, voir §3 et `docs/MAC-CHECKLIST.md`. Rien n'est fusionné. Ensuite, dans l'ordre :
+   1. sur le Mac, compiler et corriger (`chantier-4-frame` d'abord, puis `chantier-5-server`), `swift test` et `scripts/build-all.sh` sans avertissement ;
+   2. faire les vérifications de l'auteur du §5 (points 5 et 6) ;
+   3. fusionner `chantier-4-frame` puis `chantier-5-server` dans `main` (accord de l'auteur ; re-signer les commits non signés) ;
+   4. **build 3 TestFlight** : augmenter `CURRENT_PROJECT_VERSION` (2 → 3), seulement avec le feu vert de l'auteur ; FlickServer de référence : `/d/DEV/FlickServer` sur le PC.
 
 ### Plus tard / idées en attente
 
