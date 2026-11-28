@@ -12,6 +12,10 @@ enum PlayerFocus: Hashable, Sendable {
     case episodes
     /// A Skip button, Up Next's Next Episode: the remote lands on them as they come.
     case skip, nextUp
+    #if os(tvOS)
+    /// A tab of the info panel (`PlayerInfoPanelTV`): up from it closes the panel.
+    case infoTab(PlayerInfoPanelTV.Tab)
+    #endif
 }
 
 /// The full-window player (`PlayerView.tsx`), over the router (D9). Black
@@ -98,6 +102,10 @@ private struct PlayerContent: View {
     @State private var height: CGFloat = 800
     /// The pointer is over the window (the mini player's overlay shows).
     @State private var hovering = false
+    #if os(tvOS)
+    /// Swipes on the remote move a preview playhead (`PlayerModel.scrub`).
+    @State private var surface = RemoteTouchSurface()
+    #endif
 
     var body: some View {
         ZStack {
@@ -116,6 +124,10 @@ private struct PlayerContent: View {
             scrims
             prompts
             chrome
+            #if os(tvOS)
+            infoPanel
+            room
+            #endif
             #endif
             if let error = model.error { ErrorScreen(message: error) { model.leave() } }
         }
@@ -167,6 +179,17 @@ private struct PlayerContent: View {
             // or Up Next button stays on screen and keeps it.
             if !shown && focus != .skip && focus != .nextUp { focus = .timeline }
         }
+        #if os(tvOS)
+        // The touch surface scrubs while the timeline has focus with the controls up.
+        .onChange(of: focus == .timeline && visible && !model.panelOpen, initial: true) { _, on in
+            guard on else { return surface.stop() }
+            surface.start { [model] dx in
+                if model.scrub == nil { model.beginScrub() }
+                model.moveScrub(dx: dx)
+            }
+        }
+        .onDisappear { surface.stop() }
+        #endif
     }
 
     // MARK: Picture
@@ -309,9 +332,14 @@ private struct PlayerContent: View {
                 // finds nothing below (the desktop's `FocusGroup boundary`).
                 .disabled(model.panelOpen)
                 #endif
+                #if os(tvOS)
+                // No menu on tvOS (the info panel), and the room is a side panel.
+                .overlay(alignment: .topTrailing) { episodes }
+                #else
                 .overlay(alignment: .topTrailing) { menu }
                 .overlay(alignment: .topTrailing) { episodes }
                 .overlay(alignment: .topTrailing) { room }
+                #endif
                 .padding(.horizontal, 32)
                 .padding(.bottom, 20)
                 .opacity(visible ? 1 : 0)
@@ -340,6 +368,37 @@ extension PlayerContent {
         .flickAnimation(Motion.panel, value: model.menuOpen)
     }
 
+    #if os(tvOS)
+    /// The info panel across the top (`PlayerInfoPanelTV`), in place of the menu.
+    @ViewBuilder fileprivate var infoPanel: some View {
+        ZStack(alignment: .top) {
+            Color.clear
+            if model.infoPanelOpen {
+                PlayerInfoPanelTV(model: model, focus: $focus, height: height * 0.4)
+                    .padding(.horizontal, 32)
+                    .padding(.top, 20)
+                    .transition(.opacity.combined(with: .offset(y: -24)))
+            }
+        }
+        .flickAnimation(Motion.panel, value: model.infoPanelOpen)
+        .disabled(model.error != nil)
+    }
+
+    /// The room (`RoomPanel`) as a side panel on the right, the whole height.
+    @ViewBuilder fileprivate var room: some View {
+        ZStack(alignment: .trailing) {
+            Color.clear
+            if let tab = model.shownPanel, let room = app.watch.room {
+                RoomPanel(room: room, tab: tab, maxHeight: height - 40)
+                    .padding(.trailing, 32)
+                    .padding(.vertical, 20)
+                    .transition(.opacity.combined(with: .offset(x: 40)))
+            }
+        }
+        .flickAnimation(Motion.panel, value: model.shownPanel)
+        .disabled(model.error != nil)
+    }
+    #else
     /// The room card (`RoomPanel`), where the menu opens.
     @ViewBuilder fileprivate var room: some View {
         ZStack {
@@ -353,6 +412,7 @@ extension PlayerContent {
         .alignmentGuide(.top) { $0[.bottom] + 4 }
         .flickAnimation(Motion.panel, value: model.shownPanel)
     }
+    #endif
 
     /// The Episodes panel, where the menu opens and moving the same way
     /// (`EpisodesPanel`): an episode picked plays in place; the one playing
@@ -522,6 +582,14 @@ private struct PlayerKeys: ViewModifier {
     @discardableResult
     private func press(_ key: PlayerKey) -> PlayerKeyResult {
         keys = true
+        #if os(tvOS)
+        // Up from the info panel's tabs: nothing above, the panel closes.
+        if key == .move(.up), case .infoTab? = focus.wrappedValue {
+            model.infoPanelOpen = false
+            focus.wrappedValue = .timeline
+            return .focusTimeline
+        }
+        #endif
         let result = model.handle(key, onTimeline: focus.wrappedValue == .timeline)
         switch result {
         case .focusTimeline: focus.wrappedValue = .timeline

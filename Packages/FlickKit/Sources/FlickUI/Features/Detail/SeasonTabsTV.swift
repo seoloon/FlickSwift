@@ -15,7 +15,7 @@ struct SeasonTabsTV: View {
             HStack(spacing: 8.ui) {
                 ForEach(seasons, id: \.value) { season in
                     Button { selection = season.value } label: { Text(season.label) }
-                        .buttonStyle(TabStyle(active: season.value == selection))
+                        .buttonStyle(TextTabStyleTV(active: season.value == selection))
                         .accessibilityAddTraits(season.value == selection ? .isSelected : [])
                 }
             }
@@ -28,28 +28,30 @@ struct SeasonTabsTV: View {
         // The whole width: up from any episode reaches the tabs.
         .tvFocusSection()
     }
+}
 
-    private struct TabStyle: ButtonStyle {
-        var active: Bool
+/// A text tab (seasons, the player's info panel): the open one underlined,
+/// the focused one a white pill.
+struct TextTabStyleTV: ButtonStyle {
+    var active: Bool
 
-        func makeBody(configuration: Configuration) -> some View {
-            FlickInteractive { focused in
-                VStack(spacing: 6.ui) {
-                    configuration.label
-                        .font(.flick(size: 20, weight: .semibold))
-                        .foregroundStyle(focused ? Color.black : .white.opacity(active ? 1 : 0.6))
-                        .padding(.horizontal, 20.ui)
-                        .padding(.vertical, 10.ui)
-                        .background(focused ? Color.white : .clear, in: Capsule())
-                    Rectangle()
-                        .fill(active ? Color.white : .clear)
-                        .frame(height: 3.ui)
-                        .padding(.horizontal, 20.ui)
-                }
-                .scaleEffect(configuration.isPressed ? 0.95 : 1)
-                .flickAnimation(Motion.focus, value: focused)
-                .flickAnimation(Motion.focus, value: configuration.isPressed)
+    func makeBody(configuration: Configuration) -> some View {
+        FlickInteractive { focused in
+            VStack(spacing: 6.ui) {
+                configuration.label
+                    .font(.flick(size: 20, weight: .semibold))
+                    .foregroundStyle(focused ? Color.black : .white.opacity(active ? 1 : 0.6))
+                    .padding(.horizontal, 20.ui)
+                    .padding(.vertical, 10.ui)
+                    .background(focused ? Color.white : .clear, in: Capsule())
+                Rectangle()
+                    .fill(active ? Color.white : .clear)
+                    .frame(height: 3.ui)
+                    .padding(.horizontal, 20.ui)
             }
+            .scaleEffect(configuration.isPressed ? 0.95 : 1)
+            .flickAnimation(Motion.focus, value: focused)
+            .flickAnimation(Motion.focus, value: configuration.isPressed)
         }
     }
 }

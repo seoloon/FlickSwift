@@ -42,7 +42,13 @@ struct RoomPanel: View {
             if chat { ChatView(room: room) } else { management }
         }
         .padding(12)
+        #if os(tvOS)
+        // A side panel on the right, the whole height (`PlayerScreen`).
+        .frame(width: 480.ui, alignment: .leading)
+        .frame(maxHeight: .infinity, alignment: .top)
+        #else
         .frame(maxWidth: 416.ui)
+        #endif
         .background { MenuCard(shape: shape, frosted: false) }
         .font(.flick(size: 14))
         .foregroundStyle(.white)

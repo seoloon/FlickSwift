@@ -856,6 +856,46 @@ import AppKit
         #expect(f.model.menuPage == .root, "a menu opened again starts on its root")
     }
 
+    /// tvOS's swipe preview (`scrub`): Back drops it before anything else,
+    /// without seeking (the player stays open); select seeks to its target
+    /// as any seek does (`seek(to:)`: in a room, the room hears it).
+    @Test func backCancelsWithoutSeeking() async throws {
+        let f = try fixture()
+        await started(f)
+        await play(f, at: 100_000)
+        let sent = f.engine.commands.count
+        f.model.beginScrub()
+        f.model.moveScrub(dx: 0.5)
+        #expect(f.model.scrub?.targetMs == 175_000, "a quarter of the surface: 75 s")
+        #expect(f.model.handle(.back, onTimeline: true) == .handled)
+        #expect(f.model.scrub == nil)
+        #expect(f.model.positionMs == 100_000)
+        #expect(f.engine.commands.count == sent, "nothing reaches the session")
+        #expect(!f.model.closed, "Back only dropped the preview")
+
+        f.model.beginScrub()
+        f.model.moveScrub(dx: 0.5)
+        #expect(f.model.handle(.activate, onTimeline: true) == .handled)
+        #expect(f.model.scrub == nil)
+        #expect(f.engine.commands.last == .seekAbsolute(ms: 175_000))
+        #expect(f.model.positionMs == 175_000)
+    }
+
+    /// tvOS's info panel: Back on a Playback page returns to its list, then
+    /// closes the panel (focus back on the timeline) before anything else.
+    @Test func backClosesTheInfoPanelFirst() async throws {
+        let f = try fixture()
+        await started(f)
+        await play(f, at: 100_000)
+        f.model.infoPanelOpen = true
+        f.model.menuPage = .info
+        #expect(f.model.panelOpen)
+        #expect(f.model.handle(.back, onTimeline: false) == .handled)
+        #expect(f.model.menuPage == .root && f.model.infoPanelOpen, "a Playback page returns to its list")
+        #expect(f.model.handle(.back, onTimeline: false) == .focusTimeline)
+        #expect(!f.model.infoPanelOpen && !f.model.closed)
+    }
+
     /// *Volume Boost* and *Boost* are saved and applied to the engine at once;
     /// audio and video tracks go to the engine by its id.
     @Test func playerMenuBoostAppliesLive() async throws {

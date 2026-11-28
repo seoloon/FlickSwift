@@ -477,8 +477,9 @@ final class RemoteNavigationTests: XCTestCase {
         XCTAssertEqual(focusedLabel, "Titles, people, collections", "up from the right reaches the field (focus went \(trail))")
     }
 
-    /// The player's Playback Info with its technical details: the remote
-    /// moves down through every line (the page scrolls) to Fewer Details.
+    /// The player's Playback Info with its technical details (the info
+    /// panel's Playback tab since chantier 6): the remote moves down through
+    /// every line (the page scrolls) to Fewer Details.
     func testPlaybackInfoScrollsWithTheRemote() throws {
         let media = try XCTUnwrap(ProcessInfo.processInfo.environment["FLICK_UITEST_MEDIA"], "TEST_RUNNER_FLICK_UITEST_MEDIA=<sdr-h264.mp4>")
         launch("-FlickDemoPlayer", media, "-FlickDemoPlayerMenu", "details")
@@ -490,6 +491,37 @@ final class RemoteNavigationTests: XCTestCase {
         for _ in 0..<40 where !fewer.hasFocus { press(.down); trail.append(focusedLabel) }
         XCTAssertTrue(fewer.hasFocus, "down goes through the lines to Fewer Details (focus went \(trail))")
         XCTAssertGreaterThan(Set(trail).count, 6, "line by line: \(trail)")
+    }
+
+    /// Chantier 6, the player: down on the timeline opens the info panel at
+    /// the top, on its Info tab; the remote reaches the four tabs; Back
+    /// closes it and gives the focus back to the timeline (down opens it again).
+    func testInfoPanelOpensFromTheTimeline() throws {
+        let media = try XCTUnwrap(ProcessInfo.processInfo.environment["FLICK_UITEST_MEDIA"], "TEST_RUNNER_FLICK_UITEST_MEDIA=<sdr-h264.mp4>")
+        launch("-FlickDemoPlayer", media)
+        XCTAssertTrue(app.descendants(matching: .any)["Position"].waitForExistence(timeout: 20), "the player opens")
+        // The sample lasts 10 s: paused, the player stays open with its controls up.
+        press(.playPause)
+        shot("chantier6-player-controls")
+        let info = app.buttons["Info"]
+        press(.down)
+        XCTAssertTrue(info.waitForExistence(timeout: 5), "down on the timeline opens the info panel (focus on \(focusedLabel))")
+        XCTAssertTrue(info.hasFocus, "on its Info tab (focus on \(focusedLabel))")
+        XCTAssertLessThan(info.frame.minY, app.frame.height * 0.4, "at the top of the screen")
+        var trail = [focusedLabel]
+        for tab in ["Audio", "Subtitles", "Playback"] {
+            press(.right)
+            trail.append(focusedLabel)
+            XCTAssertEqual(focusedLabel, tab, "right goes along the tabs (focus went \(trail))")
+        }
+        press(.select)
+        XCTAssertTrue(app.buttons["Playback Info"].waitForExistence(timeout: 5), "the Playback tab lists the menu's other pages")
+        shot("chantier6-player-info-panel")
+        press(.menu)
+        XCTAssertTrue(info.waitForNonExistence(timeout: 5), "Back closes the panel")
+        XCTAssertEqual(app.state, .runningForeground, "Back never leaves the player while the panel is open")
+        press(.down)
+        XCTAssertTrue(info.waitForExistence(timeout: 5), "the timeline has the focus again: down opens the panel again (focus on \(focusedLabel))")
     }
 
     /// A library's grid: up from a card on the right of the first row, past

@@ -107,7 +107,8 @@ enum PlayerDemo {
     /// `-FlickDemoPlayerMenu <root|audio|subtitles|video|resolution|quality|info|details|episodes>`:
     /// the player menu opens on that page once the title plays (captures);
     /// `details` is Playback Info with Technical Details open, `episodes`
-    /// the Episodes panel. `-FlickDemoPlayerAt` seeks first.
+    /// the Episodes panel. `-FlickDemoPlayerAt` seeks first. On tvOS the
+    /// info panel opens instead of the menu, on that page's tab.
     @MainActor static func openMenu(_ model: PlayerModel) async {
         let page = argument("-FlickDemoPlayerMenu")
         let at = argument("-FlickDemoPlayerAt").flatMap(Int.init)
@@ -128,7 +129,12 @@ enum PlayerDemo {
             model.episodesOpen = true
             return log.info("demo panel: episodes")
         }
+        #if os(tvOS)
+        // No menu on tvOS: the info panel opens on the page's tab.
+        model.infoPanelOpen = true
+        #else
         model.menuOpen = true
+        #endif
         model.menuPage = switch page {
         case "audio": .audio
         case "subtitles": .subtitles

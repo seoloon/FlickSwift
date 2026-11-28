@@ -27,8 +27,14 @@ struct PlayerBottomBar: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             titleLine
+            #if os(tvOS)
+            // The controls above the timeline: down from it opens the info panel.
+            controls
+            timelineRow
+            #else
             timelineRow
             controls
+            #endif
         }
     }
 
@@ -78,8 +84,11 @@ struct PlayerBottomBar: View {
     /// Frames only while something moves: playing, scrubbing, or the
     /// playhead gliding to a seek; never while the bar is hidden.
     private var ticking: Bool {
-        visible && (model.phase == .playing || model.scrubMs != nil || gliding)
+        visible && (model.phase == .playing || scrubTarget != nil || gliding)
     }
+
+    /// Where the playhead is being taken: a drag, or a swipe's preview (tvOS).
+    private var scrubTarget: Int? { model.scrubMs ?? model.scrub?.targetMs }
 
     /// What the playhead moves to when not playing (a seek, a scrub, a pause).
     private struct Glide: Equatable {
@@ -92,7 +101,7 @@ struct PlayerBottomBar: View {
         TimelineView(.animation(minimumInterval: nil, paused: !ticking)) { context in
             let shown = model.shownPositionMs()
             let duration = model.timeline.durationMs ?? 0
-            let scrub = model.scrubMs
+            let scrub = scrubTarget
             let animated = Motion.reduced(Motion.focus, intensity: intensity, reduceMotion: reduceMotion) != nil
             let fill = follower.step(towards: Double(scrub ?? shown), at: context.date, animated: animated)
             // Both labels are as wide as the longest they can read ("−2:30:00"):
@@ -106,7 +115,7 @@ struct PlayerBottomBar: View {
             .font(.flick(size: 12, weight: .medium).monospacedDigit())
             .foregroundStyle(.white.opacity(0.7))
         }
-        .onChange(of: Glide(position: model.positionMs, scrub: model.scrubMs, phase: model.phase)) {
+        .onChange(of: Glide(position: model.positionMs, scrub: scrubTarget, phase: model.phase)) {
             gliding = true
             glides += 1
         }
@@ -131,6 +140,9 @@ struct PlayerBottomBar: View {
         Button { if model.handle(.activate, onTimeline: true) == .focusTimeline { focus.wrappedValue = .timeline } } label: { bar }
             .buttonStyle(FlickPressStyle(pressedScale: 1))
             .focused(focus, equals: .timeline)
+            .overlay(alignment: .leading) {
+                if let target = model.scrub?.targetMs, duration > 0 { ScrubBubble(targetMs: target, durationMs: duration) }
+            }
         #else
         bar
             .focusable()
@@ -184,11 +196,18 @@ struct PlayerBottomBar: View {
                 // Back from the panel lands here (`PlayerKeyResult.focusEpisodes`).
                 .focused(focus, equals: .episodes)
             }
+            #if os(tvOS)
+            // No menu on tvOS: its pages are the info panel's tabs.
+            toggle(icon: "gearshape", label: L("Audio, subtitles and playback info"), on: model.infoPanelOpen) {
+                model.infoPanelOpen = true
+            }
+            #else
             toggle(icon: "gearshape", label: L("Audio, subtitles and playback info"), on: model.menuOpen,
                    rotation: model.menuOpen ? .degrees(90) : .zero) {
                 model.episodesOpen = false
                 model.menuOpen.toggle()
             }
+            #endif
             pictureInPicture
             #if os(macOS)
             FlickButton(icon: model.fullscreen || model.inFrame ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
@@ -257,6 +276,30 @@ private struct StepAside: ViewModifier {
         content.disabled(active)
     }
 }
+
+#if os(tvOS)
+/// The time a swipe takes the playhead to, above it (`PlayerModel.scrub`).
+private struct ScrubBubble: View {
+    var targetMs: Int
+    var durationMs: Int
+
+    var body: some View {
+        GeometryReader { geo in
+            let x = geo.size.width * min(1, Double(targetMs) / Double(durationMs))
+            Text(verbatim: Format.clock(ms: targetMs))
+                .font(.flick(size: 16, weight: .semibold).monospacedDigit())
+                .foregroundStyle(.white)
+                .padding(.horizontal, 12.ui)
+                .padding(.vertical, 6.ui)
+                .background(.black.opacity(0.75), in: Capsule())
+                .fixedSize()
+                .position(x: Timeline.tooltipCenter(at: x, barWidth: geo.size.width, tooltipWidth: 112.ui), y: -24.ui)
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+#endif
 
 /// A playback time in a slot sized for `widest`, on one line.
 private struct TimeLabel: View {
