@@ -24,6 +24,30 @@ enum RoomParts {
         return Date(timeIntervalSince1970: ms / 1000).formatted(date: .omitted, time: .shortened)
     }
 
+    /// One chat message as drawn: plain text, never markup.
+    struct ChatLine: Equatable {
+        var id: UInt64
+        var sender: String
+        var time: String
+        var text: String
+    }
+
+    static func chatLine(_ m: ChatMessage) -> ChatLine {
+        ChatLine(id: m.id, sender: m.senderName, time: chatTime(m.timestamp), text: m.text)
+    }
+
+    /// What the chat shows.
+    enum ChatContent: Equatable {
+        case disabled
+        case empty
+        case messages([ChatLine])
+    }
+
+    static func chatContent(_ room: RoomState) -> ChatContent {
+        guard room.chatEnabled else { return .disabled }
+        return room.chat.isEmpty ? .empty : .messages(room.chat.map(chatLine))
+    }
+
     /// The connection pill of the room's header; nothing while connected.
     static func connectionLabel(_ state: ConnectionState) -> (text: String, warn: Bool)? {
         switch state {
@@ -72,8 +96,11 @@ struct HostControls: View {
     @Environment(AppModel.self) private var app
     var room: RoomState
 
+    /// Only the host has them.
+    static func visible(_ room: RoomState) -> Bool { room.isHost }
+
     var body: some View {
-        if room.isHost {
+        if Self.visible(room) {
             VStack(alignment: .leading, spacing: 12) {
                 ToggleRow(L("Everyone can control playback"), hint: L("When off, only you can play, pause and seek."),
                           isOn: Binding(get: { room.controlMode == .everyone },
@@ -95,11 +122,12 @@ struct ChatView: View {
     @State private var text = ""
 
     var body: some View {
+        let content = RoomParts.chatContent(room)
         Group {
-            if !room.chatEnabled {
+            if content == .disabled {
                 Text(L("Chat is turned off in this room.")).font(.flick(size: 14)).foregroundStyle(Theme.mutedForeground)
             } else {
-                VStack(alignment: .leading, spacing: 12) { messages; composer }
+                VStack(alignment: .leading, spacing: 12) { messages(content); composer }
             }
         }
         // Nothing is unread while the chat is on screen.
@@ -107,16 +135,16 @@ struct ChatView: View {
         .onDisappear { app.watch.chatOpen = false }
     }
 
-    private var messages: some View {
+    private func messages(_ content: RoomParts.ChatContent) -> some View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
-                    if room.chat.isEmpty { Text(L("No messages yet.")).foregroundStyle(Theme.mutedForeground) }
-                    ForEach(room.chat, id: \.id) { m in
+                    if content == .empty { Text(L("No messages yet.")).foregroundStyle(Theme.mutedForeground) }
+                    ForEach(lines(content), id: \.id) { m in
                         VStack(alignment: .leading, spacing: 2) {
                             HStack(spacing: 6) {
-                                Text(verbatim: m.senderName).fontWeight(.semibold)
-                                Text(verbatim: RoomParts.chatTime(m.timestamp)).font(.flick(size: 12)).foregroundStyle(Theme.mutedForeground)
+                                Text(verbatim: m.sender).fontWeight(.semibold)
+                                Text(verbatim: m.time).font(.flick(size: 12)).foregroundStyle(Theme.mutedForeground)
                             }
                             // Plain text only: the server's text is never rendered as markup.
                             Text(verbatim: m.text).foregroundStyle(.white.opacity(0.85))
@@ -133,6 +161,10 @@ struct ChatView: View {
             .frame(minHeight: 96.ui, maxHeight: 288.ui)
             .onChange(of: room.chat.count, initial: true) { if let last = room.chat.last { proxy.scrollTo(last.id, anchor: .bottom) } }
         }
+    }
+
+    private func lines(_ content: RoomParts.ChatContent) -> [RoomParts.ChatLine] {
+        if case .messages(let lines) = content { lines } else { [] }
     }
 
     private var composer: some View {

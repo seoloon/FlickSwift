@@ -26,25 +26,31 @@ import FlickServer
             ChatMessage(id: 3, senderID: "a", senderName: "Zed", text: String(repeating: "x", count: 2000), timestamp: 1e300),
             ChatMessage(id: 4, senderID: "a", senderName: "Neg", text: "é😀", timestamp: -5),
         ]
-        let times = chat.map { RoomParts.chatTime($0.timestamp) }
-        #expect(!times[0].isEmpty)
-        #expect(times[1] == "" && times[2] == "")
-        _ = times[3] // before the epoch is a date like any other
+        let lines = chat.map(RoomParts.chatLine)
+        #expect(!lines[0].time.isEmpty)
+        #expect(lines[1].time == "" && lines[2].time == "")
+        #expect(!lines[3].time.isEmpty, "before the epoch is a date like any other")
         #expect(RoomParts.chatTime(.infinity) == "")
-        #expect(chat[0].text == "hello <b>x</b>", "plain text, never markup")
+        // Plain text, never markup; empty and long text pass through whole.
+        #expect(lines[0] == RoomParts.ChatLine(id: 1, sender: "Alice", time: lines[0].time, text: "hello <b>x</b>"))
+        #expect(lines[1].sender == "" && lines[1].text == "")
+        #expect(lines[2].text.count == 2000)
+        #expect(lines[3].text == "é😀")
     }
 
     @Test func participantsHostControlsAndChatDisabled() {
-        let r = room()
-        #expect(r.participants.map(\.displayName).contains("Alice"))
+        let r = room { $0.chat = [ChatMessage(id: 1, senderID: "a", senderName: "Alice", text: "hi", timestamp: 0)] }
         #expect(RoomParts.initials("Alice") == "A")
         #expect(RoomParts.initials("  ada  lovelace byron ") == "AL")
         #expect(RoomParts.initials("") == "?")
-        // A guest sees no host controls; the host does.
-        #expect(!r.isHost)
-        #expect(room { $0.hostID = "bob" }.isHost)
-        // Chat off is what the chat view says instead of the messages.
-        #expect(!room { $0.chatEnabled = false }.chatEnabled)
+        // A guest has no host controls; the host has them.
+        #expect(!HostControls.visible(r))
+        #expect(HostControls.visible(room { $0.hostID = "bob" }))
+        // Chat: off, empty, then messages.
+        #expect(RoomParts.chatContent(room { $0.chatEnabled = false }) == .disabled)
+        #expect(RoomParts.chatContent(room()) == .empty)
+        guard case .messages(let lines) = RoomParts.chatContent(r) else { return Issue.record("expected messages") }
+        #expect(lines.map(\.text) == ["hi"])
     }
 
     @Test func participantStateFollowsPresenceMediaAndPlayback() {

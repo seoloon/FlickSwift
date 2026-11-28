@@ -121,14 +121,16 @@ struct Page<Content: View>: View {
 struct PageHeader<Actions: View>: View {
     var title: String
     var lead: String?
+    var monospacedTitle: Bool
     var actions: Actions
     @Environment(\.animationIntensity) private var intensity
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var shown = false
 
-    init(_ title: String, lead: String? = nil, @ViewBuilder actions: () -> Actions = { EmptyView() }) {
+    init(_ title: String, lead: String? = nil, monospacedTitle: Bool = false, @ViewBuilder actions: () -> Actions = { EmptyView() }) {
         self.title = title
         self.lead = lead
+        self.monospacedTitle = monospacedTitle
         self.actions = actions()
     }
 
@@ -136,7 +138,7 @@ struct PageHeader<Actions: View>: View {
         FlowLayout(spacing: 32, lineSpacing: 16) {
             VStack(alignment: .leading, spacing: 8) {
                 Text(title)
-                    .font(.flick(size: 44, weight: .bold))
+                    .font(monospacedTitle ? .flick(size: 44, weight: .bold).monospacedDigit() : .flick(size: 44, weight: .bold))
                     .tracking(-1)
                     .accessibilityAddTraits(.isHeader)
                 if let lead {

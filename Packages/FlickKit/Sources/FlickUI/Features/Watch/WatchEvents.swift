@@ -28,7 +28,9 @@ enum WatchEvents {
             let still = L("You're still in the room.")
             guard let title, !title.isEmpty else { return (noticeText(.mediaUnavailable), still) }
             return (FlickCode.syncMediaUnavailable.tag(L("“\(title)” isn't available on your connected server.")), still)
-        case .left(let reason): return leftText(reason).map { ($0, nil) }
+        case .left(let reason):
+            guard let text = leftText(reason) else { return nil }
+            return (text, nil)
         }
     }
 }

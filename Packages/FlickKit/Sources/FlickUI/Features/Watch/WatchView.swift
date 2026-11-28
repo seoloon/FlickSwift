@@ -64,12 +64,19 @@ struct WatchView: View {
     }
 }
 
-/// Two columns where they fit, one otherwise.
-private struct Panels<Content: View>: View {
-    @ViewBuilder var content: Content
+/// Two panels side by side where they fit, stacked otherwise.
+private struct Panels<A: View, B: View>: View {
+    @ViewBuilder var first: A
+    @ViewBuilder var second: B
 
     var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 360.ui), spacing: 24, alignment: .top)], alignment: .leading, spacing: 24) { content }
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .top, spacing: 24) {
+                first.frame(minWidth: 360.ui)
+                second.frame(minWidth: 360.ui)
+            }
+            VStack(alignment: .leading, spacing: 24) { first; second }
+        }
     }
 }
 
@@ -90,8 +97,10 @@ private struct Lobby: View {
                     ToggleRow(L("Only I control playback"), hint: L("Others can still chat and leave."), isOn: $hostOnly)
                     FlickButton(L("Create Room"), icon: "person.2", variant: .primary, size: .lg, action: create)
                         .disabled(busy)
+                        .takesRemoteFocusOnAppear()
                         .tvFocusSection()
                 }
+            } second: {
                 Panel(L("Join a room")) {
                     FlickTextField(L("Room code"), text: $code, prompt: "ABCD-1234-WXYZ", onSubmit: join)
                     HStack(spacing: 12) {
@@ -133,29 +142,30 @@ private struct RoomView: View {
     var body: some View {
         let hub = app.watch
         VStack(alignment: .leading, spacing: 32) {
-        PageHeader(code, lead: L("Share this code. Everyone watches from their own server.")) {
-            if let pill = RoomParts.connectionLabel(room.connection) { Pill(pill.text, tone: pill.warn ? .warn : .plain) }
-            #if !os(tvOS)
-            // tvOS has no pasteboard to copy to.
-            FlickButton(L("Copy Code"), icon: "doc.on.doc") { copy() }
-            #endif
-            FlickButton(L("Leave"), icon: "rectangle.portrait.and.arrow.right", variant: .danger) { Task { await hub.leave() } }
-        }
-
-        Panels {
-            Panel(L("Participants")) { ParticipantsList(room: room) }
-            Panel(L("Now playing")) { nowPlaying }
-        }
-        if room.isHost {
-            Panel(L("Room settings")) { HostControls(room: room) }
-        }
-        if room.chatEnabled {
-            if chat {
-                Panel(L("Chat")) { ChatView(room: room) }
-            } else {
-                FlickButton(chatTitle(hub.unread), icon: "bubble.left") { chat = true }.tvFocusSection()
+            PageHeader(code, lead: L("Share this code. Everyone watches from their own server."), monospacedTitle: true) {
+                if let pill = RoomParts.connectionLabel(room.connection) { Pill(pill.text, tone: pill.warn ? .warn : .plain) }
+                #if !os(tvOS)
+                // tvOS has no pasteboard to copy to.
+                FlickButton(L("Copy Code"), icon: "doc.on.doc") { copy() }
+                #endif
+                FlickButton(L("Leave"), icon: "rectangle.portrait.and.arrow.right", variant: .danger) { Task { await hub.leave() } }
             }
-        }
+
+            Panels {
+                Panel(L("Participants")) { ParticipantsList(room: room) }
+            } second: {
+                Panel(L("Now playing")) { nowPlaying }
+            }
+            if HostControls.visible(room) {
+                Panel(L("Room settings")) { HostControls(room: room) }
+            }
+            if room.chatEnabled {
+                if chat {
+                    Panel(L("Chat")) { ChatView(room: room) }
+                } else {
+                    FlickButton(chatTitle(hub.unread), icon: "bubble.left") { chat = true }.tvFocusSection()
+                }
+            }
         }
     }
 
