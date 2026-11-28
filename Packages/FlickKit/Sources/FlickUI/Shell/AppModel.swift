@@ -151,6 +151,11 @@ public final class AppModel {
     var showsPicker = false
     /// The launch animation over every window (`RootView`).
     let intro = IntroController()
+    /// Flick Frame is on (macOS, iPad: `toggleFrame`). tvOS is always in it
+    /// (`Shell`), whatever this says.
+    private(set) var frame = false
+    /// What entering and leaving Flick Frame does to the window (a stand-in in tests).
+    @ObservationIgnored var frameWindow = FrameWindow.system
     /// The profile the picker opens at once (`/profiles?pick=`: the quick
     /// switch's way in for someone who needs something typed).
     private(set) var pickerPick: ProfileID?
@@ -235,6 +240,9 @@ public final class AppModel {
         // The bundled subtitle fonts, for the Subtitles preview (D17).
         SubtitleFonts.registerBundled()
         observeTermination()
+        // Start in Flick Frame: the launch intro covers, held, until the
+        // window has gone full screen (`start`), as the desktop's `main.tsx`.
+        if self.settings.general.startInMaxiFrame && FrameMode.available { intro.hold() }
     }
 
     /// The app's one playback session (D8), built on first use: a playback
@@ -355,6 +363,8 @@ public final class AppModel {
     public func start() async {
         guard !started else { return }
         started = true
+        // Start in Flick Frame, while the app loads under the held launch intro.
+        if intro.held { Task { await enterFrameAtLaunch() } }
         if await profiles.resumeLastProfile() {
             adoptProfileSettings()
         } else {
@@ -401,6 +411,41 @@ public final class AppModel {
 
     /// Libraries' task id: readiness and the servers.
     var librariesKey: LoadKey { LoadKey(ready: ready, servers: serversKey) }
+
+    // MARK: Flick Frame (`lib/mode.ts`)
+
+    /// The sidebar's Flick Frame, the bar's Exit Flick Frame, ⇧⌘F and the
+    /// controller's View button. Entering covers the window with the intro,
+    /// held, switches underneath and starts the animation only once the
+    /// window has finished growing (an animation already playing would be
+    /// seen stretching with it). Leaving is at once. The intro is released
+    /// on every path: one skipped while held never releases itself.
+    func toggleFrame() async {
+        guard FrameMode.available else { return }
+        guard !frame else { return await setFrame(false) }
+        intro.play(held: true)
+        await intro.covering()
+        await setFrame(true)
+        await frameWindow.sized()
+        await intro.covering()
+        intro.release()
+    }
+
+    /// `moveWindow: false` only switches the layout: the caller already moved
+    /// the window. The pointer hides while idle in Flick Frame (`FrameShell`).
+    func setFrame(_ on: Bool, moveWindow: Bool = true) async {
+        frame = on
+        if moveWindow { frameWindow.setFullscreen(on) }
+    }
+
+    /// Start in Flick Frame: the launch intro, held since `init`, covers
+    /// while the window goes full screen, then plays (no intro of its own).
+    private func enterFrameAtLaunch() async {
+        await setFrame(true)
+        await frameWindow.sized()
+        await intro.covering()
+        intro.release()
+    }
 
     // MARK: Profiles
 

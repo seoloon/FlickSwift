@@ -12,6 +12,8 @@ struct Sidebar: View {
     var collapsed: Bool
     var go: (NavItem) -> Void
     var toggle: () -> Void
+    /// Enters Flick Frame.
+    var enterFrame: () -> Void
 
     @Environment(\.metrics) private var metrics
     @Namespace private var pills
@@ -31,7 +33,7 @@ struct Sidebar: View {
     #endif
 
     var body: some View {
-        // Settings sits at the bottom, under the collapse button.
+        // Settings sits at the bottom, under the collapse button and Flick Frame.
         let main = items.filter { $0.id != "settings" }
         let settings = items.first { $0.id == "settings" }
         VStack(alignment: .leading, spacing: 4) {
@@ -44,6 +46,8 @@ struct Sidebar: View {
             VStack(spacing: 2) {
                 SidebarButton(id: "collapse", label: collapsed ? L("Expand Sidebar") : L("Collapse Sidebar"), icon: "sidebar.left",
                               active: false, collapsed: collapsed, pills: pills, focusedID: $focusedID, action: toggle)
+                SidebarButton(id: "frame", label: L("Flick Frame"), icon: "arrow.up.left.and.arrow.down.right",
+                              active: false, collapsed: collapsed, pills: pills, focusedID: $focusedID, action: enterFrame)
                 if let settings { button(settings) }
             }
         }
@@ -160,7 +164,7 @@ private struct SidebarButtonStyle: ButtonStyle {
     let items = NavItems.items(libraries: [], servers: [])
     ZStack(alignment: .leading) {
         LinearGradient(colors: [.purple, .black], startPoint: .topTrailing, endPoint: .bottomLeading)
-        Sidebar(items: items, section: "home", collapsed: collapsed, go: { _ in }, toggle: { collapsed.toggle() })
+        Sidebar(items: items, section: "home", collapsed: collapsed, go: { _ in }, toggle: { collapsed.toggle() }, enterFrame: {})
     }
     .frame(width: 900, height: 640)
 }

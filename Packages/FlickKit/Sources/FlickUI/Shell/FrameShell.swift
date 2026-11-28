@@ -49,6 +49,13 @@ struct FrameShell: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { FrameScale.shared.update(frame: true, width: $0) }
         .onDisappear { FrameScale.shared.update(frame: false, width: 0) }
         #endif
+        #if os(iOS)
+        // iPad: the window stays as it is; the status bar and the home indicator go.
+        .statusBarHidden(true)
+        .persistentSystemOverlays(.hidden)
+        #elseif os(macOS)
+        .modifier(HidesIdleCursor())
+        #endif
         #if DEBUG
         .task {
             // `-FlickDemoManage`: the quick switch over Settings, then Manage Profiles (captures).

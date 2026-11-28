@@ -17,6 +17,12 @@ final class IntroController {
         self.held = held
     }
 
+    /// Holds the intro already showing, without a new run (Start in Flick
+    /// Frame: the launch intro waits while the window goes full screen).
+    func hold() {
+        held = true
+    }
+
     func release() {
         held = false
     }

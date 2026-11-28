@@ -18,6 +18,8 @@ struct FlickApp: App {
         }
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1440, height: 900)
+        // View › Flick Frame (⇧⌘F).
+        .commands { FrameCommands() }
         #else
         WindowGroup {
             RootView()

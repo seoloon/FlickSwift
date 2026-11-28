@@ -27,6 +27,7 @@ struct PlayerFullscreen: ViewModifier {
     #if os(macOS)
     /// The mini player, which owns the window's full screen.
     @State private var mini = MiniPlayerWindow(fullscreen: WindowFullscreen())
+    @Environment(AppModel.self) private var app
 
     func body(content: Content) -> some View {
         content
@@ -37,10 +38,11 @@ struct PlayerFullscreen: ViewModifier {
             .onChange(of: model.fullscreen) { _, on in mini.fullscreen.apply(on) }
             .onChange(of: model.miniPlayer) { _, on in mini.apply(on) }
             // Out of the mini player first (frame and level back), then
-            // full screen as it was when the player opened (the desktop's order).
+            // full screen as it was when the player opened (the desktop's
+            // order); Flick Frame keeps it full screen.
             .onDisappear {
                 mini.restore()
-                mini.fullscreen.restore()
+                mini.fullscreen.restore(keepingFull: app.frame)
             }
     }
     #elseif os(iOS)
@@ -81,6 +83,9 @@ final class WindowFullscreen {
     private weak var model: PlayerModel?
     /// Full screen when the player opened: how the window is given back.
     private var before: Bool?
+    /// Flick Frame is on as the player closes: the window stays full screen
+    /// whatever it was (`!useMode.getState().frame` in `PlayerView.tsx`).
+    private var keepsFull = false
     /// A change this player asked for is under way; AppKit ignores another.
     private var changing = false
     /// The player closed during a change (M3): the window is given back
@@ -142,11 +147,13 @@ final class WindowFullscreen {
         }
     }
 
-    /// The player closes: the window goes back to how it was. AppKit
-    /// ignores a toggle during a transition, so one under way is waited for
-    /// (its end, or `refusedAfter`) before giving the window back.
-    func restore() {
+    /// The player closes: the window goes back to how it was, or stays full
+    /// screen when `keepingFull` (Flick Frame). AppKit ignores a toggle
+    /// during a transition, so one under way is waited for (its end, or
+    /// `refusedAfter`) before giving the window back.
+    func restore(keepingFull: Bool = false) {
         model = nil
+        keepsFull = keepingFull
         guard changing else { return giveBack() }
         restoring = self
     }
@@ -154,8 +161,10 @@ final class WindowFullscreen {
     private func giveBack() {
         stopObserving()
         restoring = nil
-        guard let window, let before, window.isFullScreen != before else { return }
-        log.info("player closed: window full screen back to \(before)")
+        guard let window, let before else { return }
+        let back = before || keepsFull
+        guard window.isFullScreen != back else { return }
+        log.info("player closed: window full screen back to \(back)")
         window.toggleFullScreen()
     }
 

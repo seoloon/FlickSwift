@@ -6,10 +6,13 @@ import FlickCatalog
 /// the layout for the device:
 /// - macOS, iPad in regular width: floating glass sidebar (desktop);
 /// - iPhone, iPad in compact width: glass tab bar at the bottom;
-/// - tvOS: Flick Frame, its tab bar floating at the top (`FrameShell`).
+/// - tvOS: Flick Frame, its tab bar floating at the top (`FrameShell`);
+/// - macOS and iPad in regular width while `AppModel.frame`: Flick Frame,
+///   with *Exit Flick Frame* (an iPad in compact width keeps the iPhone layout).
 ///
 /// The player covers it all (`PlayerLayer`, D9).
 struct Shell: View {
+    @Environment(AppModel.self) private var app
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
     #endif
@@ -19,16 +22,37 @@ struct Shell: View {
             #if os(tvOS)
             FrameShell()
             #elseif os(macOS)
-            DesktopShell()
+            if framed { frameShell } else { DesktopShell() }
             #else
-            if sizeClass == .regular && UIDevice.current.userInterfaceIdiom == .pad { DesktopShell() } else { PhoneShell() }
+            if !wide { PhoneShell() } else if framed { frameShell } else { DesktopShell() }
             #endif
         }
         .modifier(PlayerLayer())
-        .modifier(BackCommands())
+        .modifier(BackCommands(frame: framed))
         .modifier(ToastHost())
         .flickDialogHost()
     }
+
+    #if os(iOS)
+    private var wide: Bool { sizeClass == .regular && UIDevice.current.userInterfaceIdiom == .pad }
+    #endif
+
+    /// Flick Frame is on screen on macOS or iPad (tvOS reads Back its own way).
+    private var framed: Bool {
+        #if os(macOS)
+        app.frame
+        #elseif os(iOS)
+        app.frame && wide
+        #else
+        false
+        #endif
+    }
+
+    #if !os(tvOS)
+    private var frameShell: some View {
+        FrameShell(showsExit: true, exit: { Task { await app.toggleFrame() } })
+    }
+    #endif
 }
 
 // MARK: Player
@@ -121,7 +145,8 @@ private struct DesktopShell: View {
             #endif
             Sidebar(items: app.navItems, section: router.section, collapsed: collapsed,
                     go: { router.go($0.route) },
-                    toggle: { withAnimation(Motion.reduced(sidebarCurve, intensity: intensity, reduceMotion: reduceMotion)) { collapsed.toggle() } })
+                    toggle: { withAnimation(Motion.reduced(sidebarCurve, intensity: intensity, reduceMotion: reduceMotion)) { collapsed.toggle() } },
+                    enterFrame: { Task { await app.toggleFrame() } })
                 #if os(macOS)
                 .ignoresSafeArea()
                 #endif

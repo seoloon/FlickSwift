@@ -27,11 +27,11 @@ import Synchronization
         #expect(try AppModel(paths: paths, secrets: MemoryBackend()).settings.appearance.blur == false)
     }
 
-    /// The sections of chantiers 1 to 3 so far, in the desktop's order
+    /// The sections of chantiers 1 to 4 so far, in the desktop's order
     /// (Metadata and Profiles after Servers); the later chantiers' sections are absent.
     @Test func laterChantiersSectionsAreAbsent() {
         let ids = SettingsSection.allCases.map(\.rawValue)
-        #expect(ids == ["appearance", "playback", "audio", "video", "subtitles", "servers", "metadata", "profiles", "network", "privacy", "advanced"])
+        #expect(ids == ["general", "appearance", "playback", "audio", "video", "subtitles", "servers", "metadata", "profiles", "network", "privacy", "advanced"])
         #expect(SettingsSection.video.title == "Video & HDR")
         #expect(SettingsSection(param: "profiles") == .profiles)
         #expect(SettingsSection(param: "metadata") == .metadata)
@@ -44,7 +44,9 @@ import Synchronization
     /// profile, as the desktop's `PERSONAL`.
     @Test func yourPreferencesListOnlyThePersonalSections() {
         #expect(SettingsSection.shown(personal: true) == [.appearance, .playback, .subtitles])
+        #if os(macOS)
         #expect(SettingsSection.shown(personal: false) == SettingsSection.allCases)
+        #endif
         #expect(SettingsView.title(personal: true) == "Your Preferences")
         #expect(SettingsView.title(personal: false) == "Settings")
         #expect(SettingsView.note(personal: false) == nil)

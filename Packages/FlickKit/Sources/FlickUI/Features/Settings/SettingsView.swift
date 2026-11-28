@@ -2,14 +2,15 @@ import SwiftUI
 
 /// The sections of Settings so far, in the desktop's order. The desktop's
 /// other sections (Flick Server, Controls) arrive with
-/// their chantier; General only holds *Start in Flick Frame* (chantier 4)
-/// and Updates is dropped (spec §5). Ids and titles are the desktop's
-/// (`Settings.tsx`).
+/// their chantier; General only holds *Start in Flick Frame*, so it is
+/// listed where Flick Frame can be left (macOS, iPad), and Updates is
+/// dropped (spec §5). Ids and titles are the desktop's (`Settings.tsx`).
 enum SettingsSection: String, CaseIterable, Hashable, Sendable {
-    case appearance, playback, audio, video, subtitles, servers, metadata, profiles, network, privacy, advanced
+    case general, appearance, playback, audio, video, subtitles, servers, metadata, profiles, network, privacy, advanced
 
     var title: String {
         switch self {
+        case .general: L("General")
         case .appearance: L("Appearance")
         case .playback: L("Playback")
         case .audio: L("Audio")
@@ -32,10 +33,12 @@ enum SettingsSection: String, CaseIterable, Hashable, Sendable {
         self.init(rawValue: moved[param] ?? param)
     }
 
-    /// The sections listed: every one, or in "Your Preferences" only those
-    /// saved for the profile in use (the desktop's `PERSONAL`).
-    static func shown(personal: Bool) -> [SettingsSection] {
-        personal ? allCases.filter { [.appearance, .playback, .subtitles].contains($0) } : allCases
+    /// The sections listed: every one (General only where Flick Frame can be
+    /// left), or in "Your Preferences" only those saved for the profile in
+    /// use (the desktop's `PERSONAL`). A link to a hidden section lands as an unknown one.
+    @MainActor static func shown(personal: Bool) -> [SettingsSection] {
+        personal ? allCases.filter { [.appearance, .playback, .subtitles].contains($0) }
+            : allCases.filter { $0 != .general || FrameMode.available }
     }
 }
 

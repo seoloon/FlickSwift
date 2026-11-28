@@ -723,6 +723,9 @@
     "Flick forgets this connection and its sign-in. Nothing changes on the server." : {
 
     },
+    "Flick Frame" : {
+
+    },
     "Flick plays your Jellyfin and Plex libraries. Add as many servers as you like; they appear here as one collection." : {
 
     },
@@ -769,6 +772,9 @@
 
     },
     "Fullscreen on play" : {
+
+    },
+    "General" : {
 
     },
     "GNU Lesser General Public License 2.1" : {
@@ -1178,6 +1184,9 @@
     "Open" : {
 
     },
+    "Open full screen in TV mode." : {
+
+    },
     "Open Plex Sign-In" : {
 
     },
@@ -1498,6 +1507,9 @@
 
     },
     "Start Again" : {
+
+    },
+    "Start in Flick Frame" : {
 
     },
     "Start Over" : {

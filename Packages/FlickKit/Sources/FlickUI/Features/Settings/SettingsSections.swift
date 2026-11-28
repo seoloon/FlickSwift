@@ -14,6 +14,7 @@ struct SettingsRows: View {
 
     var body: some View {
         switch section {
+        case .general: GeneralRows()
         case .appearance: AppearanceRows()
         case .playback: PlaybackRows()
         case .audio: AudioRows()
