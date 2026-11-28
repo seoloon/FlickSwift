@@ -447,10 +447,11 @@ extension PlayerContent {
 #if os(iOS)
 /// The picture under the finger (iPhone and iPad). A tap shows the controls.
 /// A double tap on the left / right third jumps 10 s back / forward; each
-/// further tap on that side less than 600 ms after the last adds 10 s
+/// further double tap on that side less than 600 ms after the last adds 10 s
 /// (`TapSeek`), shown by `SeekRipple`, and the player seeks once, by the
-/// total, when the taps stop (in a room, the room hears one seek). A pinch
-/// out fills the screen, a pinch in shows the whole picture again.
+/// total, when the taps stop (in a room, the room hears one seek). A jump
+/// still gathering when the title changes is dropped. A pinch out fills the
+/// screen, a pinch in shows the whole picture again.
 private struct PlayerTouch: View {
     let model: PlayerModel
     let onTap: () -> Void
@@ -472,7 +473,7 @@ private struct PlayerTouch: View {
             .gesture(SpatialTapGesture(count: 2).exclusively(before: SpatialTapGesture()).onEnded { value in
                 switch value {
                 case .first(let tap): doubleTap(at: tap.location)
-                case .second(let tap): singleTap(at: tap.location)
+                case .second: onTap()
                 }
             })
             .simultaneousGesture(MagnifyGesture().onEnded { value in
@@ -486,17 +487,16 @@ private struct PlayerTouch: View {
             .sensoryFeedback(.impact(weight: .light), trigger: counted)
             .accessibilityHidden(true)
             .onDisappear { landing?.cancel() }
+            // Never lands on the next title.
+            .onChange(of: model.intent.item) {
+                landing?.cancel()
+                pending = nil
+            }
     }
 
     private func doubleTap(at point: CGPoint) {
         guard let side = TapSeek.zone(x: point.x, width: width) else { return onTap() }
         count(side)
-    }
-
-    /// While a jump gathers, a tap on its side adds to it.
-    private func singleTap(at point: CGPoint) {
-        if let pending, TapSeek.zone(x: point.x, width: width) == pending.side { return count(pending.side) }
-        onTap()
     }
 
     private func count(_ side: TapSeek.Side) {

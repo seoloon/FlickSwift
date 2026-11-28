@@ -945,7 +945,7 @@ final class PlayerModel {
             loadStarted = false
         } else if phase == .playing || phase == .paused, !loadStarted, loadStartMs == 0 || snapshot.positionMs != 0 {
             loadStarted = true
-            // A new title or engine starts with the whole picture.
+            // A new engine starts with the whole picture: fill is sent again.
             if fill { send(.setFill(true)) }
         }
         if started && [.playing, .paused, .buffering].contains(phase) { lastPositionMs = snapshot.positionMs }

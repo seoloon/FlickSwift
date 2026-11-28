@@ -786,6 +786,20 @@ import AppKit
         #expect(!f.engine.commands.contains(.seekAbsolute(ms: 8_000)))
     }
 
+    /// Fill (a pinch) outlives a reload: the new load gets it again.
+    @Test func fillIsSentAgainAfterAReload() async throws {
+        let f = try fixture()
+        await started(f)
+        await play(f, at: 300_000)
+        f.model.toggleFill()
+        #expect(f.model.fill)
+        #expect(f.engine.commands.last == .setFill(true))
+        await f.model.pickQuality(4_000_000)
+        #expect(f.engine.loads.count == 2)
+        f.engine.emit(.fileLoaded, .position(ms: 300_000), .playbackRestart)
+        await until("fill sent again") { f.engines.made.flatMap(\.commands).filter { $0 == .setFill(true) }.count == 2 }
+    }
+
     @Test func networkLimitReloadsButDisplayLimitAppliesLive() async throws {
         let f = try fixture()
         await started(f)
