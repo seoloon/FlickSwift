@@ -132,6 +132,8 @@ public final class FlickSyncClient {
         let jwt = try await token()
         let joined = try await rest.createRoom(token: jwt, controlMode: mode, chat: true)
         Self.log.info("room created")
+        // A second tap may have opened a room while this one was being created.
+        try ensureIdle()
         return startSession(joined)
     }
 
@@ -140,6 +142,7 @@ public final class FlickSyncClient {
         let jwt = try await token()
         let joined = try await rest.joinRoom(token: jwt, code: code)
         Self.log.info("room joined")
+        try ensureIdle()
         return startSession(joined)
     }
 
@@ -229,6 +232,7 @@ public final class FlickSyncClient {
         debugInfo = SyncDebugInfo()
         let s = Session(joined)
         session = s
+        // The task holds self until it ends; `finish` always runs and drops the session, breaking the cycle.
         s.task = Task {
             let reason = await run(s)
             finish(s, reason)
@@ -349,6 +353,8 @@ public final class FlickSyncClient {
                 case .dropped:
                     Self.log.info("connection lost")
                     downSince = nowMs()
+                    // At once, not after the wait: commands are refused while they could not be sent.
+                    setConnection(.reconnecting)
                 }
             case .failure(.unauthenticated) where !refreshedAfter401:
                 refreshedAfter401 = true

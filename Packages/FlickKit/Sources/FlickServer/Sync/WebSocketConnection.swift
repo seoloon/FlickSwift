@@ -67,6 +67,9 @@ final class WebSocketSocket: SyncSocket, @unchecked Sendable {
             do {
                 message = try await task.receive()
             } catch {
+                // `receive` can fail before the close code is known: a 4001 read
+                // as 1006 would reconnect and steal the seat back, forever.
+                await watcher.completion(within: .seconds(1))
                 return .closed(code: closeCode)
             }
             switch message {
@@ -95,6 +98,9 @@ final class SocketWatcher: NSObject, URLSessionWebSocketDelegate, Sendable {
         var waiter: CheckedContinuation<Bool, Never>?
         var failureCode: Int?
         var closeCode: Int?
+        /// URLSession's last callback came: the close code is final.
+        var completed = false
+        var completionWaiter: CheckedContinuation<Void, Never>?
     }
 
     private let state = Mutex(State())
@@ -114,6 +120,39 @@ final class SocketWatcher: NSObject, URLSessionWebSocketDelegate, Sendable {
             }
             if let done { continuation.resume(returning: done) } else { task.resume() }
         }
+    }
+
+    /// Waits, at most `limit`, for the task's last callback.
+    func completion(within limit: Duration) async {
+        await withTaskGroup(of: Void.self) { group in
+            group.addTask { await self.completed() }
+            group.addTask { try? await Task.sleep(for: limit) }
+            await group.next()
+            group.cancelAll()
+        }
+    }
+
+    private func completed() async {
+        await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                let done = state.withLock { s -> Bool in
+                    if s.completed || Task.isCancelled { return true }
+                    s.completionWaiter = continuation
+                    return false
+                }
+                if done { continuation.resume() }
+            }
+        } onCancel: {
+            releaseCompletion()
+        }
+    }
+
+    private func releaseCompletion() {
+        let waiter = state.withLock { s -> CheckedContinuation<Void, Never>? in
+            defer { s.completionWaiter = nil }
+            return s.completionWaiter
+        }
+        waiter?.resume()
     }
 
     private func settle(_ opened: Bool) {
@@ -136,7 +175,11 @@ final class SocketWatcher: NSObject, URLSessionWebSocketDelegate, Sendable {
     }
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: (any Error)?) {
-        state.withLock { $0.failureCode = (error as? URLError)?.code.rawValue }
+        state.withLock { s in
+            s.failureCode = (error as? URLError)?.code.rawValue
+            s.completed = true
+        }
         settle(false)
+        releaseCompletion()
     }
 }

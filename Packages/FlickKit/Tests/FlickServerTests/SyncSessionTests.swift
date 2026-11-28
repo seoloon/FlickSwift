@@ -60,6 +60,12 @@ import FlickTestSupport
         await eventually { client.debug().lastServerEvent == probe }
     }
 
+    /// After a drop: `reconnecting` at once, then the first back-off wait (0.5 s).
+    func waitForReconnecting() async {
+        await eventually { client.room?.connection == .reconnecting && clock.pending == 1 }
+        #expect(client.room?.connection == .reconnecting)
+    }
+
     /// Moves the clock once something sleeps on it (the ticker or a back-off wait).
     func advance(_ duration: Duration) async {
         await eventually { clock.pending > 0 }
@@ -119,22 +125,27 @@ import FlickTestSupport
         await eventually { h.player.calls("load") == 1 && h.player.state.paused && h.player.state.position == 50 }
         let pauses = h.player.calls("pause")
 
-        // The next attempt fails, so `reconnecting` lasts one back-off wait.
+        // The first attempt after the drop fails: 0.5 s, a failure, then 1 s more.
         h.server.script([.retry("down")])
         first.drop()
-        await eventually { h.client.room?.connection == .reconnecting && h.server.tokens.count == 2 && h.clock.pending == 1 }
+        await h.waitForReconnecting()
         // The user is not kicked out; the player was not paused or stopped by the drop.
         #expect(h.client.inRoom)
         #expect(h.player.calls("unload") == 0)
         #expect(h.player.calls("pause") == pauses)
+        #expect(throws: SyncError.network("not connected"), "no command while it could not be sent") { try h.client.userPlay() }
 
         h.clock.advance(by: .milliseconds(500))
+        await eventually { h.server.tokens.count == 3 && h.clock.pending == 1 }
+        #expect(h.client.room?.connection == .reconnecting)
+        h.clock.advance(by: .milliseconds(1000))
         await eventually { h.server.sockets.count == 2 && h.client.room?.connection == .connected }
         // After the reconnect the server tells the room moved on: we resync, the media is not reloaded.
         let second = try #require(h.server.socket)
         second.push(Frames.roomState("playing", 90, 9))
-        // 90 s plus the 0.5 s the client's clock moved since the server time.
-        await eventually { h.player.seeks.contains { abs($0 - 90.5) < 0.001 } }
+        // 90 s plus the 1.5 s the client's clock moved since the server time.
+        await eventually { h.player.seeks.contains { abs($0 - 91.5) < 0.001 } }
+        #expect(h.player.seeks.contains { abs($0 - 91.5) < 0.001 })
         #expect(h.player.calls("load") == 1, "same media: no reload")
         #expect(h.player.calls("play") == 1)
         #expect(h.client.room?.connection == .connected)
@@ -224,8 +235,11 @@ import FlickTestSupport
         first.push(Frames.roomState("paused", 50, 5))
         await eventually { h.player.state.paused && h.player.state.position == 50 }
         first.drop()
+        await h.waitForReconnecting()
+        h.clock.advance(by: .milliseconds(500))
         await eventually { h.server.sockets.count == 2 && h.client.room?.connection == .connected }
         let second = try #require(h.server.socket)
+        #expect(second !== first)
         let calls = h.player.log.count
 
         second.push(Frames.roomState("playing", 10, 3))
@@ -243,10 +257,11 @@ import FlickTestSupport
         let socket = try await h.join()
         h.server.script(Array(repeating: .retry("down"), count: 20))
         socket.drop()
-        // Jitter 0.5 is no jitter: the waits are exact.
+        // Jitter 0.5 is no jitter: the waits are exact, and the first one comes before any attempt.
         let waits = [500, 1000, 2000, 4000, 8000, 10_000, 10_000, 10_000, 10_000, 10_000]
         for (i, ms) in waits.enumerated() {
-            await eventually { h.server.tokens.count == 2 + i && h.clock.pending == 1 }
+            await eventually { h.server.tokens.count == 1 + i && h.clock.pending == 1 && h.client.room?.connection == .reconnecting }
+            #expect(h.server.tokens.count == 1 + i)
             #expect(h.client.room?.connection == .reconnecting)
             h.clock.advance(by: .milliseconds(ms - 1))
             #expect(h.clock.pending == 1, "waited less than \(ms) ms")
@@ -254,8 +269,8 @@ import FlickTestSupport
         }
         // The attempt that fails 65.5 s after the drop gives up.
         await eventually { h.events.contains(.left(reason: "unavailable")) }
-        #expect(h.server.tokens.count == 12)
-        #expect(Set(h.server.tokens).count == 12, "a fresh token for each attempt")
+        #expect(h.server.tokens.count == 11)
+        #expect(Set(h.server.tokens).count == 11, "a fresh token for each attempt")
         #expect(h.events == [.notice(.unavailable), .left(reason: "unavailable")])
         #expect(h.connectionAtNotice == [.unavailable])
         #expect(!h.client.inRoom)
@@ -312,15 +327,32 @@ import FlickTestSupport
         #expect(!h.events.contains { if case .notice = $0 { true } else { false } })
     }
 
+    /// 4003 after `room_closed`: the room's own reason wins over the bare close code.
+    @Test func aClosedRoomKeepsItsReasonOverTheCloseCode() async throws {
+        let h = SessionHarness()
+        let socket = try await h.join()
+        socket.push(#"{"protocol_version":1,"type":"room_closed","payload":{"reason":"expired"}}"#)
+        socket.drop(code: 4003)
+        await eventually { h.events.contains { if case .left = $0 { true } else { false } } }
+        #expect(h.events == [.notice(.roomClosed), .left(reason: "expired")])
+        #expect(h.server.tokens.count == 1)
+    }
+
     /// #22: the other side going away (1006) is a drop like any other: reconnect, say nothing.
     @Test func aDroppedSocketIsJustADrop() async throws {
         let h = SessionHarness()
         let first = try await h.join()
         first.drop()
-        await eventually { h.server.sockets.count == 2 && h.client.room?.connection == .connected }
+        await h.waitForReconnecting()
         #expect(first.received.isEmpty, "nothing said to the server, not even leave_room")
         #expect(h.events.isEmpty)
         #expect(h.client.inRoom)
+        h.clock.advance(by: .milliseconds(500))
+        await eventually { h.server.sockets.count == 2 && h.client.room?.connection == .connected }
+        #expect(h.server.sockets.count == 2)
+        #expect(h.client.room?.connection == .connected)
+        #expect(first.received.isEmpty)
+        #expect(h.events.isEmpty)
         await h.client.leave()
     }
 
@@ -351,6 +383,8 @@ import FlickTestSupport
         let socket = try await h.join()
         h.server.refuseTokens(.notConfigured)
         socket.drop()
+        await h.waitForReconnecting()
+        h.clock.advance(by: .milliseconds(500))
         await eventually { h.events.contains(.left(reason: "not_configured")) }
         #expect(h.events == [.notice(.notConfigured), .left(reason: "not_configured")])
         #expect(h.server.tokens.count == 1, "no connection attempt without a token")

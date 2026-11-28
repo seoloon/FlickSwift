@@ -1,5 +1,6 @@
 import Foundation
 import Synchronization
+import Testing
 
 /// A clock that only moves when the test says so: lockouts and the
 /// discovery deadline are checked without waiting for them.
@@ -54,10 +55,11 @@ final class ManualClock: Clock, Sendable {
 }
 
 /// Polls `condition` (real time, up to `limit`) while other tasks and the
-/// stubbed network make progress.
-@MainActor func eventually(_ limit: Duration = .seconds(5), _ condition: () -> Bool) async {
+/// stubbed network make progress. A timeout is a test failure, never a silent pass.
+@MainActor func eventually(_ limit: Duration = .seconds(5), sourceLocation: SourceLocation = #_sourceLocation, _ condition: () -> Bool) async {
     let end = ContinuousClock.now + limit
     while !condition(), ContinuousClock.now < end {
         try? await Task.sleep(for: .milliseconds(2))
     }
+    if !condition() { Issue.record("timed out waiting for a condition", sourceLocation: sourceLocation) }
 }
