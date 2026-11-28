@@ -15,6 +15,7 @@ let package = Package(
         .library(name: "FlickPlayer", targets: ["FlickPlayer"]),
         .library(name: "FlickPlayback", targets: ["FlickPlayback"]),
         .library(name: "FlickCapabilities", targets: ["FlickCapabilities"]),
+        .library(name: "FlickServer", targets: ["FlickServer"]),
     ],
     dependencies: [
         .package(url: "https://github.com/groue/GRDB.swift", from: "7.0.0"),
@@ -35,14 +36,16 @@ let package = Package(
         .testTarget(name: "FlickProvidersTests", dependencies: ["FlickProviders", "FlickCore", "FlickNet", "FlickTestSupport"], resources: [.copy("Fixtures")]),
         .target(name: "FlickCatalog", dependencies: ["FlickCore", "FlickNet", "FlickStorage", "FlickProviders"]),
         .testTarget(name: "FlickCatalogTests", dependencies: ["FlickCatalog", "FlickCore", "FlickNet", "FlickStorage", "FlickProviders", "FlickTestSupport"]),
-        .target(name: "FlickUI", dependencies: ["FlickCatalog", "FlickPlayback", "FlickPlayer", "FlickCapabilities"], resources: [.process("Resources/Localizable.xcstrings"), .copy("Resources/Licenses"), .copy("Resources/Fonts"), .copy("Resources/Certificates")]),
-        .testTarget(name: "FlickUITests", dependencies: ["FlickUI", "FlickCore", "FlickNet", "FlickStorage", "FlickCatalog", "FlickPlayer", "FlickPlayback", "FlickCapabilities", "FlickTestSupport"]),
+        .target(name: "FlickUI", dependencies: ["FlickCatalog", "FlickPlayback", "FlickPlayer", "FlickCapabilities", "FlickServer"], resources: [.process("Resources/Localizable.xcstrings"), .copy("Resources/Licenses"), .copy("Resources/Fonts"), .copy("Resources/Certificates")]),
+        .testTarget(name: "FlickUITests", dependencies: ["FlickUI", "FlickCore", "FlickNet", "FlickStorage", "FlickCatalog", "FlickPlayer", "FlickPlayback", "FlickCapabilities", "FlickServer", "FlickTestSupport"]),
         .target(name: "FlickPlayer", dependencies: ["FlickCore", "FlickNet", "FlickPlayback", "FlickCapabilities", "FlickCatalog", .product(name: "MPVKit", package: "MPVKit")]),
         .testTarget(name: "FlickPlayerTests", dependencies: ["FlickPlayer", "FlickCore", "FlickCapabilities", "FlickPlayback", "FlickCatalog", "FlickStorage", "FlickTestSupport"]),
         .target(name: "FlickPlayback", dependencies: ["FlickCore"]),
         .testTarget(name: "FlickPlaybackTests", dependencies: ["FlickPlayback", "FlickCore"]),
         .target(name: "FlickCapabilities", dependencies: ["FlickCore"]),
         .testTarget(name: "FlickCapabilitiesTests", dependencies: ["FlickCapabilities", "FlickCore"]),
+        .target(name: "FlickServer", dependencies: ["FlickCore", "FlickNet", "FlickStorage"]),
+        .testTarget(name: "FlickServerTests", dependencies: ["FlickServer", "FlickCore", "FlickNet", "FlickStorage", "FlickTestSupport"]),
     ],
     swiftLanguageModes: [.v6]
 )
