@@ -195,6 +195,9 @@ private struct AboutRows: View {
     var body: some View {
         SettingsGroup(L("About")) {
             InfoRow(L("Version"), value: version)
+            // Credits: who writes Flick, and whose developer account publishes it on the App Store.
+            InfoRow(L("Developed by"), value: "Seoloon")
+            InfoRow(L("Published by"), value: "Maxime CHEMIN")
             InfoRow(L("MPVKit"), value: engine)
             InfoRow(L("Display"), value: Self.display)
             #if os(macOS)
