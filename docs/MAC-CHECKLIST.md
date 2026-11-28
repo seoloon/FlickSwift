@@ -52,8 +52,9 @@ Ajouter un test pour Settings › Flick Server › Connection (champ du lien, Co
 ### A4. Ensuite
 
 1. Commits de correction de build (`fix(build): …`), push.
-2. **Captures pour la vitrine** : suivre `docs/superpowers/specs/2026-11-28-showcase-media-and-screenshots.md` (catalogue Blender CC-BY, drapeau `-FlickShowcase`, matrice de captures). Montrer les captures à l'auteur avant de les donner à Claude Design.
-3. TestFlight 1.0 (5) **avec le feu vert de l'auteur** (`CURRENT_PROJECT_VERSION` = 5).
+2. TestFlight 1.0 (5) **avec le feu vert de l'auteur** (`CURRENT_PROJECT_VERSION` = 5), pour qu'il voie ce passage sur ses appareils.
+3. **Chantier 6** (design tvOS dédié) puis **chantier 7** (iPhone / iPad au doigt, conventions macOS) : specs et plans dans `docs/superpowers/{specs,plans}/2026-11-28-chantier-{6-tvos,7-touch-mac}.md`. Décidés par l'auteur **avant la v1**. Exécution sur le Mac, captures à chaque tâche.
+4. **Captures pour la vitrine**, après les chantiers 6 et 7 (sinon elles seraient à refaire) : `docs/superpowers/specs/2026-11-28-showcase-media-and-screenshots.md`. Montrer les captures à l'auteur avant de les donner à Claude Design.
 
 ---
 

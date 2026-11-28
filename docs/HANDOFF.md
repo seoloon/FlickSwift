@@ -25,6 +25,7 @@ Retours de l'auteur sur la build 4 et ce qui a été fait (tout sur `main`) :
 - **Marges tvOS trop larges** (l'auteur compare à Plex et Swiftfin) : la TV copiait le Flick Frame du desktop ×1,275 (marges de 92 pt, 6,6 affiches par rangée) et ajoutait la marge système de 60 pt au `pageTop` (titres à 203 pt du haut). Swiftfin, mesuré dans son code (`AdaptiveLayout.swift`) : 60 pt de bord, affiches ≈ 180 pt, écart 40. **Décision de l'auteur** : marges propres à la TV (60 pt, titres à 140 pt, affiches 200 pt / écart 32 pt, ≈ 8 par rangée), pages sur tout l'écran ; Mac, iPad et iPhone inchangés.
 - **Pastilles de serveur grises** sur une ligne blanche du panneau de l'avatar : elles passent en noir (`onLightBackground`).
 - **macOS, feux tricolores** (« posés là par dépit ») : comme le desktop (`TitleBar.tsx`), les feux natifs sont masqués et redessinés dans un îlot de verre en haut à droite (`Shell/TitleIsland.swift`) ; gris si la fenêtre est inactive, symboles au survol, « Exit Full Screen » en plein écran, caché dans Flick Frame, avec les contrôles du lecteur et dans le mini-lecteur. La barre latérale commence maintenant en haut.
+- **Chantiers 6 et 7 spécifiés et planifiés** (voir §6, point 0b), à faire avant la v1.
 - **Spécification des captures et du catalogue vitrine** : `docs/superpowers/specs/2026-11-28-showcase-media-and-screenshots.md` (films Blender CC-BY, drapeau DEBUG `-FlickShowcase <dossier>`, matrice iPhone 6,9″ / iPad 13″ / Mac 16:10 / Apple TV 4K, livrable pour Claude Design).
 
 Encore ouvert après ce passage :
@@ -376,7 +377,9 @@ Réglé le 2026-11-15 : place disque, compte Jellyfin débloqué, D11 et D12 acc
 
 ## 6. Prochaines étapes, dans l'ordre
 
-0. **`MAC-CHECKLIST.md` partie A** : compiler et vérifier le passage PC du 2026-11-28 tard (§0.0), captures vitrine, TestFlight 1.0 (5).
+0. **`MAC-CHECKLIST.md` partie A** : compiler et vérifier le passage PC du 2026-11-28 tard (§0.0), TestFlight 1.0 (5).
+0b. **Chantier 6** (design tvOS dédié) puis **chantier 7** (iPhone / iPad au doigt + conventions macOS), **avant la v1** (décision de l'auteur, 2026-11-28 : « un design réel pour chaque version », « la v1 se doit d'être parfaite, mais pas immédiatement ») : specs `docs/superpowers/specs/2026-11-28-chantier-{6-tvos,7-touch-mac}.md`, plans `docs/superpowers/plans/` (mêmes noms). macOS ne reçoit pas de nouveau design (c'est déjà celui du desktop), seulement ses conventions (⌘,, menus, bulles d'aide, À propos).
+0c. Captures vitrine **après** les chantiers 6 et 7.
 1. **Retour de l'auteur sur la build 1.0 (4)** (iOS, tvOS, macOS) : en priorité la fenêtre macOS (si elle est encore trop large : lire le journal `category == "window"`, voir §0), la connexion qui tient après relance sur Mac, la navigation tvOS, l'écran allumé pendant la lecture sur Apple TV, Watch Together et téléchargements sur de vrais appareils (§5).
 2. **Finitions, optimisation, fiabilité** (l'auteur, sur le PC, avec Opus ou Fable) : voir §0 « Sur le PC ». Puis compilation et tests au retour sur le Mac.
 3. Points ouverts du §0 (A3, B-M4, B-M6, B-M7 ; écrans tvOS non couverts par un test).
