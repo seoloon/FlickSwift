@@ -224,6 +224,27 @@ final class RemoteNavigationTests: XCTestCase {
         XCTAssertEqual(focusedLabel, "Home", "Menu on Home's content goes up to the tab bar")
     }
 
+    /// Chantier 6, native card focus: the focused card is drawn at least 5 %
+    /// wider than its neighbour at rest (the system's lift).
+    func testFocusedCardIsVisiblyLifted() {
+        launch("-FlickDemo")
+        XCTAssertTrue(app.staticTexts["Continue Watching"].waitForExistence(timeout: 15))
+        for _ in 0..<6 where focusedLabel != "Home" { press(.up) }
+        for _ in 0..<6 where !isCardLike(focusedLabel) { press(.down) }
+        let liftedLabel = focusedLabel
+        XCTAssertTrue(isCardLike(liftedLabel), "down from the tab bar reaches a card (focus on \(liftedLabel))")
+        let liftedWidth = focused.frame.width
+        press(.right)
+        let neighbour = focusedLabel
+        XCTAssertNotEqual(neighbour, liftedLabel, "right moves to the next card")
+        // The first card is now at rest next to the focused one.
+        let rest = app.buttons.matching(NSPredicate(format: "label == %@ AND hasFocus == false", liftedLabel)).firstMatch
+        XCTAssertTrue(rest.exists, "the card left behind is still on screen")
+        XCTAssertGreaterThanOrEqual(liftedWidth, rest.frame.width * 1.05,
+                                    "a focused card is lifted: \(liftedWidth) vs \(rest.frame.width) at rest")
+        shot("chantier6-card-focus")
+    }
+
     /// Back on a top-level page other than Home: from the page, focus goes
     /// up to its tab; from the tab, Back stays put (only Home's leaves the app).
     func testBackOnTopLevelReturnsToTheTabBar() {
@@ -574,6 +595,11 @@ final class RemoteNavigationTests: XCTestCase {
     /// An entry of the Flick Frame bar, the avatar included.
     private func isBarEntry(_ label: String) -> Bool {
         barEntries.contains(label) || label.hasPrefix("Profile:")
+    }
+
+    /// A card of the first shelf: a title, or a resumable episode ("Severance", "Episode").
+    private func isCardLike(_ label: String) -> Bool {
+        isDemoCard(label) || label.hasPrefix("Severance") || label.hasPrefix("Episode")
     }
 
     /// A card of the sample's titles.

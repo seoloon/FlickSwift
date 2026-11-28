@@ -57,7 +57,7 @@ struct KnownForCard: View {
         func makeBody(configuration: Configuration) -> some View {
             FlickFocusHover { focused, hovering in
                 Face(credit: credit, summary: summary, focused: focused, hovering: hovering)
-                    .scaleEffect(configuration.isPressed ? 0.97 : focused ? 1.08 : hovering ? 1.03 : 1)
+                    .scaleEffect(CardFocusTV.drawn ? (configuration.isPressed ? 0.97 : focused ? 1.08 : hovering ? 1.03 : 1) : 1)
                     .flickAnimation(Motion.focus, value: focused)
                     .flickAnimation(Motion.focus, value: hovering)
                     .flickAnimation(Motion.focus, value: configuration.isPressed)
@@ -73,6 +73,7 @@ struct KnownForCard: View {
 
         var body: some View {
             let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
+            let drawn = focused && CardFocusTV.drawn
             VStack(alignment: .leading, spacing: 12) {
                 Color.white.opacity(0.06)
                     .aspectRatio(2.0 / 3.0, contentMode: .fit)
@@ -86,8 +87,9 @@ struct KnownForCard: View {
                         }
                     }
                     .clipShape(shape)
-                    .overlay { shape.strokeBorder(focused ? Color.white : .white.opacity(hovering ? 0.2 : 0.06), lineWidth: focused ? 3.ui : 1) }
-                    .shadow(color: .black.opacity(focused ? 0.7 : 0.45), radius: focused ? 22 : 14, y: focused ? 16 : 10)
+                    .overlay { shape.strokeBorder(drawn ? Color.white : .white.opacity(hovering ? 0.2 : 0.06), lineWidth: drawn ? 3.ui : 1) }
+                    .shadow(color: .black.opacity(drawn ? 0.7 : 0.45), radius: drawn ? 22 : 14, y: drawn ? 16 : 10)
+                    .tvCardFocus(focused: focused, shape: shape)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: credit.title).font(.flick(size: 15, weight: .semibold)).foregroundStyle(focused || hovering ? Color.white : .white.opacity(0.85))
                     if !summary.isEmpty {
@@ -96,6 +98,9 @@ struct KnownForCard: View {
                 }
                 .lineLimit(1)
                 .padding(.horizontal, 2)
+                #if os(tvOS)
+                .modifier(TVCardLabel(focused: focused))
+                #endif
             }
             .contentShape(Rectangle())
         }
