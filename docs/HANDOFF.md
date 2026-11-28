@@ -8,11 +8,13 @@
 
 ## 0. Passage PC ↔ Mac (2026-11-28)
 
+> **Au retour sur le Mac, commencer par `docs/MAC-CHECKLIST.md`** : le guide pas à pas (compiler, corriger, tester, vérifier, re-signer, fusionner).
+
 **État des branches (2026-11-28) : deux chantiers écrits sur le PC, RIEN n'a été compilé ni exécuté, ni l'un ni l'autre n'est fusionné dans `main`.**
 
 - `chantier-4-frame` : Flick Frame, partie de `main` à `e48491d`.
 - `chantier-5-server` : Flick Server (Watch Together, téléchargements FlickDD, hors ligne, Admin, Diagnostics), **construite sur `chantier-4-frame`** (partie de son dernier commit, `da32621` + journal `a7a21d5`). Elle contient donc aussi tout le chantier 4 : l'ordre de fusion est **`chantier-4-frame` puis `chantier-5-server`** dans `main`.
-- Les deux se compilent d'abord sur le Mac (checkout de `chantier-5-server` pour tout voir d'un coup, mais corriger les erreurs du chantier 4 sur sa propre branche si on veut les fusionner séparément). Liste des vérifications du chantier 5 : `docs/MAC-CHECKLIST.md` (écrite par le contrôleur) et journal `docs/superpowers/journals/chantier-5-server-progress.md`. Commits non signés : voir les lignes `UNSIGNED:` du journal et `git log --format='%h %G? %s'` (re-signature : commande de R-C4-4).
+- Les deux se compilent d'abord sur le Mac (checkout de `chantier-5-server` pour tout voir d'un coup, mais corriger les erreurs du chantier 4 sur sa propre branche si on veut les fusionner séparément). Liste des vérifications du chantier 5 : `docs/MAC-CHECKLIST.md` (écrite par le contrôleur) et journal `docs/superpowers/journals/chantier-5-server-progress.md`. Commits non signés : voir les lignes `UNSIGNED:` du journal et `git log --format='%h %G? %s'` (re-signature et fusion : `docs/MAC-CHECKLIST.md` §7).
 
 **Chantier 4 (Flick Frame) : écrit en entier sur le PC, RIEN n'a été compilé ni exécuté.**
 Tout est sur la branche `chantier-4-frame` (partie de `main` à `e48491d`), **non fusionnée dans `main`**.
