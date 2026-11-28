@@ -156,6 +156,23 @@ final class RemoteNavigationTests: XCTestCase {
         shot("flickserver-connection-loopback")
     }
 
+    /// A `flickserver://` link opened while another section of Settings is on
+    /// screen: Settings turns to Flick Server › Connection, the field filled.
+    func testInvitationLinkOpensConnection() {
+        launch("-FlickDemoSettings", "appearance")
+        XCTAssertTrue(app.staticTexts["Artwork colour in background"].waitForExistence(timeout: 10))
+        XCUIDevice.shared.system.open(URL(string: "flickserver://sync.example.com/?v=1&tls=1#k=bWFpbjpkZWZhdWx0OjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2Nzg5YWJjZGVmMDEyMzQ1Njc4OWFiY2RlZg")!)
+        // tvOS asks first ("Open in Flick?"), with Open under focus.
+        sleep(2)
+        if !app.buttons["Test Connection"].exists { remote.press(.select) }
+        XCTAssertTrue(app.buttons["Test Connection"].waitForExistence(timeout: 10), "Settings turns to Flick Server › Connection")
+        XCTAssertEqual(app.state, .runningForeground)
+        let field = app.secureTextFields["Invitation link"]
+        XCTAssertTrue(field.exists, "the link field is on screen")
+        XCTAssertFalse((field.value as? String ?? "").isEmpty, "the field holds the opened link")
+        shot("flickserver-link-opened")
+    }
+
     /// A dialog open at launch closes with Menu, and Menu does not leave the app.
     func testDialogsCloseWithMenu() {
         launch("-FlickDemoDialog")
