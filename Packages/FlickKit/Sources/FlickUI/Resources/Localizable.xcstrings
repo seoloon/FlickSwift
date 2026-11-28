@@ -280,6 +280,9 @@
         }
       }
     },
+    "+%lld s" : {
+
+    },
     "0 turns motion off. The system's reduced-motion setting always wins." : {
 
     },
@@ -2470,6 +2473,9 @@
 
     },
     "“%@” isn't available on your connected server." : {
+
+    },
+    "−%lld s" : {
 
     }
   },

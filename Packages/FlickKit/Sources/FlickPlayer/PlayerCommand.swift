@@ -13,6 +13,8 @@ public enum PlayerCommand: Hashable, Sendable {
     case setSpeed(Double)
     case setSubtitleDelay(ms: Int)
     case setAudioDelay(ms: Int)
+    /// True: the picture fills the view, its black bars cropped; false: the whole picture.
+    case setFill(Bool)
     /// Engines route `send(.stop)` to `PlayerEngine.stop()`.
     case stop
 }

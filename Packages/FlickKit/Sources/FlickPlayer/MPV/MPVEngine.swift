@@ -179,6 +179,7 @@ public final class MPVEngine: PlayerEngine {
         case .setSpeed(let speed): op = .set("speed", .double(min(max(try Self.finite(speed, "speed"), 0.25), 4)))
         case .setSubtitleDelay(let ms): op = .set("sub-delay", .double(Double(ms) / 1000))
         case .setAudioDelay(let ms): op = .set("audio-delay", .double(Double(ms) / 1000))
+        case .setFill(let fill): op = .set("panscan", .double(fill ? 1 : 0))
         case .stop: return
         }
         let worker = self.worker

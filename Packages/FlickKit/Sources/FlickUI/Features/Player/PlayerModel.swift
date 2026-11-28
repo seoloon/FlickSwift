@@ -390,6 +390,17 @@ final class PlayerModel {
         send(.togglePause)
     }
 
+    /// The picture fills the screen, its black bars cropped (a pinch on
+    /// iPhone and iPad), else it shows whole. A viewing choice for this
+    /// player: the next episode, a quality change or an engine fallback
+    /// opens the same way (sent again as each load starts, `apply`).
+    private(set) var fill = false
+
+    func toggleFill() {
+        fill.toggle()
+        send(.setFill(fill))
+    }
+
     // MARK: Scrubbing (tvOS)
 
     /// A swipe starts from the position shown; nothing without a duration.
@@ -934,6 +945,8 @@ final class PlayerModel {
             loadStarted = false
         } else if phase == .playing || phase == .paused, !loadStarted, loadStartMs == 0 || snapshot.positionMs != 0 {
             loadStarted = true
+            // A new title or engine starts with the whole picture.
+            if fill { send(.setFill(true)) }
         }
         if started && [.playing, .paused, .buffering].contains(phase) { lastPositionMs = snapshot.positionMs }
         if phase == .error {

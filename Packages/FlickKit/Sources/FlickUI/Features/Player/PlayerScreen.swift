@@ -228,6 +228,11 @@ private struct PlayerContent: View {
                     }))
                 .accessibilityHidden(true)
         }
+        #elseif os(iOS)
+        PlayerTouch(model: model) {
+            model.poke()
+            if focus == nil { focus = .timeline }
+        }
         #endif
         // Before the first frame, the artwork stands in for the video.
         ZStack {
@@ -438,6 +443,85 @@ extension PlayerContent {
         .flickAnimation(Motion.panel, value: model.episodesOpen)
     }
 }
+
+#if os(iOS)
+/// The picture under the finger (iPhone and iPad). A tap shows the controls.
+/// A double tap on the left / right third jumps 10 s back / forward; each
+/// further tap on that side less than 600 ms after the last adds 10 s
+/// (`TapSeek`), shown by `SeekRipple`, and the player seeks once, by the
+/// total, when the taps stop (in a room, the room hears one seek). A pinch
+/// out fills the screen, a pinch in shows the whole picture again.
+private struct PlayerTouch: View {
+    let model: PlayerModel
+    let onTap: () -> Void
+    @State private var width: CGFloat = 0
+    /// The jump gathering, until `TapSeek.window` passes without a tap.
+    @State private var pending: TapSeek?
+    @State private var lastTap: ContinuousClock.Instant?
+    /// One per counted tap: a light impact each.
+    @State private var counted = 0
+    @State private var landing: Task<Void, Never>?
+
+    var body: some View {
+        Color.clear
+            .contentShape(Rectangle())
+            .ignoresSafeArea()
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            // The double tap first: a single tap shows the controls once the
+            // double tap has failed (the system's double-tap delay, ~0.3 s).
+            .gesture(SpatialTapGesture(count: 2).exclusively(before: SpatialTapGesture()).onEnded { value in
+                switch value {
+                case .first(let tap): doubleTap(at: tap.location)
+                case .second(let tap): singleTap(at: tap.location)
+                }
+            })
+            .simultaneousGesture(MagnifyGesture().onEnded { value in
+                let scale = value.magnification
+                if scale > 1.1 && !model.fill || scale < 0.9 && model.fill { model.toggleFill() }
+            })
+            .overlay {
+                if let pending { SeekRipple(seek: pending).ignoresSafeArea().transition(.opacity) }
+            }
+            .flickAnimation(.easeOut(duration: 0.2), value: pending == nil)
+            .sensoryFeedback(.impact(weight: .light), trigger: counted)
+            .accessibilityHidden(true)
+            .onDisappear { landing?.cancel() }
+    }
+
+    private func doubleTap(at point: CGPoint) {
+        guard let side = TapSeek.zone(x: point.x, width: width) else { return onTap() }
+        count(side)
+    }
+
+    /// While a jump gathers, a tap on its side adds to it.
+    private func singleTap(at point: CGPoint) {
+        if let pending, TapSeek.zone(x: point.x, width: width) == pending.side { return count(pending.side) }
+        onTap()
+    }
+
+    private func count(_ side: TapSeek.Side) {
+        let now = ContinuousClock.now
+        // The other side: the jump gathered so far lands first.
+        if let pending, pending.side != side { land(pending) }
+        pending = (pending ?? TapSeek(side: side, totalMs: 0)).adding(tapAt: now, last: lastTap)
+        lastTap = now
+        counted += 1
+        landing?.cancel()
+        landing = Task {
+            do { try await Task.sleep(for: TapSeek.window) } catch { return }
+            if let pending { land(pending) }
+        }
+    }
+
+    /// One seek by the whole jump, never past the start or the end.
+    private func land(_ seek: TapSeek) {
+        pending = nil
+        let from = model.shownPositionMs()
+        let to = seek.target(fromMs: from, durationMs: model.timeline.durationMs)
+        if to != from { model.seek(by: to - from) }
+    }
+}
+#endif
 
 /// The video is on an AirPlay receiver: the desktop's `CastOverlay` (its
 /// icon in a circle, "Casting to …", the title and its subtitle) over a

@@ -8,7 +8,7 @@ struct TransportButtons: View {
     let model: PlayerModel
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: Self.spacing) {
             if model.canPick && model.previous != nil {
                 button("backward.end", L("Previous episode")) { model.playPrevious() }
             }
@@ -28,6 +28,14 @@ struct TransportButtons: View {
             }
         }
     }
+
+    #if os(iOS)
+    /// Each button touches over 44 pt (`FlickButton`'s `touchTarget`, 4 pt
+    /// past its 36 pt drawing on each side): the gap keeps those areas apart.
+    private static let spacing = 2 * TouchTarget.padding(for: 36)
+    #else
+    private static let spacing: CGFloat = 6
+    #endif
 
     private func button(_ icon: String, _ label: String, action: @escaping () -> Void) -> some View {
         FlickButton(icon: icon, variant: .ghost, size: .iconSmall, label: label) {
