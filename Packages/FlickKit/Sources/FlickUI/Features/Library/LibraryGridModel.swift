@@ -67,26 +67,54 @@ final class LibraryGridModel {
         loading = true
         error = nil
         let generation = generation
-        let query = ItemQuery(
-            parent: library, kinds: kinds,
-            filter: ItemFilter(unplayedOnly: filter == .unplayed),
-            sort: sort, order: order, start: nextStart, limit: Self.limit)
         do {
-            let page = try await catalog.items(query)
+            let page = try await catalog.items(query(start: nextStart))
             guard generation == self.generation else { return }
-            // A server whose list shifts between pages may repeat a title: keep the first.
-            var seen = Set(items.map(\.id))
-            items.append(contentsOf: page.items.filter { seen.insert($0.id).inserted })
-            // A short answer without a total, or an empty one, is the end; a
-            // full one without a total asks for the next page.
-            nextStart = page.start + page.items.count
-            total = page.items.isEmpty ? items.count : (page.total ?? (page.items.count < Self.limit ? nextStart : nil))
+            absorb(page)
         } catch {
             guard generation == self.generation else { return }
             // Leaving the screen cancels the request: not a failure to report.
             if !(error is CancellationError), !Task.isCancelled { self.error = errorText(error) }
         }
         loading = false
+    }
+
+    /// Pull to refresh: asks for the first page again and replaces what was
+    /// loaded with it. A failure keeps the grid and says so.
+    func refresh() async {
+        guard let catalog else { return }
+        generation += 1
+        let generation = generation
+        loading = true
+        error = nil
+        do {
+            let page = try await catalog.items(query(start: 0))
+            guard generation == self.generation else { return }
+            items = []
+            nextStart = 0
+            absorb(page)
+        } catch {
+            guard generation == self.generation else { return }
+            if !(error is CancellationError), !Task.isCancelled { self.error = errorText(error) }
+        }
+        loading = false
+    }
+
+    private func query(start: Int) -> ItemQuery {
+        ItemQuery(
+            parent: library, kinds: kinds,
+            filter: ItemFilter(unplayedOnly: filter == .unplayed),
+            sort: sort, order: order, start: start, limit: Self.limit)
+    }
+
+    private func absorb(_ page: FlickCore.Page<MediaItem>) {
+        // A server whose list shifts between pages may repeat a title: keep the first.
+        var seen = Set(items.map(\.id))
+        items.append(contentsOf: page.items.filter { seen.insert($0.id).inserted })
+        // A short answer without a total, or an empty one, is the end; a
+        // full one without a total asks for the next page.
+        nextStart = page.start + page.items.count
+        total = page.items.isEmpty ? items.count : (page.total ?? (page.items.count < Self.limit ? nextStart : nil))
     }
 
     /// Retries after a failure.

@@ -68,6 +68,9 @@ struct FavoritesView: View {
             guard app.ready else { return }
             await model.load()
         }
+        #if os(iOS)
+        .refreshable { await model.load() }
+        #endif
         // The first title gives the ambience.
         .onChange(of: items.first?.id, initial: true) { _, _ in
             if let first = items.first { ambient.show(first) }

@@ -78,7 +78,7 @@ final class DetailModel {
     /// what hangs off it. A failure to read similar titles is not one.
     /// Called again once the person changed something from the app (a
     /// playback left, a toggle): the open season's episodes are read again too.
-    func load() async {
+    func load(refreshing: Bool = false) async {
         guard let catalog else { return }
         let reloading = childrenLoaded
         if item == nil, let cached = await catalog.cachedItem(id) { adopt(cached) }
@@ -88,6 +88,8 @@ final class DetailModel {
         } catch {
             guard !Task.isCancelled, !(error is CancellationError) else { return }
             if item == nil { loadError = errorText(error) }
+            // Pull to refresh: the page stays as it was, with the reason.
+            else if refreshing { notice = errorText(error) }
         }
         guard let kind = item?.kind else { return }
         let id = id
@@ -104,6 +106,15 @@ final class DetailModel {
         let similar = await found
         guard !Task.isCancelled else { return }
         self.similar = similar
+    }
+
+    /// Pull to refresh: forgets the cached copy so the server is read again.
+    /// A failure keeps the page and says why (`notice`).
+    func refresh() async {
+        guard let catalog else { return }
+        notice = nil
+        await catalog.invalidateItem(id)
+        await load(refreshing: true)
     }
 
     /// Takes a newer copy of the title, as the person last left it: it is

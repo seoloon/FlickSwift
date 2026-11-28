@@ -42,6 +42,10 @@ struct HomeView: View {
             if !demo, !Task.isCancelled { await app.homeLoaded(model.rows, generation: generation) }
             #endif
         }
+        #if os(iOS)
+        // `refreshable` reaches the ScrollView inside `ScreenScroll` through the environment.
+        .refreshable { await model.load() }
+        #endif
         // Seed the ambience with the first featured title.
         .onChange(of: model.loaded, initial: true) { _, loaded in
             if loaded, let first = model.featured.first ?? model.rows.first?.items.first { ambient.show(first) }

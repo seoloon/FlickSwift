@@ -45,6 +45,9 @@ struct DetailView: View {
                 .padding(.top, metrics.pageTop)
                 .padding(.leading, metrics.gutter)
         }
+        #if os(iOS)
+        .refreshable { await model.refresh() }
+        #endif
         .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { topInset = $0 }
         // Again after Try again, and whenever the app changed what the
         // server holds for the person (a toggle, a playback left): the page
