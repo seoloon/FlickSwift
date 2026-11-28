@@ -208,17 +208,19 @@ enum WatchDemo {
     static var isOn: Bool { ProcessInfo.processInfo.arguments.contains("-FlickDemoWatch") }
 
     static var room: RoomState {
+        // `-FlickShowcase`: the catalogue's people and title.
+        let cast = ShowcaseCatalog.current?.watchRoom ?? (names: ["Alice Martin", "Bob", "Cy"], title: "Arrival")
         var room = RoomState(roomID: "R", shareCode: "K7QM-4D2X-9PLA", you: "bob")
         room.hostID = "alice"
         room.participants = [
-            Participant(participantID: "alice", displayName: "Alice Martin", isHost: true),
-            Participant(participantID: "bob", displayName: "Bob"),
-            Participant(participantID: "cy", displayName: "Cy", presence: .reconnecting),
+            Participant(participantID: "alice", displayName: cast.names[0], isHost: true),
+            Participant(participantID: "bob", displayName: cast.names[1]),
+            Participant(participantID: "cy", displayName: cast.names[2], presence: .reconnecting),
         ]
-        room.media = MediaRef(provider: .jellyfin, serverID: "s", mediaID: "m", mediaType: .movie, title: "Arrival")
+        room.media = MediaRef(provider: .jellyfin, serverID: "s", mediaID: "m", mediaType: .movie, title: cast.title)
         room.chatEnabled = true
         room.connection = .connected
-        room.chat = [ChatMessage(id: 1, senderID: "alice", senderName: "Alice Martin", text: "Ready when you are.",
+        room.chat = [ChatMessage(id: 1, senderID: "alice", senderName: cast.names[0], text: "Ready when you are.",
                                  timestamp: Date().timeIntervalSince1970 * 1000)]
         return room
     }

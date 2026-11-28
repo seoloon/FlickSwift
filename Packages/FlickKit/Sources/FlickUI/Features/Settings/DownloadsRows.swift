@@ -256,9 +256,12 @@ enum DownloadsDemo {
     static var isOn: Bool { ProcessInfo.processInfo.arguments.contains("-FlickDemoDownloads") }
 
     static let items: [DownloadItem] = {
+        // `-FlickShowcase`: the catalogue's titles, as a download names them, in the sample's states.
+        let shown = ShowcaseCatalog.current?.downloadable ?? []
         func make(_ n: Int, _ title: String, _ subtitle: String?, _ state: DownloadState, _ edit: (inout DownloadItem) -> Void = { _ in }) -> DownloadItem {
-            var d = DownloadItem(NewDownload(backend: .jellyfin, itemID: "demo\(n)", itemRef: "demo:demo\(n)", title: title, subtitle: subtitle, kind: .movie),
-                                 nowMs: Int64(n))
+            let new = n <= shown.count ? DownloadsService.newDownload(shown[n - 1], backend: .jellyfin)
+                : NewDownload(backend: .jellyfin, itemID: "demo\(n)", itemRef: "demo:demo\(n)", title: title, subtitle: subtitle, kind: .movie)
+            var d = DownloadItem(new, nowMs: Int64(n))
             d.state = state
             edit(&d)
             return d

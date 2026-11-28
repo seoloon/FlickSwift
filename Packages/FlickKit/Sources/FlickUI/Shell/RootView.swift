@@ -149,8 +149,8 @@ public struct RootView: View {
             }
             if args.contains("-FlickDemoLibraries") { router.go(.libraries(kind: nil)) }
             if args.contains("-FlickDemoMovies") { router.go(.libraries(kind: .movies)) }
-            if args.contains("-FlickDemoDetail") { router.go(.item(HomeDemo.ref(0), section: "home")) }
-            if args.contains("-FlickDemoSeries") { router.go(.item(HomeDemo.ref(Int(DetailDemo.seriesKey)!), section: "home")) }
+            if args.contains("-FlickDemoDetail") { router.go(.item(DetailDemo.filmRef, section: "home")) }
+            if args.contains("-FlickDemoSeries") { router.go(.item(DetailDemo.seriesRef, section: "home")) }
             if args.contains("-FlickDemoFavorites") || args.contains("-FlickDemoFavoritesEmpty") { router.go(.favorites) }
             if args.contains("-FlickDemoPerson") { router.go(.person(ItemRef(server: HomeDemo.server, key: "p0"), name: "Amy Adams", from: HomeDemo.ref(0))) }
             if args.contains("-FlickDemoSearch") || args.contains("-FlickDemoSearchResults") { router.go(.search) }

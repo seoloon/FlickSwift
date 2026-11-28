@@ -12,7 +12,8 @@ enum LibraryDemo {
         Library(id: ItemRef(server: HomeDemo.server, key: key), name: name, kind: kind, itemCount: count)
     }
 
-    static let libraries: [ServerLibraries] = [
+    /// `-FlickShowcase`: the catalogue's server, with its films and series.
+    static let libraries: [ServerLibraries] = ShowcaseCatalog.current?.libraries ?? [
         ServerLibraries(server: home, libraries: [
             library("lib-movies", "Movies", .movies, 120, in: home),
             library("lib-shows", "TV Shows", .shows, 48, in: home),
@@ -25,7 +26,8 @@ enum LibraryDemo {
     ]
 
     static func items(for library: Library) -> [MediaItem] {
-        (0..<40).map { HomeDemo.movie($0, played: $0 % 5 == 0) }
+        if let showcase = ShowcaseCatalog.current { return showcase.items(in: library) }
+        return (0..<40).map { HomeDemo.movie($0, played: $0 % 5 == 0) }
     }
 }
 

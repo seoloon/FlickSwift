@@ -55,19 +55,24 @@ enum PlayerDemo {
     /// Opens the player on the file once the (empty) server list is restored:
     /// restoring replaces the catalogue's providers.
     @MainActor static func start(app: AppModel, router: Router) async {
-        guard let path = argument("-FlickDemoPlayer") else { return }
+        // `-FlickShowcase`: the catalogue's `video` plays as its title (no path needed after `-FlickDemoPlayer`).
+        let showcase = ShowcaseCatalog.current?.video
+        guard ProcessInfo.processInfo.arguments.contains("-FlickDemoPlayer"),
+              let file = showcase?.file ?? argument("-FlickDemoPlayer").map({ URL(fileURLWithPath: $0) }) else { return }
         while !app.ready {
             do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
         }
         let provider: DemoPlaybackProvider
         do {
-            provider = try await DemoPlaybackProvider(file: URL(fileURLWithPath: path), series: ProcessInfo.processInfo.arguments.contains("-FlickDemoPlayerSeries"),
-                                                      resumeMs: (argument("-FlickDemoPlayerResume").flatMap(Int.init) ?? 0) * 1000)
+            provider = try await DemoPlaybackProvider(file: file, series: ProcessInfo.processInfo.arguments.contains("-FlickDemoPlayerSeries"),
+                                                      resumeMs: (argument("-FlickDemoPlayerResume").flatMap(Int.init) ?? 0) * 1000,
+                                                      shown: showcase?.item, serverName: ShowcaseCatalog.current?.server.name ?? "Demo")
         } catch {
             log.error("demo file unusable: \(String(describing: error), privacy: .public)")
             return app.show("Demo file unusable: \(error.localizedDescription)")
         }
         await app.catalog.add(provider)
+        if showcase != nil { await HomeDemo.seed(app.imageCache) }
         #if os(macOS)
         // A demo launch runs over a throwaway folder: nothing real is written.
         if ProcessInfo.processInfo.arguments.contains("-FlickDemoPlayerFullscreen") {
@@ -295,17 +300,28 @@ final class DemoPlaybackProvider: PlaybackProvider, Sendable {
     private let durationMs: Int
 
     /// `resumeMs`: how far in the movie was left (its resume point).
-    init(file: URL, series: Bool = false, resumeMs: Int = 0) async throws {
+    /// `shown`: the title the movie plays as (`-FlickShowcase`), else the file's name.
+    init(file: URL, series: Bool = false, resumeMs: Int = 0, shown: MediaItem? = nil, serverName: String = "Demo") async throws {
         self.file = file
-        let descriptor = ServerDescriptor(id: ServerID(), kind: .jellyfin, name: "Demo", remoteID: "demo",
+        let descriptor = ServerDescriptor(id: ServerID(), kind: .jellyfin, name: serverName, remoteID: "demo",
                                           baseURL: URL(string: "http://demo.invalid/")!, user: UserProfile(id: "demo", name: "Demo"))
         self.descriptor = descriptor
         let source = try await Self.probe(file)
         durationMs = source.durationMs ?? 0
         let ref = { (key: String) in ItemRef(server: descriptor.id, key: key) }
         guard series else {
-            item = MediaItem(id: ref("demo"), kind: .movie, title: file.deletingPathExtension().lastPathComponent, year: 2026,
-                             runtimeMs: source.durationMs, user: UserState(positionMs: resumeMs), sources: [source])
+            var movie = MediaItem(id: ref("demo"), kind: .movie, title: file.deletingPathExtension().lastPathComponent, year: 2026,
+                                  runtimeMs: source.durationMs, user: UserState(positionMs: resumeMs), sources: [source])
+            if let shown {
+                // Its words and artwork (the artwork stays the catalogue's, already in the image cache).
+                movie.title = shown.title
+                movie.year = shown.year
+                movie.tagline = shown.tagline
+                movie.overview = shown.overview
+                movie.genres = shown.genres
+                movie.images = shown.images
+            }
+            item = movie
             seasons = []
             episodes = [:]
             return

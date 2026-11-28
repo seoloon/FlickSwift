@@ -442,10 +442,10 @@ public final class AppModel {
     /// said on screen (never a crash at launch).
     static func launch() -> AppModel {
         #if DEBUG
-        // Demo launches (`-FlickDemo…`) run over a throwaway folder and an
+        // Demo launches (`-FlickDemo…`, `-FlickShowcase`) run over a throwaway folder and an
         // in-memory credential store: they never read or write the real
         // settings, servers or Keychain.
-        if ProcessInfo.processInfo.arguments.contains(where: { $0.hasPrefix("-FlickDemo") }) {
+        if ProcessInfo.processInfo.arguments.contains(where: { $0.hasPrefix("-FlickDemo") || $0 == "-FlickShowcase" }) {
             let tmp = Paths(root: FileManager.default.temporaryDirectory.appendingPathComponent("Flick-Demo-\(UUID().uuidString)"))
             // Never fall through to the real files.
             do { return try AppModel(paths: tmp, secrets: MemoryBackend()) } catch { fatalError("Demo store unusable: \(error)") }

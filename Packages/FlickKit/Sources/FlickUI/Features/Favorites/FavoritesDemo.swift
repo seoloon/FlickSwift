@@ -6,6 +6,8 @@ import FlickCore
 /// (`-FlickDemoFavoritesEmpty` for the empty state).
 enum FavoritesDemo {
     static var items: [MediaItem] {
+        // `-FlickShowcase`: the catalogue's favourite films and series.
+        if let showcase = ShowcaseCatalog.current { return showcase.items.filter { $0.user.favorite && ($0.kind == .movie || $0.kind == .series) } }
         let movies = (0..<8).map { i -> MediaItem in var m = HomeDemo.movie(i); m.user.favorite = true; return m }
         let shows = (4..<9).map { i -> MediaItem in
             var s = HomeDemo.movie(i); s.kind = .series; s.id = HomeDemo.ref(200 + i); s.images = HomeDemo.images(i); s.user.favorite = true; return s

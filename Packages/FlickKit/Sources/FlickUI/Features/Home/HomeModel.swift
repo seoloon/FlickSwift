@@ -131,3 +131,14 @@ final class HomeModel {
         return out
     }
 }
+
+#if DEBUG
+extension HomeModel {
+    /// `-FlickShowcase`: the catalogue's shelves and its own carousel picks
+    /// (none: drawn from the shelves as usual).
+    convenience init(rows: [HomeRow], featured: [MediaItem], seed: UInt32) {
+        self.init(rows: rows, seed: seed)
+        if !featured.isEmpty { self.featured = featured }
+    }
+}
+#endif

@@ -35,20 +35,26 @@ enum ProfilesDemo {
     }
 
     private static let hidden = ProfileCard(id: ProfileID(), name: "Guest", color: "#a3a3a3", locked: false, hidden: true, merged: false,
-                                            accounts: [account("Home")])
+                                            accounts: [account(servers[0])])
 
     private static func account(_ server: String, kind: ProviderKind = .jellyfin, state: AccountState = .connected) -> ProfileAccount {
         ProfileAccount(kind: kind, serverName: server, userName: "demo", state: state, connection: nil,
-                       baseURL: URL(string: "http://\(server.lowercased()).local/")!, needsPassword: false, plexPin: false)
+                       baseURL: URL(string: "http://\(server.lowercased().filter(\.isLetter)).local/")!, needsPassword: false, plexPin: false)
     }
 
+    /// The sample's people and servers; `-FlickShowcase`: the catalogue's
+    /// `profiles` (three at least, else neutral names) and servers.
+    private static let names = ShowcaseCatalog.current.map { $0.profiles.count >= 3 ? $0.profiles : ["Alex", "Sam", "Kids"] }
+        ?? ["Antoine", "Élodie Martin", "Léo"]
+    private static let servers = ShowcaseCatalog.current.map { [$0.server.name, ShowcaseCatalog.otherServer] } ?? ["Home", "Cinema"]
+
     static let cards = [
-        ProfileCard(id: ProfileID(), name: "Antoine", color: "#5e8bff", avatarKey: "demo", locked: true, hidden: false, merged: false,
-                    accounts: [account("Home"), account("Cinema", kind: .plex)]),
-        ProfileCard(id: ProfileID(), name: "Élodie Martin", color: "#ff7ac6", locked: false, hidden: false, merged: false,
-                    accounts: [account("Home"), account("Cinema", kind: .plex, state: .pending)]),
-        ProfileCard(id: ProfileID(), name: "Léo", color: "#3ecf8e", locked: false, hidden: false, merged: true,
-                    accounts: [account("Home", state: .offline)]),
+        ProfileCard(id: ProfileID(), name: names[0], color: "#5e8bff", avatarKey: "demo", locked: true, hidden: false, merged: false,
+                    accounts: [account(servers[0]), account(servers[1], kind: .plex)]),
+        ProfileCard(id: ProfileID(), name: names[1], color: "#ff7ac6", locked: false, hidden: false, merged: false,
+                    accounts: [account(servers[0]), account(servers[1], kind: .plex, state: .pending)]),
+        ProfileCard(id: ProfileID(), name: names[2], color: "#3ecf8e", locked: false, hidden: false, merged: true,
+                    accounts: [account(servers[0], state: .offline)]),
     ]
 
     /// A picture for the first profile: stripes under a circle, as PNG bytes.
@@ -84,7 +90,7 @@ extension ProfilesDemo {
         }
         live.switchProfile = { (_, _, _) async throws(FlickError) -> SwitchOutcome in
             try? await Task.sleep(for: .seconds(1.5))
-            return SwitchOutcome(failed: ["Cinema"])
+            return SwitchOutcome(failed: [ProfilesDemo.servers[1]])
         }
         return live
     }
@@ -109,7 +115,7 @@ extension ProfilesDemo {
 /// The PIN pad alone (`-FlickDemoPin`).
 struct ProfilesDemoScreen: View {
     var body: some View {
-        PinPad(title: "Enter your PIN", hint: "Antoine is protected.") { code in
+        PinPad(title: "Enter your PIN", hint: "\(ProfilesDemo.cards[0].name) is protected.") { code in
             try? await Task.sleep(for: .milliseconds(300))
             return code == "1234" ? .ok : (code == "0000" ? .locked(30) : .wrong)
         }
