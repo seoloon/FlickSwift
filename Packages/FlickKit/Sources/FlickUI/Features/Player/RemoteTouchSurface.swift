@@ -21,6 +21,8 @@ final class RemoteTouchSurface {
     /// How far the finger went since it landed, until that passes `slop`.
     private var travel = 0.0
     private var swiping = false
+    /// No remote yet: waiting for one to connect.
+    private var waiting: (any NSObjectProtocol)?
 
     /// Listens to the remote (a controller with no extended gamepad): the
     /// current one, else the first connected.
@@ -28,7 +30,11 @@ final class RemoteTouchSurface {
         self.onSwipe = onSwipe
         let remote = ([GCController.current].compactMap { $0 } + GCController.controllers())
             .first { $0.microGamepad != nil && $0.extendedGamepad == nil }
-        guard let remote, let pad = remote.microGamepad, pad !== self.pad else { return }
+        guard let remote else {
+            if waiting == nil { waiting = Self.waitForRemote(self) }
+            return
+        }
+        guard let pad = remote.microGamepad, pad !== self.pad else { return }
         stop()
         self.pad = pad
         pad.reportsAbsoluteDpadValues = true
@@ -42,9 +48,25 @@ final class RemoteTouchSurface {
         pad?.reportsAbsoluteDpadValues = false
         pad = nil
         read(x: 0, touching: false)
+        if let waiting { NotificationCenter.default.removeObserver(waiting) }
+        waiting = nil
     }
 
     isolated deinit { stop() }
+
+    // NotificationCenter calls this itself: built off the main actor.
+    private nonisolated static func waitForRemote(_ surface: RemoteTouchSurface) -> any NSObjectProtocol {
+        NotificationCenter.default.addObserver(forName: .GCControllerDidConnect, object: nil, queue: .main) { [weak surface] _ in
+            MainActor.assumeIsolated { surface?.remoteConnected() }
+        }
+    }
+
+    /// A controller connected while waiting: try again (`stop` ends the wait).
+    private func remoteConnected() {
+        if let waiting { NotificationCenter.default.removeObserver(waiting) }
+        waiting = nil
+        start(onSwipe: onSwipe)
+    }
 
     // GameController calls this itself: built off the main actor.
     private nonisolated static func handler(for surface: RemoteTouchSurface) -> GCMicroGamepadValueChangedHandler {

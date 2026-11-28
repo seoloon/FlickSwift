@@ -182,7 +182,12 @@ private struct PlayerContent: View {
         #if os(tvOS)
         // The touch surface scrubs while the timeline has focus with the controls up.
         .onChange(of: focus == .timeline && visible && !model.panelOpen, initial: true) { _, on in
-            guard on else { return surface.stop() }
+            // A preview left behind (focus moved, a panel opened) is dropped, never committed later.
+            guard on else {
+                surface.stop()
+                model.cancelScrub()
+                return
+            }
             surface.start { [model] dx in
                 if model.scrub == nil { model.beginScrub() }
                 model.moveScrub(dx: dx)

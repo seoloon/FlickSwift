@@ -519,7 +519,7 @@ final class RemoteNavigationTests: XCTestCase {
         shot("chantier6-player-info-panel")
         press(.menu)
         XCTAssertTrue(info.waitForNonExistence(timeout: 5), "Back closes the panel")
-        XCTAssertEqual(app.state, .runningForeground, "Back never leaves the player while the panel is open")
+        XCTAssertTrue(app.descendants(matching: .any)["Position"].exists, "Back closed only the panel: the player's timeline is still there")
         press(.down)
         XCTAssertTrue(info.waitForExistence(timeout: 5), "the timeline has the focus again: down opens the panel again (focus on \(focusedLabel))")
     }

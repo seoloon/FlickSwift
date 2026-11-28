@@ -53,6 +53,8 @@ extension PlayerModel {
             switch key {
             case .activate: commitScrub(); return .handled
             case .back: cancelScrub(); return .handled
+            // A sideways swipe may also come as a move: it never seeks on its own.
+            case .move(.left), .move(.right): return .handled
             default: break
             }
         }
