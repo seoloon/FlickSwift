@@ -5,13 +5,16 @@
 > et le 2026-11-28 à la fin des chantiers 4 et 5 (écrits sur le PC), puis le 2026-11-28 au soir
 > sur le Mac : chantiers 4 et 5 compilés, corrigés, testés, fusionnés, TestFlight build 4 (voir §0),
 > puis le 2026-11-28 tard sur le PC : finitions avant sortie (tvOS, Flick Server, îlot macOS), **non compilées** (voir §0.0),
-> puis le 2026-11-28 sur le PC : chantier 6 (design tvOS) écrit sur la branche `chantier-6-tvos`, **non compilé** (voir §0.00, §3 et §4).
+> puis le 2026-11-28 sur le PC : chantier 6 (design tvOS) écrit sur la branche `chantier-6-tvos`, **non compilé** (voir §0.00, §3 et §4),
+> puis le 2026-11-29 sur le PC : chantier 7 (toucher, conventions macOS) écrit sur la branche `chantier-7-touch-mac` (qui contient le chantier 6), **non compilé** (voir §0.00, §3 et §4).
 > À lire en entier avant de toucher au dépôt. Ce document dit où on en est,
 > ce qui a été décidé, les règles à respecter et quoi faire ensuite.
 
-## 0.00 État après le chantier 6 (écrit sur le PC le 2026-11-28, d'après le Mac du soir) — À LIRE EN PREMIER
+## 0.00 État après les chantiers 6 et 7 (écrits sur le PC les 2026-11-28 et 2026-11-29, d'après le Mac du soir) — À LIRE EN PREMIER
 
 **Chantier 6 (design tvOS) : écrit sur la branche `chantier-6-tvos` (de `main` b743904), relu, mais NON COMPILÉ, NON TESTÉ, NON CAPTURÉ** (PC sans Swift). Pas encore fusionné dans `main`. **À faire sur le Mac : `docs/MAC-CHECKLIST.md` partie A** (compiler, tests, interrupteurs et vérifications à l'œil, cible Top Shelf dans Xcode, captures à l'auteur, fusion avec son accord, TestFlight 0.1.x avec son feu vert). Journal : `docs/superpowers/journals/chantier-6-tvos-progress.md`.
+
+**Chantier 7 (iPhone / iPad au doigt, conventions macOS) : écrit sur la branche `chantier-7-touch-mac` (de `chantier-6-tvos` 7c14cfc, donc elle contient le chantier 6), relu, mais NON COMPILÉ, NON TESTÉ, NON CAPTURÉ** (PC sans Swift). Pas encore fusionné dans `main`. **À faire sur le Mac : `docs/MAC-CHECKLIST.md` partie A (chantier 6) d'abord, puis partie B (chantier 7)** : compiler, tests, vérifications à l'œil de chaque tâche, captures à l'auteur, fusion dans `main` avec son accord (le chantier 6 puis le 7, ou le 7 seul), TestFlight 0.1.x (build 6) avec son feu vert, puis les captures de la vitrine. Journal : `docs/superpowers/journals/chantier-7-touch-mac-progress.md`.
 
 **Le reste ci-dessous décrit `main` tel que laissé par le Mac le 2026-11-28 au soir : tout y est poussé, arbre propre.** Le passage PC « finitions avant sortie » (§0.0) a été compilé, testé, corrigé et envoyé.
 
@@ -26,7 +29,7 @@
    - grille tvOS à **7** affiches par rangée (la spec visait environ 8) ;
    - Search : **5** tuiles de genre par ligne (grandes) ;
    - la façon fiable d'envoyer le focus sur un élément précis en entrant dans un écran depuis la barre : `FrameShell` → `Router.settingsEntry` → `SettingsView` (voir `fb8cdcd`). `defaultFocus(priority: .userInitiated)` et `focusScope` + `prefersDefaultFocus` **n'ont pas marché** pour ce cas.
-2. **Chantier 7** (iPhone / iPad au doigt, conventions macOS) : `docs/superpowers/{specs,plans}/2026-11-28-chantier-7-touch-mac.md`.
+2. **Chantier 7** (iPhone / iPad au doigt, conventions macOS) : **écrit sur le PC, non compilé** (branche `chantier-7-touch-mac`, `docs/superpowers/{specs,plans}/2026-11-28-chantier-7-touch-mac.md`). Reste à le compiler, le vérifier et le fusionner : partie B de `MAC-CHECKLIST.md`, après la partie A.
 3. **Vitrine, étape 2** (`docs/superpowers/specs/2026-11-28-showcase-media-and-screenshots.md` §4) : `-FlickShowcase <dossier>` (DEBUG) et son test unitaire. **Le format réel du catalogue est dans `docs/showcase/catalog.json`**, copie de celui du Mac, à utiliser pour le décodeur et le test. Champs en plus de la spec :
    - `kind: "series"` pour l'élément série, auquel les épisodes renvoient par `series: "<id>"` ;
    - `endYear`, `tagline`, `crew: [{name, job}]` ;
@@ -58,7 +61,7 @@
 
 ## 0.0 Passage PC du 2026-11-28 tard — finitions avant sortie (compilé et testé sur le Mac le soir même)
 
-**À faire sur le Mac, dans l'ordre : `docs/MAC-CHECKLIST.md` partie A** (compiler, tests, vérifications à l'œil, captures, TestFlight 0.1.0 (5)).
+**À faire sur le Mac, dans l'ordre : `docs/MAC-CHECKLIST.md` partie C** (compiler, tests, vérifications à l'œil, captures, TestFlight 0.1.0 (5)).
 
 **Sur le Mac, le 2026-11-28 au soir (vérifié)** :
 
@@ -345,6 +348,29 @@ Chaque décision porte son coût si elle est fausse.
 - **Relecture finale** Corrigés : clics de bord avalés après une dérive minime du doigt, synopsis du panneau lisible, doublons d'aides de focus (`tvEntersOnFirst` / `tvFocusTag`), libellé VoiceOver « Seasons ». Reportés : `MicroGamepad` dans `GCSupportedGameControllers` (change la règle de l'App Store sur les manettes : décision de l'auteur, vérification A3 « Final 5 »), plus 2 mineurs sans troisième copie ni gêne. Coût : petits correctifs.
 - Points mineurs reportés, tâche par tâche : `docs/superpowers/journals/chantier-6-tvos-progress.md` (lignes « minor (deferred) »).
 
+### Ce que le chantier 7 ajoute (écrit sur le PC, non compilé)
+
+Huit tâches, chacune relue, plus une relecture finale et une vague de correctifs ; **aucune compilée ni testée** (PC sans Swift). Branche `chantier-7-touch-mac`, de `7c14cfc` à `9358d7d`, plus le commit de la tâche 8. Tout sous `Packages/FlickKit/Sources/FlickUI/` sauf mention. Les voies tvOS du chantier 6 ne sont pas touchées (`#if os(iOS)` et chemins macOS seulement).
+- **Zones de toucher et choix natifs** (T1) : `Design/TouchTarget.swift` (`touchTarget`, 44 pt sans changer le dessin) sur `FlickButton`, `Segmented`, `Sidebar` ; sur iPhone et iPad une `SelectRow` ouvre le menu système (`Components/SettingsList.swift`).
+- **Feuilles** (T2) : `Components/FlickDialog.swift` + `SheetDrag.swift`, boîte de dialogue en feuille en bas sur iPhone, fermée en tirant la poignée ; un code PIN ne se ferme jamais d'un balayage.
+- **Retour par balayage** (T3) : `Shell/BackSwipe.swift`, `RouteStack` dans `Shell/Shell.swift`, bande de 20 pt au bord de la page, iPhone et iPad.
+- **Tirer pour recharger** (T4) : `.refreshable` sur Home, grilles, Favourites, page d'un titre (`HomeModel`, `LibraryGridModel`, `DetailModel`).
+- **Lecteur au doigt** (T5) : `Features/Player/TapSeek.swift`, `SeekRipple.swift`, `PlayerScreen.swift` (double toucher ±10 s cumulé, pincer pour remplir), `PlayerCommand.setFill` dans `MPVEngine` et `AVPlayerEngine`, boutons de transport à 44 pt.
+- **Page d'un titre sur iPhone, aperçus, haptique** (T6) : `Features/Detail/DetailPhone.swift`, `EpisodeRowsPhone.swift`, aperçu de carte (`MediaCard`, `ItemMenu`), `Components/Feedback.swift` (`Haptic`).
+- **Conventions macOS** (T7) : `Shell/FlickCommands.swift` (menus Go, View, Playback, Settings ⌘, About Flick, Help › Diagnostics), `Shell/Shortcuts.swift`, `FlickSwift/FlickApp.swift`, bulles d'aide sur les boutons à icône.
+- **Registre** (T8) : `docs/parity.md`, lignes touchées → `adapted (touch, C7 : …)` / `adapted (macOS conventions, C7 : …)` et sept lignes « Apple » nouvelles (menus et raccourcis, À propos, retour interactif, tirer pour recharger, double toucher et pincer, aperçu de carte, haptique) ; la ligne des licences d'À propos est `adapted` (texte simple, pas d'URL dans l'app).
+
+### Décisions du plan (chantier 7)
+
+Chaque décision porte son coût si elle est fausse.
+- **R-C7-0** Comme R-C6-0 : ni compilation, ni test, ni capture sur le PC ; toute vérification va dans `mac-steps.md` puis `MAC-CHECKLIST.md` partie B. Coût : des commits `fix(build)` sur le Mac.
+- **R-C7-1** La branche part de `chantier-6-tvos`, pas de `main` (le chantier 6 n'est pas fusionné et les deux touchent les mêmes fichiers partagés). Coût : rebaser le 7 sur `main` quand le 6 est fusionné (trivial s'il l'est tel quel).
+- **R-C7-2** Les implémenteurs commitent avec signature GPG ; si elle échoue, ils préparent et s'arrêtent, le contrôleur commite. Coût : un commit non signé.
+- **T3** L'iPad en disposition régulière garde le balayage, dans une bande de 20 pt au bord de la page, à droite de la barre latérale (convention d'iPadOS) ; la spec dit « iPhone et iPad ». Coût : un drapeau sur `RouteStack`.
+- **Vague finale** Corrigés : un tirage raté de Home / Favourites garde les rangées et prévient (T4), page d'une série en liste verticale sur iPhone portrait (T6), entrées de Go grisées sous le lecteur, tap de réussite après le résultat (T6), `.help` seulement sur les boutons à icône (T7), glissement de feuille remis à zéro par `@GestureState` (T2). Reportés : `refresh()` invalide le cache avant de lire (une visite hors ligne après un échec montre la page d'erreur ; coût : une visite), licences d'À propos en texte simple (`adapted`), métriques de feuille par l'environnement, Toggle Sidebar sur iPad compact (cosmétique).
+- **Feuille sur `@GestureState`** Acceptée bien qu'un glissement qui ferme puisse revenir en arrière pendant la transition de fermeture : le correctif demandé était la remise à zéro à l'annulation. Coût : un petit correctif sur le Mac (`@State drag` + `@GestureState dragging` remis à zéro dans `onChange`).
+- Points mineurs reportés, tâche par tâche : `docs/superpowers/journals/chantier-7-touch-mac-progress.md` (lignes « minor (deferred) »).
+
 ### Points mineurs reportés qui méritent un coup d'œil de l'auteur
 
 (Liste complète : `progress.md` du chantier 3, lignes « minor (deferred) ».)
@@ -422,6 +448,15 @@ Chaque décision porte son coût si elle est fausse.
   - Le Top Shelf : **toute écriture du cliché est suivie de `topShelfContentDidChange()`**, et il **échoue fermé** (profil à PIN, plus de serveur, écriture impossible : dossier `TopShelf` supprimé, jamais l'ancien contenu). Le cliché ne contient ni adresse, ni jeton, ni `http` (le test `snapshotHoldsNoSecret` le garde). L'extension n'importe que `FlickShelf`, jamais `FlickUI`.
   - Un aperçu de balayage ne doit **jamais avaler un clic de bord** (±10 s) ni chercher tout seul : sous le seuil de 10 s (`PlayerInput`) il est abandonné, et gauche / droite ne cherchent pas tant qu'un aperçu est en cours ; le clic sans glisser met en pause.
   - Jamais d'extension ni d'App Group dans `project.pbxproj` écrits depuis le PC ; l'extension ne s'embarque qu'en Debug tant que les profils de compte n'ont pas le groupe.
+- **Chantier 7 (toucher, macOS) :**
+  - Une zone de toucher se pose par `touchTarget` (`Design/TouchTarget.swift`) : jamais agrandir le dessin pour atteindre 44 pt, la mise en page ne bouge pas.
+  - `.refreshable` se pose sur la vue **externe** : il atteint le `ScrollView` de `ScreenScroll` par l'environnement. Un tirage qui échoue garde le contenu et prévient ; il ne remplace jamais la page par un résultat vide.
+  - Les actions de menu macOS passent par `FocusedValues` (`FlickCommands`) et agissent sur la fenêtre active, jamais sur un état global ; le corps de `Commands` ne suit pas l'observation d'`AppModel`.
+  - Les touches de lecture du menu Playback (⌘← / ⌘→, ⌘↑ / ⌘↓, ⇧⌘→) sont coupées pendant une saisie (chat de la salle, Search) : sinon elles volent les flèches du champ.
+  - Une feuille qui n'est pas fermable (code PIN) ne se ferme jamais d'un balayage : elle suit le doigt un peu puis revient toujours.
+  - Un saut en attente (double toucher) ne doit jamais atterrir sur le titre suivant : abandonné au changement de titre ; un seul saut du total une fois les touchers finis.
+  - Le geste de retour est un `simultaneousGesture` sur les pages (la bande laisse passer les touchers) ; repli une ligne vers `highPriorityGesture`, voir `MAC-CHECKLIST.md` B2 T3.
+  - L'haptique (`Haptic`, tic de sélection) n'existe que sur iOS et suit le **résultat** (Favourite, Watched, téléchargement), pas le toucher.
 
 
 ## 5. Ce que l'auteur doit faire (à lui rappeler)
@@ -476,7 +511,7 @@ Réglé le 2026-11-15 : place disque, compte Jellyfin débloqué, D11 et D12 acc
 
 ## 6. Prochaines étapes, dans l'ordre
 
-0. **`MAC-CHECKLIST.md` partie A** : compiler et vérifier le chantier 6 (branche `chantier-6-tvos`, §0.00), montrer les captures à l'auteur, fusionner avec son accord, TestFlight 0.1.x. (Le passage du §0.0, partie B, est fait : TestFlight 0.1.0 (5).)
+0. **`MAC-CHECKLIST.md` partie A** (chantier 6, branche `chantier-6-tvos`) **puis partie B** (chantier 7, branche `chantier-7-touch-mac`, qui contient le 6) : compiler et vérifier, montrer les captures à l'auteur, fusionner avec son accord, TestFlight 0.1.x (build 6). (Le passage du §0.0, partie C, est fait : TestFlight 0.1.0 (5).)
 0b. **Chantier 6** (design tvOS dédié) puis **chantier 7** (iPhone / iPad au doigt + conventions macOS), **avant la v1** (décision de l'auteur, 2026-11-28 : « un design réel pour chaque version », « la v1 se doit d'être parfaite, mais pas immédiatement ») : specs `docs/superpowers/specs/2026-11-28-chantier-{6-tvos,7-touch-mac}.md`, plans `docs/superpowers/plans/` (mêmes noms). macOS ne reçoit pas de nouveau design (c'est déjà celui du desktop), seulement ses conventions (⌘,, menus, bulles d'aide, À propos).
 0c. Captures vitrine **après** les chantiers 6 et 7.
 1. **Retour de l'auteur sur la build 1.0 (4)** (iOS, tvOS, macOS) : en priorité la fenêtre macOS (si elle est encore trop large : lire le journal `category == "window"`, voir §0), la connexion qui tient après relance sur Mac, la navigation tvOS, l'écran allumé pendant la lecture sur Apple TV, Watch Together et téléchargements sur de vrais appareils (§5).

@@ -95,22 +95,78 @@ Jamais de `project.pbxproj` modifié à la main depuis le PC. **Accord de l'aute
 2. **Montrer toutes les captures `chantier6-…` à l'auteur** ; selon ses retours, ajuster les interrupteurs de A3.
 3. **Avec son accord**, fusion de `chantier-6-tvos` dans `main` (fast-forward si possible ; commits signés ou non : voir §7), puis `HANDOFF.md` §0.00 mis à jour (« compilé et fusionné »).
 4. TestFlight **0.1.x** **avec le feu vert de l'auteur** : `CURRENT_PROJECT_VERSION` = 6 (et `MARKETING_VERSION` 0.1.1 s'il le veut), tag `v0.1.x` sur le commit envoyé. Jamais de 1.0 sans décision de l'auteur.
-5. Chantier 7 ensuite (HANDOFF §6), puis étape 2 de la vitrine et les captures.
+5. Chantier 7 ensuite : partie B ci-dessous (même branche, qui contient déjà le chantier 6), puis étape 2 de la vitrine et les captures.
+
+## B. Chantier 7 (toucher, conventions macOS), écrit sur le PC le 2026-11-29 — après la partie A
+
+> Écrit sur le PC (Windows, **sans Xcode ni Swift : rien n'a été compilé, lancé, testé ni capturé**). Tout est sur la branche **`chantier-7-touch-mac`**, qui **contient le chantier 6** (R-C7-1 : elle part de `chantier-6-tvos` 7c14cfc, de `main` b743904, jusqu'à `9358d7d`, plus le commit de documentation). La fusionner dans `main` apporte donc les deux chantiers. Faire la **partie A d'abord** (compiler et vérifier le chantier 6), puis cette partie sur la même branche : A et B se compilent ensemble, mais un échec se range plus vite en sachant de quel chantier il vient. Relu par lecture seule (une relecture par tâche, une relecture finale, une vague de correctifs `9358d7d`) : aucune erreur de compilation trouvée, mais attends-toi à quelques-unes. Méthode : comme §2 plus bas (erreurs une par une, sans changer l'intention ; si un test échoue, soupçonner d'abord le test). Contexte : `HANDOFF.md` §0.00 et §3 « Ce que le chantier 7 ajoute » ; détail par tâche : `docs/superpowers/journals/chantier-7-touch-mac-progress.md`.
+
+### B1. Compiler, tester
+
+```sh
+cd /Users/seoloon/Documents/FlickSwift && git fetch && git switch chantier-7-touch-mac && git pull --ff-only
+df -h /                                                         # > 15 Gio libres
+swift build --package-path Packages/FlickKit --scratch-path "$SCRATCH/swiftpm"
+FLICK_MPV_TESTS=1 swift test --package-path Packages/FlickKit --scratch-path "$SCRATCH/swiftpm"
+DERIVED_DATA="$SCRATCH/dd" SPM_DIR="$SCRATCH/spm" scripts/build-all.sh                         # 3 SDK, 0 avertissement nouveau
+CONFIGURATION=Release DERIVED_DATA="$SCRATCH/dd" SPM_DIR="$SCRATCH/spm" scripts/build-all.sh
+```
+
+Tests attendus en plus : `TouchTargetTests`, `SheetDragTests` (5), `BackSwipeTests` (7), `RefreshTests` (dont `aFailedHomeRefreshKeepsTheRows`), `TapSeekTests` (4), `ShortcutsTests` (4), `PlayerModelTests` (dont `fillIsSentAgainAfterAReload`), `MPVEngineTests.setFillSetsPanscan`, `AVPlayerEngineTests` (gravité de la vidéo). `noBareLiteralReachesSwiftUI` et `textComesFromThePackageCatalog` doivent rester verts (39 lignes ajoutées à `Localizable.xcstrings` : ne garder que les ajouts, HANDOFF §0.00 « Rappels »). `FlickTVUITests` (23 + ceux du chantier 6) doivent rester verts : tvOS n'a pas changé (B2).
+
+Points à surveiller en premier si ça casse :
+
+- `FocusedValues` avec `@Entry` (`Shell/FlickCommands.swift` : valeurs `router`, `playerModel`, `appModel`, etc.) : si `@Entry` ne convient pas à la version du SDK ou à l'isolation, écrire les clés à la main (`FocusedValueKey`).
+- `FlickCommands : Commands` et `@FocusedValue` (`FlickSwift/FlickApp.swift`, `.commands { FlickCommands() }`) : le corps d'un `Commands` ne suit pas l'observation d'`AppModel` ; si un élément de menu reste périmé, lire `app.frame` / `player.next` par un `@FocusedValue`. tvOS n'a pas `.commands` : l'appel est entouré de `#if`.
+- `NSApp.orderFrontStandardAboutPanel(options:)` (À propos, macOS) : crédits en `NSAttributedString` centrée, noms et version dans les options.
+- `contextMenu(menuItems:preview:)` de `MediaCard` / `ItemMenu` (iOS) : l'aperçu perd l'environnement `imageLoader` (affiche vide) : le repasser dans `CardPreview`.
+- `ExclusiveGesture`, `SpatialTapGesture`, `MagnifyGesture` du lecteur (`PlayerScreen.swift`, `TapSeek.swift`) : types de retour, `Value` du `ExclusiveGesture`, `updating` d'un `@GestureState`.
+- `UnevenRoundedRectangle` (poignée et coins de la feuille, `FlickDialog.swift`, `DetailPhone.swift`) : disponible depuis iOS 17.
+- `PlayerCommand.setFill` : cas ajouté dans **les deux** moteurs (`MPVEngine`, `AVPlayerEngine`) ; un `switch` non exhaustif ailleurs (tests, PiP, doublures) casse la compilation.
+- `Haptic` (`Components/Feedback.swift`) : `UIKit` seulement sous `#if os(iOS)` ; l'appel doit rester sans effet sur macOS et tvOS.
+- `.refreshable` sur la vue externe (`HomeView`, `LibraryGridView`, `FavoritesView`, `DetailView`) : voir la ligne T4 de B2.
+- `Shell.swift` : `RouteStack` porte désormais le geste de retour (`simultaneousGesture`) et `BackCommands` ; si la pile n'avance plus ou ne revient plus, partir de là.
+
+### B2. Vérifications (toutes les lignes de `mac-steps.md`, par tâche)
+
+Captures à nommer `chantier7-…` et à montrer à l'auteur. Aucune de ces vérifications n'a pu être faite sur le PC. Les simulateurs sont des clones réservés (« Flick Capture iPhone », un iPad), jamais ceux de l'auteur.
+
+| Tâche | Quoi | Comment | Attendu | Repli si ça ne marche pas |
+|---|---|---|---|---|
+| T1 | Zones de toucher et choix natifs | `swift test` (`TouchTargetTests`) ; build iOS ; simulateur iPhone, Settings › Subtitles, toucher une `SelectRow` ; comparer `FlickButton` `.sm` / `.iconSmall`, `Segmented`, rangées de la barre latérale | le menu système s'ouvre, valeur courante cochée, un choix la change ; mise en page identique à avant, mais le toucher répond à ~4 pt hors du dessin ; capture du menu ouvert | si la surcouche `Menu` avale le comportement VoiceOver / flèches de la rangée : retirer `.overlay` et mettre `Picker(...).pickerStyle(.menu)` en vue de fin. Segments de moins de 44 pt : le dernier voisin gagne (mineur reporté) |
+| T2 | Boîtes de dialogue en feuille (iPhone) | `swift test` (`SheetDragTests`, 5) ; iPhone : Add a server, confirmation de suppression, code PIN ; iPad ; macOS et tvOS | feuille en bas pleine largeur, poignée 36×5, le verre passe sous l'indicateur d'accueil ; glisser la poignée de plus de 120 pt ou lancer à plus de 600 pt/s ferme, un court glissement revient ; **PIN (non fermable) suit ~15 % puis revient toujours** ; iPad : carte centrée, fermeture par le haut de 28 pt ; champ de texte normal ; macOS et tvOS inchangés ; trois captures | la feuille reprend la transition d'échelle et de flou de l'hôte : si elle fait étrange, lui donner `.move(edge: .bottom)` dans `DialogHost` |
+| T3 | Retour par balayage | `swift test` (`BackSwipeTests`, 7) ; build iOS + macOS + tvOS ; iPhone : Home › un titre › une personne ou un genre, glisser depuis les 20 pt de gauche | la page suit le doigt, la précédente apparaît depuis −30 % (capture en plein geste) ; au-delà de ~35 % ou geste rapide : une seule page en arrière ; court et lent : revient (`Motion.panel`), même page, même défilement ; deux balayages rapides : deux pages, jamais plus ; page racine, dialogue ou lecteur ouverts : rien ; rangées horizontales défilent au-delà de 20 pt ; geste interrompu (Control Center) : revient ; Réduire les animations : retour immédiat ; iPad (barre latérale) : bande au bord gauche de la page, capture ; Flick Frame iPad pareil ; macOS (Échap, ⌘[, trackpad) et tvOS (Menu) inchangés | bande qui avale un toucher, geste qui ne suit pas, défilement vertical gêné : un toucher dans les 20 pt (bouton Back, première carte) doit répondre ; un défilement vertical ou une diagonale rapide dans la bande ne bouge ni ne ramène ; si le `ScrollView` de la page avale le glissement (aucun suivi) : dans `RouteStack`, `.simultaneousGesture(backGesture, …)` → `.highPriorityGesture(backGesture, including: canGoBack ? .all : .subviews)` puis revérifier tous les défilements verticaux ; sinon rétablir la bande de 20 pt en surcouche (perd la traversée des touchers). Un glissement vers la droite commencé dans la bande sur une rangée fait aussi défiler la rangée : juger |
+| T4 | Tirer pour recharger | iPhone : tirer sur Home, une grille de bibliothèque, Favourites, la page d'un titre ; serveur éteint | le spinner apparaît, le contenu se recharge ; serveur éteint : la page garde son contenu et affiche un avis (titre : Notice rouge ; grille : Notice d'erreur ; Home et Favourites : Notice d'avertissement, rangées gardées) | `.refreshable` posé sur la vue externe doit atteindre le `ScrollView` de `ScreenScroll` par l'environnement ; sinon le poser dans `ScreenScroll`, sur son `ScrollView` (iOS seulement). Reporté : `refresh()` invalide le cache avant de lire, donc une visite hors ligne après un échec montre la page d'erreur |
+| T5 | Lecteur au doigt | `swift test` (`TapSeekTests` 4, `MPVEngineTests.setFillSetsPanscan`, `AVPlayerEngineTests`) ; build iOS + macOS + tvOS (`FlickTVUITests` verts) ; iPhone, un titre en lecture | un toucher montre les commandes (~0,3 s : l'attente du double toucher) ; double toucher à droite : ondulation « +10 s » (vague blanche à 20 % sur le tiers), puis à nouveau à droite sous 600 ms : « +20 s », « +30 s » (un toucher seul montre seulement les commandes), puis **un seul** saut du total quand les touchers cessent (capture à « +30 s ») ; gauche : « −10 s » ; milieu : commandes seulement ; trois doubles touchers à droite 5 s avant la fin : s'arrête à la fin ; gauche vers 0:04 : arrive à 0 ; plus de 600 ms après : repart à 10 s ; tic léger par toucher compté (appareil) ; pincer vers l'extérieur sur un 2,39:1 (mpv et lecteur système) : remplit, bandes rognées (capture), vers l'intérieur : image entière ; Next Episode garde le remplissage ; salle Watch Together : une série +30 s envoie un seul saut ; boutons de transport sur 44 pt sans voler le toucher d'un voisin ; barre de lecture garde ses glissements et touchers (la couche tactile est sous les commandes) | — (cible : la couche tactile est sous les commandes ; si la barre ne répond plus, regarder l'ordre des couches de `PlayerScreen`). Reporté : l'ondulation affiche le total demandé même s'il est borné |
+| T5 fix | Saut en attente à l'épisode suivant | lancer Next Episode (ou l'enchaînement automatique) juste après un double toucher à droite | le nouveau titre démarre où il doit, aucun +10 s ne le rattrape ; `PlayerModelTests.fillIsSentAgainAfterAReload` vert | — |
+| T6 | Page d'un titre sur iPhone, aperçus, haptique | build iOS + macOS + tvOS (`FlickTVUITests` verts, `L10nTests` verts) ; iPhone portrait : un film, puis une série ; paysage ; iPad plein écran et en tiers d'écran | film : fond 16:9 sous la barre d'état fondu en bas ; titre ou logo, faits, serveurs ; Play / Resume pleine largeur ; rangée de boutons ronds (Start Over si *Resume = Ask* et commencé, Watch Together si disponible, Download si Flick Server lié, Watched, Favourite) ; synopsis sur 4 lignes, un toucher (ou More) l'ouvre ; distribution, More Like This, Media Info dessous ; tirer recharge encore (capture « fiche film ») ; série : sélecteur de saison, épisodes **en liste verticale** (vignette 16:9 de 128 pt avec la progression en bas, « S1 E3 », titre sur 2 lignes, durée, coche), toucher : page de l'épisode, appui long : `ItemMenu` (capture « fiche série ») ; paysage : page large (`DetailView` `wide`) ; iPad plein écran : page large ; iPad en tiers : `DetailPhone` ; appui long sur une carte d'affiche de Home : grand aperçu 2:3 au-dessus du menu (capture « aperçu d'une carte ») ; sur appareil : tic à un changement de valeur d'une `SelectRow` ou d'un `ToggleRow`, tap de réussite sur Favourite / Watched (boutons de la page, menu de carte et d'épisode) et à un téléchargement ajouté, **seulement si le résultat est bon** ; iPad + trackpad : la carte se soulève sous le pointeur ; Search sur iPhone : le clavier part dès qu'on fait défiler ; titres macOS et tvOS inchangés | aperçu vide : passer `.environment(\.imageLoader, loader)` à `CardPreview` ; soulèvement double (échelle de survol dessinée 1,04 + inclinaison + `.lift` du système) : retirer l'un des deux (reporté : mineur). Un épisode ne s'écrit pas « S1 · E3 » mais « S1 E3 » comme les cartes (voulu) |
+| T7 | Menus, raccourcis, À propos, bulles d'aide (macOS) | `swift test` (`ShortcutsTests` 4, `L10nTests`) ; build macOS + iOS + tvOS (`FlickTVUITests` verts : tvOS n'a pas `.commands`) ; macOS, chaque touche du tableau : **⌘1** Home, **⌘2…⌘n** les entrées de la barre dans l'ordre (ni Settings ni Search), **⌘F** Search, **⌘[** Back, **Échap** inchangé, **⌘,** Settings (dans l'app, fenêtre active), **⌃⌘S** Toggle Sidebar, **⇧⌘F** Flick Frame, **Playback** avec un titre en lecture : Play/Pause (sans touche affichée), **⌘←** / **⌘→** ∓10 s, **⌘↑** / **⌘↓** volume ±10, **⇧⌘→** Next Episode, **⌥⌘P** Mini Player, sous-titres | ⌘1 : Home ; ⌘[ revient d'**une** page, grisé en haut de la pile et avec le lecteur ouvert (où le ⌘[ du lecteur le quitte encore) ; ⌘, ouvre Settings dans l'app ; ⌃⌘S replie la barre comme son bouton (animation, état conservé au relancement, grisé en Flick Frame) ; ⇧⌘F est sous View après le groupe de la barre ; ⌘↑ depuis le muet donne 10, la barre suit ; Next Episode grisé sans épisode suivant et pour un invité d'une salle ; sous-menu Subtitles : Off puis les flux, le courant coché, choisir change ; **Plan Review Focus 1** : dans une salle, ouvrir le chat dans le lecteur et taper : ⌘← / ⌘→ / ⌘↑ / ⌘↓ / ⇧⌘→ bougent le curseur du champ, la vidéo ne saute pas (Playback grisé pendant la saisie) ; pareil dans Search ; deux fenêtres : chaque entrée n'agit que sur la fenêtre de devant ; sous « Who's watching? » et au-dessus de la boîte de PIN : Go, Settings et Diagnostics grisés ; sous le lecteur : les entrées de Go grisées, ⌘F dans le chat d'une salle ne ferme pas la lecture ; App › About Flick : panneau standard, version, « Developed by Seoloon », « Published by Maxime CHEMIN », « Licences: Settings › Advanced » centré ; Help › Diagnostics ouvre Diagnostics ; survol d'un `FlickButton` à icône seule (barre du lecteur, Send du chat, boutons ronds de page) : bulle = son libellé, aucune bulle sur les boutons titrés ; l'état des menus suit en direct (Next Episode qui apparaît, lecteur qui s'ouvre ou se ferme, Flick Frame) ; captures : menu Go, menu Playback avec Subtitles ouvert, À propos, une bulle | un élément reste périmé : le corps de `Commands` ne suit pas l'observation d'`AppModel` : lire `app.frame` / `player.next` par un `@FocusedValue`. iPad avec clavier matériel : maintenir ⌘ montre Go / View / Playback (ni Mini Player ni About) ; la barre de menus d'iPadOS 26 montre les mêmes ; **⌘[ dans le lecteur le quitte encore** (si le Go › Back grisé l'avale : l'activer avec le lecteur ouvert et appeler `router.back()`) ; les touches de lecture agissent sur le lecteur plein écran (si elles restent grisées : `focusedSceneValue(\.playerModel)` du plein écran n'atteint pas la scène, le publier depuis `PlayerContent`) ; capture de la liste ⌘. Reportés : tenir ⌘↑ part de `snapshot.volume` et peut ne pas s'accumuler avant le rapport du moteur ; la ligne des licences est du texte simple (pas de lien, `adapted` dans `parity.md`) |
+| Vague finale | Correctifs de `9358d7d` | Home et Favourites, serveur éteint ; page d'une série iPhone portrait ; macOS lecteur ouvert ; boutons titrés ; feuille | tirer sur Home / Favourites serveur éteint : rangées gardées et avis d'avertissement ; la page d'une série iPhone portrait liste ses épisodes en lignes (spinner pendant le chargement) ; macOS, lecteur ouvert : les entrées de Go sont grisées (⌘F compris) et ⌘F dans le chat d'une salle ne ferme pas la lecture ; tap de réussite seulement quand la bascule Favourite / Watched réussit ; macOS : un `FlickButton` titré n'a pas de bulle vide, un bouton à icône garde la sienne ; feuille : un glissement annulé (appel entrant, geste de bord) revient au repos | la feuille glissée sur `@GestureState` peut revenir en arrière **avant** de finir de se fermer sur un glissement qui ferme : si c'est visible, rétablir `@State drag` + `@GestureState dragging` qui remet à zéro dans `onChange` (modèle de `RouteStack`) |
+
+### B3. Ensuite
+
+1. Commits de correction de build (`fix(build): …`) sur `chantier-7-touch-mac`, poussés.
+2. **Montrer toutes les captures `chantier7-…` à l'auteur** (menu ouvert, feuille, balayage de retour, ondulation « +30 s », remplissage, fiche film et série, aperçu de carte, menus Go et Playback, À propos, bulle, liste ⌘ de l'iPad) ; selon ses retours, ajuster les replis de B2.
+3. **Avec son accord**, fusion dans `main` : la branche `chantier-7-touch-mac` contient le chantier 6, donc fusionner le chantier 6 puis le 7, ou le 7 seul (même résultat, fast-forward si possible ; commits signés ou non : voir §7). Puis `HANDOFF.md` §0.00 mis à jour (« compilé et fusionné »).
+4. TestFlight **0.1.x** (build 6) **avec le feu vert de l'auteur** : `CURRENT_PROJECT_VERSION` = 6 (et `MARKETING_VERSION` 0.1.1 s'il le veut), tag `v0.1.x` sur le commit envoyé. Jamais de 1.0 sans décision de l'auteur.
+5. **Ensuite seulement** : l'étape 2 de la vitrine (`-FlickShowcase`) puis ses captures, refaites après les chantiers 6 et 7 : `docs/superpowers/specs/2026-11-28-showcase-media-and-screenshots.md`.
+
+---
 
 
-## B. Passage PC du 2026-11-28 au soir (finitions avant sortie)
+## C. Passage PC du 2026-11-28 au soir (finitions avant sortie)
 
 > **Fait le 2026-11-28 au soir sur le Mac** (détail : `HANDOFF.md` §0.0, « Sur le Mac ») :
-> B1 entier (le paquet et les trois SDK ont compilé **du premier coup**, 1 112 tests verts, Debug et Release sans avertissement nouveau, catalogue de textes complété à la main : `xcstringstool sync` depuis une compilation macOS **supprime** les textes propres à iOS / tvOS, ne garder que les ajouts) ;
-> B2 entier (23 tests d'interface tvOS verts) ; B3 en partie (voir HANDOFF) ; version passée à **0.1.0 (5)** à la demande de l'auteur.
-> TestFlight 0.1.0 (5) envoyé avec le feu vert de l'auteur, tag `v0.1.0` posé. Reste : B3 #4 à #10 interactifs, confiés à l'auteur sur ses appareils (`HANDOFF.md` §0.00). **Partie B terminée** : le prochain retour du PC écrira sa propre partie en tête de ce fichier.
+> C1 entier (le paquet et les trois SDK ont compilé **du premier coup**, 1 112 tests verts, Debug et Release sans avertissement nouveau, catalogue de textes complété à la main : `xcstringstool sync` depuis une compilation macOS **supprime** les textes propres à iOS / tvOS, ne garder que les ajouts) ;
+> C2 entier (23 tests d'interface tvOS verts) ; C3 en partie (voir HANDOFF) ; version passée à **0.1.0 (5)** à la demande de l'auteur.
+> TestFlight 0.1.0 (5) envoyé avec le feu vert de l'auteur, tag `v0.1.0` posé. Reste : C3 #4 à #10 interactifs, confiés à l'auteur sur ses appareils (`HANDOFF.md` §0.00). **Partie C terminée** : le prochain retour du PC écrira sa propre partie en tête de ce fichier.
 
 > Écrit sur le PC (Windows, **sans Xcode : rien n'a été compilé ni lancé**). Tout est sur `main`.
 > Relu par lecture seule (deux audits et une relecture du diff), mais attends-toi à quelques
 > erreurs de compilation. Méthode : comme §2 plus bas (erreurs une par une, sans changer
 > l'intention ; si un test échoue, soupçonner d'abord le test). Contexte : `HANDOFF.md` §0.
 
-### B1. Compiler, tester
+### C1. Compiler, tester
 
 ```sh
 cd /Users/seoloon/Documents/FlickSwift && git pull --ff-only
@@ -131,12 +187,12 @@ Points à surveiller en premier si ça casse :
 - Le catalogue de textes : nouvelles clés `L("…")` (Close, Minimize, Full Screen, Exit Full Screen, le message « this link points at … »). Lancer `xcstringstool sync` (HANDOFF §4).
 - Nouveau test `InvitationTests.aLinkToThisMachineIsRecognised` (vérifie qu'`Invitation.parse` accepte bien `0.0.0.0:8080` et `[::1]:8080` ; sinon corriger le test, pas le parseur).
 
-### B2. Tests d'interface tvOS
+### C2. Tests d'interface tvOS
 
 Commande du §3 plus bas. `testSettingsAreReachableFromTheirTab` est **durci** : « bas » depuis la roue crantée doit maintenant arriver **sur la section ouverte de la colonne** (« Appearance »). S'il échoue, la correction de `SettingsView.swift` (`SectionListFocus` posé aussi sur tout l'écran) ne suffit pas : essayer `.prefersDefaultFocus` sur la section ouverte dans un `focusScope`, ou revenir à l'ancienne assertion et le noter.
 Ajouter un test pour Settings › Flick Server › Connection (champ du lien, Connect, Test Connection atteints à la télécommande) : c'était l'écran vide.
 
-### B3. Vérifier à l'œil (simulateurs réservés, captures à montrer à l'auteur)
+### C3. Vérifier à l'œil (simulateurs réservés, captures à montrer à l'auteur)
 
 | # | Quoi | Comment | Attendu |
 |---|---|---|---|
@@ -152,7 +208,7 @@ Ajouter un test pour Settings › Flick Server › Connection (champ du lien, Co
 | 9 | **macOS, îlot des feux** | `scripts/run.sh mac` | plus de feux natifs en haut à gauche ; capsule de verre en haut à droite (rouge / jaune / vert, gris quand la fenêtre est inactive, symboles au survol) ; fermer, réduire, plein écran (⌥ = zoom) marchent ; en plein écran un seul bouton « Exit Full Screen » ; caché dans Flick Frame ; dans le lecteur il disparaît avec les contrôles ; absent du mini-lecteur ; présent par-dessus « Who's watching? » (`-FlickDemoProfiles`, second îlot posé dans `RootView`) ; à 10 pt du haut de la fenêtre (pas sous la bande de 28 pt de la barre de titre) ; ne masque aucun bouton en haut à droite d'une page ; ⌘W / ⌘M marchent ; la barre latérale commence en haut (plus de marge pour les feux) |
 | 10 | macOS : plein écran ↔ fenêtre, mini-lecteur aller-retour | | les feux natifs **ne réapparaissent jamais** |
 
-### B4. Ensuite
+### C4. Ensuite
 
 1. Commits de correction de build (`fix(build): …`), push.
 2. TestFlight **0.1.0 (5)** **avec le feu vert de l'auteur** (`MARKETING_VERSION` = 0.1.0, `CURRENT_PROJECT_VERSION` = 5 : faits), puis tag `v0.1.0` sur le commit envoyé, pour qu'il voie ce passage sur ses appareils.
@@ -161,7 +217,7 @@ Ajouter un test pour Settings › Flick Server › Connection (champ du lien, Co
 
 ---
 
-## C. Guide précédent (chantiers 4 et 5, fait le 2026-11-28 sur le Mac)
+## D. Guide précédent (chantiers 4 et 5, fait le 2026-11-28 sur le Mac)
 
 > **Fait le 2026-11-28 sur le Mac** : §1 à §3, §7 (fusion sans re-signature : aucune clé GPG sur ce Mac) et §8 (TestFlight 1.0 (3), puis 1.0 (4)). §4 (captures) remplacé par les tests de l'auteur sur ses appareils ; §5 reste à faire par l'auteur. §6 tranché par l'auteur (voir `HANDOFF.md` §2). Ce guide reste comme méthode pour le prochain retour du PC.
 
