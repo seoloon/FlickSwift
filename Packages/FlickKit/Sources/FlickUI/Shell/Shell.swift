@@ -96,6 +96,9 @@ private struct PlayerLayer: ViewModifier {
                 }
                 .modifier(ToastHost())
                 .flickDialogHost()
+                // The shell stays enabled under the cover: a layer up, the spatial focus
+                // cannot reach it (the cover's dialogs go to 2).
+                .environment(\.focusLayer, 1)
                 .preferredColorScheme(.dark)
             }
             .onChange(of: router.player, initial: true) { _, intent in

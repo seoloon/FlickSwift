@@ -116,7 +116,8 @@ private struct SpatialTarget: ViewModifier {
     func body(content: Content) -> some View {
         // Read at each activation: the action registered once keeps no stale values.
         slot.activate = activate
-        let focused = focus.map { $0.active && $0.current == id } ?? false
+        // Only on the top layer: an opener under a dialog stays unlit, and its row keys idle.
+        let focused = focus.map { $0.active && $0.current == id && $0.topLayer == layer } ?? false
         return content
             .environment(\.spatialFocused, focused)
             .transformPreference(SpatialFocusWithin.self) { $0 = $0 || focused }

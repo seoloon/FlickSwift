@@ -2,14 +2,17 @@
 import GameController
 #if os(macOS)
 import AppKit
+#else
+import UIKit
 #endif
 
 /// The keyboard for the spatial focus (`installKeyboard` in
 /// `DESK/ui/src/nav/input.ts`), read through `GCKeyboard`: the arrows move,
 /// Return activates, Space plays / pauses or else activates, all through
-/// the active window's `InputRouter`. Nothing while a text field has the
-/// keys, with ⌘, ⌥ or ⌃ held, or while the player is open (it reads its keys
-/// itself, `PlayerKeys`). Escape stays with `BackCommands`.
+/// the active window's `InputRouter`. While a text field has the keys only
+/// up and down go (they leave it, `input.ts`); nothing with ⌘, ⌥ or ⌃ held,
+/// or while the player is open (it reads its keys itself, `PlayerKeys`).
+/// Escape stays with `BackCommands`.
 @MainActor final class KeyboardInput {
     static let shared = KeyboardInput()
 
@@ -35,16 +38,25 @@ import AppKit
         self.focus = focus
         guard !observing else { return }
         observing = true
-        Self.observe()
+        #if os(macOS)
+        Self.observe(resigning: NSApplication.didResignActiveNotification)
+        #else
+        Self.observe(resigning: UIApplication.willResignActiveNotification)
+        #endif
         if let keyboard = GCKeyboard.coalesced { Self.connect(keyboard) }
     }
 
     // MARK: The system's side, off the main actor (GameController calls these itself)
 
-    private nonisolated static func observe() {
+    /// `resigning`: read on the main actor, where the app's names live.
+    private nonisolated static func observe(resigning: Notification.Name) {
         _ = NotificationCenter.default.addObserver(forName: .GCKeyboardDidConnect, object: nil, queue: .main) { note in
             guard let keyboard = note.object as? GCKeyboard else { return }
             KeyboardInput.connect(keyboard)
+        }
+        // A release while the app is in the background never arrives.
+        _ = NotificationCenter.default.addObserver(forName: resigning, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { KeyboardInput.shared.stopRepeating() }
         }
     }
 
@@ -87,7 +99,8 @@ import AppKit
             repeating = Task { [weak self] in
                 // GameController reports no repeats: the system's, at most one move per 70 ms (`REPEAT_MIN_MS`).
                 try? await Task.sleep(for: Self.repeatDelay)
-                while !Task.isCancelled, self?.send(.move(direction)) == true {
+                // Each tick checks the key is still down: a lost release never repeats forever.
+                while !Task.isCancelled, Self.isDown(direction), self?.send(.move(direction)) == true {
                     try? await Task.sleep(for: Self.repeatInterval)
                 }
             }
@@ -101,9 +114,21 @@ import AppKit
     /// Whether the keys go to the router now; then hands `action` over.
     @discardableResult
     private func send(_ action: InputAction, orElse fallback: InputAction? = nil) -> Bool {
-        guard let router, let focus, !focus.typing, window?.player == nil else { return false }
+        guard let router, let focus, window?.player == nil else { return false }
+        // A text field keeps its keys; up and down leave it (`input.ts`, as `SpatialFocus.move`).
+        if focus.typing && action != .move(.up) && action != .move(.down) { return false }
         router.dispatch(action, orElse: fallback)
         return true
+    }
+
+    private static func isDown(_ direction: InputAction.Direction) -> Bool {
+        let code: GCKeyCode = switch direction {
+        case .up: .upArrow
+        case .down: .downArrow
+        case .left: .leftArrow
+        case .right: .rightArrow
+        }
+        return GCKeyboard.coalesced?.keyboardInput?.button(forKeyCode: code)?.isPressed == true
     }
 
     private func stopRepeating() {

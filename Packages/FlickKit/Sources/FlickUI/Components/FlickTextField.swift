@@ -72,7 +72,8 @@ struct FlickTextField: View {
         .onChange(of: focused) { _, now in
             if now { Task { if focused { spatialFocus?.typing = true } } } else { spatialFocus?.typing = false }
         }
-        .onDisappear { if focused { spatialFocus?.typing = false } }
+        // Unconditionally: SwiftUI may reset `focused` first (a dialog closing on submit).
+        .onDisappear { spatialFocus?.typing = false }
         // A controller moved the spatial focus away (up / down): the field lets go, as on the desktop.
         .onChange(of: spatialFocus?.current) { if focused { focused = false } }
     }

@@ -96,6 +96,59 @@ import FlickStorage
         #expect(pressed.value == 1)
     }
 
+    /// iPad: the player's cover (layer 1) opens over a shell that stays
+    /// enabled; the detail page's Play button keeps `current`, yet A in the
+    /// player's menu never presses it.
+    @Test func thePlayerCoverHidesTheShell() {
+        let focus = SpatialFocus()
+        let pressed = Box<[String]>([])
+        focus.register("detail play", frame: frame(x: 0), layer: 0) { pressed.value.append("detail play") }
+        focus.move(.down)
+        #expect(focus.current == AnyHashable("detail play"))
+        focus.register("menu row", frame: frame(x: 600, y: 400), layer: 1) { pressed.value.append("menu row") }
+        #expect(focus.topLayer == 1)
+        #expect(!focus.activate(), "the shell's button is under the cover")
+        #expect(pressed.value.isEmpty)
+        focus.move(.left)
+        #expect(focus.current == AnyHashable("menu row"), "the first move lands on the cover, not on the shell")
+        focus.activate()
+        #expect(pressed.value == ["menu row"])
+    }
+
+    /// Equal scores go to the target registered first, even after it
+    /// re-registers (a frame change while scrolling).
+    @Test func tiesKeepTheRegistrationOrder() {
+        let focus = SpatialFocus()
+        focus.register("from", frame: frame(x: 0), layer: 0) {}
+        // Both 50 pt off the centre line, 100 pt to the right: the same priority.
+        focus.register("lower", frame: frame(x: 200, y: 50), layer: 0) {}
+        focus.register("upper", frame: frame(x: 200, y: -50), layer: 0) {}
+        focus.register("lower", frame: frame(x: 200, y: 50), layer: 0) {}
+        focus.move(.right)
+        #expect(focus.current == AnyHashable("from"), "closest to the origin")
+        focus.move(.right)
+        #expect(focus.current == AnyHashable("lower"))
+    }
+
+    /// `topLayer` follows what is registered, a target moving layer included.
+    @Test func topLayerFollowsTheTargets() {
+        let focus = SpatialFocus()
+        #expect(focus.topLayer == 0)
+        focus.register("page", frame: frame(x: 0), layer: 0) {}
+        focus.register("dialog", frame: frame(x: 0), layer: 1) {}
+        focus.register("pin", frame: frame(x: 0), layer: 2) {}
+        #expect(focus.topLayer == 2)
+        focus.register("pin", frame: frame(x: 0), layer: 1) {}
+        #expect(focus.topLayer == 1)
+        focus.unregister("dialog")
+        #expect(focus.topLayer == 1, "the pin is still on 1")
+        focus.unregister("pin")
+        focus.unregister("pin")
+        #expect(focus.topLayer == 0)
+        focus.unregister("page")
+        #expect(focus.topLayer == 0)
+    }
+
     /// Router side: moves and A that no screen takes reach the spatial focus (`dispatch` in `input.ts`).
     @Test func unclaimedMovesReachTheSpatialFocus() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("flick-spatial-\(UUID().uuidString)")
