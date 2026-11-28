@@ -26,10 +26,14 @@ import FlickStorage
         var saved: String { (try? String(contentsOf: root.appending(component: "downloads.json"), encoding: .utf8)) ?? "" }
     }
 
-    static func harness(size: Int = 3500, preload: [DownloadItem] = [],
+    static func temporaryRoot() -> URL {
+        FileManager.default.temporaryDirectory.appending(component: "flickdd-\(UUID().uuidString)")
+    }
+
+    static func harness(size: Int = 3500, root: URL? = nil, preload: [DownloadItem] = [],
                         create: @escaping @Sendable (Int) -> FakeAnswer? = { _ in nil },
                         hook: @escaping @Sendable (Int) -> FakeAnswer? = { _ in nil }) throws -> Harness {
-        let root = FileManager.default.temporaryDirectory.appending(component: "flickdd-\(UUID().uuidString)")
+        let root = root ?? temporaryRoot()
         let dir = root.appending(component: "downloads")
         let store = try Store(paths: Paths(root: root))
         if !preload.isEmpty { try store.saveDocument(preload, as: "downloads.json") }
@@ -220,7 +224,7 @@ import FlickStorage
         #expect(h.fake.snapshot.ranges.dropFirst().allSatisfy { $0 == "bytes=1000-1999" }, "always resumed at the local offset")
     }
 
-    @Test func rangeNotSatisfiableAtTheEndFinishes() async throws {
+    @Test func aCompleteRecordFinishesWithoutARequest() async throws {
         // A record left complete by the last run: verified and finished, no byte asked.
         let complete = Self.record(state: .active, offset: 3500)
         let h = try Self.harness(preload: [complete])
@@ -231,8 +235,11 @@ import FlickStorage
         _ = try await Self.until(h, complete.id, .done)
         #expect(h.fake.snapshot.calls == 0)
         #expect(try Data(contentsOf: h.dir.appending(component: "The Long Night (2021).mkv")) == Self.content)
+    }
 
-        // A 416 before the end: the grant is released and the download goes on with a new one.
+    @Test func aRangeNotSatisfiableBeforeTheEndRecreatesTheGrant() async throws {
+        // A 416 at the end cannot be reached: `step` finishes as soon as the offset is the size.
+        // Before the end, the grant is released and the download goes on with a new one.
         let mid = try Self.harness(hook: { $0 == 1 ? .status(416, code: "RANGE_NOT_SATISFIABLE") : nil })
         let it = await mid.manager.enqueue(Self.request)
         _ = try await Self.until(mid, it.id, .done)
@@ -336,6 +343,21 @@ import FlickStorage
         _ = try await Self.until(h, a.id, .done)
         _ = try await Self.until(h, b.id, .done)
         #expect(h.fake.snapshot.problems == [], "never two requests on one grant, never one on a released grant")
+    }
+
+    @Test func eachSegmentIsSavedOnceWritten() async throws {
+        // What downloads.json says when each request leaves: the segments come well within a second.
+        let root = Self.temporaryRoot()
+        let saved = Recorder<UInt64>()
+        let h = try Self.harness(root: root, hook: { _ in
+            let data = (try? Data(contentsOf: root.appending(component: "downloads.json"))) ?? Data()
+            let items = (try? JSONStore.decoder.decode([DownloadItem].self, from: data)) ?? []
+            saved.append(items.first?.offset ?? 99)
+            return nil
+        })
+        let it = await h.manager.enqueue(Self.request)
+        _ = try await Self.until(h, it.id, .done)
+        #expect(saved.all == [0, 1000, 2000, 3000])
     }
 
     // MARK: Review carry-overs

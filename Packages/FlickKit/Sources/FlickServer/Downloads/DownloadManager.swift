@@ -14,9 +14,9 @@ import FlickStorage
 // * One request at a time per grant, segments of the server's `chunkBytes`,
 //   always resumed from the local offset, never from what the server counted.
 // * A segment is one `fetch` (D-C5-3): its body is written at the offset and
-//   fsynced, then the offset advances. The record is saved after state changes
-//   and at most once a second while bytes flow, so the saved offset never
-//   exceeds the bytes on disk; on resume the partial file is truncated to it.
+//   fsynced, then the offset advances and the record is saved (write first,
+//   save second), so the saved offset never exceeds the bytes on disk; on
+//   resume the partial file is truncated to it.
 // * Failures are classified (guide, section 5): retried with full-jitter
 //   back-off, a grant that died is recreated, and after `giveUp` failures
 //   without a received byte the download is paused, not failed.
@@ -43,7 +43,7 @@ public actor DownloadManager {
     static let maxChanges = 3
     /// How often progress reaches the UI.
     static let emitEvery: Duration = .milliseconds(250)
-    /// How often progress reaches the disk.
+    /// How often a state change that does not save by itself reaches the disk.
     static let saveEvery: Duration = .seconds(1)
     static let document = "downloads.json"
     private static let log = Logger(subsystem: "com.seoloon.flick", category: "flickdd")
@@ -406,6 +406,8 @@ public actor DownloadManager {
         let written: UInt64
         do {
             // Never past the end of the file, whatever the server sends.
+            // shortcut: the copy and fsync run on the actor (a segment is at most 64 MiB), so other
+            // calls wait meanwhile; move them off the actor if the UI ever stalls on them.
             written = try Self.write(result.body, limit: min(result.bytes, grant.size - offset), to: temp, at: offset)
         } catch {
             throw .disk(error.localizedDescription)
@@ -423,18 +425,15 @@ public actor DownloadManager {
             slots[k].fails = 0
             slots[k].changes = 0
         }
-        progressed(k)
-        if written < want { throw .cutShort }
-    }
-
-    /// Progress: to the UI at most every 250 ms, to the disk at most every second.
-    private func progressed(_ i: Int) {
+        // The bytes are fsynced: the record follows (guide §4, step 2.4). The UI hears at most every 250 ms.
         let now = ContinuousClock.now
-        if slots[i].emitted.map({ now - $0 >= Self.emitEvery }) ?? true {
-            slots[i].emitted = now
-            emit(slots[i].item)
+        if slots[k].emitted.map({ now - $0 >= Self.emitEvery }) ?? true {
+            slots[k].emitted = now
+            emit(slots[k].item)
         }
-        if now - saved >= Self.saveEvery { persist() }
+        persist()
+        // An empty answer is a short segment too: it waits its back-off instead of spinning.
+        if written < want || written == 0 { throw .cutShort }
     }
 
     /// Copies at most `limit` bytes of `body` into the partial file at `offset`,
@@ -467,6 +466,8 @@ public actor DownloadManager {
             throw .network("the downloaded file has the wrong size")
         }
         let target = DownloadFiles.uniqueURL(in: source.directory, name: DownloadFiles.mediaFilename(grant.filename))
+        // shortcut: a kill between this rename and the save below leaves a record whose `.part` is gone,
+        // so it downloads again from 0; Task 10's relaunch could look for the final name first.
         do {
             try FileManager.default.moveItem(at: temp, to: target)
         } catch {
@@ -486,7 +487,12 @@ public actor DownloadManager {
     /// Section 5 of the guide: what each failure means.
     private func onError(_ id: String, _ run: Int, _ f: DownloadFailure) async -> Flow {
         guard owns(id, run) else { return .stop }
-        Self.log.warning("a download step failed: \(Redact.tokens(f.description), privacy: .public)")
+        if case .disk = f {
+            // A file system message can name the partial file, hence the download id.
+            Self.log.warning("a download step failed: \(f.description, privacy: .private)")
+        } else {
+            Self.log.warning("a download step failed: \(Redact.tokens(f.description), privacy: .public)")
+        }
         switch f {
         case .notConfigured:
             pause(id, because: Self.describe(f))
