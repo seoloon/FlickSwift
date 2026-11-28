@@ -11,7 +11,7 @@ final class RemoteNavigationTests: XCTestCase {
 
     /// The sections of Settings, in their order (`SettingsSection`).
     private let sections = ["Appearance", "Playback", "Audio", "Video & HDR", "Subtitles", "Servers", "Metadata",
-                            "Profiles", "Network & Cache", "Controls", "Notifications & Privacy", "Advanced"]
+                            "Flick Server", "Profiles", "Network & Cache", "Controls", "Notifications & Privacy", "Advanced"]
     /// What the Flick Frame bar can list (`NavItems`), the avatar aside ("Profile: …").
     private let barEntries: Set = ["Home", "Movies", "TV Shows", "Libraries", "Favourites", "Search", "Settings"]
     /// The sample's films (`HomeDemo`): a card's label starts with its title.
@@ -154,6 +154,8 @@ final class RemoteNavigationTests: XCTestCase {
         press(.select)
         let play = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Play' OR label BEGINSWITH 'Resume'")).firstMatch
         XCTAssertTrue(play.waitForExistence(timeout: 10), "the title's page opens")
+        // The page takes the remote's focus on Play once it is in place.
+        sleep(1)
         for _ in 0..<4 where !play.hasFocus { press(.up) }
         XCTAssertTrue(play.hasFocus, "Play takes focus (focus on \(focusedLabel))")
         // No server behind the sample: the player opens on its error (or still loading).
@@ -201,7 +203,9 @@ final class RemoteNavigationTests: XCTestCase {
         let tab = app.buttons["Favourites"]
         XCTAssertTrue(tab.waitForExistence(timeout: 15), "a connected server gives Favourites its tab")
         XCTAssertTrue(tab.isSelected, "the page on screen is the active tab")
-        for _ in 0..<6 where focusedLabel != "Favourites" { press(.up) }
+        // The demo opens the page after the bar took focus on Home: along the bar to its tab.
+        for _ in 0..<6 where !isBarEntry(focusedLabel) { press(.up) }
+        for _ in 0..<6 where focusedLabel != "Favourites" { press(.right) }
         XCTAssertEqual(focusedLabel, "Favourites")
         let down = moveDown(until: isDemoCard)
         let card = focusedLabel
@@ -240,6 +244,10 @@ final class RemoteNavigationTests: XCTestCase {
         launch("-FlickDemo", "-FlickDemoSearch")
         let field = app.textFields["Titles, people, collections"]
         XCTAssertTrue(field.waitForExistence(timeout: 15))
+        // The demo opens the page after the bar took focus on Home: along the bar to its entry.
+        for _ in 0..<6 where !isBarEntry(focusedLabel) { press(.up) }
+        for _ in 0..<6 where focusedLabel != "Search" { press(.right) }
+        XCTAssertEqual(focusedLabel, "Search")
         let down = moveDown(until: { $0 == "Titles, people, collections" })
         XCTAssertEqual(focusedLabel, "Titles, people, collections", "the field is reachable (focus went \(down))")
         press(.select)
