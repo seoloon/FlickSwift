@@ -1,14 +1,23 @@
 import Foundation
 import Observation
 import OSLog
+import FlickCore
 import FlickNet
 
 /// The result of pasting an invitation link.
+///
+/// Contract for the interface: `saved == false` with `saveFailure == nil` means
+/// the server is not reachable or not ready (the `report` says which step);
+/// `saveFailure != nil` means every check that matters passed but the Keychain
+/// refused the link: show `saveFailure.message` and its `code`, not "added".
 public struct InvitationAdded: Sendable {
     public let info: InvitationInfo
-    /// Kept only when the server answers and is ready; otherwise nothing was saved.
+    /// Kept only when the server answers and is ready and the Keychain took it;
+    /// otherwise nothing was saved.
     public let saved: Bool
     public let report: DiagnosisReport
+    /// Why a link the server accepted was not kept (the desktop's `store_secret(…)?` error).
+    public let saveFailure: FlickError?
 }
 
 /// The Flick Server's invitation link, which watch together and downloads both
@@ -46,6 +55,7 @@ public final class FlickServerService {
         let invitation = try Invitation.parse(link)
         let report = await Diagnosis.run(http: http(), base: invitation.baseURL, token: Self.tokens(invitation.key, who()))
         var saved = report.reachableAndReady
+        var saveFailure: FlickError?
         if saved {
             do throws(FlickError) {
                 try serverLink.save(invitation)
@@ -53,9 +63,10 @@ public final class FlickServerService {
             } catch {
                 Self.log.error("the invitation could not be saved: \(String(describing: error), privacy: .public)")
                 saved = false
+                saveFailure = error
             }
         }
-        return InvitationAdded(info: InvitationInfo(invitation), saved: saved, report: report)
+        return InvitationAdded(info: InvitationInfo(invitation), saved: saved, report: report, saveFailure: saveFailure)
     }
 
     /// Forgets the server.

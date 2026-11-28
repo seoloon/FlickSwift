@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import FlickCore
 import FlickNet
 import FlickStorage
 import FlickTestSupport
@@ -20,7 +21,7 @@ import FlickTestSupport
         }
     }
 
-    private func service(_ backend: MemoryBackend, ready: Int, enabled: Bool = true) -> FlickServerService {
+    private func service(_ backend: any SecretsBackend, ready: Int, enabled: Bool = true) -> FlickServerService {
         let http = server(ready: ready)
         return FlickServerService(
             link: ServerLink(secrets: backend),
@@ -37,7 +38,7 @@ import FlickTestSupport
         #expect(notReady.token() == nil)
 
         let refused = try await notReady.add(link: testLink)
-        #expect(!refused.saved)
+        #expect(!refused.saved && refused.saveFailure == nil)
         let invitation = try Invitation.parse(testLink)
         #expect(refused.info == InvitationInfo(invitation))
         #expect(notReady.info == nil && notReady.invitation == nil)
@@ -45,7 +46,7 @@ import FlickTestSupport
 
         let ready = service(backend, ready: 200)
         let added = try await ready.add(link: testLink)
-        #expect(added.saved && added.report.reachableAndReady)
+        #expect(added.saved && added.report.reachableAndReady && added.saveFailure == nil)
         #expect(ready.info?.address == "sync.example.com")
         #expect(try backend.get(key: ServerLink.entry) == testLink)
         // A one-hour token, signed with the saved key.
@@ -65,6 +66,24 @@ import FlickTestSupport
         ready.clear()
         #expect(ready.info == nil && ready.token() == nil)
         #expect(try backend.get(key: ServerLink.entry) == nil)
+    }
+
+    /// A Keychain that refuses every write.
+    private struct RefusingBackend: SecretsBackend {
+        struct Refused: Error {}
+        func set(_ secret: String, key: String) throws { throw Refused() }
+        func get(key: String) throws -> String? { nil }
+        func remove(key: String) throws {}
+    }
+
+    @Test func aLinkTheKeychainRefusesIsNotReportedAsKept() async throws {
+        let s = service(RefusingBackend(), ready: 200)
+        let added = try await s.add(link: testLink)
+        #expect(added.report.reachableAndReady)
+        #expect(!added.saved)
+        let failure = try #require(added.saveFailure)
+        #expect(failure.code == FlickCode.stoSecretSave.id)
+        #expect(s.info == nil && s.invitation == nil && s.token() == nil)
     }
 
     @Test func infoNeverCarriesTheKey() async throws {
