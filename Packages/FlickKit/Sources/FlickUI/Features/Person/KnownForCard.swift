@@ -44,7 +44,7 @@ struct KnownForCard: View {
     var body: some View {
         Button {} label: { EmptyView() }
             .buttonStyle(Style(credit: credit, summary: summary))
-            .flickFocusable()
+            .flickFocusable {}
             .remembersRemoteFocus()
             .frame(width: metrics.posterWidth)
             .accessibilityLabel(L("\(label), not on your servers"))

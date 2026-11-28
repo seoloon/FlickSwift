@@ -240,7 +240,7 @@ private struct Swatch: View {
             }
         }
         .buttonStyle(FlickPressStyle())
-        .flickFocusable()
+        .flickFocusable(activate: action)
         .accessibilityLabel(L("Colour \(color)"))
         .accessibilityAddTraits(selected ? [.isSelected] : [])
     }

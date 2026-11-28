@@ -1,15 +1,17 @@
 import SwiftUI
 
-/// Gives its content "active" = keyboard / remote focus or pointer hover.
-/// Place it inside a `Button` label / style body so `isFocused` is the button's.
+/// Gives its content "active" = keyboard / remote focus, the spatial focus
+/// (`flickFocusable(activate:)`) or pointer hover. Place it inside a
+/// `Button` label / style body so `isFocused` is the button's.
 struct FlickInteractive<Content: View>: View {
     @ViewBuilder var content: (_ active: Bool) -> Content
     @Environment(\.isFocused) private var isFocused
+    @Environment(\.spatialFocused) private var spatialFocused
     @Environment(\.isEnabled) private var isEnabled
     @State private var hovering = false
 
     var body: some View {
-        let view = content(isEnabled && (isFocused || hovering))
+        let view = content(isEnabled && (isFocused || hovering || spatialFocused))
         #if os(tvOS)
         view
         #else
@@ -24,11 +26,12 @@ struct FlickInteractive<Content: View>: View {
 struct FlickFocusHover<Content: View>: View {
     @ViewBuilder var content: (_ focused: Bool, _ hovering: Bool) -> Content
     @Environment(\.isFocused) private var isFocused
+    @Environment(\.spatialFocused) private var spatialFocused
     @Environment(\.isEnabled) private var isEnabled
     @State private var hovering = false
 
     var body: some View {
-        let view = content(isEnabled && isFocused, isEnabled && hovering)
+        let view = content(isEnabled && (isFocused || spatialFocused), isEnabled && hovering)
         #if os(tvOS)
         view
         #else
@@ -62,4 +65,101 @@ extension View {
         self.focusEffectDisabled()
         #endif
     }
+
+    /// `flickFocusable()`, and on macOS and iPad a target of the window's
+    /// spatial focus (`useTv`): the arrows and a controller reach it, Return
+    /// and A run `activate`. On tvOS the system's focus engine does it all.
+    func flickFocusable(activate: @escaping () -> Void) -> some View {
+        #if os(tvOS)
+        flickFocusable()
+        #else
+        flickFocusable().modifier(SpatialTarget(activate: activate))
+        #endif
+    }
 }
+
+extension EnvironmentValues {
+    /// This window's spatial focus (`RootView`); none in previews.
+    @Entry var spatialFocus: SpatialFocus? = nil
+    /// The spatial focus is on this target and shows (`FlickInteractive` reads it).
+    @Entry var spatialFocused = false
+    /// The layer targets join: a dialog, the profile picker and the quick
+    /// switch raise it, and only the top one is reachable.
+    @Entry var focusLayer = 0
+    /// Brings a target into view (the `ScrollViewReader`s of `Shelf` and `ScreenScroll`).
+    @Entry var scrollTarget: (@MainActor (AnyHashable) -> Void)? = nil
+}
+
+/// The shown spatial focus is on a target inside (Norigin's `hasFocusedChild`).
+struct SpatialFocusWithin: PreferenceKey {
+    static var defaultValue: Bool { false }
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
+}
+
+#if !os(tvOS)
+/// One target of the spatial focus: its frame in the window, its layer and
+/// its action, while on screen and enabled. Focused, it asks to be seen.
+private struct SpatialTarget: ViewModifier {
+    var activate: () -> Void
+    @Environment(\.spatialFocus) private var focus
+    @Environment(\.focusLayer) private var layer
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.scrollTarget) private var scrollTarget
+    @State private var id: AnyHashable = UUID()
+    @State private var slot = Slot()
+
+    @MainActor private final class Slot {
+        var activate: () -> Void = {}
+        var frame = CGRect.zero
+    }
+
+    func body(content: Content) -> some View {
+        // Read at each activation: the action registered once keeps no stale values.
+        slot.activate = activate
+        let focused = focus.map { $0.active && $0.current == id } ?? false
+        return content
+            .environment(\.spatialFocused, focused)
+            .transformPreference(SpatialFocusWithin.self) { $0 = $0 || focused }
+            .id(id)
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
+                slot.frame = frame
+                join()
+            }
+            .onAppear(perform: join)
+            .onChange(of: isEnabled, join)
+            .onChange(of: layer, join)
+            .onDisappear { focus?.unregister(id) }
+            .onChange(of: focused) { _, now in if now { scrollTarget?(id) } }
+    }
+
+    private func join() {
+        guard let focus else { return }
+        let slot = slot
+        if isEnabled {
+            focus.register(id, frame: slot.frame, layer: layer) { slot.activate() }
+        } else {
+            focus.unregister(id)
+        }
+    }
+}
+
+/// The pointer moving or a finger touching hides the spatial focus (the
+/// desktop's `pointer` modality). Only a real move counts: content
+/// scrolling under a still pointer does not.
+struct PointerHidesFocus: ViewModifier {
+    var focus: SpatialFocus
+    @State private var pointer: CGPoint?
+
+    func body(content: Content) -> some View {
+        content
+            .onContinuousHover { phase in
+                guard case .active(let at) = phase, at != pointer else { return }
+                pointer = at
+                focus.pointerUsed()
+            }
+            #if os(iOS)
+            .simultaneousGesture(TapGesture().onEnded { focus.pointerUsed() })
+            #endif
+    }
+}
+#endif

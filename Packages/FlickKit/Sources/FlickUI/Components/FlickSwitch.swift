@@ -36,7 +36,7 @@ struct FlickSwitch: View {
         }
         .buttonStyle(FlickPressStyle(pressedScale: 0.94))
         .tint(.white)
-        .flickFocusable()
+        .flickFocusable { isOn.toggle() }
         .accessibilityLabel(label)
         .accessibilityValue(isOn ? L("On") : L("Off"))
         .accessibilityAddTraits(.isToggle)

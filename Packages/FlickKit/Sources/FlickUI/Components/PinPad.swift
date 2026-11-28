@@ -160,7 +160,7 @@ private struct PinKey: View {
             }
         }
         .buttonStyle(FlickPressStyle(pressedScale: 0.92))
-        .flickFocusable()
+        .flickFocusable(activate: action)
         .focused(focus, equals: label)
         .opacity(dimmed ? 0.4 : 1)
         .accessibilityLabel(label)

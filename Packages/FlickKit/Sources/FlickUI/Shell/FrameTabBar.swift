@@ -40,9 +40,11 @@ struct FrameTabBar: View {
     @Namespace private var pills
     /// From the window's top to the bar's bottom: how far it slides away.
     @State private var travel: CGFloat = 0
+    /// The spatial focus (arrows, controllers) is on an entry.
+    @State private var spatialInside = false
 
     var body: some View {
-        let hidden = FrameTabs.hidden(scrolled: scrolled, focusInside: focus.wrappedValue != nil)
+        let hidden = FrameTabs.hidden(scrolled: scrolled, focusInside: focus.wrappedValue != nil || spatialInside)
         HStack(spacing: 4.ui) {
             FlickMark(title: "Flick")
                 .frame(height: 20.ui)
@@ -70,6 +72,9 @@ struct FrameTabBar: View {
         .flickAnimation(Motion.pill, value: focus.wrappedValue)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(L("Main"))
+        .onPreferenceChange(SpatialFocusWithin.self) { inside in
+            MainActor.assumeIsolated { spatialInside = inside }
+        }
         .padding(.top, 24.ui)
         .onGeometryChange(for: CGFloat.self) { $0.size.height + $0.safeAreaInsets.top } action: { travel = $0 }
         .opacity(hidden ? 0 : 1)
@@ -88,7 +93,7 @@ struct FrameTabBar: View {
     private func tab(id: String, label: String, icon: String?, active: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) { EmptyView() }
             .buttonStyle(FrameTabStyle(label: label, icon: icon, active: active, pills: pills))
-            .flickFocusable()
+            .flickFocusable(activate: action)
             .focused(focus, equals: id)
             #if os(tvOS)
             // Never while the launch intro holds the remote's focus.

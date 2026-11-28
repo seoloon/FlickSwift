@@ -15,6 +15,7 @@ struct FlickTextField: View {
 
     @FocusState private var focused: Bool
     @Environment(\.metrics) private var metrics
+    @Environment(\.spatialFocus) private var spatialFocus
 
     init(_ label: String, text: Binding<String>, kind: Kind = .text, prompt: String? = nil,
          large: Bool = false, autofocus: Bool = false, onSubmit: (() -> Void)? = nil) {
@@ -66,6 +67,14 @@ struct FlickTextField: View {
         .task {
             if autofocus { focused = true }
         }
+        // The keys are the field's while it has the focus (`isTextInput` in `input.ts`). Set
+        // a beat later when gained: the field losing it in the same update must not clear it.
+        .onChange(of: focused) { _, now in
+            if now { Task { if focused { spatialFocus?.typing = true } } } else { spatialFocus?.typing = false }
+        }
+        .onDisappear { if focused { spatialFocus?.typing = false } }
+        // A controller moved the spatial focus away (up / down): the field lets go, as on the desktop.
+        .onChange(of: spatialFocus?.current) { if focused { focused = false } }
     }
 
     @ViewBuilder private var field: some View {

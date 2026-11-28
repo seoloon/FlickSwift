@@ -15,7 +15,10 @@ struct Shelf<Action: View>: View {
     @Environment(\.metrics) private var metrics
     @Environment(\.animationIntensity) private var intensity
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The page's: the shelf itself comes into view there.
+    @Environment(\.scrollTarget) private var pageTarget
     @State private var shown = false
+    @State private var rowID: AnyHashable = UUID()
 
     init(title: String, items: [MediaItem], shape: MediaCard.Shape, index: Int = 0,
          @ViewBuilder action: () -> Action = { EmptyView() }) {
@@ -39,24 +42,32 @@ struct Shelf<Action: View>: View {
             }
             .padding(.horizontal, metrics.gutter)
 
-            ScrollView(.horizontal) {
-                LazyHStack(alignment: .top, spacing: metrics.cardGap) {
-                    ForEach(items, id: \.id) { item in
-                        MediaCard(item: item, shape: shape)
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal) {
+                    LazyHStack(alignment: .top, spacing: metrics.cardGap) {
+                        ForEach(items, id: \.id) { item in
+                            MediaCard(item: item, shape: shape)
+                        }
                     }
+                    .scrollTargetLayout()
+                    .padding(.top, 24)
+                    .padding(.bottom, 40)
+                    // The focused card along the shelf, then the shelf down the page.
+                    .environment(\.scrollTarget, { id in
+                        withAnimation(Motion.reduced(Motion.panel, intensity: intensity, reduceMotion: reduceMotion)) { proxy.scrollTo(id) }
+                        pageTarget?(rowID)
+                    })
                 }
-                .scrollTargetLayout()
-                .padding(.top, 24)
-                .padding(.bottom, 40)
+                .contentMargins(.horizontal, metrics.gutter, for: .scrollContent)
+                .scrollTargetBehavior(.viewAligned)
+                .scrollIndicators(.hidden)
+                .scrollEdgeFade(.horizontal, size: metrics.gutter)
+                // Down from a card far along the shelf above still lands on this one.
+                .tvFocusSection()
+                .padding(.top, -8)
             }
-            .contentMargins(.horizontal, metrics.gutter, for: .scrollContent)
-            .scrollTargetBehavior(.viewAligned)
-            .scrollIndicators(.hidden)
-            .scrollEdgeFade(.horizontal, size: metrics.gutter)
-            // Down from a card far along the shelf above still lands on this one.
-            .tvFocusSection()
-            .padding(.top, -8)
         }
+        .id(rowID)
         .opacity(shown ? 1 : 0)
         .offset(y: shown ? 0 : 24)
         .task {

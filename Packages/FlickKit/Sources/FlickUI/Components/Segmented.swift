@@ -87,7 +87,7 @@ struct Segmented<T: Hashable>: View {
             }
             .buttonStyle(FlickPressStyle(pressedScale: 0.97))
             .tint(.white)
-            .flickFocusable()
+            .flickFocusable(activate: select)
             .accessibilityAddTraits(selected ? [.isSelected] : [])
         }
     }

@@ -352,7 +352,7 @@ private struct AddTile: View {
             }
         }
         .buttonStyle(FlickPressStyle())
-        .flickFocusable()
+        .flickFocusable(activate: action)
         .opacity(appeared ? 1 : 0)
         .offset(y: appeared ? 0 : 24)
         .scaleEffect(appeared ? 1 : 0.92)

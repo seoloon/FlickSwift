@@ -65,7 +65,7 @@ struct FlickButton: View {
         }
         .buttonStyle(FlickPressStyle())
         .tint(.white)
-        .flickFocusable()
+        .flickFocusable(activate: action)
         .accessibilityLabel(label ?? title ?? "")
     }
 

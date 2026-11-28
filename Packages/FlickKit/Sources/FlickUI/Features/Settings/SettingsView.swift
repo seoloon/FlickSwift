@@ -274,7 +274,7 @@ private struct SectionButton: View {
     var body: some View {
         Button(action: action) { EmptyView() }
             .buttonStyle(SectionStyle(title: title, active: active))
-            .flickFocusable()
+            .flickFocusable(activate: action)
             .remembersRemoteFocus()
             .accessibilityLabel(title)
             .accessibilityAddTraits(active ? [.isSelected] : [])

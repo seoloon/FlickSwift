@@ -100,7 +100,7 @@ private struct SidebarButton: View {
         Button(action: action) { EmptyView() }
             .buttonStyle(SidebarButtonStyle(id: id, label: label, icon: icon, active: active, collapsed: collapsed,
                                             pills: pills, focusedID: $focusedID))
-            .flickFocusable()
+            .flickFocusable(activate: action)
             .help(collapsed ? label : "")
             .accessibilityLabel(label)
             .accessibilityAddTraits(active ? [.isSelected] : [])

@@ -70,9 +70,10 @@ private struct RowShell<Trailing: View>: View {
     var body: some View {
         Button { action?() } label: { EmptyView() }
             .buttonStyle(RowStyle(label: label, hint: hint, trailing: trailing))
-            .flickFocusable()
-            .remembersRemoteFocus()
+            // Inside the spatial target: it reads whether the target is focused.
             .modifier(ArrowKeys(onArrow: onArrow))
+            .flickFocusable { action?() }
+            .remembersRemoteFocus()
             .accessibilityLabel(label)
             .accessibilityHint(hint ?? "")
     }
@@ -142,6 +143,7 @@ private struct RowFace<Trailing: View>: View {
 /// Left / right change the focused row's value (keyboard and Siri Remote).
 private struct ArrowKeys: ViewModifier {
     var onArrow: ((Int) -> Void)?
+    @Environment(\.spatialFocused) private var spatialFocused
 
     func body(content: Content) -> some View {
         if let onArrow {
@@ -150,10 +152,17 @@ private struct ArrowKeys: ViewModifier {
                 if direction == .left { onArrow(-1) } else if direction == .right { onArrow(1) }
             }
             #else
-            content.onKeyPress(keys: [.leftArrow, .rightArrow]) { press in
-                onArrow(press.key == .leftArrow ? -1 : 1)
-                return .handled
-            }
+            content
+                .onKeyPress(keys: [.leftArrow, .rightArrow]) { press in
+                    onArrow(press.key == .leftArrow ? -1 : 1)
+                    return .handled
+                }
+                // The spatial focus's left / right too (`useArrows` in `SettingsList.tsx`).
+                .onInput(enabled: spatialFocused) { action in
+                    guard case .move(let direction) = action, direction == .left || direction == .right else { return false }
+                    onArrow(direction == .left ? -1 : 1)
+                    return true
+                }
             #endif
         } else {
             content

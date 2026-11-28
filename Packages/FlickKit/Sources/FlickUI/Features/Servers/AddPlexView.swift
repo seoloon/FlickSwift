@@ -85,7 +85,7 @@ private struct PlexChoiceRow: View {
             }
         }
         .buttonStyle(FlickPressStyle(pressedScale: 0.98))
-        .flickFocusable()
+        .flickFocusable(activate: toggle)
         .disabled(choice.url == nil)
         .opacity(choice.url == nil ? 0.4 : 1)
         .accessibilityAddTraits(.isToggle)

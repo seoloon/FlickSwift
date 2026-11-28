@@ -109,7 +109,7 @@ private struct SeasonPill: View {
     var body: some View {
         Button(action: action) { EmptyView() }
             .buttonStyle(Style(title: title, selected: selected))
-            .flickFocusable()
+            .flickFocusable(activate: action)
             .accessibilityLabel(Text(verbatim: title))
             .accessibilityAddTraits(selected ? .isSelected : [])
     }
@@ -147,7 +147,7 @@ private struct EpisodeRow: View {
     var body: some View {
         Button(action: action) { EmptyView() }
             .buttonStyle(Style(episode: episode, current: current))
-            .flickFocusable()
+            .flickFocusable(activate: action)
             .accessibilityLabel(Text(verbatim: episode.title))
             .accessibilityValue(Self.heading(episode, current: current))
             .accessibilityAddTraits(current ? .isSelected : [])

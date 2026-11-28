@@ -272,7 +272,7 @@ struct MenuRow<Label: View>: View {
     var body: some View {
         Button(action: action) { EmptyView() }
             .buttonStyle(MenuRowStyle(label: label))
-            .flickFocusable()
+            .flickFocusable(activate: action)
             .accessibilityLabel(title)
     }
 }

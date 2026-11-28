@@ -56,7 +56,7 @@ struct ProfileTile<Overlay: View>: View {
             }
         }
         .buttonStyle(FlickPressStyle())
-        .flickFocusable()
+        .flickFocusable(activate: action)
         .opacity(appeared ? (dimmed ? 0.55 : 1) : 0)
         .offset(y: appeared ? 0 : 24)
         .scaleEffect(appeared ? 1 : 0.92)

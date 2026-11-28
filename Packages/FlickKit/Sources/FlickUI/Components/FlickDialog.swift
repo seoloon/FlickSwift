@@ -143,6 +143,7 @@ private struct BlurModifier: ViewModifier {
 private struct DialogHost: ViewModifier {
     @Environment(\.animationIntensity) private var intensity
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.focusLayer) private var layer
     /// A dialog of this host is open (not one of another host: the player's
     /// cover and the profile picker draw their own).
     @State private var covered = false
@@ -166,6 +167,8 @@ private struct DialogHost: ViewModifier {
                             .transition(.opacity)
                             .accessibilityHidden(true)
                         presentation.view
+                            // Above what it covers: the spatial focus reaches nothing under it.
+                            .environment(\.focusLayer, layer + 1)
                             .modifier(DialogRemote(presentation: presentation))
                             .id(presentation.id)
                             .transition(.asymmetric(

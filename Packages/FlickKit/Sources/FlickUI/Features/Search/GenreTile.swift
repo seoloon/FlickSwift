@@ -22,7 +22,7 @@ struct GenreTile: View {
             }
         }
         .buttonStyle(FlickPressStyle(pressedScale: 0.97))
-        .flickFocusable()
+        .flickFocusable(activate: open)
         .remembersRemoteFocus()
         .accessibilityLabel(genre)
         .task { image = await cover() }

@@ -98,6 +98,6 @@ import FlickStorage
         window.go(.genre(.movie, "Drama"))
         #expect(router.dispatch(.back))
         #expect(window.current == .search)
-        #expect(!router.dispatch(.move(.left)), "focus moves are the next task's")
+        #expect(!router.dispatch(.move(.left)), "no spatial focus here: nothing takes the move")
     }
 }

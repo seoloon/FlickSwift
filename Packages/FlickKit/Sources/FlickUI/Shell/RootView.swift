@@ -17,6 +17,8 @@ public struct RootView: View {
     @State private var introShown = -1
     /// This window's actions from the game controllers (`nav/input.ts`).
     @State private var input = InputRouter()
+    /// This window's focus for the arrows and the controllers (macOS, iPad).
+    @State private var focus = SpatialFocus()
     #if os(macOS)
     @Environment(\.appearsActive) private var active
     #else
@@ -39,6 +41,8 @@ public struct RootView: View {
                 ProfilePicker(services: pickerServices, actions: .of(app, window: router), pick: app.pickerPick ?? pickerPick)
                     .modifier(ToastHost())
                     .flickDialogHost()
+                    // Above the shell for the spatial focus, its dialogs above it.
+                    .environment(\.focusLayer, 1)
                     .transition(.opacity)
                     .zIndex(1)
             }
@@ -54,15 +58,29 @@ public struct RootView: View {
         .animation(Motion.reduced(Motion.enter, intensity: appearance.animationIntensity, reduceMotion: reduceMotion), value: app.showsPicker)
         // R-C4-1: nothing moves under the intro (`LaunchIntro.tsx` swallows every action).
         .onInput(enabled: introShowing, pinned: true) { _ in true }
-        // The shell is out of reach under "Who's watching?" too; View still toggles Flick Frame.
-        .onInput(enabled: app.showsPicker, pinned: true) { $0 != .menu }
+        // The shell is out of reach under "Who's watching?" too (disabled, and a layer
+        // down): the picker's moves and presses go on; View still toggles Flick Frame.
+        .onInput(enabled: app.showsPicker, pinned: true) { action in
+            switch action {
+            case .menu, .move, .activate, .playPause: false
+            case .back, .seek, .tab: true
+            }
+        }
         .environment(\.introShowing, introShowing)
         .environment(\.inputRouter, input)
-        // The active window takes the controllers; Back and View are its own (`GlobalActions`).
+        .environment(\.spatialFocus, focus)
+        #if !os(tvOS)
+        .modifier(PointerHidesFocus(focus: focus))
+        #endif
+        // The active window takes the controllers and the keyboard; Back, View
+        // and the spatial focus are its own (`GlobalActions`).
         .onChange(of: active, initial: true) { _, active in
             guard active else { return }
-            input.fallback = InputRouter.global(app: app, window: router)
+            input.fallback = InputRouter.global(app: app, window: router, focus: focus)
             GamepadInput.shared.attach(input, app: app)
+            #if !os(tvOS)
+            KeyboardInput.shared.attach(input, window: router, focus: focus)
+            #endif
         }
         .environment(app)
         .environment(router)
@@ -132,9 +150,10 @@ public struct RootView: View {
 }
 
 extension InputRouter {
-    /// What no screen takes (`GlobalActions` in `App.tsx`): View toggles
-    /// Flick Frame (nothing on tvOS, always in it), Back is the window's.
-    static func global(app: AppModel, window: Router) -> Handler {
+    /// What no screen takes (`GlobalActions` in `App.tsx`, `dispatch` in
+    /// `input.ts`): View toggles Flick Frame (nothing on tvOS, always in it),
+    /// Back is the window's, moves and A go to its spatial focus.
+    static func global(app: AppModel, window: Router, focus: SpatialFocus? = nil) -> Handler {
         { action in
             switch action {
             case .menu:
@@ -143,6 +162,10 @@ extension InputRouter {
             case .back:
                 window.back()
                 return true
+            case .move(let direction):
+                return focus?.move(direction) ?? false
+            case .activate:
+                return focus?.activate() ?? false
             default:
                 return false
             }

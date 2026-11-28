@@ -39,13 +39,15 @@ struct CastRow: View {
         @Environment(Router.self) private var router: Router?
 
         var body: some View {
-            Button { router?.go(.person(credit.person, name: credit.name, from: from)) } label: { face }
+            Button(action: open) { face }
                 .buttonStyle(FlickPressStyle(pressedScale: 0.97))
-                .flickFocusable()
+                .flickFocusable(activate: open)
                 .remembersRemoteFocus()
                 .accessibilityLabel(credit.name)
                 .accessibilityValue(credit.character ?? credit.role.label)
         }
+
+        private func open() { router?.go(.person(credit.person, name: credit.name, from: from)) }
 
         private var face: some View {
             VStack(spacing: 10) {

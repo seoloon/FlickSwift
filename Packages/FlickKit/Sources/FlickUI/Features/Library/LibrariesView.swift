@@ -116,7 +116,7 @@ private struct LibraryTile: View {
             }
         }
         .buttonStyle(FlickPressStyle(pressedScale: 0.97))
-        .flickFocusable()
+        .flickFocusable(activate: open)
         .remembersRemoteFocus()
         .accessibilityLabel(Text(verbatim: "\(library.name), \(library.kind.label)"))
     }

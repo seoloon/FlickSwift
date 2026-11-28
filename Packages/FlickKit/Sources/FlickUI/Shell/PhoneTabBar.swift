@@ -17,7 +17,7 @@ struct PhoneTabBar: View {
             ForEach(items) { item in
                 Button { go(item) } label: { EmptyView() }
                     .buttonStyle(TabStyle(item: item, active: item.id == section, pills: pills, focusedID: $focusedID))
-                    .flickFocusable()
+                    .flickFocusable { go(item) }
                     .accessibilityLabel(item.label)
                     .accessibilityAddTraits(item.id == section ? [.isSelected] : [])
             }

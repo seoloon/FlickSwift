@@ -170,7 +170,7 @@ private struct SwitcherRow<Icon: View, Label: View>: View {
             }
         }
         .buttonStyle(FlickPressStyle(pressedScale: 0.98))
-        .flickFocusable()
+        .flickFocusable(activate: action)
     }
 }
 
@@ -210,6 +210,7 @@ struct ProfileSwitcherHost: ViewModifier {
     @Environment(Router.self) private var router
     @Environment(\.animationIntensity) private var intensity
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.focusLayer) private var layer
 
     func body(content: Content) -> some View {
         content.overlayPreferenceValue(ProfileSwitcherAnchor.self) { anchor in
@@ -222,6 +223,8 @@ struct ProfileSwitcherHost: ViewModifier {
                             .onTapGesture { router.closeSwitcher() }
                             .accessibilityHidden(true)
                         ProfileSwitcherPanel(actions: .of(app, window: router), close: { router.closeSwitcher() })
+                            // A layer of its own: the spatial focus stays in the panel.
+                            .environment(\.focusLayer, layer + 1)
                             .padding(8)
                             .frame(width: min(336.ui, proxy.size.width - 32))
                             .flickGlass(.strong, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
@@ -252,7 +255,7 @@ struct SidebarProfile: View {
         if let card = ProfileHelpers.activeCard(ProfileActions.of(app, window: router).state()) {
             Button { router.openSwitcher() } label: { EmptyView() }
                 .buttonStyle(SidebarProfileStyle(card: card, collapsed: collapsed, flies: !app.showsPicker))
-                .flickFocusable()
+                .flickFocusable { router.openSwitcher() }
                 .anchorPreference(key: ProfileSwitcherAnchor.self, value: .bounds) { $0 }
                 .help(collapsed ? card.name : "")
                 .accessibilityLabel(L("Profile: \(card.name). Switch profile"))
@@ -315,7 +318,7 @@ struct TabBarProfile: View {
                 }
             }
             .buttonStyle(FlickPressStyle())
-            .flickFocusable()
+            .flickFocusable { router.openSwitcher() }
             .anchorPreference(key: ProfileSwitcherAnchor.self, value: .bounds) { $0 }
             .padding(.leading, 4.ui)
             .accessibilityLabel(L("Profile: \(card.name). Switch profile"))

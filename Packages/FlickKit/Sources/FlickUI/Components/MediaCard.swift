@@ -36,7 +36,7 @@ struct MediaCard: View {
         let source = showsServer ? app.flatMap { ServerSources.resolve([shown.id], entries: $0.servers).first } : nil
         Button { open(shown) } label: { EmptyView() }
             .buttonStyle(CardStyle(item: shown, shape: shape, title: title, subtitle: subtitle, source: source, lifted: $lifted))
-            .flickFocusable()
+            .flickFocusable { open(shown) }
             // Back from the title's page lands on this card again.
             .remembersRemoteFocus()
             .frame(width: fluid ? nil : (thumb ? metrics.thumbWidth : metrics.posterWidth))
