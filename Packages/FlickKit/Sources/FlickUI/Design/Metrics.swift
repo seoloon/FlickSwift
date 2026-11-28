@@ -45,11 +45,23 @@ struct Metrics: Hashable, Sendable {
     /// `frame` with every length multiplied by `scale`.
     static func frame(scale: CGFloat) -> Metrics {
         let k = Double(scale), b: Metrics = Self.frame
-        return Metrics(gutter: b.gutter * k, pageTop: b.pageTop * k, posterWidth: b.posterWidth * k,
-                       thumbWidth: b.thumbWidth * k, cardGap: b.cardGap * k,
-                       sidebarWidth: b.sidebarWidth * k, sidebarCollapsedWidth: b.sidebarCollapsedWidth * k,
-                       contentLeft: b.contentLeft * k, heroFraction: b.heroFraction,
-                       heroMinHeight: b.heroMinHeight * k, scale: k)
+        var m = Metrics(gutter: b.gutter * k, pageTop: b.pageTop * k, posterWidth: b.posterWidth * k,
+                        thumbWidth: b.thumbWidth * k, cardGap: b.cardGap * k,
+                        sidebarWidth: b.sidebarWidth * k, sidebarCollapsedWidth: b.sidebarCollapsedWidth * k,
+                        contentLeft: b.contentLeft * k, heroFraction: b.heroFraction,
+                        heroMinHeight: b.heroMinHeight * k, scale: k)
+        #if os(tvOS)
+        // A television's own margins, not the desktop window's (author, 2026-11-28):
+        // the desktop Frame gave 92 pt sides, 6.6 posters a row and titles 203 pt
+        // down (its `pageTop` plus the system's 60 pt). Swiftfin's 60 pt edge,
+        // about 8 posters a row; pages lay out on the whole screen (`FrameShell`).
+        m.gutter = 60
+        m.pageTop = 140
+        m.posterWidth = 200
+        m.thumbWidth = 364
+        m.cardGap = 32
+        #endif
+        return m
     }
 
     static func desktop(_ density: Density) -> Metrics {

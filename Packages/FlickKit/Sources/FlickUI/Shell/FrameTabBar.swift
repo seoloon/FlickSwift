@@ -82,7 +82,13 @@ struct FrameTabBar: View {
         .onPreferenceChange(SpatialFocusWithin.self) { inside in
             MainActor.assumeIsolated { spatialInside = inside }
         }
+        #if os(tvOS)
+        // 40 pt from the screen's top, not 30 under the 60 pt safe area.
+        .padding(.top, 40)
+        .ignoresSafeArea(edges: .top)
+        #else
         .padding(.top, 24.ui)
+        #endif
         .onGeometryChange(for: CGFloat.self) { $0.size.height + $0.safeAreaInsets.top } action: { travel = $0 }
         .opacity(hidden ? 0 : 1)
         .flickAnimation(.timingCurve(0.25, 0.1, 0.25, 1, duration: 0.3), value: hidden)

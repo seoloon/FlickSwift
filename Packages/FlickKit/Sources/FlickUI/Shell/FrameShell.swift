@@ -28,6 +28,11 @@ struct FrameShell: View {
         ZStack(alignment: .top) {
             AmbientBackdrop(strength: app.settings.appearance.backgroundIntensity)
             RouteStack()
+                #if os(tvOS)
+                // The whole screen: the pages' own `gutter` and `pageTop` are the
+                // margins (`Metrics.frame(scale:)`), never added to the safe area's.
+                .ignoresSafeArea()
+                #endif
                 .environment(\.scrollToTop, toTop)
                 .onPreferenceChange(PageScrolledKey.self) { value in
                     MainActor.assumeIsolated { scrolled = value }
