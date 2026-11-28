@@ -95,8 +95,11 @@ final class RemoteNavigationTests: XCTestCase {
         shot("task17-add-jellyfin-sign-in")
         press(.down)
         XCTAssertEqual(focusedLabel, "Password")
-        // Sign In waits for a user name (disabled): down skips it.
+        // Sign In waits for a user name (disabled): down skips it, onto the
+        // button nearest the field's centre (Change Server at the TV scale).
         press(.down)
+        XCTAssertTrue(["Use Quick Connect", "Change Server"].contains(focusedLabel), "down reaches the buttons (focus on \(focusedLabel))")
+        for _ in 0..<2 where focusedLabel != "Use Quick Connect" { press(.left) }
         XCTAssertEqual(focusedLabel, "Use Quick Connect")
         press(.select)
         XCTAssertTrue(app.staticTexts["Waiting for approval"].waitForExistence(timeout: 5), "Quick Connect shows its code")
@@ -122,6 +125,30 @@ final class RemoteNavigationTests: XCTestCase {
         press(.menu)
         XCTAssertTrue(app.staticTexts["Add Plex Servers"].waitForNonExistence(timeout: 5))
         XCTAssertEqual(app.state, .runningForeground)
+    }
+
+    /// Settings › Flick Server › Connection (build 4 showed it empty): the
+    /// link field takes focus and typing, then Connect and Test Connection
+    /// are reached with the remote.
+    func testFlickServerConnectionIsReachable() {
+        launch("-FlickDemoSettings", "flickserver")
+        focus("Flick Server")
+        press(.right)
+        var trail = [focusedLabel]
+        for _ in 0..<6 where focusedLabel != "Invitation link" { press(.down); trail.append(focusedLabel) }
+        XCTAssertEqual(focusedLabel, "Invitation link", "the link field is reachable (focus went \(trail))")
+        shot("flickserver-connection-field")
+        press(.select)
+        app.typeText("flickserver://demo.invalid:8080/?v=1&tls=0#k=demo")
+        leaveKeyboard()
+        XCTAssertEqual(focusedLabel, "Invitation link")
+        press(.down)
+        XCTAssertEqual(focusedLabel, "Connect", "a typed link enables Connect, under the field")
+        press(.down)
+        XCTAssertEqual(focusedLabel, "Test Connection", "down from Connect reaches the connection test")
+        shot("flickserver-connection-test")
+        press(.up)
+        XCTAssertEqual(focusedLabel, "Connect", "up from the test comes back to Connect")
     }
 
     /// A dialog open at launch closes with Menu, and Menu does not leave the app.
@@ -395,12 +422,13 @@ final class RemoteNavigationTests: XCTestCase {
     /// Search: up from a genre on the right reaches the field.
     func testSearchFieldFromTheRight() {
         launch("-FlickDemo", "-FlickDemoSearch")
-        XCTAssertTrue(app.buttons["Drama"].waitForExistence(timeout: 15))
+        // The last genre on screen at the TV scale (five tiles across).
+        XCTAssertTrue(app.buttons["Crime"].waitForExistence(timeout: 15))
         for _ in 0..<6 where !isBarEntry(focusedLabel) { press(.up) }
         for _ in 0..<6 where focusedLabel != "Search" { press(.right) }
-        for _ in 0..<6 where focusedLabel != "Drama" && focusedLabel != "Action" { press(.down) }
-        for _ in 0..<8 where focusedLabel != "Drama" { press(.right) }
-        XCTAssertEqual(focusedLabel, "Drama")
+        for _ in 0..<6 where focusedLabel != "Crime" && focusedLabel != "Action" { press(.down) }
+        for _ in 0..<8 where focusedLabel != "Crime" { press(.right) }
+        XCTAssertEqual(focusedLabel, "Crime")
         var trail: [String] = []
         for _ in 0..<4 where focusedLabel != "Titles, people, collections" { press(.up); trail.append(focusedLabel) }
         XCTAssertEqual(focusedLabel, "Titles, people, collections", "up from the right reaches the field (focus went \(trail))")
@@ -551,7 +579,13 @@ final class RemoteNavigationTests: XCTestCase {
     }
 
     /// The system keyboard covers the app while typing: Menu returns to it.
+    /// A secure field's keyboard is a full-screen system one that
+    /// `app.keyboards` does not see: there, nothing of the app has focus.
     private func leaveKeyboard() {
-        if app.keyboards.firstMatch.exists { press(.menu) }
+        guard app.keyboards.firstMatch.exists || !focused.exists else { return }
+        press(.menu)
+        // The full-screen keyboard fades out before the app's field has focus again.
+        let start = Date()
+        while !focused.exists, Date().timeIntervalSince(start) < 3 { usleep(200_000) }
     }
 }
