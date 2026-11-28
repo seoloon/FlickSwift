@@ -38,6 +38,14 @@ struct ScreenScroll<Content: View>: View {
         }
         .scrollPosition($position)
         .scrollIndicators(.hidden)
+        #if os(tvOS)
+        // Edge to edge across a television: artwork and shelves run to the
+        // screen's sides and bottom, and the pages' own `gutter` (wider than
+        // the overscan's margin) keeps text and controls in. Inside the safe
+        // area the whole page sat in a framed rectangle. The top stays
+        // inside: page titles sit under the Flick Frame bar, which keeps it.
+        .ignoresSafeArea(edges: [.horizontal, .bottom])
+        #endif
         // Heroes pass under the floating sidebar: their artwork draws left of this scroller.
         .scrollClipDisabled()
         .scrollEdgeEffectStyle(.soft, for: .all)
@@ -75,14 +83,11 @@ struct ScreenScroll<Content: View>: View {
 
 extension View {
     /// Lets a screen's content run under the top safe area (artwork under the
-    /// status bar). Never on tvOS: the overscan margin is kept for content, and
-    /// only backgrounds (the heroes' own backdrops) bleed (H3).
+    /// status bar, or the television's top edge). Only screens that open on
+    /// a hero ask for it: their text sits at the hero's bottom, far from the
+    /// overscan.
     @ViewBuilder func contentBleedsUnderTop(_ on: Bool = true) -> some View {
-        #if os(tvOS)
-        self
-        #else
         ignoresSafeArea(edges: on ? .top : [])
-        #endif
     }
 }
 
