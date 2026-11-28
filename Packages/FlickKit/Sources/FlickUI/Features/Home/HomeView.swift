@@ -34,6 +34,10 @@ struct HomeView: View {
         .task(id: app.homeKey) {
             guard app.ready else { return }
             await model.load()
+            #if os(tvOS)
+            // The sample never reaches the real Top Shelf.
+            if !demo, !Task.isCancelled { await app.homeLoaded(model.rows) }
+            #endif
         }
         // Seed the ambience with the first featured title.
         .onChange(of: model.loaded, initial: true) { _, loaded in

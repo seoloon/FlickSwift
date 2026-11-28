@@ -206,6 +206,10 @@ public final class AppModel {
     /// Offline mode, with the downloads.
     @ObservationIgnored public private(set) var offline: OfflineWatcher?
     #endif
+    #if os(tvOS)
+    /// The Top Shelf's snapshot (§3.7), written after each Home load.
+    @ObservationIgnored let topShelf: TopShelfWriter
+    #endif
 
     /// Builds everything under `paths`. A broken cache database or image
     /// folder degrades to memory / temporary storage instead of failing.
@@ -252,6 +256,9 @@ public final class AppModel {
         self.catalog = catalog
         self.images = images
         self.registry = registry
+        #if os(tvOS)
+        self.topShelf = TopShelfWriter.live(images: images)
+        #endif
         // Before the first restore (`start()`): it decides what loads. It
         // reads the shared settings, as `settings.json` holds them.
         self.profiles = ProfileService(store: store, registry: registry, settings: { store.loadSettings() })
@@ -498,7 +505,23 @@ public final class AppModel {
         let found = await catalog.libraries().data
         guard load == librariesLoad else { return }
         libraries = found
+        #if os(tvOS)
+        // The last server went: nothing of it stays on the Top Shelf.
+        if servers.isEmpty { await topShelf.clear() }
+        #endif
     }
+
+    #if os(tvOS)
+    /// Home loaded `rows`: the Top Shelf follows (§3.7). Nobody picked, or a
+    /// PIN (Flick or Plex Home) on the profile in use: an empty shelf. No offline
+    /// mode on tvOS (D-C5-2): online means a connection is on.
+    func homeLoaded(_ rows: [HomeRow]) async {
+        let state = profiles.state
+        let card = state.profiles.first { $0.id == state.active }
+        let protected = state.enabled && (card.map { $0.locked || $0.accounts.contains(where: \.plexPin) } ?? true)
+        await topShelf.update(rows: rows, profileProtected: protected, online: servers.contains(where: \.connected))
+    }
+    #endif
 
     /// The connections of whoever uses the app (every one with multi-user
     /// off), turned-off ones included: the Servers screen, navigation and
@@ -652,6 +675,10 @@ public final class AppModel {
     /// active profile's settings are applied. The metadata cache stays: it
     /// is keyed by connection.
     func resetForProfile(keeping window: Router? = nil) async {
+        #if os(tvOS)
+        // Before anything else: the previous profile's titles leave the Top Shelf.
+        await topShelf.clear()
+        #endif
         overrides = [:]
         playbackPatches = [:]
         for wait in settling.values { wait.cancel() }

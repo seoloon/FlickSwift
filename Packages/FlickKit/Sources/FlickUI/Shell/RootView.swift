@@ -1,5 +1,6 @@
 import SwiftUI
 import FlickCore
+import FlickShelf
 #if os(macOS)
 import AppKit
 #endif
@@ -104,8 +105,15 @@ public struct RootView: View {
         .tint(.white)
         .preferredColorScheme(.dark)
         .task { await app.start() }
+        // A `flick://` link from the Top Shelf: the title's page, or its playback (§3.7).
         // A `flickserver://` link: Settings › Flick Server › Connection with the field filled (D-C5-9).
-        .onOpenURL { _ = router.openInvitation($0) }
+        .onOpenURL { url in
+            if url.scheme?.lowercased() == ShelfLink.scheme {
+                Task { await openShelfLink(ShelfLink(url: url)) }
+            } else {
+                router.openInvitation(url)
+            }
+        }
         #if os(macOS)
         // An open window takes the link: without this every link opened a new window.
         .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
@@ -213,6 +221,28 @@ extension RootView {
         guard router.player == intent else { return router.play(intent) }
         router.closePlayer()
         Task { @MainActor [router] in router.play(intent) }
+    }
+
+    /// A Top Shelf link: once the servers are restored (a link may launch the
+    /// app), the title's page, and for Play the player over it from where
+    /// *Resume* says (the page's first play button). A server or title gone:
+    /// Home and a message, as for a malformed link (`nil`). Under "Who's watching?" nothing plays.
+    private func openShelfLink(_ link: ShelfLink?) async {
+        for _ in 0..<100 where !app.ready {
+            do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
+        }
+        let ref = link.map { ItemRef(server: ServerID(uuid: $0.server), key: $0.key) }
+        guard let link, let ref, app.ready, let found = try? await app.catalog.item(ref) else {
+            router.go(.home)
+            return app.show(L("This title is no longer available."))
+        }
+        router.go(.item(ref, section: "home"))
+        guard case .play = link, !app.showsPicker,
+              let button = DetailView.playButtons(item: app.overridden(found), resume: app.settings.playback.resume).first
+        else { return }
+        // In a room only the host picks the title (`DetailActions.start`).
+        if DetailView.guestMustWait(room: app.watch.room) { return app.show(L("Only the host can choose what the room watches.")) }
+        DetailView.press(button, router: router)
     }
 
     /// The picker's profiles and switch: the app's, or in debug builds

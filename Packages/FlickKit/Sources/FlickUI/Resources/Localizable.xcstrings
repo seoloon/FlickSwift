@@ -669,6 +669,9 @@
     "Continue" : {
 
     },
+    "Continue Watching" : {
+
+    },
     "Controls" : {
 
     },
@@ -1444,6 +1447,9 @@
     "Next episode" : {
 
     },
+    "Next Up" : {
+
+    },
     "Night mode" : {
 
     },
@@ -2066,6 +2072,9 @@
 
     },
     "This profile is protected." : {
+
+    },
+    "This title is no longer available." : {
 
     },
     "Tip: in Apple TV Settings, Video and Audio, set Audio Format to Auto. Forcing Dolby Digital 5.1 re-encodes everything to lossy 5.1." : {
