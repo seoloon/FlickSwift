@@ -10,6 +10,8 @@ struct Shelf<Action: View>: View {
     var shape: MediaCard.Shape
     /// Position on the screen: the entrance is staggered by it.
     var index: Int
+    /// Thumb card width; `nil` = `metrics.thumbWidth` (tvOS Home enlarges Continue Watching).
+    var thumbWidth: CGFloat?
     var action: Action
 
     @Environment(\.metrics) private var metrics
@@ -20,13 +22,20 @@ struct Shelf<Action: View>: View {
     @State private var shown = false
     @State private var rowID: AnyHashable = UUID()
 
-    init(title: String, items: [MediaItem], shape: MediaCard.Shape, index: Int = 0,
+    init(title: String, items: [MediaItem], shape: MediaCard.Shape, index: Int = 0, thumbWidth: CGFloat? = nil,
          @ViewBuilder action: () -> Action = { EmptyView() }) {
         self.title = title
         self.items = items
         self.shape = shape
         self.index = index
+        self.thumbWidth = thumbWidth
         self.action = action()
+    }
+
+    private var cardMetrics: Metrics {
+        var m = metrics
+        if let thumbWidth { m.thumbWidth = Double(thumbWidth) }
+        return m
     }
 
     var body: some View {
@@ -47,6 +56,7 @@ struct Shelf<Action: View>: View {
                     LazyHStack(alignment: .top, spacing: metrics.cardGap) {
                         ForEach(items, id: \.id) { item in
                             MediaCard(item: item, shape: shape)
+                                .environment(\.metrics, cardMetrics)
                         }
                     }
                     .scrollTargetLayout()

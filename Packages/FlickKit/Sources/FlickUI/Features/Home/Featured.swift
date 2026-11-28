@@ -37,6 +37,8 @@ final class SlideClock {
 /// Home; Details (and View, for what does not play) open its page.
 struct Featured: View {
     var items: [MediaItem]
+    /// Fixed height; `nil` = `heroFraction` of the screen (tvOS Home sets its own).
+    var height: CGFloat? = nil
 
     @Environment(AppModel.self) private var app: AppModel?
     @Environment(Router.self) private var router: Router?
@@ -82,7 +84,7 @@ struct Featured: View {
             .padding(.horizontal, metrics.gutter)
             .padding(.bottom, metrics.gutter > 40 ? 64 : 28)
         }
-        .containerRelativeFrame(.vertical, alignment: .bottomLeading) { screen, _ in max(metrics.heroMinHeight, screen * metrics.heroFraction) }
+        .containerRelativeFrame(.vertical, alignment: .bottomLeading) { screen, _ in height ?? max(metrics.heroMinHeight, screen * metrics.heroFraction) }
         .background(alignment: .top) { statusBarScrim }
         #if !os(tvOS)
         .onHover { hover = $0 }

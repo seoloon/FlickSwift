@@ -41,7 +41,15 @@ struct HomeView: View {
         }
     }
 
-    private var content: some View {
+    @ViewBuilder private var content: some View {
+        #if os(tvOS)
+        HomeTV(model: model, showIssues: app.settings.notifications.serverOffline)
+        #else
+        desktopContent
+        #endif
+    }
+
+    private var desktopContent: some View {
         ScreenScroll {
             VStack(alignment: .leading, spacing: 0) {
                 if model.featured.isEmpty {
