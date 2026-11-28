@@ -3,7 +3,9 @@ import FlickCatalog
 import FlickServer
 
 /// A shared title and the person's own servers. Port of `resolve` and
-/// `media_ref_for` in `DESK/app/src/flicksync.rs`.
+/// `media_ref_for` in `DESK/app/src/flicksync.rs`. On the main actor: its
+/// callers and their catalogue lookups are.
+@MainActor
 enum MediaResolver {
     /// Finds the shared title on one of the person's servers: same provider
     /// **and** same server id, on a connection that is connected and turned

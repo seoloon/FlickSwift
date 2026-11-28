@@ -52,7 +52,8 @@ public final class WatchHub {
     @ObservationIgnored private var fingerprint = ""
     @ObservationIgnored private var lastRoom: RoomState?
     @ObservationIgnored private var following: Task<Void, Never>?
-    @ObservationIgnored private let app: AppModel
+    /// The app owns this hub.
+    @ObservationIgnored private unowned let app: AppModel
     @ObservationIgnored private let sockets: any SyncSocketFactory
     @ObservationIgnored private let clock: any Clock<Duration>
 
@@ -246,6 +247,12 @@ public final class WatchHub {
             throw error
         }
         return .host
+    }
+
+    /// A joiner's play of `item` is over: it answers the room's load, and a
+    /// failure is a notice in the room (`PendingLoad::finish`).
+    func roomPlayDone(_ item: ItemRef, failure: (any Error)?) {
+        playback.playDone(item, failure: failure.map { String(describing: $0) })
     }
 
     /// The host's play of `item` is over (started or failed).

@@ -192,7 +192,12 @@ extension RootView {
     /// The player on the title the watch room asks for, in place of the one open (`WatchEvents.tsx`).
     private func openRoomPlayer() {
         guard active, let item = app.watch.takeOpenRequest() else { return }
-        router.play(PlayIntent(item: item, lookForPrerolls: false))
+        let intent = PlayIntent(item: item, lookForPrerolls: false)
+        // That same player is on screen but not playing (stopped, failed): an
+        // equal intent would change nothing, so it closes and a new one opens.
+        guard router.player == intent else { return router.play(intent) }
+        router.closePlayer()
+        Task { @MainActor [router] in router.play(intent) }
     }
 
     /// The picker's profiles and switch: the app's, or in debug builds

@@ -453,7 +453,7 @@ final class NowPlaying {
 
     private func send(_ command: PlayerCommand, to model: PlayerModel) -> RemoteCommandStatus {
         do {
-            try model.session.command(command)
+            try model.command(command)
             return .success
         } catch {
             return .commandFailed

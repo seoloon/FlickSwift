@@ -111,16 +111,16 @@ private let link = "flickserver://sync.example.com/?v=1&tls=1#k=bWFpbjpkZWZhdWx0
     }
 
     /// The window opens the player the room asked for, and its title plays at `position` s.
-    func openRequestedPlayer(at position: Double = 100) async throws {
+    func openRequestedPlayer(at position: Double = 100, nowPlaying: NowPlayingCenter? = nil) async throws {
         await eventually { hub.openRequest != nil }
         let item = try #require(hub.takeOpenRequest())
-        try await openPlayer(PlayIntent(item: item, lookForPrerolls: false), at: position)
+        try await openPlayer(PlayIntent(item: item, lookForPrerolls: false), at: position, nowPlaying: nowPlaying)
     }
 
     /// A player on `intent`, playing at `position` s once it loaded.
-    func openPlayer(_ intent: PlayIntent, at position: Double = 100) async throws {
+    func openPlayer(_ intent: PlayIntent, at position: Double = 100, nowPlaying: NowPlayingCenter? = nil) async throws {
         let loads = engines.made.last?.loads.count ?? 0
-        let model = PlayerModel(app: app, intent: intent, clock: clock)
+        let model = PlayerModel(app: app, intent: intent, clock: clock, nowPlaying: nowPlaying)
         self.model = model
         model.start()
         await eventually { (engines.made.last?.loads.count ?? 0) > loads }
@@ -200,7 +200,7 @@ private let link = "flickserver://sync.example.com/?v=1&tls=1#k=bWFpbjpkZWZhdWx0
         let socket = try await room.join()
         #expect(!room.hub.intercept(.togglePause), "no room title yet: local control")
         socket.push(Room.roomState("playing", 100, 3))
-        try await room.openRequestedPlayer(at: 100)
+        try await room.openRequestedPlayer(at: 100, nowPlaying: NowPlayingCenter(system: NowPlayingTests.FakeSystem()))
         let model = try #require(room.model)
         let before = room.engine.commands
 
@@ -214,6 +214,12 @@ private let link = "flickserver://sync.example.com/?v=1&tls=1#k=bWFpbjpkZWZhdWx0
         #expect(!mine.contains(.togglePause) && !mine.contains(.seekRelative(ms: 10_000)) && !mine.contains(.setSpeed(1.5)), "not applied here: \(mine)")
         model.setVolume(50)
         #expect(room.engine.commands.last == .setVolume(50), "the volume stays local")
+
+        // The system's play / pause (Control Center, lock screen, media keys) too.
+        let pauses = room.sent.filter { $0.contains(#""type":"playback_pause""#) }.count
+        #expect(model.nowPlaying.perform(.togglePlayPause) == .success)
+        await eventually { room.sent.filter { $0.contains(#""type":"playback_pause""#) }.count == pauses + 1 }
+        #expect(!room.engine.commands.dropFirst(before.count).contains(.togglePause), "not applied here")
 
         // Host only, and we are a guest: refused, with a notice.
         socket.push(#"{"protocol_version":1,"type":"room_updated","payload":{"control_mode":"host_only"}}"#)
@@ -389,7 +395,8 @@ private let link = "flickserver://sync.example.com/?v=1&tls=1#k=bWFpbjpkZWZhdWx0
     /// `setRoom` of `store.ts`.
     @Test func unreadCountsOnlyWhileTheChatIsClosed() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("flick-watch-\(UUID().uuidString)")
-        let hub = try AppModel(paths: Paths(root: root), secrets: MemoryBackend()).watch
+        let app = try AppModel(paths: Paths(root: root), secrets: MemoryBackend())
+        let hub = app.watch  // held unowned by the hub: kept in a local
         var state = RoomState(roomID: "R1", shareCode: "AAAA-1111", you: "me")
         var id: UInt64 = 0
         func message(_ room: inout RoomState) {

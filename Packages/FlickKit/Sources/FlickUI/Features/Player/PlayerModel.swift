@@ -593,7 +593,15 @@ final class PlayerModel {
             app.show(errorText(error))
             return leave()
         }
-        defer { if route == .host { app.watch.hostPlayDone(intent.item) } }
+        // The room hears how the play went (a joiner's answers its load); not playing is a failure.
+        var playFailure: (any Error)? = CancellationError()
+        defer {
+            switch route {
+            case .host: app.watch.hostPlayDone(intent.item)
+            case .joiner: app.watch.roomPlayDone(intent.item, failure: playFailure)
+            case .normal: break
+            }
+        }
         guard mine == generation else { return }
         if route != .normal { request.startMs = nil }
         listening = true
@@ -613,7 +621,9 @@ final class PlayerModel {
             } else {
                 try await session.play(request, provider: provider, settings: app.settings, displayID: displayID, purpose: purpose, owner: owner)
             }
+            playFailure = nil
         } catch {
+            playFailure = error
             guard mine == generation else { return }
             fail(error)
         }
@@ -784,11 +794,17 @@ final class PlayerModel {
         app.commitPlayback(patch, of: intent.item, since: askedAt, epoch: profileEpoch)
     }
 
-    /// The one way the player's controls reach the session: in a watch room,
-    /// on its title, play / pause / seek / speed become room commands instead.
     private func send(_ command: PlayerCommand) {
-        guard ownsSession, !app.watch.intercept(command) else { return }
-        try? session.command(command)
+        guard ownsSession else { return }
+        try? self.command(command)
+    }
+
+    /// The one way the player's controls reach the session (the screen's and
+    /// the system's Now Playing): in a watch room, on its title, play / pause /
+    /// seek / speed become room commands instead.
+    func command(_ command: PlayerCommand) throws(FlickError) {
+        if app.watch.intercept(command) { return }
+        try session.command(command)
     }
 
     /// What playing here means now: for system Picture in Picture while it

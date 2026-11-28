@@ -24,11 +24,14 @@ final class RoomPlayback: PlaybackController {
     /// How long a joining player waits for a window to open the player.
     static let openTimeout: Duration = .seconds(20)
 
-    private let app: AppModel
+    /// The app owns the hub, which owns this.
+    private unowned let app: AppModel
     private let clock: any Clock<Duration>
     /// A player screen the room is waiting for: its `play` call answers the load.
     private var gate: (id: Int, item: ItemRef, done: CheckedContinuation<LoadResult, Never>)?
     private var gates = 0
+    /// The gate whose player is starting: the outcome of its play answers it (`playDone`).
+    private var starting: (item: ItemRef, done: CheckedContinuation<LoadResult, Never>)?
     private static let log = Logger(subsystem: "com.seoloon.flick", category: "flicksync")
 
     init(app: AppModel, clock: any Clock<Duration>) {
@@ -43,13 +46,25 @@ final class RoomPlayback: PlaybackController {
         current = nil
         hostStarted = nil
         open(nil, answer: .failed("left the room"))
+        playDone(starting?.item, failure: "left the room")
     }
 
-    /// The play call of the title the room is waiting for: it answers the load.
+    /// The play call of the title the room is waiting for: its outcome
+    /// answers the load (`playDone`).
     func takeGate(_ item: ItemRef) -> Bool {
-        guard gate?.item == item else { return false }
-        open(nil, answer: .loaded)
+        guard let taken = gate, taken.item == item else { return false }
+        playDone(starting?.item, failure: "cancelled")
+        gate = nil
+        starting = (taken.item, taken.done)
+        onOpenRequest(nil)
         return true
+    }
+
+    /// The play of a taken gate's title is over: loaded, or why not.
+    func playDone(_ item: ItemRef?, failure: String?) {
+        guard let item, let taken = starting, taken.item == item else { return }
+        starting = nil
+        taken.done.resume(returning: failure.map { LoadResult.failed($0) } ?? .loaded)
     }
 
     // MARK: PlaybackController
