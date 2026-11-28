@@ -84,3 +84,11 @@ DESK = D:\DEV\FlickDesktop (/d/DEV/FlickDesktop). FlickServer repo also at /d/DE
 - Task 9: minor (deferred): RouteStack-wide prefersDefaultFocus relies on SwiftUI picking the pushed page's first control (MAC CHECK on tvOS; fallback takesRemoteFocusOnAppear on each page's first control); testIntroIsSkippedInUITests runs over the clone's real store; -FlickNoIntro DEBUG-only; fixed sleeps in UI tests.
 - Task 9: complete (commits 1f09bcf..6b9092f, review clean)
 - Task 10: dispatched (implementer sonnet)
+- Task 10: complete (docs committed by controller; awk chantier-4 todo check empty). Final whole-branch review next (opus).
+- Final review (opus): 0 Critical; Important I1 (leaving Frame during playback then closing the player re-enters full screen; setFrame should be sync), I2 (iOS root TapGesture affects every touch user — gate on focus.active), I3 (intro replays in every new window). Minor M1 (@Entry inputRouter needs `= nil`), M2 (onPreferenceChange self capture Sendable — MAC CHECK), M3 (flaky yields vs 32 ms covering), M4 (Back in Frame mac/iPad doesn't move spatial focus to bar — parity gap, later), M5 (double scaling picker initials), M6 (bumper closes non-dismissible dialog), M7 (Backspace not wired), M8 (quick switch off-window in narrow Frame).
+- Ruling: fix wave = I1, I2, I3, M1, M3, M5, M6, M7 (one fixer, opus); M2 → MAC CHECK; M4, M8 parked (real, cosmetic/parity gap, no dependent work) — cost if wrong: small UI gaps until fixed.
+- Final fix wave: dispatched (BASE 76775fb)
+- UNSIGNED commit (GPG timed out, author asleep; per author instruction): da32621 final fix wave. All later unsigned commits are listed in docs/MAC-CHECKLIST.md re-sign step.
+- Final fix wave re-review (sonnet): all 8 ADDRESSED, no new Critical/Important. Controller checked: no native TextField/SecureField outside FlickTextField (Backspace safe); FakeFullscreenWindow.full is settable.
+- Final: minor (deferred): PinPad `erasing` duplicates the `typing` pattern; launchPlayed set by any intro end.
+- CHANTIER 4 COMPLETE on branch chantier-4-frame (e48491d..da32621), not merged (nothing compiled). Next: chantier 5 on branch chantier-5-server from chantier-4-frame.
