@@ -1,6 +1,24 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Developed by" : {
+
+    },
+    "Exit Full Screen" : {
+
+    },
+    "Full Screen" : {
+
+    },
+    "Minimize" : {
+
+    },
+    "Nothing was saved: this link points at %@, the server's own machine, which no other device can reach. Set the server's public address, then create a new invitation link." : {
+
+    },
+    "Published by" : {
+
+    },
     "Offline mode · only downloaded titles are shown" : {
 
     },
