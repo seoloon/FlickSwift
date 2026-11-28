@@ -17,7 +17,8 @@ import FlickCore
         let a = cacheKey(img, size: .card)
         let b = cacheKey(img, size: .hero)
         #expect(a != b)
-        #expect(!a.contains("abc") && a.count == 64)
+        // A digest only: "abc" alone is hex, so it could turn up in one by chance.
+        #expect(a.count == 64 && a.allSatisfy(\.isHexDigit) && !a.contains("secret") && !a.contains("Token"))
     }
 
     @Test func concurrentWritersOfOneKeyNeverMixTheirBytes() async throws {
