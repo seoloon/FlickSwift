@@ -139,7 +139,8 @@ final class RemoteNavigationTests: XCTestCase {
         XCTAssertEqual(focusedLabel, "Invitation link", "the link field is reachable (focus went \(trail))")
         shot("flickserver-connection-field")
         press(.select)
-        app.typeText("flickserver://demo.invalid:8080/?v=1&tls=0#k=demo")
+        // A link a server wrote with its own bind address (no public URL set on it).
+        app.typeText("flickserver://localhost:9/?v=1&tls=0#k=bWFpbjpkZWZhdWx0OjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2Nzg5YWJjZGVmMDEyMzQ1Njc4OWFiY2RlZg")
         leaveKeyboard()
         XCTAssertEqual(focusedLabel, "Invitation link")
         press(.down)
@@ -149,6 +150,10 @@ final class RemoteNavigationTests: XCTestCase {
         shot("flickserver-connection-test")
         press(.up)
         XCTAssertEqual(focusedLabel, "Connect", "up from the test comes back to Connect")
+        press(.select)
+        let refusal = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'points at localhost'")).firstMatch
+        XCTAssertTrue(refusal.waitForExistence(timeout: 20), "a link to the server's own machine is refused, and says why")
+        shot("flickserver-connection-loopback")
     }
 
     /// A dialog open at launch closes with Menu, and Menu does not leave the app.
