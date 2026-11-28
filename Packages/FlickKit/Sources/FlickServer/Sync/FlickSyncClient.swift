@@ -67,6 +67,8 @@ public final class FlickSyncClient {
     public var inRoom: Bool { session != nil }
 
     private var session: Session?
+    /// A `createRoom` or `joinRoom` waits on the server: a second one would open a second room.
+    @ObservationIgnored private var opening = false
     @ObservationIgnored private let rest: SyncREST
     @ObservationIgnored private let base: URL
     @ObservationIgnored private let token: @Sendable () async throws(SyncError) -> String
@@ -128,7 +130,8 @@ public final class FlickSyncClient {
     }
 
     public func createRoom(_ mode: ControlMode) async throws(SyncError) -> RoomState {
-        try ensureIdle()
+        try beginOpening()
+        defer { opening = false }
         let jwt = try await token()
         let joined = try await rest.createRoom(token: jwt, controlMode: mode, chat: true)
         Self.log.info("room created")
@@ -138,7 +141,8 @@ public final class FlickSyncClient {
     }
 
     public func joinRoom(_ code: String) async throws(SyncError) -> RoomState {
-        try ensureIdle()
+        try beginOpening()
+        defer { opening = false }
         let jwt = try await token()
         let joined = try await rest.joinRoom(token: jwt, code: code)
         Self.log.info("room joined")
@@ -207,6 +211,13 @@ public final class FlickSyncClient {
 
     private func ensureIdle() throws(SyncError) {
         if session != nil { throw .server(code: "ALREADY_IN_ROOM") }
+    }
+
+    /// No room and no other room on its way, before any REST call.
+    private func beginOpening() throws(SyncError) {
+        try ensureIdle()
+        if opening { throw .server(code: "ALREADY_IN_ROOM") }
+        opening = true
     }
 
     private func requireConnected() throws(SyncError) {
@@ -295,7 +306,8 @@ public final class FlickSyncClient {
         var nextPingAt: Double = 0
         var pingsSent = 0
         var nextReportAt: Double = 0
-        /// Loads that finished while disconnected: applied once connected again.
+        /// What came while disconnected and still matters (finished loads, a reload,
+        /// non-playback sends): applied once connected again.
         var deferred: [Input] = []
 
         init(_ joined: JoinedRoom) {
@@ -394,7 +406,8 @@ public final class FlickSyncClient {
     }
 
     /// The back-off wait. A command during it is only honoured if it is a
-    /// leave (true); a finished load is kept for later.
+    /// leave (true); a finished load, a reload and a send that does not go
+    /// stale (`keptForLater`) wait for the next socket.
     private func waitOut(_ delay: Duration, _ s: Session, _ inbox: inout AsyncStream<Input>.Iterator) async -> Bool {
         s.epoch += 1
         let (epoch, mailbox, clock) = (s.epoch, s.mailbox, self.clock)
@@ -409,6 +422,10 @@ public final class FlickSyncClient {
             case let .wake(e) where e == epoch: return false
             case .leave: return true
             case .loaded: s.deferred.append(input)
+            // One reload is enough.
+            case .reload where !s.deferred.contains(where: { if case .reload = $0 { true } else { false } }):
+                s.deferred.append(input)
+            case let .send(message) where Self.keptForLater(message): s.deferred.append(input)
             default: break
             }
         }
@@ -446,7 +463,14 @@ public final class FlickSyncClient {
         s.nextReportAt = now + engine.config.reportIntervalMs
         let deferred = s.deferred
         s.deferred = []
-        for case let .loaded(generation, result) in deferred { onLoaded(generation, result, s) }
+        for input in deferred {
+            switch input {
+            case let .loaded(generation, result): onLoaded(generation, result, s)
+            case .reload: if let media = s.media { beginLoad(media, s) }
+            case let .send(message): if !(await send(socket, message)) { return .dropped }
+            default: break
+            }
+        }
         while true {
             switch await inbox.next(isolation: #isolation) ?? .leave {
             case let .frame(frame, e) where e == epoch:
@@ -476,6 +500,15 @@ public final class FlickSyncClient {
             default:
                 break // A frame or tick of an earlier socket, a late wake.
             }
+        }
+    }
+
+    /// A send worth making after a reconnect. Playback intents and reports are not:
+    /// they carry a position and a sequence the room's fresh state supersedes.
+    private static func keptForLater(_ message: ClientMessage) -> Bool {
+        switch message {
+        case .chat, .selectMedia, .updateRoom, .closeRoom: true
+        case .ping, .play, .pause, .seek, .rate, .syncRequest, .syncReport, .leave: false
         }
     }
 

@@ -191,6 +191,8 @@ public final class WatchHub {
     /// Host: the title the room watches, without opening the player first.
     func selectMedia(_ item: ItemRef) async throws(FlickError) {
         let client = try inRoomClient()
+        // A download is on this device only: the others cannot play it (and it has no server here).
+        guard !item.isLocal else { throw UserMessage.mediaUnavailable.flickError }
         guard let app else { throw UserMessage.generic.flickError }
         guard let server = app.servers.first(where: { $0.server.id == item.server })?.server else {
             throw .notFound(FlickCode.dlServerGone.tag("The server of this title is no longer in Flick. Add it again in Settings › Servers."))

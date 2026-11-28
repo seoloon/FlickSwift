@@ -44,7 +44,7 @@ public enum DownloadFailure: Error, Equatable, Sendable, CustomStringConvertible
 
 /// A grant: the server-side record that lets one file be fetched. The token
 /// is a secret: it is never printed nor persisted.
-public struct Grant: Decodable, Sendable, CustomStringConvertible {
+public struct Grant: Decodable, Sendable, CustomStringConvertible, CustomReflectable {
     /// Relative to the server address (`/api/v1/downloads/{id}/file`).
     public let url: String
     public let downloadID: String
@@ -76,6 +76,12 @@ public struct Grant: Decodable, Sendable, CustomStringConvertible {
     }
 
     public var description: String { "Grant(size: \(size), filename: \(filename), …)" }
+
+    /// `dump` and `Mirror` never see the token.
+    public var customMirror: Mirror {
+        Mirror(self, children: ["url": url, "downloadID": downloadID, "token": "…", "size": size, "filename": filename,
+                                "mime": mime, "etag": etag, "chunkBytes": chunkBytes, "maxRangeBytes": maxRangeBytes as Any])
+    }
 }
 
 /// Where a grant lives: enough to talk to its server.

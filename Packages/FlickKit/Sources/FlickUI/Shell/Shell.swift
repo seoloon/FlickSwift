@@ -375,7 +375,7 @@ private struct AdminRoute: View {
     @Environment(AppModel.self) private var app
 
     var body: some View {
-        AdminView(model: AdminModel(admin: { try? app.catalog.provider($0) as? any AdminProvider }, toast: { app.show($0) }))
+        AdminView(model: AdminModel(admin: { try? await app.catalog.provider($0) as? any AdminProvider }, toast: { app.show($0) }))
     }
 }
 

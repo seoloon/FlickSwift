@@ -52,6 +52,9 @@ import FlickTestSupport
         #expect(grant.mime == "" && grant.maxRangeBytes == 64000 && grant.chunkBytes == 1000)
         #expect(!String(describing: grant).contains("tok1"))
         #expect(!String(reflecting: grant).contains("tok1"))
+        var dumped = ""
+        dump(grant, to: &dumped)
+        #expect(!dumped.contains("tok1") && dumped.contains("d1"), "nor visible through reflection")
     }
 
     @Test func aWholeFileAnswerIsSourceChanged() throws {

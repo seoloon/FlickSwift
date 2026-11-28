@@ -295,9 +295,9 @@ extension DetailView {
     enum WatchButton: Equatable, Sendable { case together, inRoom }
 
     /// Movies and episodes only: "Watch in Room" for the host of a room, "Watch Together" outside one
-    /// while Watch Together is available.
+    /// while Watch Together is available. Never for a download: it is on this device only.
     static func watchButton(item: MediaItem, room: RoomState?, available: Bool) -> WatchButton? {
-        guard item.kind == .movie || item.kind == .episode else { return nil }
+        guard item.kind == .movie || item.kind == .episode, !item.id.isLocal else { return nil }
         if let room { return room.isHost ? .inRoom : nil }
         return available ? .together : nil
     }

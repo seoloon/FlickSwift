@@ -21,6 +21,9 @@ import Testing
         let k = try SigningKey.parse("main:srv:secret:with:colons:0123456789abcdef0123456789")
         #expect(k.serverID == "srv")
         #expect(!String(reflecting: k).contains("0123456789"), "the secret must not be printable")
+        var dumped = ""
+        dump(k, to: &dumped)
+        #expect(!dumped.contains("0123456789") && dumped.contains("srv"), "nor visible through reflection")
     }
 
     @Test func mintedTokenHasTheClaimsFlickSyncRequires() throws {

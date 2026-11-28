@@ -280,6 +280,20 @@ private let link = "flickserver://sync.example.com/?v=1&tls=1#k=bWFpbjpkZWZhdWx0
         #expect(room.hub.inRoom)
     }
 
+    #if !os(tvOS)
+    /// A download plays from this device only: it is never offered to the room (not "server gone").
+    @Test func aDownloadedTitleIsNeverSharedWithTheRoom() async throws {
+        let room = try await Room()
+        let socket = try await room.join()
+        socket.push(Room.roomState("paused", 0, 1, media: nil))
+        await room.settle(socket)
+        let local = ItemRef(server: LocalLibrary.serverID, key: "x")
+        #expect(await code { try await room.hub.selectMedia(local) } == "FLK-SYNC-012")
+        await room.settle(socket)
+        #expect(!room.sent.contains { $0.contains("select_media") })
+    }
+    #endif
+
     /// #18: a guest playing anything is refused with "only the host", the
     /// player closes, and the room's title is unchanged.
     @Test func aGuestPlayingAnotherTitleIsRefused() async throws {

@@ -84,6 +84,17 @@ import FlickTestSupport
         }
     }
 
+    /// A cancelled `fetch` (a pause) stops waiting instead of holding its continuation forever.
+    @Test(.timeLimit(.minutes(1))) func aCancelledFetchStopsWaiting() async throws {
+        let (transport, stub, request, _) = try Self.setUp { _ in (206, ["Content-Range": "bytes 0-9/100"], Data(count: 10)) }
+        let task = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return try await transport.fetch(request, download: Self.id, offset: 0)
+        }
+        await #expect(throws: DownloadFailure.network("cancelled")) { try await task.value }
+        #expect(stub.requests.isEmpty, "nothing is sent for a cancelled call")
+    }
+
     @Test func pendingSegmentsOfOtherDownloadsAreForgotten() throws {
         let dir = Self.folder()
         let segments = dir.appending(component: ".segments")

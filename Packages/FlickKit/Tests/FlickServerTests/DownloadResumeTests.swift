@@ -90,6 +90,10 @@ import FlickStorage
         #expect(DownloadManager.segmentEnd(grant: small, offset: 0, appActive: false) == 999, "never less than a chunk")
         let none = try JSONDecoder().decode(Grant.self, from: Data(json.replacingOccurrences(of: #","max_range_bytes":64000"#, with: "").utf8))
         #expect(DownloadManager.segmentEnd(grant: none, offset: 0, appActive: false) == 999)
+        let huge = try JSONDecoder().decode(Grant.self, from: Data(json.replacingOccurrences(of: "64000", with: "\(UInt64.max)").utf8))
+        #expect(DownloadManager.segmentEnd(grant: huge, offset: 3000, appActive: false) == 3499, "a hostile range never overflows")
+        let hugeChunk = try JSONDecoder().decode(Grant.self, from: Data(json.replacingOccurrences(of: #""chunk_bytes":1000"#, with: #""chunk_bytes":\#(UInt64.max)"#).utf8))
+        #expect(DownloadManager.segmentEnd(grant: hugeChunk, offset: 1, appActive: true) == 3499)
 
         // The manager asks for one large range once the app is in the background.
         let h = try T.harness()

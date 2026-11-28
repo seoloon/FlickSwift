@@ -26,7 +26,7 @@ import FlickTestSupport
         return FlickServerService(
             link: ServerLink(secrets: backend),
             http: { http },
-            identity: { Identity(userID: "device-1", displayName: "Ana") },
+            identity: { FlickServer.Identity(userID: "device-1", displayName: "Ana") },
             enabled: { enabled }
         )
     }

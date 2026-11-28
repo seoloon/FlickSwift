@@ -51,7 +51,7 @@ struct WatchView: View {
         } else {
             Page {
                 if let room {
-                    RoomView(room: room)
+                    RoomScreen(room: room)
                 } else {
                     PageHeader(L("Watch Together"), lead: L("Everyone plays from their own server, in sync."))
                     if !status.available {
@@ -132,8 +132,9 @@ private struct Lobby: View {
     }
 }
 
-private struct RoomView: View {
+private struct RoomScreen: View {
     @Environment(AppModel.self) private var app
+    @Environment(Router.self) private var router
     var room: RoomState
     @State private var chat = false
 
@@ -167,6 +168,9 @@ private struct RoomView: View {
                 }
             }
         }
+        // The player covers this screen without always unmounting it: close the
+        // chat here so it does not count as read (and hide the banner) for the whole film.
+        .onChange(of: router.player != nil) { _, playing in if playing { chat = false } }
     }
 
     @ViewBuilder private var nowPlaying: some View {

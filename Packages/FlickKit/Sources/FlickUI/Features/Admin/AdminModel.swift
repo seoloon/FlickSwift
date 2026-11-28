@@ -28,11 +28,11 @@ final class AdminModel {
     /// The whole overview failed (not an administrator, server not connected).
     private(set) var failure: String?
 
-    @ObservationIgnored private let admin: (ServerID) -> (any AdminProvider)?
+    @ObservationIgnored private let admin: (ServerID) async -> (any AdminProvider)?
     @ObservationIgnored private let toast: (String) -> Void
     @ObservationIgnored private let sleep: (Duration) async -> Void
 
-    init(admin: @escaping (ServerID) -> (any AdminProvider)?, toast: @escaping (String) -> Void,
+    init(admin: @escaping (ServerID) async -> (any AdminProvider)?, toast: @escaping (String) -> Void,
          sleep: @escaping (Duration) async -> Void = { try? await Task.sleep(for: $0) }) {
         self.admin = admin
         self.toast = toast
@@ -55,7 +55,7 @@ final class AdminModel {
 
     func load() async {
         guard let target = server else { return }
-        guard let admin = admin(target) else {
+        guard let admin = await admin(target) else {
             failure = errorText(FlickError.forbidden(FlickCode.authNotAdmin.tag("Your account is not an administrator of this server.")))
             return
         }
@@ -84,12 +84,12 @@ final class AdminModel {
     }
 
     func scan(_ library: Library) async {
-        guard let admin = server.flatMap(admin) else { return }
+        guard let s = server, let admin = await admin(s) else { return }
         await run(L("Scan \(library.name)")) { try await admin.scanLibrary(library.id) }
     }
 
     func runTask(_ task: AdminTask) async {
-        guard let admin = server.flatMap(admin) else { return }
+        guard let s = server, let admin = await admin(s) else { return }
         await run(task.name) { try await admin.runTask(task.id) }
     }
 

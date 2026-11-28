@@ -57,8 +57,16 @@ struct LocalBadge: View {
             Text(L("Local")).font(.flick(size: fontSize, weight: .medium)).lineLimit(1)
         }
         .foregroundStyle(.white.opacity(quiet ? 0.6 : 0.9))
-        .help(Text(L("Downloaded on this computer")))
+        .help(Text(tooltip))
         .accessibilityElement(children: .combine)
+    }
+
+    private var tooltip: String {
+        #if os(macOS)
+        L("Downloaded on this computer")
+        #else
+        L("Downloaded on this device")
+        #endif
     }
 }
 

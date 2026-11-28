@@ -360,6 +360,39 @@ import FlickTestSupport
 
     // MARK: client.rs details
 
+    /// The player opened again during a back-off: the media is reloaded once connected, not forgotten.
+    @Test func aReloadDuringABackOffWaitsForTheNextSocket() async throws {
+        let h = SessionHarness()
+        let first = try await h.join()
+        first.push(Frames.roomState("paused", 50, 5))
+        await eventually { h.player.calls("load") == 1 }
+        first.drop()
+        await h.waitForReconnecting()
+        try h.client.resyncMedia()
+        try h.client.resyncMedia()
+        h.clock.advance(by: .milliseconds(500))
+        await eventually { h.server.sockets.count == 2 && h.client.room?.connection == .connected }
+        await eventually { h.player.calls("load") == 2 }
+        await h.settle(try #require(h.server.socket))
+        #expect(h.player.calls("load") == 2, "one reload, however many taps")
+        await h.client.leave()
+    }
+
+    /// Two taps on Create (or Join) while the first waits on the server: one room, one REST call.
+    @Test func aSecondOpenWhileTheFirstIsPendingIsRefused() async throws {
+        let h = SessionHarness()
+        let a = Task { try await h.client.createRoom(.everyone) }
+        let b = Task { try await h.client.joinRoom("room-1") }
+        let results = [await a.result, await b.result]
+        #expect(results.filter { (try? $0.get()) != nil }.count == 1)
+        #expect(results.contains { result in
+            guard case let .failure(error) = result else { return false }
+            return error as? SyncError == .server(code: "ALREADY_IN_ROOM")
+        })
+        #expect(h.rest.requests.count == 1)
+        await h.client.leave()
+    }
+
     /// `CONTROL_DENIED`, `INVALID_SEQUENCE`, `NO_MEDIA`: our idea of the room is off, ask for it.
     @Test func aRefusedCommandAsksForTheRoomState() async throws {
         let h = SessionHarness()

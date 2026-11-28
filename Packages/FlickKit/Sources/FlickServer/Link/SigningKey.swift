@@ -11,7 +11,7 @@ public struct KeyError: Error, Equatable, Sendable {
 }
 
 /// `kid:server_id:secret`, the same shape the server's `FLICKSYNC_AUTH_KEYS` uses.
-public struct SigningKey: Sendable, CustomStringConvertible {
+public struct SigningKey: Sendable, CustomStringConvertible, CustomReflectable {
     public let kid: String
     public let serverID: String
     /// A secret: never log it, never show it.
@@ -37,6 +37,11 @@ public struct SigningKey: Sendable, CustomStringConvertible {
 
     public var description: String {
         "SigningKey(kid: \(kid), serverID: \(serverID), …)"
+    }
+
+    /// `dump` and `Mirror` never see the secret (an `Invitation` holding the key included).
+    public var customMirror: Mirror {
+        Mirror(self, children: ["kid": kid, "serverID": serverID, "secret": "…"])
     }
 
     /// What FlickSync accepts in a `kid` or `server_id`.

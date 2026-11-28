@@ -206,6 +206,11 @@ import FlickTestSupport
         #expect(DetailView.watchButton(item: series, room: nil, available: true) == nil, "movies and episodes only")
         #expect(DetailView.watchButton(item: movie, room: room(host: true), available: true) == .inRoom)
         #expect(DetailView.watchButton(item: movie, room: room(host: false), available: true) == nil, "a guest does not pick")
+        #if !os(tvOS)
+        let download = MediaItem(id: ItemRef(server: LocalLibrary.serverID, key: "x"), kind: .movie, title: "L")
+        #expect(DetailView.watchButton(item: download, room: nil, available: true) == nil, "a download is not shared")
+        #expect(DetailView.watchButton(item: download, room: room(host: true), available: true) == nil)
+        #endif
         #expect(DetailView.guestMustWait(room: room(host: false)))
         #expect(!DetailView.guestMustWait(room: room(host: true)) && !DetailView.guestMustWait(room: nil))
     }

@@ -158,7 +158,8 @@ public actor DownloadManager {
     /// `maxRangeBytes` (never less) in the background, where the system spaces out the tasks.
     public static func segmentEnd(grant: Grant, offset: UInt64, appActive: Bool) -> UInt64 {
         let length = appActive ? grant.chunkBytes : max(grant.chunkBytes, grant.maxRangeBytes ?? grant.chunkBytes)
-        return min(offset + length, grant.size) - 1
+        // No `offset + length`: a hostile `chunk_bytes` near `UInt64.max` would overflow (callers keep `offset < size`).
+        return offset + min(length, grant.size - offset) - 1
     }
 
     public func list() -> [DownloadItem] {

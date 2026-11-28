@@ -25,9 +25,17 @@ public final class URLSessionTransport: NSObject, SegmentTransport, URLSessionDo
 
     private typealias Waiter = CheckedContinuation<Result<SegmentResult, DownloadFailure>, Never>
 
+    /// A `fetch` call waiting; `token` tells it from a later call for the same segment.
+    private struct Waiting {
+        let token: UInt64
+        let waiter: Waiter
+    }
+
     private struct State {
         /// `fetch` calls waiting for their segment, by `<id>:<offset>`.
-        var waiting: [String: Waiter] = [:]
+        var waiting: [String: Waiting] = [:]
+        /// The last `Waiting.token` given.
+        var tokens: UInt64 = 0
         /// Segments that finished with nobody waiting.
         var pending: [String: SegmentResult] = [:]
         /// Downloads that got an answer and did not ask for anything since (a background wake waits for them).
@@ -94,25 +102,42 @@ public final class URLSessionTransport: NSObject, SegmentTransport, URLSessionDo
     public func fetch(_ request: URLRequest, download id: String, offset: UInt64) async throws(DownloadFailure) -> SegmentResult {
         guard let key = Self.key(id, offset) else { throw .disk("unsafe download id") }
         let session = self.session!
-        let result = await withCheckedContinuation { (waiter: Waiter) in
-            if let ready = take(key, else: waiter) {
-                waiter.resume(returning: .success(ready))
-                return
-            }
-            session.getAllTasks { [weak self] tasks in
-                // Cancelled meanwhile: nothing to send.
-                guard let self, self.state.withLock({ $0.waiting[key] != nil }) else { return }
-                // Otherwise a task an earlier run left going answers, or a new one.
-                if !tasks.contains(where: { $0.taskDescription == key && $0.state == .running }) {
-                    let task = session.downloadTask(with: request)
-                    task.taskDescription = key
-                    task.resume()
+        let token = state.withLock { s in
+            s.tokens += 1
+            return s.tokens
+        }
+        // Each waiter is resumed once, by whoever removes it from `waiting` under the lock.
+        let result = await withTaskCancellationHandler {
+            await withCheckedContinuation { (waiter: Waiter) in
+                let (now, superseded) = take(key, token: token, else: waiter)
+                superseded?.resume(returning: .failure(.network("superseded")))
+                if let now {
+                    waiter.resume(returning: now)
+                    return
                 }
-                // The next segment's task exists: a background wake may end. Unless it already answered.
-                self.state.withLock { s in
-                    if s.waiting[key] != nil { s.answered.remove(id) }
+                session.getAllTasks { [weak self] tasks in
+                    // Cancelled meanwhile: nothing to send.
+                    guard let self, self.state.withLock({ $0.waiting[key] != nil }) else { return }
+                    // Otherwise a task an earlier run left going answers, or a new one.
+                    if !tasks.contains(where: { $0.taskDescription == key && $0.state == .running }) {
+                        let task = session.downloadTask(with: request)
+                        task.taskDescription = key
+                        task.resume()
+                    }
+                    // The next segment's task exists: a background wake may end. Unless it already answered.
+                    self.state.withLock { s in
+                        if s.waiting[key] != nil { s.answered.remove(id) }
+                    }
                 }
             }
+        } onCancel: {
+            // Only this call's waiter: a later call for the same segment keeps waiting. The task, if any,
+            // goes on and its answer is kept as pending for the next `fetch`.
+            let waiter = state.withLock { s -> Waiter? in
+                guard s.waiting[key]?.token == token else { return nil }
+                return s.waiting.removeValue(forKey: key)?.waiter
+            }
+            waiter?.resume(returning: .failure(.network("cancelled")))
         }
         return try result.get()
     }
@@ -121,7 +146,7 @@ public final class URLSessionTransport: NSObject, SegmentTransport, URLSessionDo
         let prefix = "\(id):"
         let (waiters, stale) = state.withLock { s in
             s.answered.remove(id)
-            let waiters = s.waiting.keys.filter { $0.hasPrefix(prefix) }.compactMap { s.waiting.removeValue(forKey: $0) }
+            let waiters = s.waiting.keys.filter { $0.hasPrefix(prefix) }.compactMap { s.waiting.removeValue(forKey: $0)?.waiter }
             let stale = s.pending.keys.filter { $0.hasPrefix(prefix) }.compactMap { s.pending.removeValue(forKey: $0) }
             return (waiters, stale)
         }
@@ -230,11 +255,12 @@ public final class URLSessionTransport: NSObject, SegmentTransport, URLSessionDo
         body.appendingPathExtension("json")
     }
 
-    /// A pending segment for `key`, or else `waiter` waits for it. Older segments of the same download are dropped.
-    private func take(_ key: String, else waiter: Waiter) -> SegmentResult? {
+    /// A pending segment for `key` (or the failure of a cancelled task), or else `waiter` waits for it, and the
+    /// waiter it replaces, to be told so. Older segments of the same download are dropped.
+    private func take(_ key: String, token: UInt64, else waiter: Waiter) -> (now: Result<SegmentResult, DownloadFailure>?, superseded: Waiter?) {
         let id = String(key.prefix { $0 != ":" })
         let prefix = "\(id):"
-        return state.withLock { s in
+        return state.withLock { s -> (now: Result<SegmentResult, DownloadFailure>?, superseded: Waiter?) in
             for other in Array(s.pending.keys) where other != key && other.hasPrefix(prefix) {
                 if let stale = s.pending.removeValue(forKey: other) { forget(stale, body: true) }
             }
@@ -242,16 +268,18 @@ public final class URLSessionTransport: NSObject, SegmentTransport, URLSessionDo
                 forget(ready, body: false)
                 // An answer again: the manager asks for the next segment after it.
                 s.answered.insert(id)
-                return ready
+                return (.success(ready), nil)
             }
-            s.waiting[key] = waiter
-            return nil
+            // Checked under the lock: a cancellation handler that ran before found nothing to remove.
+            if Task.isCancelled { return (.failure(.network("cancelled")), nil) }
+            let superseded = s.waiting.updateValue(Waiting(token: token, waiter: waiter), forKey: key)?.waiter
+            return (nil, superseded)
         }
     }
 
     private func deliver(_ key: String, _ result: Result<SegmentResult, DownloadFailure>) {
         let waiter = state.withLock { s -> Waiter? in
-            if let waiter = s.waiting.removeValue(forKey: key) {
+            if let waiter = s.waiting.removeValue(forKey: key)?.waiter {
                 if let id = Self.parse(key) { s.answered.insert(id) }
                 return waiter
             }
