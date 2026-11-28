@@ -8,9 +8,20 @@
 > À lire en entier avant de toucher au dépôt. Ce document dit où on en est,
 > ce qui a été décidé, les règles à respecter et quoi faire ensuite.
 
-## 0.0 Passage PC du 2026-11-28 tard — finitions avant sortie (NON COMPILÉ)
+## 0.0 Passage PC du 2026-11-28 tard — finitions avant sortie (compilé et testé sur le Mac le soir même)
 
-**À faire sur le Mac, dans l'ordre : `docs/MAC-CHECKLIST.md` partie A** (compiler, tests, vérifications à l'œil, captures, TestFlight 1.0 (5)).
+**À faire sur le Mac, dans l'ordre : `docs/MAC-CHECKLIST.md` partie A** (compiler, tests, vérifications à l'œil, captures, TestFlight 0.1.0 (5)).
+
+**Sur le Mac, le 2026-11-28 au soir (vérifié)** :
+
+- Tout a compilé du premier coup (paquet, iOS, tvOS, macOS, Debug et Release). 1 112 tests du paquet verts (`FLICK_MPV_TESTS=1`), **23 tests d'interface tvOS verts**.
+- **Version 0.1.0** (demande de l'auteur : l'app n'est pas en 1.0) : `MARKETING_VERSION` = 0.1.0, build 5. Aucun tag git n'existait : `v0.1.0` sera posé sur le commit envoyé à TestFlight. Si App Store Connect refusait une version plus basse que la 1.0 déjà sur TestFlight (aucune n'a été validée pour l'App Store, donc normalement accepté), le dire à l'auteur sans contourner.
+- **Catalogue de textes** : `xcstringstool sync` avec les `.stringsdata` d'une compilation **macOS** supprime les textes qui n'existent que sous `#if os(iOS)` / `#if os(tvOS)` (11 entrées). Ne jamais garder ce résultat tel quel : n'ajouter que les nouvelles clés.
+- **« Bas » depuis la roue crantée** : ni `defaultFocus(priority: .userInitiated)` ni un `focusScope` + `prefersDefaultFocus` n'y arrivaient (le moteur prend la ligne sous la roue). `FrameShell` signale maintenant au `Router` que le focus quitte la barre vers le bas sur Settings (`settingsEntry`), et Settings pose le focus sur sa section ouverte.
+- Tests d'interface ajoutés : Settings › Flick Server › Connection (champ, Connect, Test Connection, refus d'un lien `localhost` avec FLK-LINK-006), lien `flickserver://` ouvert depuis Appearance (Settings passe sur Connection, champ rempli). Le clavier plein écran d'un champ sécurisé n'apparaît pas dans `app.keyboards` (`leaveKeyboard` en tient compte). Deux tests adaptés à l'échelle TV : Search vise « Crime » (5 tuiles de genre par ligne, « Drama » n'est plus construit) ; sous Password, « bas » arrive sur le bouton le plus proche du centre (« Change Server ») puis gauche jusqu'à Quick Connect.
+- Vu à l'œil (captures) : Connection sur tvOS et macOS ; Home tvOS bord à bord, Play en verre au repos ; grille tvOS à 7 affiches par rangée (pas 8) ; temps du lecteur sur une ligne (échantillon de 10 s seulement) ; panneau de l'avatar (pastilles lisibles sur la ligne qui a le focus) ; Watch Together ; macOS : îlot en haut à droite (gris fenêtre inactive), plus de feux natifs, barre latérale en haut, îlot sur « Who's watching? ».
+- **Pas vu** (écran de l'auteur occupé, rien d'automatisable sans prendre la main) : A3 #9 interactif sur Mac (survol, fermer / réduire / plein écran, ⌥, Exit Full Screen, Flick Frame, lecteur, mini-lecteur, ⌘W / ⌘M) et #10 ; portraits réels de la distribution (#4 : la démo n'a que des initiales) ; temps > 1 h (#5) ; Licences / Media Info (#8).
+- Mineurs notés pour le chantier 6 : après un lien `flickserver://`, le focus de la télécommande reste sur la section quittée (la boîte système « Ouvrir dans Flick ? » le rend à l'ancien élément) ; sous un champ pleine largeur, « bas » vise le bouton le plus proche du centre, pas le premier.
 
 Retours de l'auteur sur la build 4 et ce qui a été fait (tout sur `main`) :
 
