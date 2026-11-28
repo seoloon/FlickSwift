@@ -306,7 +306,14 @@ final class DemoPlaybackProvider: PlaybackProvider, Sendable {
         let descriptor = ServerDescriptor(id: ServerID(), kind: .jellyfin, name: serverName, remoteID: "demo",
                                           baseURL: URL(string: "http://demo.invalid/")!, user: UserProfile(id: "demo", name: "Demo"))
         self.descriptor = descriptor
-        let source = try await Self.probe(file)
+        let source: MediaSource
+        do {
+            source = try await Self.probe(file)
+        } catch where shown != nil {
+            // AVFoundation does not open Matroska (the showcase's film): the file as the catalogue
+            // says, without streams; the engine plays it direct with mpv, which finds them itself.
+            source = MediaSource(id: "demo", name: file.lastPathComponent, container: file.pathExtension.lowercased(), durationMs: shown?.runtimeMs)
+        }
         durationMs = source.durationMs ?? 0
         let ref = { (key: String) in ItemRef(server: descriptor.id, key: key) }
         guard series else {

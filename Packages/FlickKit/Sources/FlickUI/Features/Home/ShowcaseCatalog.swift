@@ -166,7 +166,8 @@ struct ShowcaseCatalog: Sendable {
             return Credit(person: person(p.name), name: p.name, role: role, character: role == .other ? p.job : nil)
         }
         let series = e.series.map { ItemRef(server: server, key: $0) }
-        func image(_ k: ImageKind) -> ImageRef { ImageRef(item: id, kind: k, tag: "showcase") }
+        // A tag per kind: the cache key hashes the item and the tag, not the kind.
+        func image(_ k: ImageKind) -> ImageRef { ImageRef(item: id, kind: k, tag: "showcase-\(k.rawValue)") }
         return MediaItem(id: id, kind: kind, title: e.title, tagline: e.tagline, overview: e.overview, year: e.year,
                          runtimeMs: e.runtimeMin.map { $0 * 60_000 }, genres: e.genres ?? [], credits: cast + crew,
                          images: ImageSet(poster: image(.poster), backdrop: image(.backdrop), thumb: image(.thumb)),
@@ -224,10 +225,19 @@ struct ShowcaseCatalog: Sendable {
     /// A missing file leaves that picture out; one already there is kept.
     func seed(_ cache: ImageCache) async {
         for ref in items.flatMap({ [$0.images.poster, $0.images.backdrop, $0.images.thumb] }).compactMap({ $0 }) {
-            let file = folder.appendingPathComponent("art/\(ref.item.key)/\(ref.kind.rawValue).jpg")
-            guard await cache.get(cacheKey(ref, size: .original)) == nil, let data = try? Data(contentsOf: file) else { continue }
+            guard await cache.get(cacheKey(ref, size: .original)) == nil,
+                  let data = artFiles(ref).lazy.compactMap({ try? Data(contentsOf: $0) }).first else { continue }
             for size in ImageSize.allCases { try? await cache.put(cacheKey(ref, size: size), data: data) }
         }
+    }
+
+    /// Where a picture may be, in order: the title's own file, then (an
+    /// episode without pictures of its own) its series'; a thumb missing
+    /// falls back on the backdrop.
+    func artFiles(_ ref: ImageRef) -> [URL] {
+        let keys = [ref.item.key] + (item(ref.item.key)?.episode?.series.map { [$0.key] } ?? [])
+        let names = ref.kind == .thumb ? ["thumb", "backdrop"] : [ref.kind.rawValue]
+        return keys.flatMap { key in names.map { folder.appendingPathComponent("art/\(key)/\($0).jpg") } }
     }
 }
 #endif

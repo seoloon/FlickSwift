@@ -1,6 +1,8 @@
+#if DEBUG
 import Testing
 import Foundation
 import FlickCore
+import FlickStorage
 @testable import FlickUI
 
 /// `-FlickShowcase`: the catalogue in the real format (`docs/showcase/catalog.json`)
@@ -54,7 +56,7 @@ import FlickCore
         #expect(sintel.tagline == "A girl, a dragon.")
         #expect(sintel.genres == ["Fantasy", "Animation"])
         #expect(sintel.credits == [Credit(person: ItemRef(server: Self.server, key: "person-Halina Reijn"), name: "Halina Reijn", role: .actor, character: "Sintel (voice)")])
-        #expect(sintel.images.poster == ImageRef(item: sintel.id, kind: .poster, tag: "showcase"))
+        #expect(sintel.images.poster == ImageRef(item: sintel.id, kind: .poster, tag: "showcase-poster"))
         #expect(sintel.images.backdrop?.kind == .backdrop)
         #expect(sintel.images.logo == nil)
 
@@ -124,9 +126,26 @@ import FlickCore
         #expect(c.server.kind == .jellyfin)
     }
 
+    @Test func eachPictureHasItsOwnCacheKey() throws {
+        let sintel = try #require(try Self.catalog().item("sintel"))
+        let keys = [sintel.images.poster, sintel.images.backdrop, sintel.images.thumb].compactMap { $0 }.map { cacheKey($0, size: .card) }
+        #expect(Set(keys).count == 3)
+    }
+
+    @Test func anEpisodeWithoutPicturesTakesItsSeries() throws {
+        let c = try Self.catalog()
+        let thumb = try #require(c.item("caminandes-2")?.images.thumb)
+        #expect(c.artFiles(thumb).map { $0.path.replacingOccurrences(of: Self.folder.path, with: "") } == [
+            "/art/caminandes-2/thumb.jpg", "/art/caminandes-2/backdrop.jpg", "/art/caminandes/thumb.jpg", "/art/caminandes/backdrop.jpg",
+        ])
+        let poster = try #require(c.item("sintel")?.images.poster)
+        #expect(c.artFiles(poster) == [Self.folder.appendingPathComponent("art/sintel/poster.jpg")])
+    }
+
     @Test func aMissingFolderKeepsTheSample() {
         #expect(ShowcaseCatalog.load(["app"])?.items == nil)
         #expect(ShowcaseCatalog.load(["app", "-FlickShowcase"])?.items == nil)
         #expect(ShowcaseCatalog.load(["app", "-FlickShowcase", "no/such/showcase-\(UUID().uuidString)"])?.items == nil)
     }
 }
+#endif
