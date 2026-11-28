@@ -136,7 +136,9 @@ import FlickTestSupport
         #expect(throws: SyncError.network("not connected"), "no command while it could not be sent") { try h.client.userPlay() }
 
         h.clock.advance(by: .milliseconds(500))
-        await eventually { h.server.tokens.count == 3 && h.clock.pending == 1 }
+        // The failed attempt at 0.5 s (token-3; the join's socket had token-2), then a 1 s wait.
+        await eventually { h.server.tokens.count == 2 && h.clock.pending == 1 }
+        #expect(h.server.tokens == ["token-2", "token-3"])
         #expect(h.client.room?.connection == .reconnecting)
         h.clock.advance(by: .milliseconds(1000))
         await eventually { h.server.sockets.count == 2 && h.client.room?.connection == .connected }
