@@ -17,6 +17,10 @@ struct EpisodeList: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if model.seasons.count > 1 {
+                #if os(tvOS)
+                SeasonTabsTV(seasons: model.seasons.map { Choice($0.id, $0.title) }, selection: season)
+                    .padding(.bottom, 8)
+                #else
                 ViewThatFits(in: .horizontal) {
                     picker
                     ScrollView(.horizontal) { picker }.scrollIndicators(.hidden).scrollClipDisabled()
@@ -26,11 +30,18 @@ struct EpisodeList: View {
                 // The whole width: up from any episode reaches the picker.
                 .tvFocusSection()
                 .padding(.bottom, 8)
+                #endif
             }
             if let current = model.currentSeason, let episodes = model.episodes(season: current) {
                 Shelf(title: model.seasons.count == 1 ? (model.seasons.first?.title ?? L("Episodes")) : L("Episodes"),
                       items: episodes, shape: .thumb)
                     .id(current)
+                    #if os(tvOS)
+                    .environment(\.episodeCaptions, true)
+                    #endif
+                #if os(tvOS)
+                EpisodeSummaryTV(episodes: episodes)
+                #endif
             } else if let current = model.currentSeason, model.episodesFailed(season: current) {
                 Notice(tone: .warn) {
                     HStack(spacing: 12) {

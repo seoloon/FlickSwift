@@ -12,7 +12,6 @@ import FlickServer
 /// player is left (`Reload`).
 struct DetailView: View {
     @Environment(AppModel.self) private var app
-    @Environment(Router.self) private var router
     @Environment(AmbientState.self) private var ambient
     @Environment(\.metrics) private var metrics
     @Environment(\.animationIntensity) private var intensity
@@ -20,9 +19,6 @@ struct DetailView: View {
     @State private var model: DetailModel
     @State private var shown = false
     @State private var attempt = 0
-    /// Play took the remote's focus when the page opened: a Play that comes
-    /// later (Mark as watched turns Resume into Play) leaves it where it is.
-    @State private var playTookFocus = false
     /// The status bar / title bar height the page draws under: the back button and the title clear it.
     @State private var topInset: CGFloat = 0
 
@@ -57,13 +53,16 @@ struct DetailView: View {
         .onChange(of: model.item, initial: true) { _, item in ambient.show(item) }
     }
 
-    private func page(_ item: MediaItem) -> some View {
+    @ViewBuilder private func page(_ item: MediaItem) -> some View {
+        #if os(tvOS)
+        DetailTV(model: model)
+        #else
         ScreenScroll {
             VStack(alignment: .leading, spacing: 0) {
                 hero(item)
                 VStack(alignment: .leading, spacing: 16) {
                     if item.kind == .series { EpisodeList(model: model) }
-                    if item.kind == .season || item.kind == .collection || item.kind == .playlist { childrenShelf(item) }
+                    if item.kind == .season || item.kind == .collection || item.kind == .playlist { Self.childrenShelf(item, model: model) }
                     if !item.credits.isEmpty { CastRow(credits: Array(item.credits.prefix(30)), from: item.id) }
                     if !model.similar.isEmpty { Shelf(title: L("More Like This"), items: model.similar, shape: .poster, index: 2) }
                     if !item.sources.isEmpty { MediaInfo(sources: item.sources) }
@@ -72,6 +71,7 @@ struct DetailView: View {
             }
         }
         .contentBleedsUnderTop()
+        #endif
     }
 
     // MARK: Hero
@@ -83,22 +83,10 @@ struct DetailView: View {
                 .containerRelativeFrame(.vertical) { screen, _ in max(metrics.heroMinHeight + 32, screen * (metrics.heroFraction + 0.06)) }
                 .frame(maxWidth: .infinity)
             VStack(alignment: .leading, spacing: 20) {
-                VStack(alignment: .leading, spacing: 20) {
-                    TitleArt(item: item)
-                    if let tagline = item.tagline, !tagline.isEmpty {
-                        Text(tagline).font(.flick(size: 18, weight: .medium)).italic().foregroundStyle(.white.opacity(0.85))
-                    }
-                    MetaLine(item: item) {
-                        if let rating = item.communityRating {
-                            Text(verbatim: "★ \(rating.formatted(.number.precision(.fractionLength(1))))").foregroundStyle(.white.opacity(0.8))
-                        }
-                        ForEach(Format.badges(item.sources.first), id: \.self) { Pill($0) }
-                    }
-                    sourcesRow
-                }
-                .opacity(shown ? 1 : 0)
+                DetailHeading(item: item, model: model)
+                    .opacity(shown ? 1 : 0)
                 if let notice = model.notice { Notice(tone: .error) { Text(notice) } }
-                actions(item)
+                DetailActions(item: item, model: model)
                 if let overview = item.overview, !overview.isEmpty {
                     ClampedText(overview, lines: 4)
                         .font(.flick(size: 17)).lineSpacing(5)
@@ -122,6 +110,42 @@ struct DetailView: View {
         }
     }
 
+    // MARK: Children
+
+    /// A season's episodes, a collection's or a playlist's titles (`DetailTV` too).
+    @ViewBuilder static func childrenShelf(_ item: MediaItem, model: DetailModel) -> some View {
+        if let children = model.children {
+            let season = item.kind == .season
+            if !children.isEmpty { Shelf(title: season ? L("Episodes") : L("Titles"), items: children, shape: season ? .thumb : .poster) }
+        } else {
+            CenteredSpinner()
+        }
+    }
+}
+
+// MARK: - Heading and actions (shared with `DetailTV`)
+
+/// The title (or its logo), the tagline, the facts and the servers that have it.
+struct DetailHeading: View {
+    var item: MediaItem
+    var model: DetailModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            TitleArt(item: item)
+            if let tagline = item.tagline, !tagline.isEmpty {
+                Text(tagline).font(.flick(size: 18, weight: .medium)).italic().foregroundStyle(.white.opacity(0.85))
+            }
+            MetaLine(item: item) {
+                if let rating = item.communityRating {
+                    Text(verbatim: "★ \(rating.formatted(.number.precision(.fractionLength(1))))").foregroundStyle(.white.opacity(0.8))
+                }
+                ForEach(Format.badges(item.sources.first), id: \.self) { Pill($0) }
+            }
+            sourcesRow
+        }
+    }
+
     /// Where the title is, and the other servers that have it.
     @ViewBuilder private var sourcesRow: some View {
         if model.id.isLocal {
@@ -138,11 +162,23 @@ struct DetailView: View {
             }
         }
     }
+}
 
-    private func actions(_ item: MediaItem) -> some View {
+/// Play / Resume (and Start Over), Watch Together, the download (not on
+/// tvOS), watched and favourite.
+struct DetailActions: View {
+    var item: MediaItem
+    var model: DetailModel
+    @Environment(AppModel.self) private var app
+    @Environment(Router.self) private var router
+    /// Play took the remote's focus when the page opened: a Play that comes
+    /// later (Mark as watched turns Resume into Play) leaves it where it is.
+    @State private var playTookFocus = false
+
+    var body: some View {
         FlowLayout(spacing: 12, lineSpacing: 12) {
             // By place: Play turning into Resume after the player keeps the button, and the focus it holds.
-            ForEach(Array(Self.playButtons(item: item, resume: app.settings.playback.resume).enumerated()), id: \.offset) { _, button in
+            ForEach(Array(DetailView.playButtons(item: item, resume: app.settings.playback.resume).enumerated()), id: \.offset) { _, button in
                 switch button.role {
                 case .play, .resume:
                     FlickButton(button.label, icon: "play", iconFilled: true, variant: .primary, size: .lg) { start(button) }
@@ -154,8 +190,8 @@ struct DetailView: View {
                     FlickButton(button.label, icon: "arrow.counterclockwise", size: .lg, label: L("Start over")) { start(button) }
                 }
             }
-            watchButton(item)
-            downloadButton(item)
+            watchButton
+            downloadButton
             FlickButton(icon: item.user.played ? "checkmark.circle" : "checkmark", iconFilled: item.user.played, size: .iconLarge,
                         label: item.user.played ? L("Mark as unwatched") : L("Mark as watched")) {
                 Task { await model.togglePlayed() }
@@ -170,53 +206,64 @@ struct DetailView: View {
     // MARK: Watch together and downloads
 
     /// In a room only the host picks the title: a guest is told instead of getting an error screen.
-    private func start(_ button: PlayButton) {
-        if Self.guestMustWait(room: app.watch.room) {
+    private func start(_ button: DetailView.PlayButton) {
+        if DetailView.guestMustWait(room: app.watch.room) {
             app.show(L("Only the host can choose what the room watches."))
         } else {
-            Self.press(button, router: router)
+            DetailView.press(button, router: router)
         }
     }
 
     /// "Watch Together" (to the Watch screen) or, in a room as its host, "Watch in Room".
-    @ViewBuilder private func watchButton(_ item: MediaItem) -> some View {
-        switch Self.watchButton(item: item, room: app.watch.room, available: app.watch.status.available) {
+    /// tvOS: a round icon beside watched and favourite.
+    @ViewBuilder private var watchButton: some View {
+        switch DetailView.watchButton(item: item, room: app.watch.room, available: app.watch.status.available) {
         case .together:
+            #if os(tvOS)
+            FlickButton(icon: "person.2", size: .iconLarge, label: L("Watch Together")) { router.go(.watch) }
+            #else
             FlickButton(L("Watch Together"), icon: "person.2", size: .lg) { router.go(.watch) }
+            #endif
         case .inRoom:
-            FlickButton(L("Watch in Room"), icon: "person.2", size: .lg) {
-                Task {
-                    do throws(FlickError) { try await app.watch.selectMedia(item.id) } catch { app.show(error.message) }
-                }
-            }
+            #if os(tvOS)
+            FlickButton(icon: "person.2", size: .iconLarge, label: L("Watch in Room")) { watchInRoom() }
+            #else
+            FlickButton(L("Watch in Room"), icon: "person.2", size: .lg) { watchInRoom() }
+            #endif
         case nil:
             EmptyView()
         }
     }
 
+    private func watchInRoom() {
+        Task {
+            do throws(FlickError) { try await app.watch.selectMedia(item.id) } catch { app.show(error.message) }
+        }
+    }
+
     /// The Download button (not on tvOS): an icon, its progress while it downloads, and a way to the
     /// downloads once it is done.
-    @ViewBuilder private func downloadButton(_ item: MediaItem) -> some View {
+    @ViewBuilder private var downloadButton: some View {
         #if !os(tvOS)
         let service = app.downloads
-        switch Self.downloadButton(item: item, configured: service?.configured ?? false, forbidden: service?.forbidden ?? false,
-                                   download: service?.download(of: item.id)) {
+        switch DetailView.downloadButton(item: item, configured: service?.configured ?? false, forbidden: service?.forbidden ?? false,
+                                         download: service?.download(of: item.id)) {
         case .hidden:
             EmptyView()
         case .idle:
-            FlickButton(icon: "arrow.down.circle", size: .iconLarge, label: L("Download")) { enqueue(item) }
+            FlickButton(icon: "arrow.down.circle", size: .iconLarge, label: L("Download")) { enqueue() }
         case .progress(let text):
-            FlickButton(text, icon: "arrow.down.circle", size: .lg, label: L("Downloads")) { router.go(Self.downloadsSettings) }
+            FlickButton(text, icon: "arrow.down.circle", size: .lg, label: L("Downloads")) { router.go(DetailView.downloadsSettings) }
         case .done:
             FlickButton(icon: "arrow.down.to.line", size: .iconLarge, label: L("Downloaded: open in Flick Server settings")) {
-                router.go(Self.downloadsSettings)
+                router.go(DetailView.downloadsSettings)
             }
         }
         #endif
     }
 
     #if !os(tvOS)
-    private func enqueue(_ item: MediaItem) {
+    private func enqueue() {
         guard let service = app.downloads else { return }
         Task {
             do throws(FlickError) {
@@ -228,17 +275,6 @@ struct DetailView: View {
         }
     }
     #endif
-
-    // MARK: Children
-
-    @ViewBuilder private func childrenShelf(_ item: MediaItem) -> some View {
-        if let children = model.children {
-            let season = item.kind == .season
-            if !children.isEmpty { Shelf(title: season ? L("Episodes") : L("Titles"), items: children, shape: season ? .thumb : .poster) }
-        } else {
-            CenteredSpinner()
-        }
-    }
 }
 
 // MARK: - Play / Resume (D11)
@@ -310,7 +346,7 @@ extension DetailView {
 
 /// "Media Info": what the server reports about each version of the file.
 /// Port of `TechInfo` in `Detail.tsx`.
-private struct MediaInfo: View {
+struct MediaInfo: View {
     var sources: [MediaSource]
     @Environment(\.metrics) private var metrics
     @State private var index = 0

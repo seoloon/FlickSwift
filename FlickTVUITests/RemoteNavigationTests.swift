@@ -525,8 +525,68 @@ final class RemoteNavigationTests: XCTestCase {
         XCTAssertGreaterThan(focused.frame.minX, picker.frame.maxX, "an episode right of the picker (focus on \(focusedLabel))")
         press(.up)
         XCTAssertTrue(seasons.contains(focusedLabel), "up from a right-hand episode reaches the season picker (focus on \(focusedLabel))")
+        // Chantier 6: the overview sits between the actions and the season tabs, and takes focus.
         press(.up)
-        XCTAssertTrue(actions.contains(focusedLabel), "up from the picker reaches the page's actions (focus on \(focusedLabel))")
+        XCTAssertTrue(focusedLabel.contains("Mark leads a team"), "up from the picker reaches the overview (focus on \(focusedLabel))")
+        press(.up)
+        XCTAssertTrue(actions.contains(focusedLabel), "up from the overview reaches the page's actions (focus on \(focusedLabel))")
+    }
+
+    /// Chantier 6, a film's page: the action row leads with Resume, then the
+    /// round Mark as watched and Favourite; down reaches the overview, Select
+    /// opens the whole text, Back closes it and gives the focus back to it.
+    func testDetailActionsAndOverview() {
+        launch("-FlickDemo", "-FlickDemoDetail")
+        let mark = app.buttons["Mark as watched"]
+        let favourite = app.buttons["Add to favourites"]
+        XCTAssertTrue(mark.waitForExistence(timeout: 15))
+        let resume = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Resume'")).firstMatch
+        sleep(1)
+        XCTAssertTrue(resume.hasFocus, "the page opens on Resume (focus on \(focusedLabel))")
+        XCTAssertLessThan(resume.frame.maxX, mark.frame.minX, "Resume comes before Mark as watched")
+        XCTAssertLessThan(mark.frame.maxX, favourite.frame.minX, "then Favourite")
+        for button in [mark, favourite] {
+            XCTAssertEqual(button.frame.width, button.frame.height, accuracy: 2, "\(button.label) is a round icon button")
+        }
+        shot("chantier6-detail-film")
+        let overview = "As mankind teeters"
+        press(.down)
+        XCTAssertTrue(focusedLabel.contains(overview), "down from the actions reaches the overview (focus on \(focusedLabel))")
+        press(.select)
+        let close = app.buttons["Close"]
+        XCTAssertTrue(close.waitForExistence(timeout: 5), "Select on the overview opens the whole text")
+        shot("chantier6-detail-overview")
+        press(.menu)
+        XCTAssertTrue(close.waitForNonExistence(timeout: 5), "Back closes the dialog")
+        XCTAssertEqual(app.state, .runningForeground, "Back never leaves the app while the dialog is open")
+        sleep(1)
+        XCTAssertTrue(focusedLabel.contains(overview), "focus comes back to the overview (focus on \(focusedLabel))")
+    }
+
+    /// Chantier 6, a series' page: up from an episode reaches the season
+    /// tabs; Select on another tab shows its episodes; down comes back to the row.
+    func testSeriesSeasonTabs() {
+        launch("-FlickDemo", "-FlickDemoSeries")
+        let seasons = ["Season 1", "Season 2", "Season 3"]
+        XCTAssertTrue(app.buttons["Season 3"].waitForExistence(timeout: 15))
+        // Season 2 is open: the first with something left to watch.
+        var trail = [focusedLabel]
+        for _ in 0..<10 where !focusedLabel.hasPrefix("S2 E") { press(.down); trail.append(focusedLabel) }
+        XCTAssertTrue(focusedLabel.hasPrefix("S2 E"), "down reaches the open season's episodes (focus went \(trail))")
+        press(.right)
+        press(.right)
+        press(.up)
+        XCTAssertTrue(seasons.contains(focusedLabel), "up from an episode reaches the season tabs (focus on \(focusedLabel))")
+        for _ in 0..<3 where focusedLabel != "Season 3" { press(.right) }
+        XCTAssertEqual(focusedLabel, "Season 3")
+        press(.select)
+        let episode = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'S3 E1'")).firstMatch
+        XCTAssertTrue(episode.waitForExistence(timeout: 5), "the tab shows its season's episodes")
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'S2 E'")).firstMatch.exists, "only that season's")
+        XCTAssertTrue(app.buttons["Season 3"].isSelected, "the tab is the open one")
+        shot("chantier6-detail-series")
+        press(.down)
+        XCTAssertTrue(focusedLabel.hasPrefix("S3 E"), "down from the tabs comes back to the row, on the new season (focus on \(focusedLabel))")
     }
 
     /// A film's page: Mark as watched turns Resume into Play; the remote's

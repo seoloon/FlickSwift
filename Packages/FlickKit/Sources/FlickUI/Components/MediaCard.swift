@@ -22,11 +22,24 @@ struct MediaCard: View {
     @Environment(AmbientState.self) private var ambient: AmbientState?
     @Environment(\.metrics) private var metrics
     @State private var lifted = false
+    #if os(tvOS)
+    @Environment(\.episodeCaptions) private var episodeCaptions
+    #endif
 
     private var shown: MediaItem { app?.overridden(item) ?? item }
     private var thumb: Bool { shape == .thumb }
-    private var title: String { thumb ? (shown.episode?.seriesTitle ?? shown.title) : shown.title }
+    private var title: String {
+        #if os(tvOS)
+        if episodeCaptions, !Format.episodeLabel(shown).isEmpty { return Format.episodeLabel(shown) }
+        #endif
+        return thumb ? (shown.episode?.seriesTitle ?? shown.title) : shown.title
+    }
     private var subtitle: String {
+        #if os(tvOS)
+        if episodeCaptions, !Format.episodeLabel(shown).isEmpty {
+            return [shown.title, Format.runtime(ms: shown.runtimeMs)].filter { !$0.isEmpty }.joined(separator: " · ")
+        }
+        #endif
         if shown.episode != nil { return "\(Format.episodeLabel(shown)) · \(shown.title)" }
         return shown.year.map(String.init) ?? ""
     }
@@ -53,6 +66,13 @@ struct MediaCard: View {
         router?.go(.item(item.id, section: router?.section ?? ""))
     }
 }
+
+#if os(tvOS)
+extension EnvironmentValues {
+    /// A series' episode shelf: the card reads "S1 E3", then the title and the runtime (no series name).
+    @Entry var episodeCaptions = false
+}
+#endif
 
 /// Draws the card; the button only reports presses.
 private struct CardStyle: ButtonStyle {
