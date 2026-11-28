@@ -174,6 +174,10 @@ public final class AppModel {
     @ObservationIgnored private var pendingNetwork: Task<Void, Never>?
     /// The network policy the live `HTTPClient` was built from: what the UI must show.
     @ObservationIgnored private var appliedNetwork: NetworkSettings
+    /// "Accept self-signed certificates" for the connections `HTTPClient`
+    /// does not make: the watch rooms' WebSocket (the downloads read
+    /// `URLSessionTransport.trust`, the system player its options).
+    @ObservationIgnored let serverTrust = TrustPolicy()
     @ObservationIgnored private var reverting = false
     /// Set while the active profile's settings are taken in: applied, not saved.
     @ObservationIgnored private var adopting = false
@@ -264,6 +268,10 @@ public final class AppModel {
         // Start in Flick Frame: the launch intro covers, held, until the
         // window has gone full screen (`start`), as the desktop's `main.tsx`.
         if self.settings.general.startInMaxiFrame && FrameMode.available { intro.hold() }
+        serverTrust.trustAnyServer = self.settings.network.allowInvalidCertificates
+        #if !os(tvOS)
+        URLSessionTransport.trust.trustAnyServer = self.settings.network.allowInvalidCertificates
+        #endif
     }
 
     /// The app's one playback session (D8), built on first use: a playback
@@ -771,6 +779,10 @@ public final class AppModel {
             return
         }
         appliedNetwork = settings.network
+        serverTrust.trustAnyServer = settings.network.allowInvalidCertificates
+        #if !os(tvOS)
+        URLSessionTransport.trust.trustAnyServer = settings.network.allowInvalidCertificates
+        #endif
         http = client
         enqueue { [images, registry, people] in
             await images.setHTTP(client)

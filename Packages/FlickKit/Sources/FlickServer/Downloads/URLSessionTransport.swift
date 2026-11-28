@@ -22,6 +22,9 @@ public final class URLSessionTransport: NSObject, SegmentTransport, URLSessionDo
     public static let identifier = "com.seoloon.flick.downloads"
     private static let log = Logger(subsystem: "com.seoloon.flick", category: "flickdd")
     private static let instance = Mutex<URLSessionTransport?>(nil)
+    /// "Accept self-signed certificates", for the segments: the app sets it
+    /// at launch and whenever the setting changes (one transport per process).
+    public static let trust = TrustPolicy()
 
     private typealias Waiter = CheckedContinuation<Result<SegmentResult, DownloadFailure>, Never>
 
@@ -205,6 +208,16 @@ public final class URLSessionTransport: NSObject, SegmentTransport, URLSessionDo
         Self.log.notice("a segment request failed (URLError \(code.rawValue, privacy: .public)): \(url, privacy: .private)")
         // `timeoutIntervalForRequest`: 20 s without a byte.
         deliver(key, .failure(code == .timedOut ? .stalled : .network("URLError \(code.rawValue)")))
+    }
+
+    /// A server's certificate: checked by the system unless the person
+    /// accepts self-signed ones (`trust`), as `HTTPClient` does.
+    public func urlSession(_ session: URLSession, didReceive challenge: URLAuthenticationChallenge) async -> (URLSession.AuthChallengeDisposition, URLCredential?) {
+        Self.trust.answer(challenge) ?? (.performDefaultHandling, nil)
+    }
+
+    public func urlSession(_ session: URLSession, task: URLSessionTask, didReceive challenge: URLAuthenticationChallenge) async -> (URLSession.AuthChallengeDisposition, URLCredential?) {
+        Self.trust.answer(challenge) ?? (.performDefaultHandling, nil)
     }
 
     #if os(iOS)

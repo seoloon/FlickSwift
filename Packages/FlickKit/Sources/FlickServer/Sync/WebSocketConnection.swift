@@ -1,5 +1,6 @@
 import Foundation
 import Synchronization
+import FlickNet
 
 /// The real WebSocket (D-C5-8): `URLSessionWebSocketTask` with the Bearer
 /// token on the upgrade request. Port of `connect` in
@@ -10,16 +11,19 @@ public struct WebSocketConnection: SyncSocketFactory {
     static let handshakeTimeout: Duration = .seconds(10)
 
     private let session: URLSession
+    /// "Accept self-signed certificates", read at each connection.
+    private let trust: TrustPolicy
 
-    public init(session: URLSession = .shared) {
+    public init(session: URLSession = .shared, trust: TrustPolicy = TrustPolicy()) {
         self.session = session
+        self.trust = trust
     }
 
     public func connect(_ url: URL, token: String) async throws(ConnectFailure) -> any SyncSocket {
         var request = URLRequest(url: url)
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         let task = session.webSocketTask(with: request)
-        let watcher = SocketWatcher()
+        let watcher = SocketWatcher(trust: trust)
         task.delegate = watcher
         // nil: no answer in time (or the attempt was cancelled).
         let opened: Bool? = await withTaskGroup(of: Bool?.self) { group in
@@ -104,6 +108,18 @@ final class SocketWatcher: NSObject, URLSessionWebSocketDelegate, Sendable {
     }
 
     private let state = Mutex(State())
+    private let trust: TrustPolicy
+
+    init(trust: TrustPolicy = TrustPolicy()) {
+        self.trust = trust
+    }
+
+    /// The upgrade request's server certificate: checked by the system
+    /// unless the person accepts self-signed ones (the shared session has
+    /// no delegate, so the task's answers this challenge).
+    func urlSession(_ session: URLSession, task: URLSessionTask, didReceive challenge: URLAuthenticationChallenge) async -> (URLSession.AuthChallengeDisposition, URLCredential?) {
+        trust.answer(challenge) ?? (.performDefaultHandling, nil)
+    }
 
     var closeCode: Int? { state.withLock { $0.closeCode } }
 

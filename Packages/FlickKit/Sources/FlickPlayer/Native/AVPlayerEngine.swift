@@ -102,10 +102,15 @@ public final class AVPlayerEngine: PlayerEngine {
             log.notice("ignoring \(load.target.externalSubtitles.count, privacy: .public) external subtitle file(s): the system player does not side-load them")
         }
         let asset = AVURLAsset(url: load.target.tokenizedURL)
+        // "Accept self-signed certificates": AVFoundation asks the asset's
+        // resource loader about a server's certificate (mpv has its own option).
+        let trust = load.settings.network.allowInvalidCertificates ? SelfSignedLoader(trust: TrustPolicy(trustAnyServer: true)) : nil
+        if let trust { asset.resourceLoader.setDelegate(trust, queue: SelfSignedLoader.queue) }
         let item = AVPlayerItem(asset: asset)
         item.textStyleRules = NativeTextStyle.rules(load.settings.subtitles, pip: pip)
         settings = load.settings
         let title = NativeTitle(asset: asset, item: item, load: load)
+        title.trust = trust
         self.title = title
         observe(title)
         player.pause()
@@ -673,6 +678,8 @@ final class NativeTitle {
     var notifications: [NSObjectProtocol] = []
     var loading: Task<Void, Never>?
     var audioRefresh: Task<Void, Never>?
+    /// The asset's resource loader delegate (held here: the loader keeps it weakly).
+    var trust: SelfSignedLoader?
 
     var ready = false
     /// `NativeMedia.load` has answered (groups, formats, chapters).
@@ -717,5 +724,25 @@ final class NativeTitle {
         loading?.cancel()
         audioRefresh?.cancel()
         videoRead?.cancel()
+    }
+}
+
+/// Answers the server certificate challenges of an AVPlayer asset when the
+/// person accepts self-signed certificates; anything else is AVFoundation's.
+/// An AirPlay receiver fetches the stream itself and checks it on its own.
+final class SelfSignedLoader: NSObject, AVAssetResourceLoaderDelegate, Sendable {
+    static let queue = DispatchQueue(label: "com.seoloon.flick.avplayer.trust")
+    let trust: TrustPolicy
+
+    init(trust: TrustPolicy) {
+        self.trust = trust
+    }
+
+    func resourceLoader(_ resourceLoader: AVAssetResourceLoader,
+                        shouldWaitForResponseTo authenticationChallenge: URLAuthenticationChallenge) -> Bool {
+        guard let (disposition, credential) = trust.answer(authenticationChallenge),
+              disposition == .useCredential, let credential else { return false }
+        authenticationChallenge.sender?.use(credential, for: authenticationChallenge)
+        return true
     }
 }

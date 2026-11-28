@@ -61,9 +61,9 @@ public final class WatchHub {
 
     /// `sockets` and `clock`: the real WebSocket and time, or a scripted
     /// server and a manual clock (tests).
-    init(app: AppModel, sockets: any SyncSocketFactory = WebSocketConnection(), clock: any Clock<Duration> = ContinuousClock()) {
+    init(app: AppModel, sockets: (any SyncSocketFactory)? = nil, clock: any Clock<Duration> = ContinuousClock()) {
         self.app = app
-        self.sockets = sockets
+        self.sockets = sockets ?? WebSocketConnection(trust: app.serverTrust)
         self.clock = clock
         playback = RoomPlayback(app: app, clock: clock)
         playback.onOpenRequest = { [weak self] item in self?.openRequest = item }

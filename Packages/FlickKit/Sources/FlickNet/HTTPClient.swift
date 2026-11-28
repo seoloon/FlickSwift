@@ -257,9 +257,7 @@ final class PolicyDelegate: NSObject, URLSessionTaskDelegate, Sendable {
 
     private func answer(_ challenge: URLAuthenticationChallenge) -> (URLSession.AuthChallengeDisposition, URLCredential?) {
         let space = challenge.protectionSpace
-        if trustAnyServer, space.authenticationMethod == NSURLAuthenticationMethodServerTrust, let trust = space.serverTrust {
-            return (.useCredential, URLCredential(trust: trust))
-        }
+        if let trusted = TrustPolicy.answer(challenge, trustAnyServer: trustAnyServer) { return trusted }
         if let proxyCredential, space.isProxy(), challenge.previousFailureCount == 0 {
             return (.useCredential, proxyCredential)
         }

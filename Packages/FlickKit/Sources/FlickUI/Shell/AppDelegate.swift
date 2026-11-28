@@ -59,7 +59,10 @@ public final class FlickAppDelegate: NSObject, UIApplicationDelegate {
             return
         }
         URLSessionTransport.handleEvents(completionHandler)
-        let cellular = (try? Store(paths: paths))?.loadSettings().downloads.cellular ?? false
+        let settings = (try? Store(paths: paths))?.loadSettings()
+        let cellular = settings?.downloads.cellular ?? false
+        // A launch just for these events: the segments' servers may have their own certificate.
+        URLSessionTransport.trust.trustAnyServer = settings?.network.allowInvalidCertificates ?? false
         _ = URLSessionTransport.shared(directory: directory, cellular: cellular)
         // A launch made just for these events builds the app model: its downloads take what
         // arrived and ask for the next segments before the handler lets the app sleep again.
