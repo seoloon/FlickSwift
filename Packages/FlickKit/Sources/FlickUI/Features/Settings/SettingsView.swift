@@ -164,13 +164,24 @@ struct SettingsView: View {
             guard draft != nil, wide else { return }
             focusFlickServer = true
             Task { @MainActor in
-                // Should the app not go inactive (no prompt), or tvOS restore its focus after `.active`.
+                // Should the app not go inactive (no prompt).
+                try? await Task.sleep(for: .seconds(1))
+                landOnFlickServer()
+                // Safety: the link's wait ends even if `.active` never comes.
+                try? await Task.sleep(for: .seconds(4))
+                focusFlickServer = false
+            }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active, focusFlickServer else { return }
+            landOnFlickServer()
+            Task { @MainActor in
+                // Once more, should tvOS give its focus back after `.active`; then the wait is over.
                 try? await Task.sleep(for: .seconds(1))
                 landOnFlickServer()
                 focusFlickServer = false
             }
         }
-        .onChange(of: scenePhase) { _, phase in if phase == .active { landOnFlickServer() } }
         #endif
         #if DEBUG
         .task {
@@ -189,8 +200,10 @@ struct SettingsView: View {
     }
 
     #if os(tvOS)
+    /// Only from another entry of the column (where tvOS puts the focus back):
+    /// focus in the Flick Server pane (`sectionFocus == nil`) or already on it stays put.
     private func landOnFlickServer() {
-        guard focusFlickServer, current == .flickserver else { return }
+        guard focusFlickServer, current == .flickserver, let at = sectionFocus, at != .flickserver else { return }
         sectionFocus = .flickserver
         // `@FocusState` is refused once the page moved (HANDOFF §4): the default focus (`SectionListFocus`) is the open section.
         Task { @MainActor in

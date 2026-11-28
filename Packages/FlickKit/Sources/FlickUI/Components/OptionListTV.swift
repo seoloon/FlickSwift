@@ -27,12 +27,11 @@ struct OptionListTV<T: Hashable>: View {
                 RowShell(label: option.label, action: {
                     selection = option.value
                     close()
-                }) { _ in
+                }, takesFocus: checked) { _ in
                     Image(systemName: "checkmark")
                         .font(.flick(size: 15, weight: .semibold))
                         .opacity(checked ? 1 : 0)
                 }
-                .takesRemoteFocusOnAppear(checked)
                 .accessibilityAddTraits(checked ? .isSelected : [])
             }
         }

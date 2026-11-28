@@ -66,6 +66,8 @@ struct RowShell<Trailing: View>: View {
     var action: (() -> Void)?
     /// Left / right while focused.
     var onArrow: ((Int) -> Void)?
+    /// Takes the remote's focus when it appears (the checked choice of `OptionListTV`).
+    var takesFocus = false
     @ViewBuilder var trailing: (_ focused: Bool) -> Trailing
 
     var body: some View {
@@ -74,7 +76,8 @@ struct RowShell<Trailing: View>: View {
             // Inside the spatial target: it reads whether the target is focused.
             .modifier(ArrowKeys(onArrow: onArrow))
             .flickFocusable { action?() }
-            .remembersRemoteFocus()
+            // `remembersRemoteFocus()` when `takesFocus` is false.
+            .takesRemoteFocusOnAppear(takesFocus)
             .accessibilityLabel(label)
             .accessibilityHint(hint ?? "")
     }
