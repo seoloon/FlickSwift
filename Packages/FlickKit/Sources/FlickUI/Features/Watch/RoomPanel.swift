@@ -90,13 +90,16 @@ extension AppModel {
     func copyRoomCode(_ text: String) {
         #if os(macOS)
         NSPasteboard.general.clearContents()
-        let ok = NSPasteboard.general.setString(text, forType: .string)
+        if NSPasteboard.general.setString(text, forType: .string) {
+            show(L("Room code copied"))
+        } else {
+            show(FlickCode.uiClipboard.tag(L("Couldn't copy the code")))
+        }
         #elseif os(iOS)
         UIPasteboard.general.string = text
-        let ok = true
+        show(L("Room code copied"))
         #else
-        let ok = false
+        show(FlickCode.uiClipboard.tag(L("Couldn't copy the code")))
         #endif
-        show(ok ? L("Room code copied") : FlickCode.uiClipboard.tag(L("Couldn't copy the code")))
     }
 }
