@@ -3,6 +3,15 @@ import SwiftUI
 /// The sidebar's width curve (`duration-500 ease-[cubic-bezier(0.32,0.72,0,1)]`).
 let sidebarCurve = Animation.timingCurve(0.32, 0.72, 0, 1, duration: 0.5)
 
+extension AppModel {
+    /// The sidebar's collapse button and View › Toggle Sidebar: it glides to its other width.
+    func toggleSidebar(reduceMotion: Bool) {
+        withAnimation(Motion.reduced(sidebarCurve, intensity: settings.appearance.animationIntensity, reduceMotion: reduceMotion)) {
+            sidebarCollapsed.toggle()
+        }
+    }
+}
+
 /// Desktop navigation (macOS, iPad): a floating glass sidebar over the
 /// artwork. Collapsed, it is exactly wide enough to centre the icons, which
 /// therefore never move; the wordmark is clipped to its mark.

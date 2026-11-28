@@ -134,17 +134,4 @@ struct HidesIdleCursor: ViewModifier {
             .onDisappear { NSCursor.setHiddenUntilMouseMoves(false) }
     }
 }
-
-/// The menu bar's View › Flick Frame (⇧⌘F): the desktop's Menu key, which
-/// Apple keyboards lack. Installed by the app (`FlickApp`).
-public struct FrameCommands: Commands {
-    public init() {}
-
-    public var body: some Commands {
-        CommandGroup(after: .toolbar) {
-            Button(L("Flick Frame")) { Task { await AppModel.shared.toggleFrame() } }
-                .keyboardShortcut("f", modifiers: [.shift, .command])
-        }
-    }
-}
 #endif

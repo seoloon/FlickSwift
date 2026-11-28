@@ -70,6 +70,10 @@ struct FlickButton: View {
         .tint(.white)
         .flickFocusable(activate: action)
         .accessibilityLabel(label ?? title ?? "")
+        #if os(macOS)
+        // An icon without its title says what it does on hover.
+        .help(Text(verbatim: size.isIcon || title == nil ? label ?? "" : ""))
+        #endif
     }
 
     /// Across the width it is offered: Play on the iPhone title page (`DetailPhone`).

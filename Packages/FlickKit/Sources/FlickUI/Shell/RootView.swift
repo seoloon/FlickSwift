@@ -94,6 +94,8 @@ public struct RootView: View {
         }
         .environment(app)
         .environment(router)
+        // The menus act on the active window (`FlickCommands`).
+        .focusedSceneValue(\.windowRouter, router)
         .environment(app.ambient)
         .environment(app.registry)
         .environment(\.imageLoader, app.images)

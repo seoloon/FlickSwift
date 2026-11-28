@@ -138,12 +138,10 @@ private struct ClipUnderPlayer: Shape {
 private struct DesktopShell: View {
     @Environment(AppModel.self) private var app
     @Environment(Router.self) private var router
-    @Environment(\.animationIntensity) private var intensity
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// Per device, like the desktop's localStorage.
-    @AppStorage("sidebar.collapsed") private var collapsed = false
 
     var body: some View {
+        let collapsed = app.sidebarCollapsed
         let base = Metrics.desktop(app.settings.appearance.density)
         var metrics = base
         metrics.contentLeft = collapsed ? base.sidebarCollapsedWidth : base.sidebarWidth
@@ -164,7 +162,7 @@ private struct DesktopShell: View {
             #endif
             Sidebar(items: app.navItems, section: router.section, collapsed: collapsed,
                     go: { router.go($0.route) },
-                    toggle: { withAnimation(Motion.reduced(sidebarCurve, intensity: intensity, reduceMotion: reduceMotion)) { collapsed.toggle() } },
+                    toggle: { app.toggleSidebar(reduceMotion: reduceMotion) },
                     enterFrame: { Task { await app.toggleFrame() } })
                 #if os(macOS)
                 .ignoresSafeArea()
@@ -610,7 +608,7 @@ private struct LibraryByID: View {
 
 // MARK: Back and toasts
 
-/// Back from the keyboard (Escape, ⌘[) and the Siri Remote (Menu). On tvOS
+/// Back from the keyboard (Escape; ⌘[ is Go › Back) and the Siri Remote (Menu). On tvOS
 /// Menu at the top level is left to the system, which leaves the app.
 /// While the player is open, it reads Back itself (`PlayerScreen`).
 private struct BackCommands: ViewModifier {
@@ -633,8 +631,8 @@ private struct BackCommands: ViewModifier {
     #if !os(tvOS)
     private var keys: some View {
         Group {
+            // ⌘[ is Go › Back (`FlickCommands`).
             Button(L("Back")) { router.back() }.keyboardShortcut(.cancelAction)
-            Button(L("Back")) { router.back() }.keyboardShortcut("[", modifiers: .command)
         }
         .focusable(false)
         .opacity(0)

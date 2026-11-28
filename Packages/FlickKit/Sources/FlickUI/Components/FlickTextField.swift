@@ -39,6 +39,8 @@ struct FlickTextField: View {
             field
                 .textFieldStyle(.plain)
                 .focused($focused)
+                // The menus' Playback keys stay off while typing (`Shortcuts.playbackEnabled`).
+                .focusedValue(\.textEditing, focused)
                 .autocorrectionDisabled()
                 #if os(iOS)
                 .textInputAutocapitalization(.never)

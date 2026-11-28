@@ -2331,6 +2331,9 @@
     "(you)" : {
 
     },
+    "About Flick" : {
+
+    },
     "Chat" : {
 
     },
@@ -2364,6 +2367,9 @@
     "Everyone plays from their own server, in sync." : {
 
     },
+    "Go" : {
+
+    },
     "Host" : {
 
     },
@@ -2376,10 +2382,16 @@
     "Leave" : {
 
     },
+    "Licences: Settings › Advanced" : {
+
+    },
     "Lost the connection to the room. You can rejoin it." : {
 
     },
     "Message" : {
+
+    },
+    "Mini Player" : {
 
     },
     "No messages yet." : {
@@ -2412,6 +2424,9 @@
     "Paused" : {
 
     },
+    "Play/Pause" : {
+
+    },
     "Reconnecting…" : {
 
     },
@@ -2433,16 +2448,34 @@
     "Set Up" : {
 
     },
+    "Settings…" : {
+
+    },
     "Share this code. Everyone watches from their own server." : {
 
     },
     "Shared title" : {
 
     },
+    "Skip Back 10 Seconds" : {
+
+    },
+    "Skip Forward 10 Seconds" : {
+
+    },
     "The room expired." : {
 
     },
     "The room was closed." : {
+
+    },
+    "Toggle Sidebar" : {
+
+    },
+    "Volume Down" : {
+
+    },
+    "Volume Up" : {
 
     },
     "Waiting" : {

@@ -18,8 +18,14 @@ struct FlickApp: App {
         }
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1440, height: 900)
-        // View › Flick Frame (⇧⌘F).
-        .commands { FrameCommands() }
+        // Settings, About, Go, View, Playback and Help.
+        .commands { FlickCommands() }
+        #elseif os(iOS)
+        WindowGroup {
+            RootView()
+        }
+        // The same menus in iPadOS's menu bar and its ⌘ list (no About, no Mini Player).
+        .commands { FlickCommands() }
         #else
         WindowGroup {
             RootView()

@@ -155,6 +155,11 @@ public final class AppModel {
     /// Flick Frame is on (macOS, iPad: `toggleFrame`). tvOS is always in it
     /// (`Shell`), whatever this says.
     private(set) var frame = false
+    /// The desktop sidebar shows its icons only (`DesktopShell`, View ›
+    /// Toggle Sidebar). Per device, like the desktop's localStorage.
+    var sidebarCollapsed = UserDefaults.standard.bool(forKey: "sidebar.collapsed") {
+        didSet { UserDefaults.standard.set(sidebarCollapsed, forKey: "sidebar.collapsed") }
+    }
     /// What entering and leaving Flick Frame does to the window (a stand-in in tests).
     @ObservationIgnored var frameWindow = FrameWindow.system
     /// Flick Frame is being entered: a second press meanwhile starts no second intro.

@@ -48,6 +48,8 @@ struct PlayerScreen: View {
         }
         .onAppear(perform: open)
         .onDisappear(perform: close)
+        // Playback in the menu bar (`FlickCommands`).
+        .focusedSceneValue(\.playerModel, model)
     }
 
     private func open() {
