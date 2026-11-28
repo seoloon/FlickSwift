@@ -205,27 +205,9 @@ private struct PhoneShell: View {
                         .padding(.horizontal, 16)
                         .padding(.bottom, 4)
                 }
-                .overlay(alignment: .leading) { EdgeSwipeBack() }
         }
         .modifier(ProfileSwitcherHost(opening: .above))
         .environment(\.metrics, .phone)
-    }
-}
-
-/// A swipe from the left edge goes back, as in a navigation stack.
-private struct EdgeSwipeBack: View {
-    @Environment(Router.self) private var router
-
-    var body: some View {
-        if router.hasAppHistory {
-            Color.clear
-                .frame(width: 20)
-                .contentShape(Rectangle())
-                .gesture(DragGesture(minimumDistance: 12).onEnded { drag in
-                    if drag.translation.width > 80, abs(drag.translation.height) < drag.translation.width { router.back() }
-                })
-                .accessibilityHidden(true)
-        }
     }
 }
 #endif
@@ -250,11 +232,22 @@ struct WindowDragStrip: View {
 /// The history, drawn as a stack: every entry stays alive (scroll position
 /// and loaded content survive Back), only the top one shows. A new screen
 /// rises 10 pt into place (`enter`), without fading, as on the desktop.
+/// iPhone and iPad: a swipe from the left edge drags the top page away and
+/// uncovers the one below it (`BackSwipe`).
 struct RouteStack: View {
     @Environment(AppModel.self) private var app
     @Environment(Router.self) private var router
     @Environment(\.animationIntensity) private var intensity
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    #if os(iOS)
+    /// How far the top page follows the finger (0 at rest).
+    @State private var swipe: CGFloat = 0
+    @State private var width: CGFloat = 0
+    /// The page is leaving: a second swipe waits, so each goes back one page only.
+    @State private var settling = false
+    /// Resets when the touch ends or is cancelled (no `onEnded` then).
+    @GestureState private var dragging = false
+    #endif
 
     private struct Entry: Hashable, Identifiable {
         var index: Int
@@ -269,7 +262,10 @@ struct RouteStack: View {
             ForEach(entries) { entry in
                 let isTop = entry.index == top
                 RouteScreen(route: entry.route)
-                    .opacity(isTop ? 1 : 0)
+                    .opacity(opacity(entry.index, top: top))
+                    #if os(iOS)
+                    .offset(x: shift(entry.index, top: top))
+                    #endif
                     .animation(nil, value: isTop)
                     .allowsHitTesting(isTop)
                     .disabled(!isTop)
@@ -281,12 +277,88 @@ struct RouteStack: View {
             }
         }
         .animation(Motion.reduced(Motion.enter, intensity: intensity, reduceMotion: reduceMotion), value: entries)
+        #if os(iOS)
+        .overlay(alignment: .leading) { backEdge }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .onChange(of: dragging) { _, now in
+            if !now, !settling, swipe > 0 { settle(back: false) }
+        }
+        #endif
         // A new profile in use: every screen is built afresh (nothing the
         // previous one loaded survives in a screen's state), unless this
         // window stays on Settings › Profiles (`AppModel.keepsPlace`).
         .id(router.epoch)
         .modifier(ProfileSwitchFade())
     }
+
+    /// Only the top page shows, and the one below it while a swipe uncovers it.
+    private func opacity(_ index: Int, top: Int) -> Double {
+        if index == top { return 1 }
+        #if os(iOS)
+        if index == top - 1 { return Double(BackSwipe.progress(translation: swipe, width: width)) }
+        #endif
+        return 0
+    }
+
+    #if os(iOS)
+    /// The top page follows the finger; the one below comes from −30 % of the width.
+    private func shift(_ index: Int, top: Int) -> CGFloat {
+        guard swipe > 0 else { return 0 }
+        if index == top { return swipe }
+        if index == top - 1 { return -0.3 * width * (1 - BackSwipe.progress(translation: swipe, width: width)) }
+        return 0
+    }
+
+    /// The 20 pt band at the left edge: touches further in (shelves) keep their scrolls.
+    /// Not on the root page, under a dialog or under the player.
+    @ViewBuilder private var backEdge: some View {
+        let canGoBack = router.hasAppHistory && router.dialog == nil && router.player == nil
+        if canGoBack {
+            Color.clear
+                .frame(width: BackSwipe.edge)
+                .contentShape(Rectangle())
+                .gesture(backGesture(canGoBack: canGoBack))
+                .accessibilityHidden(true)
+        }
+    }
+
+    private func backGesture(canGoBack: Bool) -> some Gesture {
+        DragGesture(minimumDistance: 10)
+            .updating($dragging) { _, state, _ in state = true }
+            .onChanged { drag in
+                guard !settling, BackSwipe.starts(at: drag.startLocation.x, canGoBack: canGoBack) else { return }
+                swipe = max(0, drag.translation.width)
+            }
+            .onEnded { drag in
+                guard !settling, BackSwipe.starts(at: drag.startLocation.x, canGoBack: canGoBack),
+                      drag.translation.width > 0 else { return }
+                settle(back: BackSwipe.commits(translation: drag.translation.width, velocity: drag.velocity.width, width: width))
+            }
+    }
+
+    /// Back: the page slides out, then the stack drops it; otherwise it slides back, the stack untouched.
+    private func settle(back: Bool) {
+        let animation = Motion.reduced(Motion.panel, intensity: intensity, reduceMotion: reduceMotion)
+        guard back else {
+            withAnimation(animation) { swipe = 0 }
+            return
+        }
+        let leaving = router.current
+        let finish = {
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction) {
+                // A tap elsewhere may have navigated meanwhile: then nothing is dropped.
+                if router.current == leaving { router.back() }
+                swipe = 0
+            }
+            settling = false
+        }
+        guard let animation else { return finish() }
+        settling = true
+        withAnimation(animation) { swipe = width } completion: { finish() }
+    }
+    #endif
 }
 
 /// One route's screen.
