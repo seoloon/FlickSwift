@@ -49,13 +49,20 @@ extension PlayerModel {
         if miniPlayer { return handleInMiniPlayer(key) }
         let wasHidden = !chrome
         poke()
-        if scrub != nil {
-            switch key {
-            case .activate: commitScrub(); return .handled
-            case .back: cancelScrub(); return .handled
-            // A sideways swipe may also come as a move: it never seeks on its own.
-            case .move(.left), .move(.right): return .handled
-            default: break
+        if let preview = scrub {
+            // A finger that only drifted while clicking is no swipe: drop the
+            // preview and let the click act as usual (±10 s, play / pause).
+            let drifted = abs(preview.targetMs - preview.originMs) < PlaybackFlow.seekStepMs
+            if drifted, key == .activate || key == .move(.left) || key == .move(.right) {
+                cancelScrub()
+            } else {
+                switch key {
+                case .activate: commitScrub(); return .handled
+                case .back: cancelScrub(); return .handled
+                // A sideways swipe may also come as a move: it never seeks on its own.
+                case .move(.left), .move(.right): return .handled
+                default: break
+                }
             }
         }
         // Back closes the room card first; Play / Pause always passes.

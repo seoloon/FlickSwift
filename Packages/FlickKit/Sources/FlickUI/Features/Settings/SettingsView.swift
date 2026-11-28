@@ -205,7 +205,7 @@ struct SettingsView: View {
     private func landOnFlickServer() {
         guard focusFlickServer, current == .flickserver, let at = sectionFocus, at != .flickserver else { return }
         sectionFocus = .flickserver
-        // `@FocusState` is refused once the page moved (HANDOFF §4): the default focus (`SectionListFocus`) is the open section.
+        // `@FocusState` is refused once the page moved (HANDOFF §4): the default focus (`tvEntersOnFirst`) is the open section.
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(100))
             if sectionFocus != .flickserver { resetFocus(in: focusScope) }
@@ -265,7 +265,7 @@ struct SettingsView: View {
                     VStack(spacing: 2) {
                         ForEach(visibleSections, id: \.self) { item in
                             SectionButton(title: item.title, active: current == item) { open(item) }
-                                .modifier(SectionFocusTag(focus: $sectionFocus, section: item))
+                                .tvFocusTag($sectionFocus, item)
                         }
                     }
                     .padding(.vertical, 2)
@@ -277,8 +277,7 @@ struct SettingsView: View {
             .padding(.top, metrics.pageTop)
             // Two columns the remote moves between whatever the heights: left
             // lands on the open section, right on the section's content.
-            .tvFocusSection()
-            .modifier(SectionListFocus(focus: $sectionFocus, current: current))
+            .tvEntersOnFirst($sectionFocus, current)
             pane(for: current, back: nil)
                 .tvFocusSection()
         }
@@ -286,8 +285,7 @@ struct SettingsView: View {
         // gear sits far right, past the rows) comes in, on the open section
         // of the column rather than whichever row lies under the gear.
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .tvFocusSection()
-        .modifier(SectionListFocus(focus: $sectionFocus, current: current))
+        .tvEntersOnFirst($sectionFocus, current)
         #if os(tvOS)
         .focusScope(focusScope)
         #endif
@@ -326,35 +324,6 @@ struct SettingsView: View {
                 SettingsRows(section: item, tab: tab, showLicences: { licences = true }, open: { open($0) })
             }
         }
-    }
-}
-
-/// tvOS: moving into the sections column lands on the open section, not on
-/// whichever entry happens to sit level with the control left.
-private struct SectionListFocus: ViewModifier {
-    var focus: FocusState<SettingsSection?>.Binding
-    var current: SettingsSection
-
-    func body(content: Content) -> some View {
-        #if os(tvOS)
-        content.defaultFocus(focus, current, priority: .userInitiated)
-        #else
-        content
-        #endif
-    }
-}
-
-/// tvOS: ties a section's entry to `SectionListFocus`.
-private struct SectionFocusTag: ViewModifier {
-    var focus: FocusState<SettingsSection?>.Binding
-    var section: SettingsSection
-
-    func body(content: Content) -> some View {
-        #if os(tvOS)
-        content.focused(focus, equals: section)
-        #else
-        content
-        #endif
     }
 }
 

@@ -25,6 +25,8 @@ struct SeasonTabsTV: View {
         .scrollIndicators(.hidden)
         .scrollClipDisabled()
         .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(L("Seasons"))
         // The whole width: up from any episode reaches the tabs.
         .tvFocusSection()
     }

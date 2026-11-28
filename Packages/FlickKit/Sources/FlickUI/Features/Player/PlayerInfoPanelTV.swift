@@ -113,6 +113,8 @@ struct PlayerInfoPanelTV: View {
     // MARK: Info
 
     @ViewBuilder private var info: some View {
+        // Scrolls line by line: each paragraph of the overview takes focus (`readableLine`).
+        ScrollView {
         VStack(alignment: .leading, spacing: 8.ui) {
             if let item = model.item {
                 Text(item.episode.flatMap(\.seriesTitle) ?? item.title)
@@ -125,11 +127,13 @@ struct PlayerInfoPanelTV: View {
                         .lineLimit(1)
                 }
                 if let overview = item.overview, !overview.isEmpty {
-                    Text(overview)
-                        .font(.flick(size: 18))
-                        .lineSpacing(4.ui)
-                        .foregroundStyle(.white.opacity(0.8))
-                        .lineLimit(4)
+                    ForEach(Array(overview.split(whereSeparator: \.isNewline).enumerated()), id: \.offset) { _, paragraph in
+                        Text(paragraph)
+                            .font(.flick(size: 18))
+                            .lineSpacing(4.ui)
+                            .foregroundStyle(.white.opacity(0.8))
+                            .readableLine()
+                    }
                 }
             }
             if let duration = model.timeline.durationMs, duration > 0 {
@@ -139,7 +143,8 @@ struct PlayerInfoPanelTV: View {
             }
         }
         .padding(.horizontal, 12.ui)
-        .accessibilityElement(children: .combine)
+        }
+        .scrollIndicators(.hidden)
     }
 
     // MARK: Playback

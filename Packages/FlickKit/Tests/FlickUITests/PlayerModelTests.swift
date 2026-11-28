@@ -856,6 +856,30 @@ import AppKit
         #expect(f.model.menuPage == .root, "a menu opened again starts on its root")
     }
 
+    /// A finger that drifted a little while clicking (a 6 s preview) is no
+    /// swipe: the edge click still steps 10 s and the centre click pauses.
+    @Test func aTinyDriftLeavesTheClicksAlone() async throws {
+        let f = try fixture()
+        await started(f)
+        await play(f, at: 100_000)
+        f.model.beginScrub()
+        f.model.moveScrub(dx: 0.04)
+        #expect(f.model.scrub != nil)
+        var sent = f.engine.commands.count
+        #expect(f.model.handle(.move(.right), onTimeline: true) == .handled)
+        #expect(f.model.scrub == nil)
+        #expect(f.engine.commands.count == sent + 1)
+        #expect(f.engine.commands.last == .seekRelative(ms: PlaybackFlow.seekStepMs))
+
+        f.model.beginScrub()
+        f.model.moveScrub(dx: 0.04)
+        sent = f.engine.commands.count
+        #expect(f.model.handle(.activate, onTimeline: true) == .handled)
+        #expect(f.model.scrub == nil)
+        #expect(f.engine.commands.last == .togglePause)
+        #expect(f.engine.commands.count == sent + 1, "play / pause, no seek")
+    }
+
     /// tvOS's swipe preview (`scrub`): Back drops it before anything else,
     /// without seeking (the player stays open); select seeks to its target
     /// as any seek does (`seek(to:)`: in a room, the room hears it).
