@@ -94,7 +94,8 @@ import FlickTestSupport
     @Test func aRefusedToggleGoesBackToTheLatestCopyNotTheOneAtToggleTime() async throws {
         let f = try await fixture { Self.movie($0, position: 600_000) }
         await f.model.load()
-        f.provider.configure { $0.delay = .milliseconds(200); $0.error = .network("down") }
+        // Long enough for the reload below to happen while the toggle is on its way, even on a busy machine.
+        f.provider.configure { $0.delay = .seconds(1); $0.error = .network("down") }
         let toggle = Task { await f.model.togglePlayed() }
         while f.provider.callCount("setPlayed") == 0 { await Task.yield() }
         // Meanwhile the title was watched further on another device, and the page reloads.
