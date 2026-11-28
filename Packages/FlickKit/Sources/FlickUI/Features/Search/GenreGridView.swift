@@ -28,7 +28,7 @@ struct GenreGridView: View {
                 if !model.loaded {
                     CenteredSpinner()
                 } else if model.items.isEmpty {
-                    Text(L("No \(model.noun) in \(genre) on your servers.")).font(.system(size: 18)).foregroundStyle(Theme.mutedForeground)
+                    Text(L("No \(model.noun) in \(genre) on your servers.")).font(.flick(size: 18)).foregroundStyle(Theme.mutedForeground)
                 } else {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: metrics.posterWidth), spacing: metrics.cardGap, alignment: .top)],
                               alignment: .leading, spacing: metrics.cardGap) {

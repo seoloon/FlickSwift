@@ -70,7 +70,7 @@ struct PlayerMenu: View {
         .frame(maxWidth: 384)
         .clipShape(shape)
         .background { MenuCard(shape: shape, frosted: frosted) }
-        .font(.system(size: 13))
+        .font(.flick(size: 13))
         .foregroundStyle(.white)
         .flickAnimation(Motion.panel, value: page)
         .flickAnimation(Motion.panel, value: height)
@@ -87,7 +87,7 @@ struct PlayerMenu: View {
         } else {
             VStack(alignment: .leading, spacing: 2) {
                 MenuRow(page.title, action: { model.menuPage = .root }) { _ in
-                    Image(systemName: "chevron.left").font(.system(size: 13, weight: .semibold)).opacity(0.6)
+                    Image(systemName: "chevron.left").font(.flick(size: 13, weight: .semibold)).opacity(0.6)
                     Text(page.title).fontWeight(.semibold)
                 }
                 .focused($focus, equals: .back)
@@ -121,7 +121,7 @@ struct PlayerMenu: View {
                         .lineLimit(1)
                         .truncationMode(.tail)
                         .foregroundStyle(focused ? Color.black.opacity(0.55) : .white.opacity(0.55))
-                    Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).opacity(0.5)
+                    Image(systemName: "chevron.right").font(.flick(size: 13, weight: .semibold)).opacity(0.5)
                 }
                 .focused($focus, equals: .page(row.page))
                 .accessibilityValue(row.value)
@@ -322,7 +322,7 @@ struct MenuChoice: View {
         MenuRow(title, action: action) { focused in
             ZStack {
                 if selected {
-                    Image(systemName: "checkmark").font(.system(size: 12, weight: .heavy)).transition(.scale)
+                    Image(systemName: "checkmark").font(.flick(size: 12, weight: .heavy)).transition(.scale)
                 }
             }
             .frame(width: 16, height: 16)
@@ -331,7 +331,7 @@ struct MenuChoice: View {
                 Text(title).fontWeight(.medium).lineLimit(1)
                 if let detail, !detail.isEmpty {
                     Text(detail)
-                        .font(.system(size: 11))
+                        .font(.flick(size: 11))
                         .lineLimit(1)
                         .foregroundStyle(focused ? Color.black.opacity(0.55) : .white.opacity(0.55))
                 }

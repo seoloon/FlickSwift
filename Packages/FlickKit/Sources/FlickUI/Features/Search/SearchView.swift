@@ -55,7 +55,7 @@ struct SearchView: View {
             }
             if found.isEmpty {
                 Text(L("Nothing matches “\(model.query)” on your servers."))
-                    .font(.system(size: 18)).foregroundStyle(Theme.mutedForeground)
+                    .font(.flick(size: 18)).foregroundStyle(Theme.mutedForeground)
             } else {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: metrics.posterWidth), spacing: metrics.cardGap, alignment: .top)],
                           alignment: .leading, spacing: metrics.cardGap) {
@@ -78,7 +78,7 @@ struct SearchView: View {
         if !names.isEmpty {
             VStack(alignment: .leading, spacing: 16) {
                 Text(title)
-                    .font(.system(size: 21, weight: .semibold))
+                    .font(.flick(size: 21, weight: .semibold))
                     .tracking(-0.4)
                     .accessibilityAddTraits(.isHeader)
                 // Room around each tile for it to grow without being clipped.

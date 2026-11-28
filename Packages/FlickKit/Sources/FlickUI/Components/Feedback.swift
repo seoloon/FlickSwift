@@ -26,7 +26,7 @@ struct Spinner: View {
                 guard intensity > 0, !reduceMotion else { return }
                 withAnimation(.linear(duration: 1).repeatForever(autoreverses: false)) { turning = true }
             }
-            if let label { Text(label).font(.system(size: 14)) }
+            if let label { Text(label).font(.flick(size: 14)) }
         }
         .foregroundStyle(Theme.mutedForeground)
         .accessibilityElement(children: .ignore)
@@ -74,8 +74,8 @@ struct Notice<Content: View>: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            Image(systemName: symbol).font(.system(size: 14, weight: .medium)).foregroundStyle(toneColor).padding(.top, 3)
-            content.foregroundStyle(.white.opacity(0.85)).font(.system(size: 14)).lineSpacing(3)
+            Image(systemName: symbol).font(.flick(size: 14, weight: .medium)).foregroundStyle(toneColor).padding(.top, 3)
+            content.foregroundStyle(.white.opacity(0.85)).font(.flick(size: 14)).lineSpacing(3)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.horizontal, 16)
@@ -109,8 +109,8 @@ struct EmptyState<Icon: View, Message: View, Actions: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             icon.padding(.bottom, 16)
-            Text(title).font(.system(size: 36, weight: .bold)).tracking(-0.8)
-            message.font(.system(size: 18)).lineSpacing(4).foregroundStyle(Theme.mutedForeground)
+            Text(title).font(.flick(size: 36, weight: .bold)).tracking(-0.8)
+            message.font(.flick(size: 18)).lineSpacing(4).foregroundStyle(Theme.mutedForeground)
             HStack(spacing: 12) { actions }.padding(.top, 8)
         }
         .foregroundStyle(.white)
@@ -138,7 +138,7 @@ struct Pill: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
         Text(text)
-            .font(.system(size: 12, weight: .semibold)).tracking(0.3)
+            .font(.flick(size: 12, weight: .semibold)).tracking(0.3)
             .lineLimit(1)
             .padding(.horizontal, 8)
             .frame(height: 24)

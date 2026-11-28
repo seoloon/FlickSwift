@@ -39,7 +39,7 @@ private struct OtherUserForm: View {
             } else {
                 if jellyfins.count > 1 {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text(L("Server")).font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.mutedForeground).padding(.horizontal, 4)
+                        Text(L("Server")).font(.flick(size: 13, weight: .medium)).foregroundStyle(Theme.mutedForeground).padding(.horizontal, 4)
                         Segmented(jellyfins.map { Choice(Optional($0.id), $0.name) },
                                   selection: Binding(get: { chosen?.id }, set: { server = $0 }), label: L("Server"))
                     }

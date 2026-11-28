@@ -54,7 +54,7 @@ struct FavoritesView: View {
             } else if items.isEmpty {
                 ScreenScroll {
                     EmptyState(L("No favourites yet"),
-                               icon: { Image(systemName: "heart").font(.system(size: 56)).foregroundStyle(.white.opacity(0.7)) },
+                               icon: { Image(systemName: "heart").font(.flick(size: 56)).foregroundStyle(.white.opacity(0.7)) },
                                message: { Text(L("Add titles with the heart on their page. On Plex, favourites are your plex.tv Watchlist, shared with the Plex apps.")) })
                         .padding(.top, metrics.pageTop)
                 }

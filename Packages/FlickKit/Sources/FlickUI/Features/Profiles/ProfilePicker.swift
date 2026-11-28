@@ -71,7 +71,7 @@ struct ProfilePicker: View {
     }
 
     /// The avatar on a tile (`size-36`), smaller on a phone so two fit a row.
-    private var tileSize: CGFloat { compact ? 112 : 144 }
+    private var tileSize: CGFloat { (compact ? 112 : 144).ui }
 
     private func animated(_ animation: Animation) -> Animation? {
         Motion.reduced(animation, intensity: intensity, reduceMotion: reduceMotion)
@@ -144,7 +144,7 @@ struct ProfilePicker: View {
                 .animation(animated(Motion.panel), value: model.introducing)
             if model.ready && model.onTiles {
                 Text(L("Who’s watching?"))
-                    .font(.system(size: compact ? 34 : 44, weight: .bold)).tracking(compact ? -0.85 : -1.1)
+                    .font(.flick(size: compact ? 34 : 44, weight: .bold)).tracking(compact ? -0.85 : -1.1)
                     .lineLimit(1).minimumScaleFactor(0.6)
                     .accessibilityAddTraits(.isHeader)
                     .transition(.opacity.combined(with: .offset(y: 8)).animation(animated(Motion.apple(duration: 0.45)) ?? .default))
@@ -200,7 +200,7 @@ struct ProfilePicker: View {
 
     private func chosen(_ step: ProfilePickerModel.Step) -> some View {
         // `size-40`; smaller on a phone so the pad fits under it, above the home indicator.
-        let size: CGFloat = compact ? 72 : 160
+        let size: CGFloat = (compact ? 72 : 160).ui
         return VStack(spacing: compact ? 12 : 32) {
             ZStack {
                 ProfileAvatar(card: step.card, size: size)
@@ -210,7 +210,7 @@ struct ProfilePicker: View {
                 }
             }
             .frame(width: size, height: size)
-            Text(step.card.name).font(.system(size: compact ? 20 : 24, weight: .semibold)).lineLimit(1)
+            Text(step.card.name).font(.flick(size: compact ? 20 : 24, weight: .semibold)).lineLimit(1)
                 .transition(.opacity)
             stage(step)
         }
@@ -339,13 +339,13 @@ private struct AddTile: View {
                     ZStack {
                         Circle().fill(active ? Color.white : .clear)
                         Circle().strokeBorder(active ? Color.white : .white.opacity(0.25), style: StrokeStyle(lineWidth: 2, dash: [6, 5]))
-                        Image(systemName: "plus").font(.system(size: size * 0.28, weight: .medium))
+                        Image(systemName: "plus").font(.flick(size: size * 0.28, weight: .medium))
                             .foregroundStyle(active ? Color.black : .white.opacity(0.6))
                     }
                     .frame(width: size, height: size)
                     .scaleEffect(active ? 1.1 : 1)
                     .flickAnimation(Motion.focus, value: active)
-                    Text(label).font(.system(size: 18, weight: .semibold)).lineLimit(1)
+                    Text(label).font(.flick(size: 18, weight: .semibold)).lineLimit(1)
                         .foregroundStyle(.white.opacity(0.7))
                 }
                 .frame(width: size + 32)

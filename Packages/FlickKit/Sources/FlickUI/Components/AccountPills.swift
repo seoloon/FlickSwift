@@ -25,7 +25,7 @@ struct AccountPills: View {
                 if account.state == .offline { Text(L("· offline")).fixedSize() }
                 if account.state == .disabled { Text(L("· off")).fixedSize() }
             }
-            .font(.system(size: 12, weight: .medium))
+            .font(.flick(size: 12, weight: .medium))
             .foregroundStyle(.white.opacity(0.5))
             .padding(.horizontal, 8).padding(.vertical, 2)
             .background {

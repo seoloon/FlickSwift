@@ -4,11 +4,11 @@ enum FlickButtonVariant: Sendable { case primary, glass, ghost, danger }
 enum FlickButtonSize: Sendable {
     case sm, md, lg, iconSmall, icon, iconLarge
 
-    fileprivate var height: CGFloat {
+    @MainActor fileprivate var height: CGFloat {
         switch self {
-        case .sm, .iconSmall: 36
-        case .md, .icon: 44
-        case .lg, .iconLarge: 52
+        case .sm, .iconSmall: 36.ui
+        case .md, .icon: 44.ui
+        case .lg, .iconLarge: 52.ui
         }
     }
     fileprivate var isIcon: Bool { self == .iconSmall || self == .icon || self == .iconLarge }
@@ -82,12 +82,12 @@ struct FlickButton: View {
         HStack(spacing: size.gap) {
             if let icon {
                 Image(systemName: iconFilled ? icon + ".fill" : icon)
-                    .font(.system(size: size.iconSize, weight: .semibold))
+                    .font(.flick(size: size.iconSize, weight: .semibold))
                     .rotationEffect(iconRotation)
                     .flickAnimation(Motion.apple(duration: 0.5), value: iconRotation)
             }
             if let title, !size.isIcon {
-                Text(title).font(.system(size: size.font, weight: .semibold)).lineLimit(1)
+                Text(title).font(.flick(size: size.font, weight: .semibold)).lineLimit(1)
             }
         }
         .foregroundStyle(foreground(active: active))

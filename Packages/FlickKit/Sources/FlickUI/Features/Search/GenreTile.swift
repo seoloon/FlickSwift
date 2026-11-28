@@ -51,7 +51,7 @@ struct GenreTile: View {
             }
             .overlay {
                 Text(genre)
-                    .font(.system(size: 20, weight: .bold))
+                    .font(.flick(size: 20, weight: .bold))
                     .tracking(-0.3)
                     .lineLimit(2)
                     .multilineTextAlignment(.center)

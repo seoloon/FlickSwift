@@ -115,13 +115,13 @@ private struct SidebarButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         FlickFocusHover { focused, hovering in
             Image(systemName: icon)
-                .font(.system(size: 16.5, weight: .medium))
+                .font(.flick(size: 16.5, weight: .medium))
                 .frame(width: 18.4, height: 18.4)
                 // The label never takes part in layout: collapsed, the item
                 // keeps the panel's width and the icon does not move.
                 .overlay(alignment: .leading) {
                     Text(label)
-                        .font(.system(size: 15, weight: .medium))
+                        .font(.flick(size: 15, weight: .medium))
                         .lineLimit(1)
                         .fixedSize()
                         .padding(.leading, 18.4 + 12)

@@ -49,7 +49,7 @@ struct PiPOverlay: View {
     private var top: some View {
         HStack(spacing: 4) {
             Text(title)
-                .font(.system(size: 12, weight: .semibold))
+                .font(.flick(size: 12, weight: .semibold))
                 .lineLimit(1)
                 .truncationMode(.tail)
                 .padding(.horizontal, 6)
@@ -92,7 +92,7 @@ struct PiPOverlay: View {
                     Text(verbatim: "−" + Format.clock(ms: max(0, duration - shown)))
                 }
             }
-            .font(.system(size: 11, weight: .medium).monospacedDigit())
+            .font(.flick(size: 11, weight: .medium).monospacedDigit())
             .foregroundStyle(.white.opacity(0.8))
             .shadow(color: .black.opacity(0.7), radius: 6, y: 1)
             .padding(.horizontal, 4)
@@ -112,7 +112,7 @@ private struct PiPButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: icon)
-                .font(.system(size: large ? 20 : 16, weight: .semibold))
+                .font(.flick(size: large ? 20 : 16, weight: .semibold))
                 .frame(width: large ? 44 : 32, height: large ? 44 : 32)
                 .background(Circle().fill(.black.opacity(hovering ? 0.6 : 0.4)))
                 .contentShape(Circle())

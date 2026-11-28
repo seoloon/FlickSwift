@@ -236,7 +236,7 @@ private struct TVShell: View {
             if args.contains("-FlickDemoSwitcher") || args.contains("-FlickDemoManage") { onProfile = true }
         }
         #endif
-        .environment(\.metrics, .frame)
+        .environment(\.metrics, .frame(scale: FrameScale.shared.factor))
     }
 }
 
@@ -253,7 +253,7 @@ private struct ProfileSwitcherPage: View {
             VStack(spacing: 24) {
                 ProfileAvatar(card: active, size: 200)
                     .profileAvatarFlight(active.id, enabled: !app.showsPicker)
-                Text(active.name).font(.system(size: 38, weight: .bold))
+                Text(active.name).font(.flick(size: 38, weight: .bold))
                 AccountPills(accounts: active.accounts)
             }
             .frame(width: 360)
@@ -598,10 +598,10 @@ struct ToastHost: ViewModifier {
                 if let toast = app.toast {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(toast.message)
-                            .font(.system(size: 14, weight: .medium))
+                            .font(.flick(size: 14, weight: .medium))
                             .foregroundStyle(.white)
                         if let detail = toast.detail {
-                            Text(detail).font(.system(size: 13)).foregroundStyle(Theme.mutedForeground)
+                            Text(detail).font(.flick(size: 13)).foregroundStyle(Theme.mutedForeground)
                         }
                     }
                     .padding(.horizontal, 20)

@@ -58,8 +58,8 @@ private struct PlexChoiceRow: View {
             FlickInteractive { active in
                 HStack(spacing: 16) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(choice.name).font(.system(size: 17, weight: .semibold)).lineLimit(1)
-                        Text(detail).font(.system(size: 13)).lineLimit(1).truncationMode(.middle)
+                        Text(choice.name).font(.flick(size: 17, weight: .semibold)).lineLimit(1)
+                        Text(detail).font(.flick(size: 13)).lineLimit(1).truncationMode(.middle)
                             .foregroundStyle(active ? .black.opacity(0.6) : Theme.mutedForeground)
                     }
                     Spacer(minLength: 8)
@@ -67,7 +67,7 @@ private struct PlexChoiceRow: View {
                         .strokeBorder((active ? Color.black : Color.white).opacity(picked ? 0 : 0.4), lineWidth: 1)
                         .background(Circle().fill(picked ? (active ? .black : .white) : .clear))
                         .overlay {
-                            if picked { Image(systemName: "checkmark").font(.system(size: 12, weight: .heavy)).foregroundStyle(active ? .white : .black) }
+                            if picked { Image(systemName: "checkmark").font(.flick(size: 12, weight: .heavy)).foregroundStyle(active ? .white : .black) }
                         }
                         .frame(width: 24, height: 24)
                 }

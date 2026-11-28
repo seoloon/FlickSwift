@@ -31,9 +31,9 @@ struct PinPad: View {
     var body: some View {
         VStack(spacing: 28) {
             VStack(spacing: 6) {
-                Text(title).font(.system(size: 24, weight: .bold)).tracking(-0.4)
+                Text(title).font(.flick(size: 24, weight: .bold)).tracking(-0.4)
                 Text(locked > 0 ? L("Too many attempts. Try again in \(locked) s.") : (hint ?? ""))
-                    .font(.system(size: 15)).foregroundStyle(.white.opacity(0.6))
+                    .font(.flick(size: 15)).foregroundStyle(.white.opacity(0.6))
                     .frame(minHeight: 21)
                     .multilineTextAlignment(.center)
             }
@@ -105,7 +105,7 @@ struct PinPad: View {
                 }
             }
             GridRow {
-                Color.clear.frame(width: 72, height: 72)
+                Color.clear.frame(width: 72.ui, height: 72.ui)
                 PinKey(label: "0", dimmed: blocked, focus: $focusedKey) { add("0") }
                 PinKey(label: L("Delete"), icon: "delete.left", dimmed: blocked, focus: $focusedKey, action: erase)
             }
@@ -149,11 +149,11 @@ private struct PinKey: View {
         Button(action: action) {
             FlickInteractive { active in
                 Group {
-                    if let icon { Image(systemName: icon).font(.system(size: 24, weight: .semibold)) }
-                    else { Text(label).font(.system(size: 24, weight: .semibold).monospacedDigit()) }
+                    if let icon { Image(systemName: icon).font(.flick(size: 24, weight: .semibold)) }
+                    else { Text(label).font(.flick(size: 24, weight: .semibold).monospacedDigit()) }
                 }
                 .foregroundStyle(active ? .black : .white)
-                .frame(width: 72, height: 72)
+                .frame(width: 72.ui, height: 72.ui)
                 .background(Circle().fill(active ? Color.white : .white.opacity(0.08)))
                 .scaleEffect(active ? 1.1 : 1)
                 .flickAnimation(Motion.focus, value: active)

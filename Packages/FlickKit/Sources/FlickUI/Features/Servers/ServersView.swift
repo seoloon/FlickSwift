@@ -38,7 +38,7 @@ struct ServersView: View {
         if let pane {
             SettingsPane(pane) {
               Text(L("Every server you add joins one library. Titles found on several servers appear once and play from the best source. Sign-in tokens are stored in the system keychain."))
-                .font(.system(size: 15))
+                .font(.flick(size: 15))
                 .lineSpacing(5)
                 .foregroundStyle(Theme.mutedForeground)
               content
@@ -60,7 +60,7 @@ struct ServersView: View {
                     .remembersRemoteFocus()
             }
             if entries.isEmpty {
-                Text(L("No servers yet.")).font(.system(size: 18)).foregroundStyle(Theme.mutedForeground)
+                Text(L("No servers yet.")).font(.flick(size: 18)).foregroundStyle(Theme.mutedForeground)
             } else {
                 VStack(spacing: 16) {
                     ForEach(entries, id: \.server.id) { entry in

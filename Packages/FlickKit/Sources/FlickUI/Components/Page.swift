@@ -49,6 +49,19 @@ struct ScreenScroll<Content: View>: View {
     }
 }
 
+extension View {
+    /// Lets a screen's content run under the top safe area (artwork under the
+    /// status bar). Never on tvOS: the overscan margin is kept for content, and
+    /// only backgrounds (the heroes' own backdrops) bleed (H3).
+    @ViewBuilder func contentBleedsUnderTop(_ on: Bool = true) -> some View {
+        #if os(tvOS)
+        self
+        #else
+        ignoresSafeArea(edges: on ? .top : [])
+        #endif
+    }
+}
+
 private extension View {
     /// Stretches a veil left to the window's edge, under the floating
     /// sidebar, like the desktop's full-width scroll edges (`fixed inset-x-0`):
@@ -99,11 +112,11 @@ struct PageHeader<Actions: View>: View {
         FlowLayout(spacing: 32, lineSpacing: 16) {
             VStack(alignment: .leading, spacing: 8) {
                 Text(title)
-                    .font(.system(size: 44, weight: .bold))
+                    .font(.flick(size: 44, weight: .bold))
                     .tracking(-1)
                     .accessibilityAddTraits(.isHeader)
                 if let lead {
-                    Text(lead).font(.system(size: 17)).lineSpacing(5).foregroundStyle(Theme.mutedForeground)
+                    Text(lead).font(.flick(size: 17)).lineSpacing(5).foregroundStyle(Theme.mutedForeground)
                 }
             }
             .frame(maxWidth: 768, alignment: .leading)
@@ -134,7 +147,7 @@ struct Panel<Content: View, Actions: View>: View {
         VStack(alignment: .leading, spacing: 16) {
             if title != nil || Actions.self != EmptyView.self {
                 HStack(spacing: 16) {
-                    if let title { Text(title).font(.system(size: 18, weight: .semibold)) }
+                    if let title { Text(title).font(.flick(size: 18, weight: .semibold)) }
                     Spacer(minLength: 0)
                     actions
                 }
@@ -164,7 +177,7 @@ struct Facts: View {
                 }
             }
         }
-        .font(mono ? .system(size: 12, design: .monospaced) : .system(size: 14))
+        .font(mono ? .flick(size: 12, design: .monospaced) : .flick(size: 14))
     }
 }
 

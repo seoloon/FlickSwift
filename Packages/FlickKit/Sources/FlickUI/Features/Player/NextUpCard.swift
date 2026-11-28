@@ -42,12 +42,12 @@ struct NextUpCard: View {
                 .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(L("Up next"))
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(.flick(size: 11, weight: .semibold))
                         .tracking(0.3)
                         .textCase(.uppercase)
                         .foregroundStyle(.white.opacity(0.55))
                     Text(verbatim: Self.title(next))
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(.flick(size: 14, weight: .semibold))
                         .lineLimit(2)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

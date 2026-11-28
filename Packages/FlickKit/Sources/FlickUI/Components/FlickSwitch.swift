@@ -16,10 +16,10 @@ struct FlickSwitch: View {
             FlickInteractive { active in
                 Capsule()
                     .fill(isOn ? Color.white : Color.white.opacity(active ? 0.28 : 0.20))
-                    .frame(width: 48, height: 28)
+                    .frame(width: 48.ui, height: 28.ui)
                     .overlay(alignment: isOn ? .trailing : .leading) {
                         Circle().fill(isOn ? Color.black : Color.white)
-                            .frame(width: 24, height: 24)
+                            .frame(width: 24.ui, height: 24.ui)
                             .shadow(color: .black.opacity(0.15), radius: 1.5, y: 1)
                             .padding(2)
                     }

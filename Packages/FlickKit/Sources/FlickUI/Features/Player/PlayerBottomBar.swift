@@ -39,11 +39,11 @@ struct PlayerBottomBar: View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             if let item {
                 Text(item.episode.flatMap(\.seriesTitle) ?? item.title)
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.flick(size: 15, weight: .semibold))
                     .lineLimit(1)
                 if let subtitle = Self.subtitle(item) {
                     Text(subtitle)
-                        .font(.system(size: 13))
+                        .font(.flick(size: 13))
                         .foregroundStyle(.white.opacity(0.6))
                         .lineLimit(1)
                 }
@@ -54,7 +54,7 @@ struct PlayerBottomBar: View {
             Spacer(minLength: 0)
             if let duration = model.timeline.durationMs, duration > 0 {
                 Text(L("Ends at \(Format.endTime(leftMs: duration - model.positionMs))"))
-                    .font(.system(size: 13).monospacedDigit())
+                    .font(.flick(size: 13).monospacedDigit())
                     .foregroundStyle(.white.opacity(0.6))
                     .fixedSize()
             }
@@ -100,7 +100,7 @@ struct PlayerBottomBar: View {
                 Text(verbatim: duration > 0 ? "−" + Format.clock(ms: max(0, duration - shown)) : "")
                     .frame(width: 56, alignment: .trailing)
             }
-            .font(.system(size: 12, weight: .medium).monospacedDigit())
+            .font(.flick(size: 12, weight: .medium).monospacedDigit())
             .foregroundStyle(.white.opacity(0.7))
         }
         .onChange(of: Glide(position: model.positionMs, scrub: model.scrubMs, phase: model.phase)) {

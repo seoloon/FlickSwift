@@ -66,7 +66,7 @@ struct LicensesView: View {
             SettingsGroup(entry.title) {
                 if let file = entry.file {
                     Text(Self.load(file) ?? L("The licence text could not be loaded."))
-                        .font(.system(size: 12, design: .monospaced))
+                        .font(.flick(size: 12, design: .monospaced))
                         .lineSpacing(3)
                         .foregroundStyle(.white.opacity(0.85))
                         .frame(maxWidth: .infinity, alignment: .leading)

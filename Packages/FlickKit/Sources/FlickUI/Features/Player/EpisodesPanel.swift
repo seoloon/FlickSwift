@@ -92,7 +92,7 @@ struct EpisodesPanel: View {
 
     private func note(_ text: String) -> some View {
         Text(text)
-            .font(.system(size: 13))
+            .font(.flick(size: 13))
             .foregroundStyle(.white.opacity(0.55))
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
@@ -121,7 +121,7 @@ private struct SeasonPill: View {
         func makeBody(configuration: Configuration) -> some View {
             FlickFocusHover { focused, hovering in
                 Text(verbatim: title)
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.flick(size: 12, weight: .semibold))
                     .lineLimit(1)
                     .fixedSize()
                     .padding(.horizontal, 14)
@@ -204,19 +204,19 @@ private struct EpisodeRow: View {
                 .clipShape(RoundedRectangle(cornerRadius: metrics.radiusLG, style: .continuous))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: EpisodeRow.heading(episode, current: current))
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(.flick(size: 11, weight: .semibold))
                         .tracking(0.3)
                         .textCase(.uppercase)
                         .foregroundStyle(focused ? Color.black.opacity(0.55) : .white.opacity(0.55))
                     Text(verbatim: episode.title)
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.flick(size: 13, weight: .semibold))
                         .lineLimit(2)
                         .multilineTextAlignment(.leading)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if episode.user.played && !current {
                     Image(systemName: "checkmark")
-                        .font(.system(size: 13, weight: .heavy))
+                        .font(.flick(size: 13, weight: .heavy))
                         .opacity(0.6)
                         .accessibilityLabel(L("Watched"))
                 }

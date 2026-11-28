@@ -70,7 +70,7 @@ struct DetailView: View {
                 .padding(.bottom, 96)
             }
         }
-        .ignoresSafeArea(edges: .top)
+        .contentBleedsUnderTop()
     }
 
     // MARK: Hero
@@ -85,7 +85,7 @@ struct DetailView: View {
                 VStack(alignment: .leading, spacing: 20) {
                     TitleArt(item: item)
                     if let tagline = item.tagline, !tagline.isEmpty {
-                        Text(tagline).font(.system(size: 18, weight: .medium)).italic().foregroundStyle(.white.opacity(0.85))
+                        Text(tagline).font(.flick(size: 18, weight: .medium)).italic().foregroundStyle(.white.opacity(0.85))
                     }
                     MetaLine(item: item) {
                         if let rating = item.communityRating {
@@ -100,7 +100,7 @@ struct DetailView: View {
                 actions(item)
                 if let overview = item.overview, !overview.isEmpty {
                     ClampedText(overview, lines: 4)
-                        .font(.system(size: 17)).lineSpacing(5)
+                        .font(.flick(size: 17)).lineSpacing(5)
                         .foregroundStyle(.white.opacity(0.8))
                         .frame(maxWidth: 672, alignment: .leading)
                         .opacity(shown ? 1 : 0)
@@ -129,7 +129,7 @@ struct DetailView: View {
                 let others = model.alsoOn
                 if !others.isEmpty {
                     Text(verbatim: "·").foregroundStyle(.white.opacity(0.35)).accessibilityHidden(true)
-                    Text(L("Also on")).font(.system(size: 14)).foregroundStyle(.white.opacity(0.5))
+                    Text(L("Also on")).font(.flick(size: 14)).foregroundStyle(.white.opacity(0.5))
                     ForEach(others, id: \.id) { ServerBadge(server: $0, quiet: true, fontSize: 14) }
                 }
             }
@@ -239,7 +239,7 @@ private struct MediaInfo: View {
         }, content: {
             Facts(rows: Self.rows(source))
             Text(L("Reported by the server. The player verifies the real stream when playback starts."))
-                .font(.system(size: 12)).foregroundStyle(Theme.mutedForeground)
+                .font(.flick(size: 12)).foregroundStyle(Theme.mutedForeground)
         })
         .frame(maxWidth: 896, alignment: .leading)
         .padding(.horizontal, metrics.gutter)

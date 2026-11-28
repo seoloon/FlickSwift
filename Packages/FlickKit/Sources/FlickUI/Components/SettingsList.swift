@@ -29,7 +29,7 @@ struct SettingsGroup<Content: View, Note: View>: View {
         VStack(alignment: .leading, spacing: 10) {
             if let title {
                 Text(title.uppercased())
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.flick(size: 13, weight: .semibold))
                     .tracking(0.4)
                     .foregroundStyle(Theme.mutedForeground)
                     .padding(.horizontal, 20)
@@ -41,7 +41,7 @@ struct SettingsGroup<Content: View, Note: View>: View {
                 .opacity(shown ? 1 : 0)
                 .task { withAnimation(.easeOut(duration: 0.4)) { shown = true } }
             VStack(alignment: .leading, spacing: 8) { note }
-                .font(.system(size: 13))
+                .font(.flick(size: 13))
                 .lineSpacing(4)
                 .foregroundStyle(Theme.mutedForeground)
                 .padding(.horizontal, 20)
@@ -103,10 +103,10 @@ private struct RowFace<Trailing: View>: View {
     var body: some View {
         HStack(spacing: compact ? 16 : 24) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(label).font(.system(size: compact ? 13 : 15, weight: .medium))
+                Text(label).font(.flick(size: compact ? 13 : 15, weight: .medium))
                 if let hint {
                     Text(hint)
-                        .font(.system(size: compact ? 11 : 13))
+                        .font(.flick(size: compact ? 11 : 13))
                         .lineSpacing(2)
                         .foregroundStyle(focused ? Color.black.opacity(0.6) : Theme.mutedForeground)
                 }
@@ -115,13 +115,13 @@ private struct RowFace<Trailing: View>: View {
             .layoutPriority(1)
             Spacer(minLength: 0)
             HStack(spacing: 8) { trailing }
-                .font(.system(size: compact ? 13 : 15))
+                .font(.flick(size: compact ? 13 : 15))
                 .foregroundStyle(focused ? Color.black.opacity(0.7) : .white.opacity(0.6))
         }
         .foregroundStyle(focused ? Color.black : .white)
         .padding(.horizontal, compact ? 12 : 16)
         .padding(.vertical, compact ? 8 : 12)
-        .frame(minHeight: compact ? 40 : 56)
+        .frame(minHeight: (compact ? 40 : 56).ui)
         .background {
             let shape = RoundedRectangle(cornerRadius: metrics.radiusXL, style: .continuous)
             shape.fill(.white.opacity(focused ? 1 : hovering ? 0.07 : 0))
@@ -175,9 +175,9 @@ struct ToggleRow: View {
             let thumb: Color = isOn ? (focused ? .white : .black) : .white
             let track: Color = isOn ? (focused ? .black : .white) : (focused ? .black.opacity(0.15) : .white.opacity(0.2))
             Capsule().fill(track)
-                .frame(width: compact ? 40 : 48, height: compact ? 24 : 28)
+                .frame(width: (compact ? 40 : 48).ui, height: (compact ? 24 : 28).ui)
                 .overlay(alignment: isOn ? .trailing : .leading) {
-                    Circle().fill(thumb).frame(width: compact ? 20 : 24, height: compact ? 20 : 24)
+                    Circle().fill(thumb).frame(width: (compact ? 20 : 24).ui, height: (compact ? 20 : 24).ui)
                         .shadow(color: .black.opacity(0.15), radius: 1.5, y: 1)
                         .padding(2)
                 }
@@ -230,7 +230,7 @@ struct SelectRow<T: Hashable>: View {
         var body: some View {
             HStack(spacing: 8) {
                 Image(systemName: "chevron.left")
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.flick(size: 12, weight: .semibold))
                     .frame(width: 24, height: 24)
                     .contentShape(Circle())
                     .onTapGesture(perform: back)
@@ -239,7 +239,7 @@ struct SelectRow<T: Hashable>: View {
                     .frame(minWidth: 64, alignment: .trailing)
                     .id(current)
                     .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 4)), removal: .identity))
-                Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).opacity(0.6)
+                Image(systemName: "chevron.right").font(.flick(size: 12, weight: .semibold)).opacity(0.6)
             }
             .animation(.easeOut(duration: 0.18), value: current)
             #if !os(tvOS)
@@ -334,7 +334,7 @@ struct LinkRow: View {
     var body: some View {
         RowShell(label: label, hint: hint, action: action) { _ in
             if let value { Text(value).lineLimit(1) }
-            Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).opacity(0.6)
+            Image(systemName: "chevron.right").font(.flick(size: 12, weight: .semibold)).opacity(0.6)
         }
     }
 }
@@ -354,7 +354,7 @@ struct LinkViewRow<Value: View>: View {
     var body: some View {
         RowShell(label: label, action: action) { _ in
             value
-            Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).opacity(0.6)
+            Image(systemName: "chevron.right").font(.flick(size: 12, weight: .semibold)).opacity(0.6)
         }
     }
 }
@@ -380,10 +380,10 @@ struct InfoRow<Value: View>: View {
                 .textSelection(.enabled)
                 #endif
         }
-        .font(.system(size: 15))
+        .font(.flick(size: 15))
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
-        .frame(minHeight: 48)
+        .frame(minHeight: 48.ui)
         .accessibilityElement(children: .combine)
     }
 }

@@ -121,7 +121,7 @@ struct Featured: View {
             MetaLine(item: item)
             if let overview = item.overview, !overview.isEmpty {
                 Text(overview)
-                    .font(.system(size: 17)).lineSpacing(5)
+                    .font(.flick(size: 17)).lineSpacing(5)
                     .lineLimit(3)
                     .foregroundStyle(.white.opacity(0.8))
                     .frame(maxWidth: 576, alignment: .leading)

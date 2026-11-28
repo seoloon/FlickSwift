@@ -179,12 +179,12 @@ struct Timeline: View {
         let x = Self.tooltipCenter(at: width * fraction(Double(ms)), barWidth: width, tooltipWidth: tooltipWidth)
         return VStack(spacing: 2) {
             Text(chapter.title ?? L("Chapter \(index + 1)"))
-                .font(.system(size: 13, weight: .semibold))
+                .font(.flick(size: 13, weight: .semibold))
                 .foregroundStyle(.white)
                 .lineLimit(2)
                 .multilineTextAlignment(.center)
             Text(verbatim: Format.clock(ms: chapter.startMs))
-                .font(.system(size: 12).monospacedDigit())
+                .font(.flick(size: 12).monospacedDigit())
                 .foregroundStyle(.white.opacity(0.6))
         }
         .padding(.horizontal, 12)

@@ -31,7 +31,7 @@ struct FlickTextField: View {
         VStack(alignment: .leading, spacing: 8) {
             if !large {
                 Text(label)
-                    .font(.system(size: 13, weight: .medium))
+                    .font(.flick(size: 13, weight: .medium))
                     .foregroundStyle(Theme.mutedForeground)
                     .padding(.horizontal, 4)
             }
@@ -43,11 +43,11 @@ struct FlickTextField: View {
                 .textInputAutocapitalization(.never)
                 .keyboardType(kind == .url ? .URL : .default)
                 #endif
-                .font(.system(size: large ? 24 : 15, weight: large ? .medium : .regular))
+                .font(.flick(size: large ? 24 : 15, weight: large ? .medium : .regular))
                 .foregroundStyle(.white)
                 .tint(.white)
                 .padding(.horizontal, large ? 24 : 16)
-                .frame(height: large ? 64 : 48)
+                .frame(height: (large ? 64 : 48).ui)
                 .background {
                     let shape = RoundedRectangle(cornerRadius: metrics.radius2XL, style: .continuous)
                     ZStack {

@@ -185,7 +185,7 @@ struct ReceiverNote: View {
             Text(L("Dolby Digital Plus Atmos is kept when the system player plays the file (MP4 or server-converted streams, not MKV)."))
             Text(L("Tip: in Apple TV Settings, Video and Audio, set Audio Format to Auto. Forcing Dolby Digital 5.1 re-encodes everything to lossy 5.1."))
         }
-        .font(.system(size: 15))
+        .font(.flick(size: 15))
         .foregroundStyle(Theme.mutedForeground)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 16)

@@ -41,7 +41,7 @@ struct ProfileTile<Overlay: View>: View {
                 VStack(spacing: 16) {
                     avatar(lifted: lifted, focused: focused || selected)
                     Text(card.name)
-                        .font(.system(size: 18, weight: .semibold)).lineLimit(1).truncationMode(.tail)
+                        .font(.flick(size: 18, weight: .semibold)).lineLimit(1).truncationMode(.tail)
                         .foregroundStyle(lifted ? .white : .white.opacity(0.8))
                         .flickAnimation(Motion.focus, value: lifted)
                     AccountPills(accounts: card.accounts).padding(.top, -8)
@@ -81,7 +81,7 @@ struct ProfileTile<Overlay: View>: View {
                 .animation(.easeOut(duration: 0.2), value: focused)
             overlay()
             if card.locked {
-                Image(systemName: "lock.fill").font(.system(size: 16, weight: .semibold))
+                Image(systemName: "lock.fill").font(.flick(size: 16, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.9))
                     .frame(width: 32, height: 32)
                     .background(Circle().fill(.black.opacity(0.7)))

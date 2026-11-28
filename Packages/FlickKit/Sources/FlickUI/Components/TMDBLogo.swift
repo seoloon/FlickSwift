@@ -39,7 +39,7 @@ struct TMDBAttribution: View {
         VStack(alignment: .leading, spacing: 10) {
             TMDBLogo(height: 14)
             Text(L("This product uses the TMDB API but is not endorsed or certified by TMDB."))
-                .font(.system(size: 12)).foregroundStyle(.white.opacity(textOpacity))
+                .font(.flick(size: 12)).foregroundStyle(.white.opacity(textOpacity))
         }
     }
 }

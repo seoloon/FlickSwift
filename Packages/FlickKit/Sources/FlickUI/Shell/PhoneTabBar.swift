@@ -43,10 +43,10 @@ private struct TabStyle: ButtonStyle {
             VStack(spacing: 3) {
                 Image(systemName: item.icon)
                     .symbolVariant(active ? .fill : .none)
-                    .font(.system(size: 18, weight: .medium))
+                    .font(.flick(size: 18, weight: .medium))
                     .frame(height: 22)
                 Text(item.label)
-                    .font(.system(size: 10, weight: .semibold))
+                    .font(.flick(size: 10, weight: .semibold))
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
             }

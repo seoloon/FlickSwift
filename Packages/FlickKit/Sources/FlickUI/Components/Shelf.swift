@@ -30,7 +30,7 @@ struct Shelf<Action: View>: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: 16) {
                 Text(title)
-                    .font(.system(size: 21, weight: .semibold))
+                    .font(.flick(size: 21, weight: .semibold))
                     .tracking(-0.4)
                     .foregroundStyle(.white)
                     .accessibilityAddTraits(.isHeader)

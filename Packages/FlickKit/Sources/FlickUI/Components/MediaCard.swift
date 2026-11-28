@@ -100,9 +100,9 @@ private struct CardFace: View {
         VStack(alignment: .leading, spacing: 12) {
             artwork
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
+                Text(title).font(.flick(size: 15, weight: .semibold)).foregroundStyle(.white)
                 if !subtitle.isEmpty {
-                    Text(subtitle).font(.system(size: 13)).foregroundStyle(Theme.mutedForeground)
+                    Text(subtitle).font(.flick(size: 13)).foregroundStyle(Theme.mutedForeground)
                 }
             }
             .lineLimit(1)
@@ -127,7 +127,7 @@ private struct CardFace: View {
                 ArtworkImage(art, size: thumb ? .large : .card)
                 if art == nil {
                     Text(title)
-                        .font(.system(size: 18, weight: .semibold))
+                        .font(.flick(size: 18, weight: .semibold))
                         .multilineTextAlignment(.center)
                         .foregroundStyle(.white.opacity(0.55))
                         .padding(16)
@@ -148,7 +148,7 @@ private struct CardFace: View {
             .overlay(alignment: .topTrailing) {
                 if item.user.played {
                     Image(systemName: "checkmark")
-                        .font(.system(size: 11, weight: .heavy))
+                        .font(.flick(size: 11, weight: .heavy))
                         .foregroundStyle(.white)
                         .frame(width: 24, height: 24)
                         .flickGlass(in: Circle())

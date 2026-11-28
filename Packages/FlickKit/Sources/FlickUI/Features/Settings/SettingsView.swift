@@ -66,7 +66,7 @@ struct SettingsPane<Content: View>: View {
             VStack(alignment: .leading, spacing: 32) {
                 if let back = config.back { FlickButton(icon: "arrow.left", size: .icon, label: L("Back"), action: back) }
                 Text(config.title)
-                    .font(.system(size: config.wide ? 24 : 34, weight: .bold))
+                    .font(.flick(size: config.wide ? 24 : 34, weight: .bold))
                     .tracking(-0.4)
                     .accessibilityAddTraits(.isHeader)
                     .padding(.top, config.wide ? 12 : 0)
@@ -161,13 +161,13 @@ struct SettingsView: View {
             VStack(alignment: .leading, spacing: 16) {
                 // "Preferences" at 44 pt is wider than the column: smaller, so it never breaks inside the word.
                 Text(Self.title(personal: personal))
-                    .font(.system(size: personal ? 36 : 44, weight: .bold))
+                    .font(.flick(size: personal ? 36 : 44, weight: .bold))
                     .tracking(-1)
                     .padding(.horizontal, 16)
                     .accessibilityAddTraits(.isHeader)
                 if let note = Self.note(personal: personal) {
                     Text(note)
-                        .font(.system(size: 14))
+                        .font(.flick(size: 14))
                         .foregroundStyle(.white.opacity(0.55))
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.horizontal, 16)
@@ -284,7 +284,7 @@ private struct SectionStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         FlickFocusHover { focused, hovering in
             Text(title)
-                .font(.system(size: 15, weight: .medium))
+                .font(.flick(size: 15, weight: .medium))
                 .lineLimit(1)
                 .padding(.horizontal, 16)
                 .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)

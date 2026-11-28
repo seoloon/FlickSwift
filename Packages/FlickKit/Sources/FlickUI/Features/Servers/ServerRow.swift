@@ -45,10 +45,10 @@ struct ServerRow: View {
                 .opacity(off ? 0.45 : 1)
                 .grayscale(off ? 1 : 0)
             VStack(alignment: .leading, spacing: 4) {
-                Text(server.name).font(.system(size: 20, weight: .semibold)).lineLimit(1)
-                Text(subtitle).font(.system(size: 14)).foregroundStyle(Theme.mutedForeground).lineLimit(2)
+                Text(server.name).font(.flick(size: 20, weight: .semibold)).lineLimit(1)
+                Text(subtitle).font(.flick(size: 14)).foregroundStyle(Theme.mutedForeground).lineLimit(2)
                 Text(server.baseURL.absoluteString)
-                    .font(.system(size: 12, design: .monospaced)).foregroundStyle(.white.opacity(0.4))
+                    .font(.flick(size: 12, design: .monospaced)).foregroundStyle(.white.opacity(0.4))
                     .lineLimit(1).truncationMode(.middle)
             }
             .opacity(off ? 0.5 : 1)
@@ -101,7 +101,7 @@ struct StatusPill: View {
                 Circle().fill(Color(.sRGB, red: 0.204, green: 0.827, blue: 0.6))
                     .frame(width: 8, height: 8)
                     .shadow(color: Color(.sRGB, red: 0.204, green: 0.827, blue: 0.6).opacity(0.8), radius: 5)
-                Text(L("Online · \(latency) ms")).font(.system(size: 14)).foregroundStyle(.white.opacity(0.8))
+                Text(L("Online · \(latency) ms")).font(.flick(size: 14)).foregroundStyle(.white.opacity(0.8))
             }
             .fixedSize()
         case .unauthorized:

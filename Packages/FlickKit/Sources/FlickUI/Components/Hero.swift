@@ -118,7 +118,7 @@ struct TitleArt: View {
         var title: String
         var body: some View {
             Text(title)
-                .font(.system(size: 56, weight: .bold))
+                .font(.flick(size: 56, weight: .bold))
                 .tracking(-1.2)
                 .lineLimit(3)
                 .frame(maxWidth: 768, alignment: .leading)
@@ -172,7 +172,7 @@ struct MetaLine<Extra: View>: View {
             if let rating = item.officialRating { Pill(rating) }
             extra
         }
-        .font(.system(size: 15, weight: .medium))
+        .font(.flick(size: 15, weight: .medium))
         .foregroundStyle(.white.opacity(0.8))
     }
 }

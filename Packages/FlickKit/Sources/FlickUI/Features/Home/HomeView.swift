@@ -65,7 +65,7 @@ struct HomeView: View {
             .padding(.bottom, 96)
         }
         // The artwork bleeds under the status bar.
-        .ignoresSafeArea(edges: model.featured.isEmpty ? [] : .top)
+        .contentBleedsUnderTop(!model.featured.isEmpty)
     }
 
     @Environment(\.metrics) private var metrics

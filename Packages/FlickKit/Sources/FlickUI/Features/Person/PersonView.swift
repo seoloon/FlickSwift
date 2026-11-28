@@ -78,28 +78,28 @@ struct PersonView: View {
                 PersonPhotoView(candidates: model.photos, name: model.shownName, size: photoSize) { ambient.show(photo: $0) }
                 VStack(alignment: .leading, spacing: 8) {
                     Text(verbatim: model.shownName)
-                        .font(.system(size: metrics.gutter > 40 ? 44 : 32, weight: .bold))
+                        .font(.flick(size: metrics.gutter > 40 ? 44 : 32, weight: .bold))
                         .tracking(-0.6)
                         .accessibilityAddTraits(.isHeader)
                     if let department = model.shown?.department, !department.isEmpty {
-                        Text(verbatim: department).font(.system(size: 17)).foregroundStyle(.white.opacity(0.6))
+                        Text(verbatim: department).font(.flick(size: 17)).foregroundStyle(.white.opacity(0.6))
                     }
                     if let line = model.shown.flatMap({ PersonText.lifeLine($0, today: PersonText.today()) }) {
-                        Text(verbatim: line).font(.system(size: 15)).foregroundStyle(.white.opacity(0.7))
+                        Text(verbatim: line).font(.flick(size: 15)).foregroundStyle(.white.opacity(0.7))
                     }
                 }
                 .frame(maxWidth: 768, alignment: .leading)
             }
             if let biography = model.shown?.biography, !biography.isEmpty {
                 ClampedText(biography, lines: 5)
-                    .font(.system(size: 17)).lineSpacing(5)
+                    .font(.flick(size: 17)).lineSpacing(5)
                     .foregroundStyle(.white.opacity(0.8))
                     .frame(maxWidth: 768, alignment: .leading)
             }
             if model.needsKey {
                 FlowLayout(spacing: 12, lineSpacing: 8) {
                     Text(L("Add a TMDB key in Settings › Metadata for biographies."))
-                        .font(.system(size: 14)).foregroundStyle(.white.opacity(0.55))
+                        .font(.flick(size: 14)).foregroundStyle(.white.opacity(0.55))
                     FlickButton(L("Open Settings"), variant: .ghost, size: .sm) { router.go(.settings(section: "metadata")) }
                 }
                 .frame(maxWidth: 768, alignment: .leading)
@@ -120,7 +120,7 @@ struct PersonView: View {
         if !known.isEmpty {
             VStack(alignment: .leading, spacing: 0) {
                 Text(L("Also known for"))
-                    .font(.system(size: 21, weight: .semibold))
+                    .font(.flick(size: 21, weight: .semibold))
                     .tracking(-0.4)
                     .padding(.horizontal, metrics.gutter)
                     .accessibilityAddTraits(.isHeader)
@@ -166,7 +166,7 @@ private struct PersonPhotoView: View {
                     Positioned(image: loaded, contentMode: .fill, anchor: .center).transition(.opacity)
                 } else {
                     Text(verbatim: ProfileHelpers.initials(name))
-                        .font(.system(size: size * 0.28, weight: .bold))
+                        .font(.flick(size: size * 0.28, weight: .bold))
                         .foregroundStyle(.white.opacity(0.6))
                 }
             }

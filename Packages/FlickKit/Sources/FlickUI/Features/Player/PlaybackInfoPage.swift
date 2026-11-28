@@ -101,7 +101,7 @@ struct PlaybackInfoPage: View {
                 ForEach(Array(decision.reasons.enumerated()), id: \.offset) { _, reason in
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Text(verbatim: reason.code)
-                            .font(.system(size: 11, design: .monospaced))
+                            .font(.flick(size: 11, design: .monospaced))
                             .padding(.horizontal, 4)
                             .padding(.vertical, 2)
                             .background(.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
@@ -124,7 +124,7 @@ struct PlaybackInfoPage: View {
 
     private func heading(_ text: String) -> some View {
         Text(text.uppercased())
-            .font(.system(size: 11, weight: .semibold))
+            .font(.flick(size: 11, weight: .semibold))
             .tracking(0.4)
             .foregroundStyle(.white.opacity(0.5))
             .padding(.top, 4)
@@ -213,7 +213,7 @@ private struct FactGrid<Content: View>: View {
 
     var body: some View {
         Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 24, verticalSpacing: 8) { content }
-            .font(mono ? .system(size: 12, design: .monospaced) : .system(size: 14))
+            .font(mono ? .flick(size: 12, design: .monospaced) : .flick(size: 14))
     }
 }
 

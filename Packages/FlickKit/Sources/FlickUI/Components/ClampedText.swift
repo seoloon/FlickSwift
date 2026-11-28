@@ -41,7 +41,7 @@ struct ClampedText: View {
 
 #Preview {
     ClampedText(String(repeating: "A long synopsis that keeps going and going. ", count: 12), lines: 3)
-        .font(.system(size: 16))
+        .font(.flick(size: 16))
         .foregroundStyle(.white.opacity(0.8))
         .frame(maxWidth: 420)
         .padding(40)

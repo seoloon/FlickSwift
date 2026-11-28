@@ -107,8 +107,8 @@ struct ProfileSwitcherPanel: View {
                     } label: {
                         VStack(alignment: .leading, spacing: 4) {
                             HStack(spacing: 6) {
-                                Text(card.name).font(.system(size: 15, weight: .semibold)).lineLimit(1)
-                                if card.locked { Image(systemName: "lock.fill").font(.system(size: 11)).opacity(0.6) }
+                                Text(card.name).font(.flick(size: 15, weight: .semibold)).lineLimit(1)
+                                if card.locked { Image(systemName: "lock.fill").font(.flick(size: 11)).opacity(0.6) }
                             }
                             AccountPills(accounts: card.accounts, alignment: .leading)
                         }
@@ -119,12 +119,12 @@ struct ProfileSwitcherPanel: View {
                     Rectangle().fill(.white.opacity(0.1)).frame(height: 1).padding(.horizontal, 12).padding(.vertical, 6)
                 }
                 SwitcherRow(action: { model.allProfiles() }) {
-                    Image(systemName: "person.2").font(.system(size: 18))
+                    Image(systemName: "person.2").font(.flick(size: 18))
                 } label: {
                     Text(L("All Profiles…"))
                 }
                 SwitcherRow(action: { model.manage() }) {
-                    Image(systemName: "slider.horizontal.2.square").font(.system(size: 18))
+                    Image(systemName: "slider.horizontal.2.square").font(.flick(size: 18))
                 } label: {
                     Text(L("Manage Profiles"))
                 }
@@ -157,7 +157,7 @@ private struct SwitcherRow<Icon: View, Label: View>: View {
                     icon.frame(width: 40)
                     label.frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .font(.system(size: 15))
+                .font(.flick(size: 15))
                 .foregroundStyle(focused ? Color.black : .white)
                 .padding(.horizontal, 12).padding(.vertical, 8)
                 .frame(minHeight: 48)
@@ -275,9 +275,9 @@ private struct SidebarProfileStyle: ButtonStyle {
                 // The name never takes part in layout: collapsed, the avatar stays put.
                 .overlay(alignment: .leading) {
                     HStack(spacing: 8) {
-                        Text(card.name).font(.system(size: 15, weight: .medium)).lineLimit(1)
+                        Text(card.name).font(.flick(size: 15, weight: .medium)).lineLimit(1)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                        Image(systemName: "chevron.up.chevron.down").font(.system(size: 12, weight: .semibold)).opacity(0.5)
+                        Image(systemName: "chevron.up.chevron.down").font(.flick(size: 12, weight: .semibold)).opacity(0.5)
                     }
                     .padding(.leading, 8 + 28 + 12)
                     .padding(.trailing, 8)

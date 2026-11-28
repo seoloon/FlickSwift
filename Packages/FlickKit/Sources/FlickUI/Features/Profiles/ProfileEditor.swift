@@ -129,7 +129,7 @@ struct ProfileEditor: View {
 
     private func accounts(_ card: ProfileCard) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(L("Accounts")).font(.system(size: 14, weight: .semibold)).foregroundStyle(.white.opacity(0.6))
+            Text(L("Accounts")).font(.flick(size: 14, weight: .semibold)).foregroundStyle(.white.opacity(0.6))
                 .accessibilityAddTraits(.isHeader)
             if model.mode == .linked {
                 // Every connection on this device, for linking only (R-C3-2):
@@ -153,7 +153,7 @@ struct ProfileEditor: View {
                 if model.isActive {
                     FlickButton(L("Add a Server"), size: .sm) { model.addServer() }
                 } else {
-                    Text(L("Switch to this profile to add its servers.")).font(.system(size: 14)).foregroundStyle(.white.opacity(0.5))
+                    Text(L("Switch to this profile to add its servers.")).font(.flick(size: 14)).foregroundStyle(.white.opacity(0.5))
                 }
             }
         }
@@ -204,7 +204,7 @@ private struct AccountRow<Trailing: View>: View {
                 Text(verbatim: text).lineLimit(1).truncationMode(.tail)
                 if let note { Text(verbatim: " · \(note)").lineLimit(1).foregroundStyle(.white.opacity(0.5)).layoutPriority(1) }
             }
-            .font(.system(size: 15))
+            .font(.flick(size: 15))
             .frame(maxWidth: .infinity, alignment: .leading)
             trailing
         }
@@ -228,7 +228,7 @@ private struct Swatch: View {
                 ZStack {
                     Circle().fill(ProfileHelpers.gradientStops(for: color)[1].color)
                     if selected {
-                        Image(systemName: "checkmark").font(.system(size: 16, weight: .bold)).foregroundStyle(.white)
+                        Image(systemName: "checkmark").font(.flick(size: 16, weight: .bold)).foregroundStyle(.white)
                             .shadow(color: .black.opacity(0.4), radius: 2)
                     }
                 }

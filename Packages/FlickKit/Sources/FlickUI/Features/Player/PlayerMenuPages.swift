@@ -144,7 +144,7 @@ struct MenuNote: View {
 
     var body: some View {
         Text(text)
-            .font(.system(size: 11))
+            .font(.flick(size: 11))
             .lineSpacing(2)
             .foregroundStyle(.white.opacity(0.45))
             .fixedSize(horizontal: false, vertical: true)

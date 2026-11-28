@@ -364,21 +364,21 @@ private struct CastingOverlay: View {
             Color.black.opacity(0.9).ignoresSafeArea()
             VStack(spacing: 24) {
                 Image(systemName: "airplayvideo")
-                    .font(.system(size: 28))
+                    .font(.flick(size: 28))
                     .frame(width: 64, height: 64)
                     .background(Circle().fill(.white.opacity(0.1)))
                     .accessibilityHidden(true)
                 VStack(spacing: 4) {
                     Text(route.name.map { L("Casting to \($0)") } ?? L("Casting to an AirPlay device"))
-                        .font(.system(size: 13, weight: .medium))
+                        .font(.flick(size: 13, weight: .medium))
                         .foregroundStyle(.white.opacity(0.6))
                     if let item {
                         Text(item.episode.flatMap(\.seriesTitle) ?? item.title)
-                            .font(.system(size: 24, weight: .bold))
+                            .font(.flick(size: 24, weight: .bold))
                             .tracking(-0.5)
                         if let subtitle = PlayerBottomBar.subtitle(item) {
                             Text(subtitle)
-                                .font(.system(size: 15))
+                                .font(.flick(size: 15))
                                 .foregroundStyle(.white.opacity(0.6))
                         }
                     }
@@ -404,7 +404,7 @@ private struct ErrorScreen: View {
             Color.black.opacity(0.7).ignoresSafeArea()
             VStack(spacing: 16) {
                 Text(L("Playback stopped"))
-                    .font(.system(size: 24, weight: .bold))
+                    .font(.flick(size: 24, weight: .bold))
                     .tracking(-0.5)
                     .accessibilityAddTraits(.isHeader)
                 Text(message)

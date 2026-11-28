@@ -66,10 +66,10 @@ struct Segmented<T: Hashable>: View {
             Button(action: select) {
                 FlickInteractive { active in
                     Text(label)
-                        .font(.system(size: size == .sm ? 13 : 14, weight: .semibold))
+                        .font(.flick(size: size == .sm ? 13 : 14, weight: .semibold))
                         .lineLimit(1)
                         .padding(.horizontal, size == .sm ? 14 : 18)
-                        .frame(height: size == .sm ? 32 : 36)
+                        .frame(height: (size == .sm ? 32 : 36).ui)
                         .foregroundStyle(active ? Color.black : (selected ? .white : .white.opacity(0.6)))
                         .background {
                             if selected {

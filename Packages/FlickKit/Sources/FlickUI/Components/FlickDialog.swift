@@ -34,9 +34,9 @@ struct FlickDialog<Icon: View, Content: View>: View {
             HStack(alignment: .top, spacing: 16) {
                 VStack(alignment: .leading, spacing: 6) {
                     icon
-                    Text(title).font(.system(size: 24, weight: .bold)).tracking(-0.5).accessibilityAddTraits(.isHeader)
+                    Text(title).font(.flick(size: 24, weight: .bold)).tracking(-0.5).accessibilityAddTraits(.isHeader)
                     if let description {
-                        Text(description).font(.system(size: 15)).lineSpacing(4).foregroundStyle(Theme.mutedForeground)
+                        Text(description).font(.flick(size: 15)).lineSpacing(4).foregroundStyle(Theme.mutedForeground)
                     }
                 }
                 Spacer(minLength: 0)

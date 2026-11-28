@@ -5,7 +5,7 @@ struct CodeBadge: View {
     var code: String
     var body: some View {
         Text(code)
-            .font(.system(size: code.count > 8 ? 22 : 36, weight: .bold, design: .monospaced))
+            .font(.flick(size: code.count > 8 ? 22 : 36, weight: .bold, design: .monospaced))
             .tracking(code.count > 8 ? 2 : 8)
             .foregroundStyle(.black)
             .padding(.horizontal, 24).padding(.vertical, 12)
@@ -59,9 +59,9 @@ struct AddJellyfinView: View {
 
     private func serverCard(_ name: String) -> some View {
         HStack {
-            Text(name).font(.system(size: 17, weight: .semibold)).lineLimit(1)
+            Text(name).font(.flick(size: 17, weight: .semibold)).lineLimit(1)
             Spacer(minLength: 12)
-            Text(verbatim: "Jellyfin \(model.serverVersion ?? "")").font(.system(size: 14)).foregroundStyle(Theme.mutedForeground).lineLimit(1)
+            Text(verbatim: "Jellyfin \(model.serverVersion ?? "")").font(.flick(size: 14)).foregroundStyle(Theme.mutedForeground).lineLimit(1)
         }
         .padding(.horizontal, 16).padding(.vertical, 12)
         .flickGlass(in: RoundedRectangle(cornerRadius: 25, style: .continuous))
@@ -72,7 +72,7 @@ struct AddJellyfinView: View {
             FlickTextField(L("Username"), text: $model.username, autofocus: true)
             FlickTextField(L("Password"), text: $model.password, kind: .password) { Task { await model.login() } }
             Text(L("Your password is sent once to get a sign-in token. It is never stored; the token is kept in the system keychain."))
-                .font(.system(size: 13)).lineSpacing(4).foregroundStyle(Theme.mutedForeground)
+                .font(.flick(size: 13)).lineSpacing(4).foregroundStyle(Theme.mutedForeground)
             FlowLayout(spacing: 12, lineSpacing: 12) {
                 FlickButton(L("Sign In"), variant: .primary) { Task { await model.login() } }.disabled(!model.canSignIn)
                 FlickButton(L("Use Quick Connect"), variant: .ghost) { Task { await model.startQuickConnect() } }.disabled(model.isBusy)

@@ -85,7 +85,7 @@ struct LibrariesView: View {
                 ForEach(groups, id: \.server.id) { group in
                     VStack(alignment: .leading, spacing: 16) {
                         if groups.count > 1 || kind == nil {
-                            Text(group.server.name).font(.system(size: 21, weight: .semibold)).accessibilityAddTraits(.isHeader)
+                            Text(group.server.name).font(.flick(size: 21, weight: .semibold)).accessibilityAddTraits(.isHeader)
                         }
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 304), spacing: metrics.cardGap)], spacing: metrics.cardGap) {
                             ForEach(group.libraries, id: \.id) { lib in
@@ -131,7 +131,7 @@ private struct LibraryTile: View {
                 } else {
                     Color.clear.flickGlass(in: shape).overlay {
                         Image(systemName: library.kind == .movies ? "movieclapper" : library.kind == .shows ? "tv" : "square.grid.2x2")
-                            .font(.system(size: 52, weight: .light)).foregroundStyle(.white.opacity(0.25)).offset(y: -16)
+                            .font(.flick(size: 52, weight: .light)).foregroundStyle(.white.opacity(0.25)).offset(y: -16)
                     }
                 }
             }
@@ -139,9 +139,9 @@ private struct LibraryTile: View {
                                       startPoint: .bottom, endPoint: .top) }
             .overlay(alignment: .bottomLeading) {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(library.name).font(.system(size: 20, weight: .bold)).tracking(-0.3)
+                    Text(library.name).font(.flick(size: 20, weight: .bold)).tracking(-0.3)
                     Text(library.kind.label + (library.itemCount.map { " · " + L("\($0) titles") } ?? ""))
-                        .font(.system(size: 14)).foregroundStyle(.white.opacity(0.7))
+                        .font(.flick(size: 14)).foregroundStyle(.white.opacity(0.7))
                 }
                 .lineLimit(1)
                 .foregroundStyle(.white)

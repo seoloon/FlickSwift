@@ -102,7 +102,7 @@ private struct MetadataGroup: View {
             } else {
                 VStack(alignment: .leading, spacing: 16) {
                     Text(L("Free key at themoviedb.org › Settings › API. Used for biographies, photos and filmographies on person pages."))
-                        .font(.system(size: 15))
+                        .font(.flick(size: 15))
                         .lineSpacing(4)
                         .foregroundStyle(Theme.mutedForeground)
                     FlickTextField(L("API key or read access token"), text: $model.key, kind: .password) { Task { await model.save() } }

@@ -15,16 +15,18 @@ struct Metrics: Hashable, Sendable {
     /// Featured carousel height: `max(heroMinHeight, heroFraction x the screen)`.
     var heroFraction: Double = 0.74
     var heroMinHeight: Double = 544
+    /// Flick Frame factor the lengths were multiplied by (radii follow it).
+    var scale: Double = 1
 
     /// `--radius: 0.875rem`; the others derive from it as in index.css.
     static let baseRadius: Double = 14
-    var radiusSM: Double { Self.baseRadius * 0.6 }
-    var radiusMD: Double { Self.baseRadius * 0.8 }
-    var radiusLG: Double { Self.baseRadius }
-    var radiusXL: Double { Self.baseRadius * 1.4 }
-    var radius2XL: Double { Self.baseRadius * 1.8 }
-    var radius3XL: Double { Self.baseRadius * 2.2 }
-    var radius4XL: Double { Self.baseRadius * 2.6 }
+    var radiusSM: Double { Self.baseRadius * 0.6 * scale }
+    var radiusMD: Double { Self.baseRadius * 0.8 * scale }
+    var radiusLG: Double { Self.baseRadius * scale }
+    var radiusXL: Double { Self.baseRadius * 1.4 * scale }
+    var radius2XL: Double { Self.baseRadius * 1.8 * scale }
+    var radius3XL: Double { Self.baseRadius * 2.2 * scale }
+    var radius4XL: Double { Self.baseRadius * 2.6 * scale }
 
     static let desktop = Metrics(gutter: 56, pageTop: 64, posterWidth: 168, thumbWidth: 320, cardGap: 24,
                                  sidebarWidth: 248, sidebarCollapsedWidth: 90.4, contentLeft: 248)
@@ -39,6 +41,16 @@ struct Metrics: Hashable, Sendable {
     /// uses it until chantier 4 scales the whole frame for the sofa.
     static let frame = Metrics(gutter: 72, pageTop: 112, posterWidth: 184, thumbWidth: 336, cardGap: 32,
                                sidebarWidth: 0, sidebarCollapsedWidth: 0, contentLeft: 0)
+
+    /// `frame` with every length multiplied by `scale`.
+    static func frame(scale: CGFloat) -> Metrics {
+        let k = Double(scale), b = frame
+        return Metrics(gutter: b.gutter * k, pageTop: b.pageTop * k, posterWidth: b.posterWidth * k,
+                       thumbWidth: b.thumbWidth * k, cardGap: b.cardGap * k,
+                       sidebarWidth: b.sidebarWidth * k, sidebarCollapsedWidth: b.sidebarCollapsedWidth * k,
+                       contentLeft: b.contentLeft * k, heroFraction: b.heroFraction,
+                       heroMinHeight: b.heroMinHeight * k, scale: k)
+    }
 
     static func desktop(_ density: Density) -> Metrics {
         density == .compact ? .desktopCompact : .desktop

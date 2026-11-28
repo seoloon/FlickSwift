@@ -13,7 +13,7 @@ struct CastRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(L("Cast & Crew"))
-                .font(.system(size: 21, weight: .semibold))
+                .font(.flick(size: 21, weight: .semibold))
                 .tracking(-0.4)
                 .padding(.horizontal, metrics.gutter)
                 .accessibilityAddTraits(.isHeader)
@@ -55,7 +55,7 @@ struct CastRow: View {
                     } else {
                         Color.white.opacity(0.08)
                         Text(String(credit.name.prefix(1)))
-                            .font(.system(size: 28, weight: .semibold))
+                            .font(.flick(size: 28, weight: .semibold))
                             .foregroundStyle(.white.opacity(0.5))
                     }
                 }
@@ -65,10 +65,10 @@ struct CastRow: View {
                 .shadow(color: .black.opacity(0.5), radius: 14, y: 10)
                 VStack(spacing: 2) {
                     Text(credit.name)
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(.flick(size: 14, weight: .semibold))
                         .lineLimit(2)
                     Text(credit.character ?? credit.role.label)
-                        .font(.system(size: 12))
+                        .font(.flick(size: 12))
                         .foregroundStyle(Theme.mutedForeground)
                         .lineLimit(2)
                 }

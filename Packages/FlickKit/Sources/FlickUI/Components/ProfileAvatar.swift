@@ -35,7 +35,8 @@ struct ProfileAvatar: View {
                 } else {
                     // `font-heading` bold, white 95 %; 1/3 of the circle (text-5xl in a size-36).
                     Text(ProfileHelpers.initials(card.name))
-                        .font(.system(size: size / 3, weight: .bold)).tracking(-size / 3 * 0.025)
+                        .font(.system(size: size / 3, weight: .bold)) // `size` already carries the Frame scale
+                        .tracking(-size / 3 * 0.025)
                         .foregroundStyle(.white.opacity(0.95))
                         .lineLimit(1).minimumScaleFactor(0.5)
                         .accessibilityHidden(true)
