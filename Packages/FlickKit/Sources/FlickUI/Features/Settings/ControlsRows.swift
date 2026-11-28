@@ -30,7 +30,7 @@ struct ControlsRows: View {
             SliderRow(L("Stick dead zone"), value: $app.settings.controller.deadzone, in: 0.1...0.8, step: 0.05, format: percent)
             ToggleRow(L("Swap A and B"), hint: L("Nintendo-style confirm button."), isOn: $app.settings.controller.swapConfirm)
         } note: {
-            Text(L("D-pad or left stick moves, A opens, B goes back, Start plays or pauses, right stick scrolls, bumpers skip 10 seconds (or switch tabs in Flick Frame), View toggles Flick Frame."))
+            Text(L("D-pad or left stick moves, A opens, B goes back, Start plays or pauses, bumpers skip 10 seconds (or switch tabs in Flick Frame), View toggles Flick Frame."))
         }
         #endif
     }
