@@ -55,6 +55,8 @@ public final class DownloadsService {
     @ObservationIgnored private var monitor: ConditionMonitor?
     @ObservationIgnored private var observers: [any NSObjectProtocol] = []
     @ObservationIgnored private var listening: Task<Void, Never>?
+    /// The downloads an event changed while `start` reads the list (nil otherwise).
+    @ObservationIgnored private var touched: Set<String>?
     nonisolated private static let log = Logger(subsystem: "com.seoloon.flick", category: "downloads")
 
     /// `transport`: the app's one background session (`URLSessionTransport.shared`), or a fake.
@@ -97,7 +99,15 @@ public final class DownloadsService {
             await manager.setAppActive(active)
             await catalog.setLocal(library)
             await manager.start()
-            items = Dictionary(uniqueKeysWithValues: await manager.list().map { ($0.id, $0) })
+            // Events applied while the list is read are newer: a download removed meanwhile stays gone.
+            touched = []
+            let listed = await manager.list()
+            for item in listed where touched?.contains(item.id) != true { items[item.id] = item }
+            touched = nil
+            // A 403 seen in an earlier run still hides downloads for the same link.
+            if listed.contains(where: { $0.state == .failed && $0.error == DownloadManager.forbidden }), let invitation = server.invitation {
+                forbiddenLink = invitation.link.hashValue
+            }
         }
     }
 
@@ -198,11 +208,16 @@ public final class DownloadsService {
     private func apply(_ event: DownloadEvent) {
         switch event {
         case .changed(let item):
+            touched?.insert(item.id)
             items[item.id] = item
             if item.state == .failed, item.error == DownloadManager.forbidden, let invitation = server.invitation {
                 forbiddenLink = invitation.link.hashValue
+            } else if item.state == .done {
+                // The server lets this account download after all (a refusal kept from an earlier run).
+                forbiddenLink = nil
             }
         case .removed(let id):
+            touched?.insert(id)
             items[id] = nil
         }
     }

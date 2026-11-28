@@ -34,15 +34,14 @@ public final class OfflineWatcher {
         self.changed = changed
     }
 
-    /// Checks now, then on each network change and on the timer. Once.
+    /// Checks at once (the monitor's first answer), then on each network change and on the timer. Once.
     public func start() {
         guard monitor == nil else { return }
         let (monitor, changes) = Self.pathChanges()
         self.monitor = monitor
         paths = Task { [weak self] in
-            await self?.check()
-            // The monitor's first answer is the path already checked at launch.
-            for await _ in changes.dropFirst() { await self?.check() }
+            // The monitor answers at once with the current path: that is the launch check.
+            for await _ in changes { await self?.check() }
         }
         schedule()
     }
@@ -70,9 +69,12 @@ public final class OfflineWatcher {
         }
         if offline != now {
             offline = now
-            schedule()
             // What was fetched from the servers (or from the downloads) is no longer what to show.
-            await changed(now)
+            // Its own task: a check run by the timer is cancelled by `schedule`, and a cancelled
+            // reload would fail every server.
+            let notify = self.changed
+            await Task { await notify(now) }.value
+            schedule()
         }
         return now
     }

@@ -14,6 +14,8 @@ import FlickTestSupport
 /// The flips the screens were told about.
 @MainActor private final class Flips {
     var all: [Bool] = []
+    /// Whether each `changed` ran in a cancelled task.
+    var cancelled: [Bool] = []
 }
 
 @MainActor @Suite struct OfflineWatcherTests {
@@ -25,7 +27,10 @@ import FlickTestSupport
             await catalog.add(provider)
         }
         let flips = Flips()
-        let watcher = OfflineWatcher(catalog: catalog) { flips.all.append($0) }
+        let watcher = OfflineWatcher(catalog: catalog) {
+            flips.all.append($0)
+            flips.cancelled.append(Task.isCancelled)
+        }
         return (watcher, catalog, flips)
     }
 
@@ -44,6 +49,16 @@ import FlickTestSupport
         #expect(!(await online.check()), "one server answering is enough")
         #expect(!(await onlineCatalog.isOffline))
         #expect(OfflineWatcher.isOffline([nil, Self.down]), "no answer in time is out of reach")
+    }
+
+    /// A flip found by a timer tick: `schedule` cancels the tick's task, never the reload it asks for.
+    @Test func aFlipFoundInACancelledTaskStillReloads() async throws {
+        let (watcher, _, flips) = try await self.watcher([Self.down])
+        let tick = Task { @MainActor in await watcher.check() }
+        tick.cancel()
+        #expect(await tick.value)
+        #expect(flips.all == [true])
+        #expect(flips.cancelled == [false], "the libraries and Home reload in a live task")
     }
 
     @Test func anUnauthorizedServerIsReachable() async throws {
