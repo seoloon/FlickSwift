@@ -23,15 +23,6 @@ struct Sidebar: View {
     /// their corners stay concentric.
     static let panelRadius: CGFloat = 28
 
-    #if os(macOS)
-    /// The hidden title bar keeps its traffic lights in the window's top-left
-    /// 78 × 28 pt; the panel starts under that band instead of cutting
-    /// through the buttons (its corner cannot hold them).
-    static let trafficLights: CGFloat = 28 - 12 + 6
-    #else
-    static let trafficLights: CGFloat = 0
-    #endif
-
     var body: some View {
         // Settings sits at the bottom, under the collapse button and Flick Frame.
         let main = items.filter { $0.id != "settings" }
@@ -57,7 +48,6 @@ struct Sidebar: View {
         .clipShape(RoundedRectangle(cornerRadius: Self.panelRadius, style: .continuous))
         .flickGlass(in: RoundedRectangle(cornerRadius: Self.panelRadius, style: .continuous))
         .padding(12)
-        .padding(.top, Self.trafficLights)
         .flickAnimation(sidebarCurve, value: collapsed)
         .flickAnimation(Motion.pill, value: section)
         .flickAnimation(Motion.pill, value: focusedID)

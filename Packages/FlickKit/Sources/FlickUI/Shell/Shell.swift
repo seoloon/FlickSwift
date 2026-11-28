@@ -16,6 +16,10 @@ struct Shell: View {
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
     #endif
+    #if os(macOS)
+    /// The player's controls are hidden (or it is the mini player): the title island goes with them.
+    @State private var playerChromeHidden = false
+    #endif
 
     var body: some View {
         Group {
@@ -28,6 +32,13 @@ struct Shell: View {
             #endif
         }
         .modifier(PlayerLayer())
+        #if os(macOS)
+        // Over the player too; Flick Frame is full screen, without window chrome.
+        .overlay(alignment: .topTrailing) { TitleIsland(hidden: framed || playerChromeHidden).ignoresSafeArea() }
+        .onPreferenceChange(TitleIslandHiddenKey.self) { value in
+            MainActor.assumeIsolated { playerChromeHidden = value }
+        }
+        #endif
         .modifier(BackCommands(frame: framed))
         .modifier(ToastHost())
         .flickDialogHost()
@@ -572,12 +583,12 @@ struct ToastHost: ViewModifier {
                             Text(detail).font(.flick(size: 13)).foregroundStyle(Theme.mutedForeground)
                         }
                     }
-                    .padding(.horizontal, 20)
-                    .padding(.vertical, 12)
+                    .padding(.horizontal, 20.ui)
+                    .padding(.vertical, 12.ui)
                     // A capsule; a rounded card under two lines.
-                    .flickGlass(.strong, in: RoundedRectangle(cornerRadius: toast.detail == nil ? 999 : 20, style: .continuous))
-                    .padding(.bottom, 96)
-                    .padding(.horizontal, 16)
+                    .flickGlass(.strong, in: RoundedRectangle(cornerRadius: toast.detail == nil ? 999 : 20.ui, style: .continuous))
+                    .padding(.bottom, 96.ui)
+                    .padding(.horizontal, 16.ui)
                     .id(toast.id)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                     .accessibilityElement(children: .combine)

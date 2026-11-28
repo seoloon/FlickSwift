@@ -46,6 +46,13 @@ public struct RootView: View {
                     .environment(\.focusLayer, 1)
                     .transition(.opacity)
                     .zIndex(1)
+                #if os(macOS)
+                // The picker covers the shell's title island: its own, so the window keeps its buttons.
+                TitleIsland(hidden: app.frame)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                    .ignoresSafeArea()
+                    .zIndex(1.5)
+                #endif
             }
             // Over everything, the picker included: at launch, and each time
             // `app.intro.play` asks; the app starts and loads underneath.
@@ -99,6 +106,10 @@ public struct RootView: View {
         .task { await app.start() }
         // A `flickserver://` link: Settings › Flick Server › Connection with the field filled (D-C5-9).
         .onOpenURL { _ = router.openInvitation($0) }
+        #if os(macOS)
+        // An open window takes the link: without this every link opened a new window.
+        .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
+        #endif
         // The profile in use changed: this window goes back to Home (its
         // pages are built afresh by `RouteStack`), the player included;
         // the window whose Settings › Profiles made the change stays there,

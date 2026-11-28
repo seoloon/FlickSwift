@@ -125,6 +125,8 @@ private struct PlayerContent: View {
         // The mini player never hides the pointer (the desktop's `!pip`).
         .pointerVisibility(visible || model.miniPlayer ? .automatic : .hidden)
         .onHover { hovering = $0 }
+        // The title island (`TitleIsland`) fades with the controls, and stays away from the mini player.
+        .preference(key: TitleIslandHiddenKey.self, value: !visible || model.miniPlayer)
         #endif
         .contentShape(Rectangle())
         .onTapGesture {
@@ -217,7 +219,7 @@ private struct PlayerContent: View {
         .accessibilityHidden(true)
         if (model.phase == .loading || model.phase == .buffering) && model.error == nil {
             Spinner()
-                .frame(width: 56, height: 56)
+                .frame(width: 56.ui, height: 56.ui)
                 .background(Circle().fill(.black.opacity(0.45)))
                 .accessibilityLabel(L("Loading"))
         }
@@ -386,7 +388,7 @@ private struct CastingOverlay: View {
             VStack(spacing: 24) {
                 Image(systemName: "airplayvideo")
                     .font(.flick(size: 28))
-                    .frame(width: 64, height: 64)
+                    .frame(width: 64.ui, height: 64.ui)
                     .background(Circle().fill(.white.opacity(0.1)))
                     .accessibilityHidden(true)
                 VStack(spacing: 4) {
@@ -406,7 +408,7 @@ private struct CastingOverlay: View {
                 }
                 .multilineTextAlignment(.center)
             }
-            .frame(maxWidth: 544)
+            .frame(maxWidth: 544.ui)
             .padding(32)
             .accessibilityElement(children: .combine)
         }
@@ -434,7 +436,7 @@ private struct ErrorScreen: View {
                     .focused($backFocused)
             }
             .multilineTextAlignment(.center)
-            .frame(maxWidth: 512)
+            .frame(maxWidth: 512.ui)
             .padding(32)
         }
         // The remote lands on Back (the desktop's `autoFocus` group).
