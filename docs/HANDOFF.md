@@ -3,9 +3,34 @@
 > Rédigé le 2026-11-15 à la fin du chantier 1, mis à jour le 2026-11-21 à la fin du chantier 3,
 > puis le 2026-11-28 avant un passage temporaire sur le PC de l'auteur (voir §0),
 > et le 2026-11-28 à la fin des chantiers 4 et 5 (écrits sur le PC), puis le 2026-11-28 au soir
-> sur le Mac : chantiers 4 et 5 compilés, corrigés, testés, fusionnés, TestFlight build 4 (voir §0).
+> sur le Mac : chantiers 4 et 5 compilés, corrigés, testés, fusionnés, TestFlight build 4 (voir §0),
+> puis le 2026-11-28 tard sur le PC : finitions avant sortie (tvOS, Flick Server, îlot macOS), **non compilées** (voir §0.0).
 > À lire en entier avant de toucher au dépôt. Ce document dit où on en est,
 > ce qui a été décidé, les règles à respecter et quoi faire ensuite.
+
+## 0.0 Passage PC du 2026-11-28 tard — finitions avant sortie (NON COMPILÉ)
+
+**À faire sur le Mac, dans l'ordre : `docs/MAC-CHECKLIST.md` partie A** (compiler, tests, vérifications à l'œil, captures, TestFlight 1.0 (5)).
+
+Retours de l'auteur sur la build 4 et ce qui a été fait (tout sur `main`) :
+
+- **Settings › Flick Server › Connection vide sur toutes les plateformes** (donc ni Watch Together ni téléchargements possibles) : le modèle de l'onglet était créé dans un `.onAppear` posé sur un `Group` encore vide, qui ne se déclenche jamais. Créé maintenant pendant `body` (comme `MetadataRows`). **Règle : jamais d'`onAppear` / `task` sur un conteneur qui peut n'avoir aucun enfant.**
+  Relecture du chemin complet contre le desktop et `FlickServer` (le serveur) : URL, JWT HS256, `/health`, `/ready`, sonde d'authentification, format du lien identiques. Corrigés au passage : un lien `flickserver://` ouvert alors qu'une autre section de Settings est affichée ne faisait rien ; un nouveau lien pour la même adresse ne relançait pas l'état de Watch Together (`FlickServerService.revision`, `invitation` observé) ; « Remove Link » échouait en silence (`clear()` lève maintenant) ; sur Mac chaque lien ouvrait une nouvelle fenêtre (`handlesExternalEvents`) ; un lien qui désigne `localhost` / `127.x` / `0.0.0.0` (serveur sans adresse publique) est refusé avec un message qui le dit.
+  Cause probable côté serveur si l'auteur n'arrive toujours pas à se connecter : un lien créé sans URL publique (`invite.rs` `from_bind`) ou le module sync désactivé (503 au test de clé).
+- **tvOS, coupures dures (hero, rangées du bas)** : bandes à bord dur dessinées par l'effet de bord de défilement système dans les marges de sécurité (60 pt haut / bas, 80 pt côtés) une fois `ScreenScroll` bord à bord. Effet masqué sur tvOS, voile du bas de 180 pt, hero qui ignore aussi les marges horizontales.
+- **tvOS, distribution** : portraits non mis à l'échelle (96 pt fixes) et sans état de focus. Maintenant à l'échelle, image nette, focus = agrandissement + anneau blanc + nom blanc. Même traitement renforcé pour « Known For ».
+- **Lecteur, temps qui sautent** (« 2:30:(saut)00 ») : cases de 56 pt fixes avec un texte à l'échelle ×1,275, donc retour à la ligne. Les cases prennent la largeur du plus long texte possible. Même défaut corrigé pour les valeurs des curseurs de Settings.
+- **tvOS, audit complet de l'échelle et du focus** (~30 fichiers) : longueurs fixes passées en `.ui` (panneaux du lecteur, dialogues, Watch Together, profils, Settings, cartes, barre de lecture, pastilles, grilles), plancher de taille de texte sur tvOS (`Font.legible`, 14 de base ≈ 18 pt), un bouton principal n'est blanc qu'au focus sur tvOS (sinon deux pilules blanches), Licences et Media Info lisibles à la télécommande (`readableLine`, déplacé dans `Components/ReadableLine.swift`), anneaux de focus des bibliothèques / champs / pastilles de couleur renforcés.
+- **Navigation tvOS** : « bas » depuis la roue crantée arrive sur la section ouverte de la colonne Settings (test d'interface durci).
+- **macOS, feux tricolores** (« posés là par dépit ») : comme le desktop (`TitleBar.tsx`), les feux natifs sont masqués et redessinés dans un îlot de verre en haut à droite (`Shell/TitleIsland.swift`) ; gris si la fenêtre est inactive, symboles au survol, « Exit Full Screen » en plein écran, caché dans Flick Frame, avec les contrôles du lecteur et dans le mini-lecteur. La barre latérale commence maintenant en haut.
+- **Spécification des captures et du catalogue vitrine** : `docs/superpowers/specs/2026-11-28-showcase-media-and-screenshots.md` (films Blender CC-BY, drapeau DEBUG `-FlickShowcase <dossier>`, matrice iPhone 6,9″ / iPad 13″ / Mac 16:10 / Apple TV 4K, livrable pour Claude Design).
+
+Encore ouvert après ce passage :
+
+- A3 (fichier changé pendant un téléchargement : jusqu'à 3 téléchargements complets) : **demande un changement du serveur** (il ne connaît qu'`If-Range` ; il faudrait `If-Match` → 412 sans corps), puis côté client 412 = `SOURCE_CHANGED`. À décider avec l'auteur (dépôt `FlickServer`).
+- Le texte des pastilles de compte (`AccountPills`) reste gris clair sur une ligne blanche ayant le focus dans le panneau de l'avatar tvOS (il faudrait un paramètre « sur fond clair »).
+- Un lien ouvert par `flickserver://` puis un changement d'onglet (Watch Together → Connection) vide le champ (le brouillon n'est lu qu'une fois). Mineur.
+- Hero tvOS en 1 920 px (`ImageSize.hero`) sur une Apple TV 4K : un peu doux ; `.original` sur tvOS si l'auteur le remarque.
 
 ## 0. État au 2026-11-28 au soir, et retour sur le PC
 
@@ -350,6 +375,7 @@ Réglé le 2026-11-15 : place disque, compte Jellyfin débloqué, D11 et D12 acc
 
 ## 6. Prochaines étapes, dans l'ordre
 
+0. **`MAC-CHECKLIST.md` partie A** : compiler et vérifier le passage PC du 2026-11-28 tard (§0.0), captures vitrine, TestFlight 1.0 (5).
 1. **Retour de l'auteur sur la build 1.0 (4)** (iOS, tvOS, macOS) : en priorité la fenêtre macOS (si elle est encore trop large : lire le journal `category == "window"`, voir §0), la connexion qui tient après relance sur Mac, la navigation tvOS, l'écran allumé pendant la lecture sur Apple TV, Watch Together et téléchargements sur de vrais appareils (§5).
 2. **Finitions, optimisation, fiabilité** (l'auteur, sur le PC, avec Opus ou Fable) : voir §0 « Sur le PC ». Puis compilation et tests au retour sur le Mac.
 3. Points ouverts du §0 (A3, B-M4, B-M6, B-M7 ; écrans tvOS non couverts par un test).
@@ -359,7 +385,7 @@ Réglé le 2026-11-15 : place disque, compte Jellyfin débloqué, D11 et D12 acc
 
 ### Plus tard / idées en attente
 
-- **Captures pour le site vitrine et la fiche App Store** (demandé par l'auteur le 2026-11-28, « pour plus tard ») : une collection triée par plateforme (iPhone 6,9″, iPad 13″, Mac 16:10, Apple TV 4K) et par écran (Home, fiche, lecteur, recherche, profils, Watch Together, téléchargements, Settings, Flick Frame), à donner à Claude Design. Prérequis : un catalogue de démo aux **œuvres libres de droits** (films Blender sous CC-BY : *Big Buck Bunny*, *Sintel*, *Tears of Steel*, *Spring*…), parce que la démo actuelle n'a que des dégradés et qu'Apple refuse les affiches sous copyright sans droits. Captures sur les simulateurs réservés, et `-FlickSnapshot` sur macOS.
+- **Captures pour le site vitrine et la fiche App Store** — **spécifié** : `docs/superpowers/specs/2026-11-28-showcase-media-and-screenshots.md` (à exécuter sur le Mac, `MAC-CHECKLIST.md` A4). Résumé d'origine : une collection triée par plateforme (iPhone 6,9″, iPad 13″, Mac 16:10, Apple TV 4K) et par écran (Home, fiche, lecteur, recherche, profils, Watch Together, téléchargements, Settings, Flick Frame), à donner à Claude Design. Prérequis : un catalogue de démo aux **œuvres libres de droits** (films Blender sous CC-BY : *Big Buck Bunny*, *Sintel*, *Tears of Steel*, *Spring*…), parce que la démo actuelle n'a que des dégradés et qu'Apple refuse les affiches sous copyright sans droits. Captures sur les simulateurs réservés, et `-FlickSnapshot` sur macOS.
 - **Top Shelf tvOS** (aperçu en haut de l'écran d'accueil quand Flick est dans la rangée du haut) : rangées Continue Watching et Next Up, un clic ouvre la fiche, Lecture lance la lecture. Ajout propre à Apple (pas d'équivalent desktop). Demande une extension Top Shelf (TVTopShelfContentProvider), un App Group partagé app ↔ extension (instantané des rangées + images, aucun jeton), donc côté compte de l'ami : un identifiant d'app pour l'extension (ex. com.seoloon.flick.TopShelf), un App Group (ex. group.com.seoloon.flick) activé sur les deux, et les profils App Store tvOS régénérés. Reporté par l'auteur le 2026-11-21 (« on y reviendra en temps et en heure »).
 
 ## 7. Commandes utiles

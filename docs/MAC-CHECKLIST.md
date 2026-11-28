@@ -1,5 +1,63 @@
 # Retour sur le Mac : guide pour Claude
 
+## A. Passage PC du 2026-11-28 au soir (finitions avant sortie) — À FAIRE EN PREMIER
+
+> Écrit sur le PC (Windows, **sans Xcode : rien n'a été compilé ni lancé**). Tout est sur `main`.
+> Relu par lecture seule (deux audits et une relecture du diff), mais attends-toi à quelques
+> erreurs de compilation. Méthode : comme §2 plus bas (erreurs une par une, sans changer
+> l'intention ; si un test échoue, soupçonner d'abord le test). Contexte : `HANDOFF.md` §0.
+
+### A1. Compiler, tester
+
+```sh
+cd /Users/seoloon/Documents/FlickSwift && git pull --ff-only
+df -h /                                                         # > 15 Gio libres
+swift build --package-path Packages/FlickKit --scratch-path "$SCRATCH/swiftpm"
+FLICK_MPV_TESTS=1 swift test --package-path Packages/FlickKit --scratch-path "$SCRATCH/swiftpm"
+DERIVED_DATA="$SCRATCH/dd" SPM_DIR="$SCRATCH/spm" scripts/build-all.sh                         # 3 SDK, 0 avertissement nouveau
+CONFIGURATION=Release DERIVED_DATA="$SCRATCH/dd" SPM_DIR="$SCRATCH/spm" scripts/build-all.sh
+```
+
+Points à surveiller en premier si ça casse :
+
+- `.ui` (`@MainActor`) ajouté dans ~30 vues (`GeometryReader` de `Hero.swift` et du curseur de `SettingsList.swift`, `NextUpCard.width` devenu `@MainActor static var`) ; `Font.legible` est `nonisolated static` dans une extension `@MainActor` (`FrameScale.swift`).
+- `Shell/TitleIsland.swift` (nouveau, macOS) : `@Environment(\.appearsActive)`, `NSViewRepresentable` + observateurs `NotificationCenter` (`MainActor.assumeIsolated`).
+- `FlickServerService.clear()` lève maintenant `throws(FlickError)` ; `invitation` est observé ; nouveau `revision`.
+- `Components/ReadableLine.swift` (déplacé depuis `PlaybackInfoPage.swift`, devenu interne).
+- `ScreenScroll` : `.scrollEdgeEffectHidden(true, for: .all)` sur tvOS ; `bottomVeil` statique calculé dans un type générique.
+- Le catalogue de textes : nouvelles clés `L("…")` (Close, Minimize, Full Screen, Exit Full Screen, le message « this link points at … »). Lancer `xcstringstool sync` (HANDOFF §4).
+- Nouveau test `InvitationTests.aLinkToThisMachineIsRecognised` (vérifie qu'`Invitation.parse` accepte bien `0.0.0.0:8080` et `[::1]:8080` ; sinon corriger le test, pas le parseur).
+
+### A2. Tests d'interface tvOS
+
+Commande du §3 plus bas. `testSettingsAreReachableFromTheirTab` est **durci** : « bas » depuis la roue crantée doit maintenant arriver **sur la section ouverte de la colonne** (« Appearance »). S'il échoue, la correction de `SettingsView.swift` (`SectionListFocus` posé aussi sur tout l'écran) ne suffit pas : essayer `.prefersDefaultFocus` sur la section ouverte dans un `focusScope`, ou revenir à l'ancienne assertion et le noter.
+Ajouter un test pour Settings › Flick Server › Connection (champ du lien, Connect, Test Connection atteints à la télécommande) : c'était l'écran vide.
+
+### A3. Vérifier à l'œil (simulateurs réservés, captures à montrer à l'auteur)
+
+| # | Quoi | Comment | Attendu |
+|---|---|---|---|
+| 1 | **Settings › Flick Server › Connection** (iOS, tvOS, macOS) | `-FlickDemoSettings flickserver` | le champ « Invitation link », Connect, Test Connection ; un lien `flickserver://localhost:8080/?v=1&tls=0#k=…` refusé avec le message « points at localhost… » |
+| 2 | Lien `flickserver://` ouvert alors qu'une autre section de Settings est affichée | `xcrun simctl openurl <sim> 'flickserver://…'` | Settings passe sur Flick Server › Connection, champ rempli ; sur Mac **pas de nouvelle fenêtre** |
+| 3 | **tvOS, Home** | `-FlickNoIntro -FlickDemo`, puis défiler | plus aucune bande à bord dur en haut (60 pt) ni en bas ; la dernière rangée se fond dans le fond (voile de 180 pt) ; le hero va jusqu'aux bords |
+| 4 | **tvOS, fiche** : distribution | `-FlickDemoDetail` (+ une démo avec distribution) | portraits plus grands (×1,275), nets ; celui qui a le focus grossit, anneau blanc, nom en blanc |
+| 5 | **tvOS, lecteur** | `-FlickDemoPlayer`, durée > 1 h si possible | les deux temps de part et d'autre de la barre sur **une ligne**, sans saut (« −2:30:00 ») |
+| 6 | **tvOS, boutons** | Home (Play / Details), fiche | au repos, Play est en verre clair (plus blanc) ; seul le bouton qui a le focus est blanc |
+| 7 | **tvOS, tailles** | partout | rien sous ~18 pt à l'écran (plancher `Font.legible` = 14 de base sur tvOS) ; panneaux du lecteur, dialogues, Watch Together, profils, Settings à l'échelle sans retour à la ligne bizarre |
+| 8 | **tvOS, Licences et Media Info** | Settings › Advanced › Licences ; bas d'une fiche | la télécommande descend paragraphe par paragraphe / ligne par ligne |
+| 9 | **macOS, îlot des feux** | `scripts/run.sh mac` | plus de feux natifs en haut à gauche ; capsule de verre en haut à droite (rouge / jaune / vert, gris quand la fenêtre est inactive, symboles au survol) ; fermer, réduire, plein écran (⌥ = zoom) marchent ; en plein écran un seul bouton « Exit Full Screen » ; caché dans Flick Frame ; dans le lecteur il disparaît avec les contrôles ; absent du mini-lecteur ; présent par-dessus « Who's watching? » (`-FlickDemoProfiles`, second îlot posé dans `RootView`) ; à 10 pt du haut de la fenêtre (pas sous la bande de 28 pt de la barre de titre) ; ne masque aucun bouton en haut à droite d'une page ; ⌘W / ⌘M marchent ; la barre latérale commence en haut (plus de marge pour les feux) |
+| 10 | macOS : plein écran ↔ fenêtre, mini-lecteur aller-retour | | les feux natifs **ne réapparaissent jamais** |
+
+### A4. Ensuite
+
+1. Commits de correction de build (`fix(build): …`), push.
+2. **Captures pour la vitrine** : suivre `docs/superpowers/specs/2026-11-28-showcase-media-and-screenshots.md` (catalogue Blender CC-BY, drapeau `-FlickShowcase`, matrice de captures). Montrer les captures à l'auteur avant de les donner à Claude Design.
+3. TestFlight 1.0 (5) **avec le feu vert de l'auteur** (`CURRENT_PROJECT_VERSION` = 5).
+
+---
+
+## B. Guide précédent (chantiers 4 et 5, fait le 2026-11-28 sur le Mac)
+
 > **Fait le 2026-11-28 sur le Mac** : §1 à §3, §7 (fusion sans re-signature : aucune clé GPG sur ce Mac) et §8 (TestFlight 1.0 (3), puis 1.0 (4)). §4 (captures) remplacé par les tests de l'auteur sur ses appareils ; §5 reste à faire par l'auteur. §6 tranché par l'auteur (voir `HANDOFF.md` §2). Ce guide reste comme méthode pour le prochain retour du PC.
 
 > Écrit le 2026-11-28 sur le PC de l'auteur, à la fin des chantiers 4 et 5.
