@@ -24,8 +24,8 @@ struct SettingsRows: View {
         case .controls: ControlsRows()
         case .privacy: PrivacyRows()
         case .advanced:
-            ManagementRows()
             AboutRows(showLicences: showLicences)
+            DiagnosticsRows()
         case .profiles: ProfilesRows(actions: .of(app, window: router, keeping: true))
         case .metadata: MetadataRows()
         case .servers: EmptyView()
@@ -142,21 +142,29 @@ private struct PrivacyRows: View {
     }
 }
 
-// MARK: Advanced › Server Management
+// MARK: Advanced › Diagnostics
 
-/// The iPhone's way to Admin (D-C5-13), when an account administers a server.
-private struct ManagementRows: View {
+struct DiagnosticsRows: View {
+    /// `Log detail`: what `advanced.logLevel` holds, and what the desktop calls it.
+    static var levels: [Choice<String>] {
+        [Choice("info", L("Normal")), Choice("debug", L("Detailed")), Choice("trace", L("Everything"))]
+    }
+
     @Environment(AppModel.self) private var app
     @Environment(Router.self) private var router
 
     var body: some View {
-        #if os(iOS)
-        if app.servers.contains(where: { $0.connected && $0.server.user.isAdmin }) {
-            SettingsGroup {
+        @Bindable var app = app
+        SettingsGroup(L("Diagnostics")) {
+            #if os(iOS)
+            // The iPhone's way to Admin (D-C5-13), when an account administers a server.
+            if app.servers.contains(where: { $0.connected && $0.server.user.isAdmin }) {
                 LinkRow(L("Server Management")) { router.go(.admin) }
             }
+            #endif
+            SelectRow(L("Log detail"), selection: $app.settings.advanced.logLevel, options: Self.levels)
+            LinkRow(L("Open diagnostics")) { router.go(.debug) }
         }
-        #endif
     }
 }
 

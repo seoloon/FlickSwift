@@ -287,6 +287,7 @@ private struct RouteScreen: View {
         case .person(let id, let name, let from): PersonRoute(id: id, name: name, from: from).id(id)
         case .search: SearchRoute()
         case .admin: AdminRoute()
+        case .debug: DebugView()
         case .genre(let kind, let name): GenreRoute(kind: kind, genre: name)
         case .settings(let section, let personal):
             SettingsView(section: section, personal: personal)

@@ -19,6 +19,8 @@ public enum Route: Hashable, Sendable {
     case search
     /// Server management, for an administrator account (D-C5-13: no tab on the iPhone).
     case admin
+    /// Diagnostics, opened from Settings › Advanced (`/debug`).
+    case debug
     case genre(ItemKind, String)
     /// `personal`: "Your Preferences" (the desktop's `?personal=1`), only
     /// the sections saved for the profile in use.
@@ -28,7 +30,7 @@ public enum Route: Hashable, Sendable {
     var isTopLevel: Bool {
         switch self {
         case .home, .libraries, .favorites, .search, .admin, .settings: true
-        case .library, .item, .person, .genre: false
+        case .library, .item, .person, .genre, .debug: false
         }
     }
 }

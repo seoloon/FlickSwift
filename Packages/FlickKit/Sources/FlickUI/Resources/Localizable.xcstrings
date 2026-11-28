@@ -344,6 +344,9 @@
     "Approve the request in your browser. If asked, the code is" : {
 
     },
+    "Area" : {
+
+    },
     "Arrows" : {
 
     },
@@ -436,6 +439,9 @@
 
     },
     "Cancel" : {
+
+    },
+    "Capabilities" : {
 
     },
     "Cast" : {
@@ -573,6 +579,15 @@
     "D-pad or left stick moves, A opens, B goes back, Start plays or pauses, bumpers skip 10 seconds (or switch tabs in Flick Frame), View toggles Flick Frame." : {
 
     },
+    "Decisions" : {
+
+    },
+    "Detailed" : {
+
+    },
+    "Diagnostics" : {
+
+    },
     "Died %@" : {
 
     },
@@ -703,6 +718,9 @@
 
     },
     "Everyone who has an account on your servers gets a profile. The same name on several servers is one person." : {
+
+    },
+    "Everything" : {
 
     },
     "Exclusive mode" : {
@@ -908,6 +926,42 @@
 
     },
     "Keyboard & Remote" : {
+
+    },
+    "Last Playback" : {
+
+    },
+    "Library" : {
+
+    },
+    "Log detail" : {
+
+    },
+    "Logs" : {
+
+    },
+    "No entries yet." : {
+
+    },
+    "Normal" : {
+
+    },
+    "Open diagnostics" : {
+
+    },
+    "Probe Again" : {
+
+    },
+    "This Computer" : {
+
+    },
+    "This Device" : {
+
+    },
+    "Watch" : {
+
+    },
+    "Watch Room" : {
 
     },
     "last run: %@" : {

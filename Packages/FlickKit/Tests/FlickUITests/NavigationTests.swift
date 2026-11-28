@@ -13,6 +13,15 @@ private let library = ItemRef(server: ServerID(), key: "lib")
         #expect(router.section == "home")
     }
 
+    @Test func debugBelongsToSettings() {
+        let router = Router()
+        router.go(.settings(section: "advanced"))
+        router.go(.debug)
+        #expect(router.current == .debug && router.section == "settings")
+        router.back()
+        #expect(router.current == .settings(section: "advanced") && router.section == "settings")
+    }
+
     @Test func backAtTopLevelDoesNothing() {
         let router = Router()
         router.go(.libraries(kind: .movies))

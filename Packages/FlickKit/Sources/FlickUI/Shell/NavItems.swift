@@ -55,7 +55,7 @@ enum NavItems {
         case .favorites: "favorites"
         case .search, .genre: "search"
         case .admin: "admin"
-        case .settings: "settings"
+        case .settings, .debug: "settings"
         }
     }
 }

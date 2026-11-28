@@ -42,6 +42,14 @@ import Synchronization
         }
     }
 
+    /// Advanced ends with the Diagnostics group: Log detail writes the
+    /// desktop's `info` / `debug` / `trace`, and Open diagnostics is a drill-down of Settings.
+    @Test func advancedEndsWithDiagnostics() {
+        #expect(DiagnosticsRows.levels.map(\.value) == ["info", "debug", "trace"])
+        #expect(DiagnosticsRows.levels.map(\.label) == ["Normal", "Detailed", "Everything"])
+        #expect(FlickCore.Settings().advanced.logLevel == "info")
+    }
+
     /// "Your Preferences" (`?personal=1`): only the sections saved per
     /// profile, as the desktop's `PERSONAL`.
     @Test func yourPreferencesListOnlyThePersonalSections() {
