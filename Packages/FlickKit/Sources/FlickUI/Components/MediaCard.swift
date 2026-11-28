@@ -55,7 +55,12 @@ struct MediaCard: View {
             .frame(width: fluid ? nil : (thumb ? metrics.thumbWidth : metrics.posterWidth))
             .frame(maxWidth: fluid ? .infinity : nil)
             .zIndex(lifted ? 1 : 0)
+            #if os(iOS)
+            // A long press shows the poster large above the menu.
+            .contextMenu { ItemMenu(item: shown) } preview: { CardPreview(item: shown) }
+            #else
             .contextMenu { ItemMenu(item: shown) }
+            #endif
             .onChange(of: lifted) { _, now in if now { ambient?.show(shown) } }
             .accessibilityLabel(subtitle.isEmpty ? title : "\(title), \(subtitle)")
             .accessibilityValue(shown.user.played ? L("Watched") : "")
@@ -198,8 +203,27 @@ private struct CardFace: View {
             .rotation3DEffect(.degrees(tilt.height), axis: (x: 0, y: 1, z: 0), perspective: 0.3)
             .modifier(PointerTilt(tilt: $tilt, light: $light, maxTilt: Self.maxTilt))
             .tvCardFocus(focused: focused, shape: shape)
+            #if os(iOS)
+            // iPad: the card rises under a trackpad's pointer.
+            .contentShape(.hoverEffect, shape)
+            .hoverEffect(.lift)
+            #endif
     }
 }
+
+#if os(iOS)
+/// The long-press preview: the poster (`.large`) in 2:3, else the title's other artwork.
+private struct CardPreview: View {
+    var item: MediaItem
+
+    var body: some View {
+        Color.white.opacity(0.06)
+            .overlay { ArtworkImage(item.images.poster ?? item.images.thumb ?? item.images.backdrop, size: .large) }
+            .frame(width: 300.ui, height: 450.ui)
+            .clipped()
+    }
+}
+#endif
 
 /// `0 32px 56px -18px` lifted / `0 10px 24px -14px` at rest: a shape inset
 /// by the (negative) spread, blurred and dropped.

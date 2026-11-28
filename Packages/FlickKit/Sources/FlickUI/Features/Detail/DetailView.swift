@@ -16,6 +16,10 @@ struct DetailView: View {
     @Environment(\.metrics) private var metrics
     @Environment(\.animationIntensity) private var intensity
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    #endif
     @State private var model: DetailModel
     @State private var shown = false
     @State private var attempt = 0
@@ -59,7 +63,22 @@ struct DetailView: View {
     @ViewBuilder private func page(_ item: MediaItem) -> some View {
         #if os(tvOS)
         DetailTV(model: model)
+        #elseif os(iOS)
+        if portraitPhone { DetailPhone(model: model) } else { wide(item) }
         #else
+        wide(item)
+        #endif
+    }
+
+    #if os(iOS)
+    /// An iPhone held upright (or an iPad's narrowest split): the page as one column (`DetailPhone`).
+    /// Not `metrics.gutter`: the phone layout has 20 pt in landscape and in a compact iPad split too.
+    private var portraitPhone: Bool { horizontalSizeClass == .compact && verticalSizeClass == .regular }
+    #endif
+
+    #if !os(tvOS)
+    /// The page on its artwork, the actions over it (macOS, iPad, iPhone in landscape).
+    private func wide(_ item: MediaItem) -> some View {
         ScreenScroll {
             VStack(alignment: .leading, spacing: 0) {
                 hero(item)
@@ -74,8 +93,8 @@ struct DetailView: View {
             }
         }
         .contentBleedsUnderTop()
-        #endif
     }
+    #endif
 
     // MARK: Hero
 
@@ -172,6 +191,8 @@ struct DetailHeading: View {
 struct DetailActions: View {
     var item: MediaItem
     var model: DetailModel
+    /// iPhone in portrait (`DetailPhone`): Play across the width, round buttons under it.
+    var phone = false
     @Environment(AppModel.self) private var app
     @Environment(Router.self) private var router
     /// Play took the remote's focus when the page opened: a Play that comes
@@ -179,6 +200,14 @@ struct DetailActions: View {
     @State private var playTookFocus = false
 
     var body: some View {
+        #if os(iOS)
+        if phone { phoneLayout } else { flow }
+        #else
+        flow
+        #endif
+    }
+
+    private var flow: some View {
         FlowLayout(spacing: 12, lineSpacing: 12) {
             // By place: Play turning into Resume after the player keeps the button, and the focus it holds.
             ForEach(Array(DetailView.playButtons(item: item, resume: app.settings.playback.resume).enumerated()), id: \.offset) { _, button in
@@ -195,14 +224,45 @@ struct DetailActions: View {
             }
             watchButton
             downloadButton
-            FlickButton(icon: item.user.played ? "checkmark.circle" : "checkmark", iconFilled: item.user.played, size: .iconLarge,
-                        label: item.user.played ? L("Mark as unwatched") : L("Mark as watched")) {
-                Task { await model.togglePlayed() }
+            watchedButton
+            favouriteButton
+        }
+    }
+
+    #if os(iOS)
+    private var phoneLayout: some View {
+        let buttons = DetailView.playButtons(item: item, resume: app.settings.playback.resume)
+        return VStack(alignment: .leading, spacing: 16) {
+            if let main = buttons.first(where: { $0.role != .startOver }) {
+                FlickButton(main.label, icon: "play", iconFilled: true, variant: .primary, size: .lg) { start(main) }
+                    .stretched()
             }
-            FlickButton(icon: "heart", iconFilled: item.user.favorite, size: .iconLarge,
-                        label: item.user.favorite ? L("Remove from favourites") : L("Add to favourites")) {
-                Task { await model.toggleFavorite() }
+            FlowLayout(spacing: 12, lineSpacing: 12) {
+                if let startOver = buttons.first(where: { $0.role == .startOver }) {
+                    FlickButton(icon: "arrow.counterclockwise", size: .iconLarge, label: L("Start over")) { start(startOver) }
+                }
+                watchButton
+                downloadButton
+                watchedButton
+                favouriteButton
             }
+        }
+    }
+    #endif
+
+    private var watchedButton: some View {
+        FlickButton(icon: item.user.played ? "checkmark.circle" : "checkmark", iconFilled: item.user.played, size: .iconLarge,
+                    label: item.user.played ? L("Mark as unwatched") : L("Mark as watched")) {
+            Haptic.success()
+            Task { await model.togglePlayed() }
+        }
+    }
+
+    private var favouriteButton: some View {
+        FlickButton(icon: "heart", iconFilled: item.user.favorite, size: .iconLarge,
+                    label: item.user.favorite ? L("Remove from favourites") : L("Add to favourites")) {
+            Haptic.success()
+            Task { await model.toggleFavorite() }
         }
     }
 
@@ -225,13 +285,15 @@ struct DetailActions: View {
             #if os(tvOS)
             FlickButton(icon: "person.2", size: .iconLarge, label: L("Watch Together")) { router.go(.watch) }
             #else
-            FlickButton(L("Watch Together"), icon: "person.2", size: .lg) { router.go(.watch) }
+            FlickButton(phone ? nil : L("Watch Together"), icon: "person.2", size: phone ? .iconLarge : .lg,
+                        label: L("Watch Together")) { router.go(.watch) }
             #endif
         case .inRoom:
             #if os(tvOS)
             FlickButton(icon: "person.2", size: .iconLarge, label: L("Watch in Room")) { watchInRoom() }
             #else
-            FlickButton(L("Watch in Room"), icon: "person.2", size: .lg) { watchInRoom() }
+            FlickButton(phone ? nil : L("Watch in Room"), icon: "person.2", size: phone ? .iconLarge : .lg,
+                        label: L("Watch in Room")) { watchInRoom() }
             #endif
         case nil:
             EmptyView()
@@ -271,6 +333,7 @@ struct DetailActions: View {
         Task {
             do throws(FlickError) {
                 let queued = try await service.enqueue(item.id)
+                Haptic.success()
                 app.show(queued.count > 1 ? L("\(queued.count) episodes added to downloads") : L("Added to downloads"))
             } catch {
                 app.show(error.message)

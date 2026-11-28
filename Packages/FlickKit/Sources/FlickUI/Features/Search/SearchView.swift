@@ -46,6 +46,10 @@ struct SearchView: View {
             .padding(.top, metrics.pageTop)
             .padding(.bottom, 96)
         }
+        #if os(iOS)
+        // The keyboard goes as soon as the results move.
+        .scrollDismissesKeyboard(.immediately)
+        #endif
         // Once the stored servers are connected: before that every answer is empty.
         .task(id: app.ready) {
             guard app.ready else { return }

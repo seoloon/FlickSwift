@@ -8,6 +8,8 @@ import FlickCore
 /// as on the desktop.
 struct EpisodeList: View {
     var model: DetailModel
+    /// iPhone in portrait (`DetailPhone`): the episodes as a vertical list (`EpisodeRowsPhone`).
+    var rows = false
     @Environment(\.metrics) private var metrics
 
     private var season: Binding<ItemRef> {
@@ -33,12 +35,16 @@ struct EpisodeList: View {
                 #endif
             }
             if let current = model.currentSeason, let episodes = model.episodes(season: current) {
-                Shelf(title: model.seasons.count == 1 ? (model.seasons.first?.title ?? L("Episodes")) : L("Episodes"),
-                      items: episodes, shape: .thumb)
-                    .id(current)
-                    #if os(tvOS)
-                    .environment(\.episodeCaptions, true)
-                    #endif
+                #if os(iOS)
+                if rows { EpisodeRowsPhone(model: model).id(current) }
+                #endif
+                if !rows {
+                    Shelf(title: Self.title(model), items: episodes, shape: .thumb)
+                        .id(current)
+                        #if os(tvOS)
+                        .environment(\.episodeCaptions, true)
+                        #endif
+                }
                 #if os(tvOS)
                 EpisodeSummaryTV(episodes: episodes)
                 #endif
@@ -57,6 +63,11 @@ struct EpisodeList: View {
             }
         }
         .task(id: model.currentSeason) { await model.loadEpisodes() }
+    }
+
+    /// The episodes' heading: the season's name when there is only one.
+    static func title(_ model: DetailModel) -> String {
+        model.seasons.count == 1 ? (model.seasons.first?.title ?? L("Episodes")) : L("Episodes")
     }
 
     private var picker: some View {

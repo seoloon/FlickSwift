@@ -201,6 +201,9 @@ struct ToggleRow: View {
         }
         .accessibilityValue(isOn ? L("On") : L("Off"))
         .accessibilityAddTraits(.isToggle)
+        #if os(iOS)
+        .sensoryFeedback(.selection, trigger: isOn)
+        #endif
     }
 }
 
@@ -267,6 +270,7 @@ struct SelectRow<T: Hashable>: View {
                     cycle(direction == .increment ? 1 : -1)
                 }
         }
+        .sensoryFeedback(.selection, trigger: selection)
         #else
         RowShell(label: label, hint: hint, action: click, onArrow: cycle) { focused in
             SelectValue(current: current, focused: focused) { cycle(-1) }
