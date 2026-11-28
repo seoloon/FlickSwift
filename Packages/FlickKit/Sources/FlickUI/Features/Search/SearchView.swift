@@ -12,10 +12,23 @@ struct SearchView: View {
 
     init(model: SearchModel) { _model = State(initialValue: model) }
 
+    /// tvOS: the system's inline keyboard (`SearchTV`) instead of our field.
+    /// The one-line switch back to the field: set this to false.
+    static let inlineKeyboard = true
+
     var body: some View {
+        #if os(tvOS)
+        if Self.inlineKeyboard { SearchTV(term: $model.term) { page(field: false) } } else { page(field: true) }
+        #else
+        page(field: true)
+        #endif
+    }
+
+    private func page(field showsField: Bool) -> some View {
         ScreenScroll {
             VStack(alignment: .leading, spacing: 32) {
                 VStack(alignment: .leading, spacing: 32) {
+                    if showsField {
                     PageHeader(L("Search"))
                     FlickTextField(L("Titles, people, collections"), text: $model.term, kind: .search,
                                    prompt: L("Titles, people, collections"), large: true, autofocus: Self.autofocus)
@@ -23,12 +36,14 @@ struct SearchView: View {
                         // tvOS: the whole row, so "down" from any entry of the bar reaches the field.
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .tvFocusSection()
+                    }
                     results
                 }
                 .padding(.horizontal, metrics.gutter)
                 if model.showsGenres { discover }
             }
-            .padding(.top, metrics.pageTop)
+            // Inline keyboard: the system's search bar already sits at the top.
+            .padding(.top, showsField ? metrics.pageTop : 0)
             .padding(.bottom, 96)
         }
         // Once the stored servers are connected: before that every answer is empty.

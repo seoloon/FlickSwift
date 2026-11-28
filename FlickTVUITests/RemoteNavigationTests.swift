@@ -348,28 +348,22 @@ final class RemoteNavigationTests: XCTestCase {
         XCTAssertEqual(focusedLabel, "Amy Adams", "Menu goes back to the title, on the person that opened the page")
     }
 
-    /// Search: the field takes what is typed, the sample's matching title
-    /// shows, Select opens its page on Play; Menu comes back on the result.
+    /// Search (inline keyboard): typing reaches the search field, the sample's
+    /// matching title shows, Select opens its page on Play; Menu comes back
+    /// on the result. Revert with `SearchView.inlineKeyboard = false`.
     func testSearchTypesAndOpensAResult() {
         launch("-FlickDemo", "-FlickDemoSearch")
-        let field = app.textFields["Titles, people, collections"]
+        let field = app.searchFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 15))
-        // The demo opens the page after the bar took focus on Home: along the bar to its entry.
-        for _ in 0..<6 where !isBarEntry(focusedLabel) { press(.up) }
-        for _ in 0..<6 where focusedLabel != "Search" { press(.right) }
-        XCTAssertEqual(focusedLabel, "Search")
-        let down = moveDown(until: { $0 == "Titles, people, collections" })
-        XCTAssertEqual(focusedLabel, "Titles, people, collections", "the field is reachable (focus went \(down))")
-        press(.select)
+        goToSearchField()
         app.typeText("moon")
-        leaveKeyboard()
         XCTAssertEqual(field.value as? String, "moon", "typing reaches the field")
         let result = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Moon'")).firstMatch
         XCTAssertTrue(result.waitForExistence(timeout: 5), "the matching title shows")
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Arrival'")).firstMatch.exists, "only what matches")
         let toResult = moveDown(until: { $0.hasPrefix("Moon") })
         let card = focusedLabel
-        XCTAssertTrue(card.hasPrefix("Moon"), "down from the field reaches the result (focus went \(toResult))")
+        XCTAssertTrue(card.hasPrefix("Moon"), "down from the keyboard reaches the result (focus went \(toResult))")
         shot("frame-search-result")
         press(.select)
         let play = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Play' OR label BEGINSWITH 'Resume'")).firstMatch
@@ -378,6 +372,28 @@ final class RemoteNavigationTests: XCTestCase {
         XCTAssertTrue(play.hasFocus, "the page opens on Play (focus on \(focusedLabel))")
         press(.menu)
         XCTAssertEqual(focusedLabel, card, "Menu goes back to Search, on the result")
+    }
+
+    /// Chantier 6: two letters on the inline keyboard, "down" reaches a result,
+    /// Select opens its page, Back returns to Search with the text kept.
+    func testSearchTypesAndReachesResults() {
+        launch("-FlickDemo", "-FlickDemoSearch")
+        let field = app.searchFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 15))
+        goToSearchField()
+        app.typeText("mo")
+        let result = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Moon'")).firstMatch
+        XCTAssertTrue(result.waitForExistence(timeout: 5), "two letters are enough to search")
+        let trail = moveDown(until: { $0.hasPrefix("Moon") })
+        let card = focusedLabel
+        XCTAssertTrue(card.hasPrefix("Moon"), "down reaches a result (focus went \(trail))")
+        shot("chantier6-search-results")
+        press(.select)
+        let play = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Play' OR label BEGINSWITH 'Resume'")).firstMatch
+        XCTAssertTrue(play.waitForExistence(timeout: 10), "Select opens the title's page")
+        press(.menu)
+        XCTAssertTrue(app.searchFields.firstMatch.waitForExistence(timeout: 5), "Back returns to Search")
+        XCTAssertEqual(app.searchFields.firstMatch.value as? String, "mo", "the text is kept")
     }
 
     /// Each tab of the Flick Frame bar (buttons, not system tabs): Select
@@ -502,19 +518,20 @@ final class RemoteNavigationTests: XCTestCase {
         XCTAssertTrue(seen.contains { $0.hasPrefix("Chat") }, "the chat is reachable: \(seen.sorted())")
     }
 
-    /// Search: up from a genre on the right reaches the field.
+    /// Search: up from a genre on the right reaches the search field / keyboard
+    /// (inline keyboard; with `SearchView.inlineKeyboard = false` query the text field again).
     func testSearchFieldFromTheRight() {
         launch("-FlickDemo", "-FlickDemoSearch")
         // The last genre on screen at the TV scale (five tiles across).
         XCTAssertTrue(app.buttons["Crime"].waitForExistence(timeout: 15))
         for _ in 0..<6 where !isBarEntry(focusedLabel) { press(.up) }
         for _ in 0..<6 where focusedLabel != "Search" { press(.right) }
-        for _ in 0..<6 where focusedLabel != "Crime" && focusedLabel != "Action" { press(.down) }
+        for _ in 0..<12 where focusedLabel != "Crime" && focusedLabel != "Action" { press(.down) }
         for _ in 0..<8 where focusedLabel != "Crime" { press(.right) }
         XCTAssertEqual(focusedLabel, "Crime")
         var trail: [String] = []
-        for _ in 0..<4 where focusedLabel != "Titles, people, collections" { press(.up); trail.append(focusedLabel) }
-        XCTAssertEqual(focusedLabel, "Titles, people, collections", "up from the right reaches the field (focus went \(trail))")
+        for _ in 0..<12 where !app.searchFields.firstMatch.hasFocus && !app.keyboards.firstMatch.exists { press(.up); trail.append(focusedLabel) }
+        XCTAssertTrue(app.searchFields.firstMatch.hasFocus || app.keyboards.firstMatch.exists, "up from the right reaches the search field (focus went \(trail))")
     }
 
     /// The player's Playback Info with its technical details (the info
@@ -760,6 +777,14 @@ final class RemoteNavigationTests: XCTestCase {
         guard let folder = ProcessInfo.processInfo.environment["FLICK_UITEST_SHOTS"] else { return }
         let url = URL(fileURLWithPath: folder).appendingPathComponent("\(name).png")
         try? XCUIScreen.main.screenshot().pngRepresentation.write(to: url)
+    }
+
+    /// From the bar's Search entry, down onto the inline search field (the
+    /// bar first when the demo opens the page with the bar focused).
+    private func goToSearchField() {
+        for _ in 0..<6 where !isBarEntry(focusedLabel) { press(.up) }
+        for _ in 0..<6 where focusedLabel != "Search" { press(.right) }
+        for _ in 0..<4 where !app.searchFields.firstMatch.hasFocus && !app.keyboards.firstMatch.exists { press(.down) }
     }
 
     /// The system keyboard covers the app while typing: Menu returns to it.
