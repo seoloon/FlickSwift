@@ -11,8 +11,8 @@ import FlickCatalog
 /// `-FlickDemoSwitcher` puts Antoine in use and opens the quick switch,
 /// `-FlickDemoEditor` opens Élodie's sheet on Settings › Profiles, and
 /// `-FlickDemoSettings profiles` shows that section over the sample.
-/// `-FlickDemoManage` (tvOS) opens the profile's tab from Settings and
-/// chooses Manage Profiles; `-FlickDemoPreferences [root]` shows "Your
+/// `-FlickDemoManage` (Flick Frame) opens the quick switch over Settings
+/// and chooses Manage Profiles; `-FlickDemoPreferences [root]` shows "Your
 /// Preferences" (on Playback, or its list of sections).
 enum ProfilesDemo {
     static var isOn: Bool {

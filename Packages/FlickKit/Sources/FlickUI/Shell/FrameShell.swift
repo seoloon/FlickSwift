@@ -1,0 +1,118 @@
+import SwiftUI
+
+/// Flick Frame (`Shell.tsx` with `frame`): the ambient backdrop, the
+/// screens and the floating tab bar over them, everything at the Frame
+/// scale. Always on tvOS; on macOS and iPad while Flick Frame is on.
+struct FrameShell: View {
+    /// *Exit Flick Frame* at the end of the bar (never on tvOS).
+    var showsExit = false
+    var exit: () -> Void = {}
+
+    @Environment(AppModel.self) private var app
+    @Environment(Router.self) private var router
+    @Environment(\.introShowing) private var introShowing
+    #if os(tvOS)
+    @Environment(\.resetFocus) private var resetFocus
+    #endif
+    @Namespace private var scope
+    /// The bar's entry under focus; `nil` while focus is elsewhere.
+    @FocusState private var focus: String?
+    /// The page on screen is scrolled past 40 pt (`PageScrolledKey`).
+    @State private var scrolled = false
+    /// Bumped to send the page on screen back to its top (`scrollToTop`).
+    @State private var toTop = 0
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            AmbientBackdrop(strength: app.settings.appearance.backgroundIntensity)
+            RouteStack()
+                .environment(\.scrollToTop, toTop)
+                .onPreferenceChange(PageScrolledKey.self) { value in
+                    MainActor.assumeIsolated { scrolled = value }
+                }
+                .modifier(OutOfReachUnderSwitcher())
+            // Kept in place while the quick switch hangs under its avatar.
+            FrameTabBar(items: app.navItems, section: router.section, scrolled: scrolled && !router.showsSwitcher,
+                        showsExit: showsExit, go: { router.go($0.route) }, exit: exit, focus: $focus, scope: scope)
+                .modifier(OutOfReachUnderSwitcher())
+        }
+        .modifier(ProfileSwitcherHost(opening: .below))
+        #if os(tvOS)
+        .focusScope(scope)
+        // The intro held the remote's focus: once it is gone, the active tab takes it.
+        .onChange(of: introShowing) { was, now in if was && !now { resetFocus(in: scope) } }
+        .onExitCommand(perform: backToTop)
+        #else
+        .background { if let backToTop { escape(backToTop) } }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { FrameScale.shared.update(frame: true, width: $0) }
+        .onDisappear { FrameScale.shared.update(frame: false, width: 0) }
+        #endif
+        #if DEBUG
+        .task {
+            // `-FlickDemoManage`: the quick switch over Settings, then Manage Profiles (captures).
+            guard ProcessInfo.processInfo.arguments.contains("-FlickDemoManage") else { return }
+            router.go(.settings(section: nil))
+            router.openSwitcher()
+        }
+        #endif
+        .environment(\.metrics, .frame(scale: FrameScale.shared.factor))
+    }
+
+    /// Back on a top-level page (the `back` effect of `Shell.tsx`): from the
+    /// page, focus goes up to the bar and the page back to its top. From the
+    /// bar, Back stays put, except on Home where tvOS leaves the app (no
+    /// handler: the system's). Anywhere else Back is the router's.
+    private var backToTop: (() -> Void)? {
+        guard router.current.isTopLevel, router.dialog == nil, router.player == nil else { return nil }
+        if focus != nil {
+            #if os(tvOS)
+            return router.section == "home" ? nil : {}
+            #else
+            return nil
+            #endif
+        }
+        return {
+            focus = router.section
+            toTop += 1
+        }
+    }
+
+    #if !os(tvOS)
+    /// Escape, while `backToTop` applies (`BackCommands` leaves it free then).
+    private func escape(_ action: @escaping () -> Void) -> some View {
+        Button(L("Back"), action: action)
+            .keyboardShortcut(.cancelAction)
+            .focusable(false)
+            .opacity(0)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+    #endif
+}
+
+/// tvOS: under the quick switch, the bar and the page are out of reach, so
+/// the remote stays in the panel; the avatar takes focus back after
+/// (`remembersRemoteFocus`).
+private struct OutOfReachUnderSwitcher: ViewModifier {
+    @Environment(Router.self) private var router
+
+    func body(content: Content) -> some View {
+        #if os(tvOS)
+        content.disabled(router.showsSwitcher)
+        #else
+        content
+        #endif
+    }
+}
+
+/// The page on top of `RouteStack` is scrolled past 40 pt (`Shell.tsx`
+/// `scrolled`): the Flick Frame bar slides away.
+struct PageScrolledKey: PreferenceKey {
+    static var defaultValue: Bool { false }
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
+}
+
+extension EnvironmentValues {
+    /// Bumped by `FrameShell`: the page's scroller goes back to its top.
+    @Entry var scrollToTop = 0
+}

@@ -3,21 +3,30 @@ import SwiftUI
 /// A screen's vertical scroller. Its edges cannot be masked (that would cut
 /// the glass panels inside off from the ambient artwork), so a light veil
 /// sits at the top once scrolled and at the bottom while content remains;
-/// the system's soft scroll edge adds its blur where it applies.
+/// the system's soft scroll edge adds its blur where it applies. It tells
+/// Flick Frame when it is scrolled (`PageScrolledKey`) and goes back to its
+/// top when asked (`scrollToTop`).
 struct ScreenScroll<Content: View>: View {
     @ViewBuilder var content: Content
     @Environment(\.metrics) private var metrics
+    @Environment(\.scrollToTop) private var scrollToTop
+    @Environment(\.animationIntensity) private var intensity
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var edges = Edges()
+    @State private var position = ScrollPosition()
 
     private struct Edges: Equatable {
         var top = false
         var bottom = false
+        /// Past 40 pt: the Flick Frame bar slides away.
+        var scrolled = false
     }
 
     var body: some View {
         ScrollView(.vertical) {
             content.frame(maxWidth: .infinity, alignment: .leading)
         }
+        .scrollPosition($position)
         .scrollIndicators(.hidden)
         // Heroes pass under the floating sidebar: their artwork draws left of this scroller.
         .scrollClipDisabled()
@@ -25,9 +34,13 @@ struct ScreenScroll<Content: View>: View {
         .onScrollGeometryChange(for: Edges.self) { geo in
             let offset = geo.contentOffset.y + geo.contentInsets.top
             let visible = geo.containerSize.height - geo.contentInsets.top - geo.contentInsets.bottom
-            return Edges(top: offset > 2, bottom: offset + visible < geo.contentSize.height - 2)
+            return Edges(top: offset > 2, bottom: offset + visible < geo.contentSize.height - 2, scrolled: offset > 40)
         } action: { _, new in
             edges = new
+        }
+        .preference(key: PageScrolledKey.self, value: edges.scrolled)
+        .onChange(of: scrollToTop) {
+            withAnimation(Motion.reduced(Motion.panel, intensity: intensity, reduceMotion: reduceMotion)) { position.scrollTo(edge: .top) }
         }
         .overlay(alignment: .top) {
             LinearGradient(colors: [.black.opacity(0.4), .clear], startPoint: .top, endPoint: .bottom)

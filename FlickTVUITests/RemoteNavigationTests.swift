@@ -138,27 +138,61 @@ final class RemoteNavigationTests: XCTestCase {
         press(.menu)
         XCTAssertEqual(app.state, .runningForeground)
         XCTAssertEqual(focusedLabel, card, "Menu goes back to Home, on the card that opened the page")
+        press(.menu)
+        XCTAssertEqual(app.state, .runningForeground, "Menu on Home's content stays in the app")
+        XCTAssertEqual(focusedLabel, "Home", "Menu on Home's content goes up to the tab bar")
     }
 
-    /// Each tab of the bar: down reaches its page, up comes back to the bar.
+    /// Each tab of the Flick Frame bar (buttons, not system tabs): Select
+    /// opens its page, down reaches the page, up comes back to the tab.
     func testEveryTabReachesItsContent() {
         launch("-FlickDemo")
         XCTAssertTrue(app.staticTexts["Continue Watching"].waitForExistence(timeout: 15))
         for _ in 0..<6 where focusedLabel != "Home" { press(.up) }
         XCTAssertEqual(focusedLabel, "Home", "the tab bar is reachable")
-        let tabs = app.tabBars.firstMatch.buttons.allElementsBoundByIndex.map(\.label)
-        XCTAssertGreaterThan(tabs.count, 2, "the tab bar lists the sections: \(tabs)")
-        for (i, tab) in tabs.enumerated() {
-            XCTAssertEqual(focusedLabel, tab, "the bar is on \(tab)")
-            // The page under the tab settles before the remote goes down into it.
+        var tabs: [String] = []
+        while tabs.count < 10 {
+            let tab = focusedLabel
+            let bar = focused.frame.maxY
+            XCTAssertTrue(app.buttons[tab].exists, "\(tab) is a button of the bar")
+            tabs.append(tab)
+            press(.select)
+            // The page settles before the remote goes down into it.
             sleep(2)
             press(.down)
-            let inside = focusedLabel
-            XCTAssertFalse(tabs.contains(inside), "down from \(tab) reaches its page (focus on \(inside))")
-            for _ in 0..<10 where !tabs.contains(focusedLabel) { press(.up) }
+            XCTAssertGreaterThan(focused.frame.minY, bar, "down from \(tab) reaches its page (focus on \(focusedLabel))")
+            for _ in 0..<10 where focusedLabel != tab { press(.up) }
             XCTAssertEqual(focusedLabel, tab, "up from \(tab)'s page comes back to its tab")
-            if i < tabs.count - 1 { press(.right) }
+            press(.right)
+            // The last tab, or the active profile after it.
+            if focusedLabel == tab || focusedLabel.hasPrefix("Profile:") { break }
         }
+        XCTAssertGreaterThan(tabs.count, 2, "the bar lists the sections: \(tabs)")
+    }
+
+    /// The bar ends on the active profile: Select opens the quick switch
+    /// under it with the remote inside; Menu closes it, back on the avatar.
+    func testTabBarReachesTheProfileAvatar() {
+        launch("-FlickDemo", "-FlickDemoSwitcher")
+        let all = app.buttons["All Profiles…"]
+        XCTAssertTrue(all.waitForExistence(timeout: 15), "-FlickDemoSwitcher opens the avatar's panel")
+        press(.menu)
+        XCTAssertTrue(all.waitForNonExistence(timeout: 5), "Menu closes the panel")
+        XCTAssertEqual(app.state, .runningForeground, "Menu never leaves the app while the panel is open")
+        for _ in 0..<6 where focusedLabel != "Home" && !focusedLabel.hasPrefix("Profile:") { press(.up) }
+        for _ in 0..<8 where !focusedLabel.hasPrefix("Profile:") { press(.right) }
+        let avatar = focusedLabel
+        XCTAssertTrue(avatar.hasPrefix("Profile: "), "right along the bar reaches the avatar (focus on \(avatar))")
+        let below = focused.frame.maxY
+        shot("frame-tab-bar-avatar")
+        press(.select)
+        XCTAssertTrue(all.waitForExistence(timeout: 5), "the avatar opens the quick switch")
+        press(.up)
+        XCTAssertGreaterThan(focused.frame.minY, below, "the remote stays in the panel under the avatar (focus on \(focusedLabel))")
+        shot("frame-tab-bar-switcher")
+        press(.menu)
+        XCTAssertTrue(all.waitForNonExistence(timeout: 5), "Menu closes the panel")
+        XCTAssertEqual(focusedLabel, avatar, "focus comes back to the avatar")
     }
 
     /// A library's grid: up from a card on the right of the first row, past

@@ -6,7 +6,7 @@ import FlickCatalog
 /// the layout for the device:
 /// - macOS, iPad in regular width: floating glass sidebar (desktop);
 /// - iPhone, iPad in compact width: glass tab bar at the bottom;
-/// - tvOS (interim until chantier 4): the system tab bar at the top.
+/// - tvOS: Flick Frame, its tab bar floating at the top (`FrameShell`).
 ///
 /// The player covers it all (`PlayerLayer`, D9).
 struct Shell: View {
@@ -17,7 +17,7 @@ struct Shell: View {
     var body: some View {
         Group {
             #if os(tvOS)
-            TVShell()
+            FrameShell()
             #elseif os(macOS)
             DesktopShell()
             #else
@@ -185,90 +185,6 @@ private struct EdgeSwipeBack: View {
 }
 #endif
 
-#if os(tvOS)
-/// Interim tvOS frame: the system tab bar with the same entries, ending
-/// with the active profile (D4): its tab holds the quick switch, as the
-/// system bar can only show a name and a symbol. Flick Frame replaces it
-/// in chantier 4.
-private struct TVShell: View {
-    @Environment(AppModel.self) private var app
-    @Environment(Router.self) private var router
-    /// The profile's tab is on screen (it is no route of the window).
-    @State private var onProfile = false
-
-    private static let profileTab = "profile"
-
-    var body: some View {
-        let items = app.navItems
-        let active = ProfileHelpers.activeCard(ProfileActions.of(app, window: router).state())
-        let selection = Binding<String>(
-            get: { onProfile && active != nil ? Self.profileTab : router.section },
-            set: { id in
-                if id == Self.profileTab {
-                    onProfile = true
-                } else if let item = items.first(where: { $0.id == id }) {
-                    onProfile = false
-                    router.go(item.route)
-                }
-            })
-        ZStack {
-            AmbientBackdrop(strength: app.settings.appearance.backgroundIntensity)
-            TabView(selection: selection) {
-                ForEach(items) { item in
-                    Tab(item.label, systemImage: item.icon, value: item.id) { RouteStack() }
-                }
-                if let active {
-                    Tab(active.name, systemImage: "person.crop.circle", value: Self.profileTab) {
-                        ProfileSwitcherPage(active: active) { onProfile = false }
-                    }
-                }
-            }
-        }
-        // Going anywhere leaves the profile's tab. The panel's links leave
-        // it themselves (`close`): Manage Profiles from Settings' own tab
-        // keeps the section as it was.
-        .onChange(of: router.section) { onProfile = false }
-        .onChange(of: router.epoch) { onProfile = false }
-        #if DEBUG
-        .task {
-            let args = ProcessInfo.processInfo.arguments
-            if args.contains("-FlickDemoManage") { router.go(.settings(section: nil)) }
-            if args.contains("-FlickDemoSwitcher") || args.contains("-FlickDemoManage") { onProfile = true }
-        }
-        #endif
-        .environment(\.metrics, .frame(scale: FrameScale.shared.factor))
-    }
-}
-
-/// The profile's tab: who is watching, and the quick switch's panel.
-private struct ProfileSwitcherPage: View {
-    var active: ProfileCard
-    /// Leaves the tab: the panel calls it before a switch, the picker or Settings › Profiles.
-    var close: () -> Void
-    @Environment(AppModel.self) private var app
-    @Environment(Router.self) private var router
-
-    var body: some View {
-        HStack(alignment: .top, spacing: 80) {
-            VStack(spacing: 24) {
-                ProfileAvatar(card: active, size: 200)
-                    .profileAvatarFlight(active.id, enabled: !app.showsPicker)
-                Text(active.name).font(.flick(size: 38, weight: .bold))
-                AccountPills(accounts: active.accounts)
-            }
-            .frame(width: 360)
-            // A fresh panel each time the tab is entered.
-            ProfileSwitcherPanel(actions: .of(app, window: router), close: close)
-                .padding(8)
-                .frame(width: 640)
-                .flickGlass(.strong, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
-                .focusSection()
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-}
-#endif
-
 #if os(macOS)
 /// The hidden title bar's band: drags the window like the desktop's strip.
 struct WindowDragStrip: View {
@@ -313,6 +229,8 @@ struct RouteStack: View {
                     .allowsHitTesting(isTop)
                     .disabled(!isTop)
                     .accessibilityHidden(!isTop)
+                    // Only the page on screen tells Flick Frame it is scrolled.
+                    .transformPreference(PageScrolledKey.self) { if !isTop { $0 = false } }
                     .zIndex(Double(entry.index))
                     .transition(.asymmetric(insertion: .offset(y: 10), removal: .identity))
             }
@@ -568,8 +486,10 @@ private struct BackCommands: ViewModifier {
         #if os(tvOS)
         content.onExitCommand(perform: router.hasAppHistory || router.dialog != nil || router.player != nil ? { router.back() } : nil)
         #else
+        // Not at the top level without a dialog, where Back has nothing to
+        // do: Flick Frame takes Escape there (`FrameShell.backToTop`).
         content.background {
-            if router.player == nil { keys }
+            if router.player == nil && (router.hasAppHistory || router.dialog != nil) { keys }
         }
         #endif
     }

@@ -44,6 +44,8 @@ public struct RootView: View {
             }
         }
         .animation(Motion.reduced(Motion.enter, intensity: appearance.animationIntensity, reduceMotion: reduceMotion), value: app.showsPicker)
+        .environment(\.introShowing, introShown != app.intro.run
+                     && !LaunchIntro.skips(intensity: appearance.animationIntensity, reduceMotion: reduceMotion))
         .environment(app)
         .environment(router)
         .environment(app.ambient)
@@ -109,6 +111,11 @@ public struct RootView: View {
         #endif
         #endif
     }
+}
+
+extension EnvironmentValues {
+    /// The launch intro covers this window: nothing under it claims the remote's focus.
+    @Entry var introShowing = false
 }
 
 extension RootView {

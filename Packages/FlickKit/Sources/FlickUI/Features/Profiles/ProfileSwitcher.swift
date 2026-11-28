@@ -223,7 +223,7 @@ struct ProfileSwitcherHost: ViewModifier {
                             .accessibilityHidden(true)
                         ProfileSwitcherPanel(actions: .of(app, window: router), close: { router.closeSwitcher() })
                             .padding(8)
-                            .frame(width: min(336, proxy.size.width - 32))
+                            .frame(width: min(336.ui, proxy.size.width - 32))
                             .flickGlass(.strong, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
                             .padding(opening == .below ? .leading : .trailing, opening == .below ? rect.minX : proxy.size.width - rect.maxX)
                             // Clear of the tab bar's glass (its 5 pt padding) above the avatar.
@@ -296,7 +296,8 @@ private struct SidebarProfileStyle: ButtonStyle {
     }
 }
 
-/// The active profile at the end of a tab bar (`TabBarProfile`, D4).
+/// The active profile at the end of a tab bar (`TabBarProfile`, D4): the
+/// phone's at the bottom, Flick Frame's at the top (sizes at its scale).
 struct TabBarProfile: View {
     @Environment(AppModel.self) private var app
     @Environment(Router.self) private var router
@@ -305,9 +306,9 @@ struct TabBarProfile: View {
         if let card = ProfileHelpers.activeCard(ProfileActions.of(app, window: router).state()) {
             Button { router.openSwitcher() } label: {
                 FlickInteractive { active in
-                    ProfileAvatar(card: card, size: 36)
+                    ProfileAvatar(card: card, size: 36.ui)
                         .profileAvatarFlight(card.id, enabled: !app.showsPicker)
-                        .frame(width: 44, height: 44)
+                        .frame(width: 44.ui, height: 44.ui)
                         .overlay { Circle().strokeBorder(.white, lineWidth: 2).opacity(active ? 1 : 0) }
                         .scaleEffect(active ? 1.12 : 1)
                         .flickAnimation(Motion.focus, value: active)
@@ -315,8 +316,10 @@ struct TabBarProfile: View {
             }
             .buttonStyle(FlickPressStyle())
             .flickFocusable()
+            // tvOS: back on the avatar once the quick switch it opened closes.
+            .remembersRemoteFocus()
             .anchorPreference(key: ProfileSwitcherAnchor.self, value: .bounds) { $0 }
-            .padding(.leading, 4)
+            .padding(.leading, 4.ui)
             .accessibilityLabel(L("Profile: \(card.name). Switch profile"))
         }
     }

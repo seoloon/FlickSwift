@@ -24,7 +24,7 @@ struct LaunchIntro: View {
     private static let fade = Animation.timingCurve(0.4, 0, 0.2, 1, duration: 0.3)
 
     var body: some View {
-        if intensity <= 0 || reduceMotion || Self.skippedByLaunch {
+        if Self.skips(intensity: intensity, reduceMotion: reduceMotion) {
             Color.clear
                 .allowsHitTesting(false)
                 .onAppear { onDone() }
@@ -55,6 +55,11 @@ struct LaunchIntro: View {
                 do { try await Task.sleep(for: .seconds(Double(IntroTimeline.frames) / IntroTimeline.fps)) } catch { return }
                 withAnimation(Self.fade) { leaving = true } completion: { onDone() }
             }
+    }
+
+    /// It hands over at once, without covering anything.
+    static func skips(intensity: Double, reduceMotion: Bool) -> Bool {
+        intensity <= 0 || reduceMotion || skippedByLaunch
     }
 
     private static var skippedByLaunch: Bool {
