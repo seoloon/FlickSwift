@@ -170,6 +170,11 @@ final class RemoteNavigationTests: XCTestCase {
         let field = app.secureTextFields["Invitation link"]
         XCTAssertTrue(field.exists, "the link field is on screen")
         XCTAssertFalse((field.value as? String ?? "").isEmpty, "the field holds the opened link")
+        // The prompt took the focus; tvOS gives it back to the section left (Appearance) unless Settings moves it.
+        let landed = ["Flick Server", "Connection", "Invitation link", "Test Connection"]
+        let start = Date()
+        while !landed.contains(focusedLabel), Date().timeIntervalSince(start) < 4 { usleep(200_000) }
+        XCTAssertTrue(landed.contains(focusedLabel), "focus lands on Flick Server › Connection, not on the section left (focus on \(focusedLabel))")
         shot("flickserver-link-opened")
     }
 

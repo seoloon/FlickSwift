@@ -132,6 +132,13 @@ struct SettingsView: View {
     @State private var licences = false
     /// tvOS: the section under the remote's focus in the sections column.
     @FocusState private var sectionFocus: SettingsSection?
+    #if os(tvOS)
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.resetFocus) private var resetFocus
+    @Namespace private var focusScope
+    /// A `flickserver://` link was opened: the focus goes to Flick Server once the app has it back.
+    @State private var focusFlickServer = false
+    #endif
 
     private var wide: Bool { width >= 880 }
 
@@ -150,6 +157,21 @@ struct SettingsView: View {
         // A `flickserver://` link while another section is open: the route is
         // already Settings › Flick Server, so `section` does not change.
         .onChange(of: router.invitationDraft) { _, draft in if draft != nil { select(SettingsSection.flickserver.rawValue) } }
+        #if os(tvOS)
+        // The system's "Open in Flick?" took the focus, and tvOS gives it back
+        // to the section left: once the app is active again, Flick Server takes it.
+        .onChange(of: router.invitationDraft) { _, draft in
+            guard draft != nil, wide else { return }
+            focusFlickServer = true
+            Task { @MainActor in
+                // Should the app not go inactive (no prompt), or tvOS restore its focus after `.active`.
+                try? await Task.sleep(for: .seconds(1))
+                landOnFlickServer()
+                focusFlickServer = false
+            }
+        }
+        .onChange(of: scenePhase) { _, phase in if phase == .active { landOnFlickServer() } }
+        #endif
         #if DEBUG
         .task {
             let args = ProcessInfo.processInfo.arguments
@@ -165,6 +187,18 @@ struct SettingsView: View {
         }
         #endif
     }
+
+    #if os(tvOS)
+    private func landOnFlickServer() {
+        guard focusFlickServer, current == .flickserver else { return }
+        sectionFocus = .flickserver
+        // `@FocusState` is refused once the page moved (HANDOFF §4): the default focus (`SectionListFocus`) is the open section.
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(100))
+            if sectionFocus != .flickserver { resetFocus(in: focusScope) }
+        }
+    }
+    #endif
 
     private func select(_ param: String?) {
         licences = false
@@ -241,6 +275,9 @@ struct SettingsView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .tvFocusSection()
         .modifier(SectionListFocus(focus: $sectionFocus, current: current))
+        #if os(tvOS)
+        .focusScope(focusScope)
+        #endif
     }
 
     private var current: SettingsSection { selected ?? visibleSections[0] }
