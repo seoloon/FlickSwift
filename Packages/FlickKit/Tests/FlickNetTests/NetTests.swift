@@ -208,6 +208,14 @@ import FlickTestSupport
         #expect(next.url?.query == "language=en")
     }
 
+    /// FlickDD puts the download token in `?token=` for background sessions (guide §7).
+    @Test func downloadTokenNeverFollowsARedirect() async throws {
+        let next = try await Self.followed(
+            "https://flick.example/api/v1/downloads/d1/file?token=t1", to: "https://cdn.example/d1?token=t1&part=2")
+        #expect(next.url?.query == "part=2")
+        #expect(next.value(forHTTPHeaderField: "Authorization") == nil)
+    }
+
     @Test func credentialsNeverFollowARedirectToPlainHTTP() async throws {
         let next = try await Self.followed("https://jf.example/Items/1", to: "http://jf.example/Items/1")
         #expect(next.value(forHTTPHeaderField: "Authorization") == nil)
