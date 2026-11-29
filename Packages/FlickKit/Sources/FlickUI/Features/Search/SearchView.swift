@@ -14,7 +14,7 @@ struct SearchView: View {
 
     /// tvOS: the system's inline keyboard (`SearchTV`) instead of our field.
     /// The one-line switch back to the field: set this to false.
-    static let inlineKeyboard = true
+    static let inlineKeyboard = false
 
     var body: some View {
         #if os(tvOS)
