@@ -4,6 +4,8 @@
 
 > Écrit sur le PC (Windows, **sans Xcode ni Swift : rien n'a été compilé, lancé, testé ni capturé**). Tout est sur la branche **`chantier-6-tvos`** (de `main` b743904, jusqu'à `ccd7bfb`, plus le commit de la tâche 9). Relu par lecture seule (une relecture par tâche et une relecture finale de tout le diff : aucune erreur de compilation trouvée, mais attends-toi à quelques-unes). Méthode : comme §2 plus bas (erreurs une par une, sans changer l'intention ; si un test échoue, soupçonner d'abord le test). Contexte : `HANDOFF.md` §0.00 et §3 « Ce que le chantier 6 ajoute » ; détail par tâche : `docs/superpowers/journals/chantier-6-tvos-progress.md`.
 
+> **Mac, 2026-11-29 (nuit), sur `showcase-catalog`** : A1 fait (un seul correctif de compilation) ; A2 fait (29/29, trois bugs corrigés, quatre tests assouplis : `HANDOFF.md` §0.000) ; A3 T1 (focus natif : il marche, `native = true` gardé), T3 synopsis (repli `Button` appliqué), T5 lien (corrigé) et T6 (**repli appliqué** : `inlineKeyboard = false`, tests « champ » rétablis). B1 fait (compilation et tests). B4 S2-1 à S2-4 vus sur TV. Le reste de A3, B2 et A4 reste à faire.
+
 ### A1. Compiler, tester
 
 ```sh
