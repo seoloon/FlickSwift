@@ -37,7 +37,14 @@ struct FlickTextField: View {
                     .padding(.horizontal, 4)
             }
             field
+                #if os(tvOS)
+                // The system's field: its own focus platter is the focus. A frame of ours around it drew a second bubble.
+                .font(.flick(size: large ? 24 : 15, weight: large ? .medium : .regular))
+                #else
                 .textFieldStyle(.plain)
+                // No system focus ring inside the field's own white border.
+                .focusEffectDisabled()
+                #endif
                 .focused($focused)
                 // The menus' Playback keys stay off while typing (`Shortcuts.playbackEnabled`).
                 .focusedValue(\.textEditing, focused)
@@ -46,6 +53,7 @@ struct FlickTextField: View {
                 .textInputAutocapitalization(.never)
                 .keyboardType(kind == .url ? .URL : .default)
                 #endif
+                #if !os(tvOS)
                 .font(.flick(size: large ? 24 : 15, weight: large ? .medium : .regular))
                 .foregroundStyle(.white)
                 .tint(.white)
@@ -64,6 +72,7 @@ struct FlickTextField: View {
                         .opacity(focused ? 1 : 0)
                 }
                 .flickAnimation(.easeOut(duration: 0.2), value: focused)
+                #endif
                 .accessibilityLabel(label)
         }
         .task {
@@ -81,7 +90,12 @@ struct FlickTextField: View {
     }
 
     @ViewBuilder private var field: some View {
+        #if os(tvOS)
+        // The system's colour: white on the focused platter would vanish.
+        let p = Text(prompt ?? "")
+        #else
         let p = Text(prompt ?? "").foregroundStyle(.white.opacity(0.35))
+        #endif
         if kind == .password {
             SecureField(label, text: $text, prompt: p).onSubmit { onSubmit?() }
         } else {

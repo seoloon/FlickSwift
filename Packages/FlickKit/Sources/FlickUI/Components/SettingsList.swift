@@ -72,7 +72,7 @@ struct RowShell<Trailing: View>: View {
 
     var body: some View {
         Button { action?() } label: { EmptyView() }
-            .buttonStyle(RowStyle(label: label, hint: hint, trailing: trailing))
+            .buttonStyle(RowStyle(label: label, hint: hint, holdsArrows: onArrow != nil, trailing: trailing))
             // Inside the spatial target: it reads whether the target is focused.
             .modifier(ArrowKeys(onArrow: onArrow))
             .flickFocusable { action?() }
@@ -86,6 +86,7 @@ struct RowShell<Trailing: View>: View {
 private struct RowStyle<Trailing: View>: ButtonStyle {
     var label: String
     var hint: String?
+    var holdsArrows: Bool
     var trailing: (_ focused: Bool) -> Trailing
 
     func makeBody(configuration: Configuration) -> some View {
@@ -93,8 +94,17 @@ private struct RowStyle<Trailing: View>: ButtonStyle {
             RowFace(label: label, hint: hint, focused: focused, hovering: hovering, pressed: configuration.isPressed) {
                 trailing(focused)
             }
+            .transformPreference(ArrowsHeldKey.self) { if focused && holdsArrows { $0 = true } }
         }
     }
+}
+
+/// tvOS: a focused row that takes left / right (a choice, a slider). Settings
+/// puts its sections column out of reach meanwhile, or "left" would move the
+/// focus there instead of reaching the row (Menu, or up / down to another row, leaves).
+struct ArrowsHeldKey: PreferenceKey {
+    static var defaultValue: Bool { false }
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
 }
 
 private struct RowFace<Trailing: View>: View {

@@ -130,6 +130,8 @@ struct SettingsView: View {
 
     @State private var selected: SettingsSection?
     @State private var licences = false
+    /// tvOS: a row of the pane holds left / right (`ArrowsHeldKey`): the column is out of reach.
+    @State private var arrowsHeld = false
     /// tvOS: the section under the remote's focus in the sections column.
     @FocusState private var sectionFocus: SettingsSection?
     #if os(tvOS)
@@ -269,11 +271,17 @@ struct SettingsView: View {
                                 .tvFocusTag($sectionFocus, item)
                         }
                     }
+                    // Room inside the scroller for a focused entry's lift: it clips at its edges (tvOS).
                     .padding(.vertical, 2)
+                    .padding(.horizontal, 8)
                 }
+                .padding(.horizontal, -8)
                 .scrollIndicators(.hidden)
             }
             .frame(width: 240.ui)
+            #if os(tvOS)
+            .disabled(arrowsHeld)
+            #endif
             .padding(.leading, metrics.gutter)
             .padding(.top, metrics.pageTop)
             // Two columns the remote moves between whatever the heights: left
@@ -281,6 +289,9 @@ struct SettingsView: View {
             .tvEntersOnFirst($sectionFocus, current)
             pane(for: current, back: nil)
                 .tvFocusSection()
+                .onPreferenceChange(ArrowsHeldKey.self) { held in
+                    MainActor.assumeIsolated { arrowsHeld = held }
+                }
         }
         // tvOS: the whole screen, so "down" from any entry of the bar (the
         // gear sits far right, past the rows) comes in, on the open section
