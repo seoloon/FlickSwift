@@ -160,7 +160,8 @@ struct SettingsView: View {
         #if os(tvOS)
         // The system's "Open in Flick?" took the focus, and tvOS gives it back
         // to the section left: once the app is active again, Flick Server takes it.
-        .onChange(of: router.invitationDraft) { _, draft in
+        // `initial`: opening the link may build this screen anew, the draft already there.
+        .onChange(of: router.invitationDraft, initial: true) { _, draft in
             guard draft != nil, wide else { return }
             focusFlickServer = true
             Task { @MainActor in
