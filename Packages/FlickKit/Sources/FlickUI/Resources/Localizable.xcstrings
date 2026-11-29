@@ -1,89 +1,71 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "Developed by" : {
-
-    },
-    "Exit Full Screen" : {
-
-    },
-    "Full Screen" : {
-
-    },
-    "Minimize" : {
-
-    },
-    "Nothing was saved: this link points at %@, the server's own machine, which no other device can reach. Set the server's public address, then create a new invitation link." : {
-
-    },
-    "Published by" : {
-
-    },
-    "Offline mode · only downloaded titles are shown" : {
-
-    },
-    "Watch room" : {
-
-    },
-    "Unread messages" : {
-
-    },
-    "Room" : {
-
-    },
-    "Copy" : {
-
-    },
-    "Room chat" : {
-
-    },
-    "Leave Room" : {
-
-    },
-    "Only the host can choose what the room watches and control playback." : {
-
-    },
-    "Someone" : {
-
-    },
-    "Local" : {
-
-    },
-    "Watch in Room" : {
-
-    },
-    "Download" : {
-
-    },
-    "Downloaded: open in Flick Server settings" : {
-
-    },
-    "Downloading · %@" : {
-
-    },
-    "%lld episodes added to downloads" : {
-
-    },
-    "Added to downloads" : {
-
-    },
-    "Starting downloads…" : {
-
-    },
     " · +%lld more" : {
 
     },
-    "Downloaded: %@" : {
-
-    },
-    "Download failed: %@" : {
+    " · you" : {
 
     },
     " (hidden)" : {
 
     },
-    " · you" : {
+    "· off" : {
 
+    },
+    "· offline" : {
+
+    },
+    "“%@” isn't available on your connected server." : {
+
+    },
+    "(you)" : {
+
+    },
+    "%@ – %@ (aged %lld)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ – %2$@ (aged %3$lld)"
+          }
+        }
+      }
+    },
+    "%@ · %@ left" : {
+
+    },
+    "%@ · %@/s" : {
+
+    },
+    "%@ · %lld %%" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$lld %%"
+          }
+        }
+      }
+    },
+    "%@ · off" : {
+
+    },
+    "%@ · offline" : {
+
+    },
+    "%@ · sign-in needed" : {
+
+    },
+    "%@ · signed in as %@%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · signed in as %2$@%3$@"
+          }
+        }
+      }
     },
     "%@ (%@)" : {
       "localizations" : {
@@ -99,12 +81,6 @@
 
     },
     "%@ (not encrypted)" : {
-
-    },
-    "%@ Mb/s" : {
-
-    },
-    "%@ The player's menu only offers sizes the title can reach." : {
 
     },
     "%@ decoded" : {
@@ -124,6 +100,9 @@
       }
     },
     "%@ left" : {
+
+    },
+    "%@ Mb/s" : {
 
     },
     "%@ merged into %@" : {
@@ -162,50 +141,8 @@
     "%@ sent to the display" : {
 
     },
-    "%@ · %@ left" : {
+    "%@ The player's menu only offers sizes the title can reach." : {
 
-    },
-    "%@ · %@/s" : {
-
-    },
-    "%@ · %lld %%" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ · %2$lld %%"
-          }
-        }
-      }
-    },
-    "%@ · off" : {
-
-    },
-    "%@ · offline" : {
-
-    },
-    "%@ · sign-in needed" : {
-
-    },
-    "%@ · signed in as %@%@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ · signed in as %2$@%3$@"
-          }
-        }
-      }
-    },
-    "%@ – %@ (aged %lld)" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ – %2$@ (aged %3$lld)"
-          }
-        }
-      }
     },
     "%@, not on your servers" : {
 
@@ -233,6 +170,9 @@
 
     },
     "%lld ch" : {
+
+    },
+    "%lld episodes added to downloads" : {
 
     },
     "%lld h %@" : {
@@ -283,16 +223,10 @@
     "+%lld s" : {
 
     },
+    "−%lld s" : {
+
+    },
     "0 turns motion off. The system's reduced-motion setting always wins." : {
-
-    },
-    "1080p high" : {
-
-    },
-    "1080p low" : {
-
-    },
-    "192.168.1.20:8096 or https://jellyfin.example.com" : {
 
     },
     "4 digits." : {
@@ -304,10 +238,25 @@
     "4K high" : {
 
     },
+    "192.168.1.20:8096 or https://jellyfin.example.com" : {
+
+    },
+    "1080p high" : {
+
+    },
+    "1080p low" : {
+
+    },
+    "A–Z" : {
+
+    },
     "A/V sync" : {
 
     },
     "About" : {
+
+    },
+    "About Flick" : {
 
     },
     "Accept self-signed certificates" : {
@@ -332,6 +281,18 @@
         }
       }
     },
+    "Add a Jellyfin Server" : {
+
+    },
+    "Add a Jellyfin server first." : {
+
+    },
+    "Add a server" : {
+
+    },
+    "Add a Server" : {
+
+    },
     "Add a TMDB key in Settings › Metadata for biographies." : {
 
     },
@@ -347,25 +308,13 @@
     "Add Profile" : {
 
     },
-    "Add a Jellyfin Server" : {
-
-    },
-    "Add a Jellyfin server first." : {
-
-    },
-    "Add a Server" : {
-
-    },
-    "Add a server" : {
-
-    },
-    "Add a server to see your movies and shows." : {
-
-    },
     "Add titles with the heart on their page. On Plex, favourites are your plex.tv Watchlist, shared with the Plex apps." : {
 
     },
     "Add to favourites" : {
+
+    },
+    "Added to downloads" : {
 
     },
     "Admin" : {
@@ -467,6 +416,9 @@
     "Audio" : {
 
     },
+    "Audio delay" : {
+
+    },
     "Audio in" : {
 
     },
@@ -486,9 +438,6 @@
 
     },
     "Available" : {
-
-    },
-    "A–Z" : {
 
     },
     "Back" : {
@@ -567,13 +516,19 @@
     "Change Server" : {
 
     },
-    "Changes apply at once." : {
-
-    },
     "Channels" : {
 
     },
     "Chapter %lld" : {
+
+    },
+    "Chat" : {
+
+    },
+    "Chat (%lld)" : {
+
+    },
+    "Chat is turned off in this room." : {
 
     },
     "Check displays and audio again" : {
@@ -583,9 +538,6 @@
 
     },
     "Checks the saved settings step by step and tells you what to fix. Nothing is created on the server." : {
-
-    },
-    "Choose Who’s Watching…" : {
 
     },
     "Choose a PIN" : {
@@ -603,6 +555,9 @@
     "Choose who is watching. Each person keeps their own history, favourites and preferences." : {
 
     },
+    "Choose Who’s Watching…" : {
+
+    },
     "Chosen by the server's transcoder" : {
 
     },
@@ -615,6 +570,9 @@
     "Clear artwork cache" : {
 
     },
+    "client API %@" : {
+
+    },
     "Clip" : {
 
     },
@@ -622,6 +580,9 @@
 
     },
     "Close" : {
+
+    },
+    "Close Room for Everyone" : {
 
     },
     "Code %@" : {
@@ -678,6 +639,12 @@
     "Controls" : {
 
     },
+    "Copy" : {
+
+    },
+    "Copy Code" : {
+
+    },
     "Could not be downloaded" : {
 
     },
@@ -687,10 +654,19 @@
     "Could not load this library" : {
 
     },
+    "Couldn't copy the code" : {
+
+    },
     "Countdown" : {
 
     },
     "Create" : {
+
+    },
+    "Create a room" : {
+
+    },
+    "Create Room" : {
 
     },
     "Credits" : {
@@ -702,34 +678,10 @@
     "D-pad or left stick moves, A opens, B goes back, Start plays or pauses, bumpers skip 10 seconds (or switch tabs in Flick Frame), View toggles Flick Frame." : {
 
     },
-    "Decisions" : {
-
-    },
-    "Defaults to your profile name" : {
-
-    },
-    "Delete all downloads" : {
-
-    },
-    "Delete everything?" : {
-
-    },
-    "Detailed" : {
-
-    },
-    "Diagnostics" : {
-
-    },
-    "Died %@" : {
-
-    },
-    "Disabled" : {
-
-    },
-    "DTS-HD MA / DTS:X" : {
-
-    },
     "Decision steps" : {
+
+    },
+    "Decisions" : {
 
     },
     "Decode on the processor" : {
@@ -747,10 +699,19 @@
     "Default subtitles" : {
 
     },
+    "Defaults to your profile name" : {
+
+    },
     "Deinterlacing" : {
 
     },
     "Delete" : {
+
+    },
+    "Delete all downloads" : {
+
+    },
+    "Delete everything?" : {
 
     },
     "Density" : {
@@ -759,13 +720,25 @@
     "Detach" : {
 
     },
+    "Detailed" : {
+
+    },
     "Details" : {
 
     },
     "Details refresh after" : {
 
     },
+    "Developed by" : {
+
+    },
     "Device" : {
+
+    },
+    "Diagnostics" : {
+
+    },
+    "Died %@" : {
 
     },
     "Direct Play" : {
@@ -774,10 +747,13 @@
     "Direct Stream" : {
 
     },
-    "Direct play is not possible on this device." : {
+    "Director" : {
 
     },
-    "Director" : {
+    "Disabled" : {
+
+    },
+    "Disconnected" : {
 
     },
     "Display" : {
@@ -807,10 +783,19 @@
     "Dolby Vision processed locally, output as %@" : {
 
     },
+    "Download" : {
+
+    },
+    "Download failed: %@" : {
+
+    },
     "Download over cellular" : {
 
     },
     "Downloaded" : {
+
+    },
+    "Downloaded · %@" : {
 
     },
     "Downloaded on this computer" : {
@@ -819,7 +804,13 @@
     "Downloaded on this device" : {
 
     },
-    "Downloaded · %@" : {
+    "Downloaded: %@" : {
+
+    },
+    "Downloaded: open in Flick Server settings" : {
+
+    },
+    "Downloading · %@" : {
 
     },
     "Downloads" : {
@@ -829,6 +820,9 @@
 
     },
     "Downloads go through your Flick Server. Add its invitation link in the Connection tab first." : {
+
+    },
+    "DTS-HD MA / DTS:X" : {
 
     },
     "Edit" : {
@@ -852,10 +846,10 @@
     "Enter %@’s PIN" : {
 
     },
-    "Enter PIN" : {
+    "Enter a profile PIN" : {
 
     },
-    "Enter a profile PIN" : {
+    "Enter PIN" : {
 
     },
     "Enter this code in Jellyfin, under Quick Connect." : {
@@ -876,6 +870,12 @@
     "Every server you add joins one library. Titles found on several servers appear once and play from the best source. Sign-in tokens are stored in the system keychain." : {
 
     },
+    "Everyone can control playback" : {
+
+    },
+    "Everyone plays from their own server, in sync." : {
+
+    },
     "Everyone who has an account on your servers gets a profile. The same name on several servers is one person." : {
 
     },
@@ -894,7 +894,13 @@
     "Exit full screen" : {
 
     },
+    "Exit Full Screen" : {
+
+    },
     "Expand Sidebar" : {
+
+    },
+    "external" : {
 
     },
     "External" : {
@@ -904,24 +910,6 @@
 
     },
     "Favourites" : {
-
-    },
-    "Files are fetched through your Flick Server, a piece at a time, and resume by themselves after a network drop or a restart. Open a title and use its download button; for a series, every episode is added." : {
-
-    },
-    "Flick Server" : {
-
-    },
-    "FlickDD · Queue" : {
-
-    },
-    "Folder" : {
-
-    },
-    "Free key at themoviedb.org › Settings › API. Used for biographies, photos and filmographies on person pages." : {
-
-    },
-    "FTL, used under the FreeType License · Portions of this software are copyright © The FreeType Project (www.freetype.org). All rights reserved." : {
 
     },
     "Featured" : {
@@ -934,6 +922,9 @@
 
     },
     "File" : {
+
+    },
+    "Files are fetched through your Flick Server, a piece at a time, and resume by themselves after a network drop or a restart. Open a title and use its download button; for a series, every episode is added." : {
 
     },
     "Filter" : {
@@ -954,6 +945,15 @@
     "Flick profiles" : {
 
     },
+    "Flick Server" : {
+
+    },
+    "FlickDD · Queue" : {
+
+    },
+    "Folder" : {
+
+    },
     "Follow audio clock" : {
 
     },
@@ -964,6 +964,9 @@
 
     },
     "For home servers with their own certificate. Applies to every server while enabled." : {
+
+    },
+    "forced" : {
 
     },
     "Forced" : {
@@ -981,13 +984,22 @@
     "Frames" : {
 
     },
+    "Free key at themoviedb.org › Settings › API. Used for biographies, photos and filmographies on person pages." : {
+
+    },
     "From server" : {
 
     },
     "Frosted glass" : {
 
     },
+    "FTL, used under the FreeType License · Portions of this software are copyright © The FreeType Project (www.freetype.org). All rights reserved." : {
+
+    },
     "Full screen" : {
+
+    },
+    "Full Screen" : {
 
     },
     "Full text" : {
@@ -1006,6 +1018,9 @@
 
     },
     "GNU Lesser General Public License 2.1" : {
+
+    },
+    "Go" : {
 
     },
     "Go fullscreen whenever a playback starts." : {
@@ -1032,6 +1047,12 @@
     "Guest star" : {
 
     },
+    "Hable" : {
+
+    },
+    "Hardware decoding" : {
+
+    },
     "HDR" : {
 
     },
@@ -1053,12 +1074,6 @@
     "HDR output" : {
 
     },
-    "Hable" : {
-
-    },
-    "Hardware decoding" : {
-
-    },
     "Hide" : {
 
     },
@@ -1078,19 +1093,16 @@
     "Home" : {
 
     },
-    "Home Videos" : {
-
-    },
     "Home cinema receiver" : {
 
     },
+    "Home Videos" : {
+
+    },
+    "Host" : {
+
+    },
     "How HDR is converted for SDR screens." : {
-
-    },
-    "ISC · Argon2id hashing of profile PINs" : {
-
-    },
-    "ISC · the library behind swift-sodium" : {
 
     },
     "Info" : {
@@ -1108,157 +1120,37 @@
     "Invitation link" : {
 
     },
+    "ISC · Argon2id hashing of profile PINs" : {
+
+    },
+    "ISC · the library behind swift-sodium" : {
+
+    },
+    "Join" : {
+
+    },
+    "Join a room" : {
+
+    },
     "Keep" : {
 
     },
     "Keyboard & Remote" : {
 
     },
+    "Languages" : {
+
+    },
     "Last Playback" : {
-
-    },
-    "Library" : {
-
-    },
-    "Log detail" : {
-
-    },
-    "Logs" : {
-
-    },
-    "Name shown to others" : {
-
-    },
-    "No Flick Server is set up yet: add its invitation link in the Connection tab." : {
-
-    },
-    "No downloaded titles yet." : {
-
-    },
-    "No entries yet." : {
-
-    },
-    "Normal" : {
-
-    },
-    "Not set up" : {
-
-    },
-    "Nothing is downloading." : {
-
-    },
-    "Nothing was saved: the server didn't answer or isn't ready yet. Check the link, then try again." : {
-
-    },
-    "Open diagnostics" : {
-
-    },
-    "Open folder" : {
-
-    },
-    "Passed" : {
-
-    },
-    "Paste the invitation link from your Flick Server's administrator: it holds the address and the key, and serves watch together and downloads alike. It is stored in the system keychain." : {
-
-    },
-    "Paused · %@" : {
-
-    },
-    "Probe Again" : {
-
-    },
-    "Remove Link" : {
-
-    },
-    "Replace with a new link" : {
-
-    },
-    "Server reachable" : {
-
-    },
-    "Server ready" : {
-
-    },
-    "Sign-in key" : {
-
-    },
-    "Skipped" : {
-
-    },
-    "Starting…" : {
-
-    },
-    "Status" : {
-
-    },
-    "Storage" : {
-
-    },
-    "Test Connection" : {
-
-    },
-    "Testing…" : {
-
-    },
-    "The file is no longer there" : {
-
-    },
-    "This Computer" : {
-
-    },
-    "This Device" : {
-
-    },
-    "This server is reached without encryption across the Internet: your sign-in tokens travel in the clear. Ask for an https link." : {
-
-    },
-    "Time left for everything" : {
-
-    },
-    "Used" : {
-
-    },
-    "Waiting to start" : {
-
-    },
-    "Watch" : {
-
-    },
-    "Watch Room" : {
-
-    },
-    "Watch Together" : {
-
-    },
-    "Watch the same title as friends, each playing from their own server. Only the room and the playback position are shared: never your library or your sign-ins." : {
-
-    },
-    "Watch together needs your Flick Server: add its invitation link in the Connection tab first." : {
-
-    },
-    "Wi-Fi only by default. A change applies the next time Flick opens." : {
-
-    },
-    "You" : {
 
     },
     "last run: %@" : {
 
     },
-    "LGPL-2.1-or-later in this build · FFmpeg's licence notice" : {
+    "Leave" : {
 
     },
-    "LGPL-2.1-or-later in this build · mpv's copyright notice" : {
-
-    },
-    "LGPL-2.1-or-later · mpv, FFmpeg, libplacebo, libbluray, GnuTLS, FriBidi" : {
-
-    },
-    "LGPL-3.0 · MPVKit's LGPL build; also Nettle and GMP (LGPL-3.0-or-later)" : {
-
-    },
-    "Languages" : {
+    "Leave Room" : {
 
     },
     "Less" : {
@@ -1267,7 +1159,22 @@
     "Let the server repackage files it will not send as-is." : {
 
     },
+    "LGPL-2.1-or-later · mpv, FFmpeg, libplacebo, libbluray, GnuTLS, FriBidi" : {
+
+    },
+    "LGPL-2.1-or-later in this build · FFmpeg's licence notice" : {
+
+    },
+    "LGPL-2.1-or-later in this build · mpv's copyright notice" : {
+
+    },
+    "LGPL-3.0 · MPVKit's LGPL build; also Nettle and GMP (LGPL-3.0-or-later)" : {
+
+    },
     "Libraries" : {
+
+    },
+    "Library" : {
 
     },
     "Library not found" : {
@@ -1280,6 +1187,9 @@
 
     },
     "Licences" : {
+
+    },
+    "Licences: Settings › Advanced" : {
 
     },
     "Limits what the server sends, so it uses less bandwidth. To only ease the graphics card, use Display resolution." : {
@@ -1300,40 +1210,31 @@
     "Loading…" : {
 
     },
+    "Local" : {
+
+    },
     "Local Decode" : {
+
+    },
+    "Log detail" : {
 
     },
     "Log Files" : {
 
     },
+    "Logs" : {
+
+    },
     "Look" : {
+
+    },
+    "Lost the connection to the room. You can rejoin it." : {
 
     },
     "Louder than 100 %." : {
 
     },
     "Loudness (EBU R128)" : {
-
-    },
-    "Media keys" : {
-
-    },
-    "Menu key" : {
-
-    },
-    "Metadata" : {
-
-    },
-    "MIT licence" : {
-
-    },
-    "Move between items. In the player, left and right skip 10 s when controls are hidden." : {
-
-    },
-    "MPL-2.0 · the root certificates mpv checks servers against on iOS and tvOS (curl's extract of Mozilla's certdata.txt); the licence text is Flick's, above" : {
-
-    },
-    "MPVKit" : {
 
     },
     "Main" : {
@@ -1366,13 +1267,37 @@
     "Media Info" : {
 
     },
+    "Media keys" : {
+
+    },
+    "Menu key" : {
+
+    },
     "Merge undone" : {
 
     },
     "Merge with…" : {
 
     },
+    "Message" : {
+
+    },
+    "Metadata" : {
+
+    },
+    "Mini Player" : {
+
+    },
+    "Minimize" : {
+
+    },
+    "MIT licence" : {
+
+    },
     "Mixed" : {
+
+    },
+    "Möbius" : {
 
     },
     "Mono" : {
@@ -1390,13 +1315,25 @@
     "Motion smoothing" : {
 
     },
+    "Move between items. In the player, left and right skip 10 s when controls are hidden." : {
+
+    },
     "Movie Genres" : {
+
+    },
+    "movies" : {
 
     },
     "Movies" : {
 
     },
     "Mozilla CA certificates" : {
+
+    },
+    "MPL-2.0 · the root certificates mpv checks servers against on iOS and tvOS (curl's extract of Mozilla's certdata.txt); the licence text is Flick's, above" : {
+
+    },
+    "MPVKit" : {
 
     },
     "Multiple users" : {
@@ -1411,10 +1348,10 @@
     "Mute" : {
 
     },
-    "Möbius" : {
+    "Name" : {
 
     },
-    "Name" : {
+    "Name shown to others" : {
 
     },
     "Needed for resume points and watched status on your other devices." : {
@@ -1444,10 +1381,10 @@
     "New Profile" : {
 
     },
-    "Next Episode" : {
+    "Next episode" : {
 
     },
-    "Next episode" : {
+    "Next Episode" : {
 
     },
     "Next Up" : {
@@ -1475,6 +1412,12 @@
     "No connected server has this library. It may have been removed, or its server is offline." : {
 
     },
+    "No downloaded titles yet." : {
+
+    },
+    "No entries yet." : {
+
+    },
     "No episodes yet." : {
 
     },
@@ -1484,10 +1427,16 @@
     "No favourites yet" : {
 
     },
+    "No Flick Server is set up yet: add its invitation link in the Connection tab." : {
+
+    },
     "No libraries yet. Connect a server in Servers." : {
 
     },
     "No limit" : {
+
+    },
+    "No messages yet." : {
 
     },
     "No reachable address from this network" : {
@@ -1502,10 +1451,16 @@
     "Nobody is watching right now." : {
 
     },
+    "none" : {
+
+    },
     "None" : {
 
     },
     "None of your accounts administers a connected server." : {
+
+    },
+    "Normal" : {
 
     },
     "Not accepted by this device" : {
@@ -1523,13 +1478,31 @@
     "Not available with the system player." : {
 
     },
+    "not detectable on this platform yet" : {
+
+    },
+    "Not set up" : {
+
+    },
     "Nothing here yet" : {
 
     },
     "Nothing in this library yet." : {
 
     },
+    "Nothing is downloading." : {
+
+    },
     "Nothing matches “%@” on your servers." : {
+
+    },
+    "Nothing was saved: the server didn't answer or isn't ready yet. Check the link, then try again." : {
+
+    },
+    "Nothing was saved: this link points at %@, the server's own machine, which no other device can reach. Set the server's public address, then create a new invitation link." : {
+
+    },
+    "Nothing yet." : {
 
     },
     "Notifications" : {
@@ -1541,13 +1514,22 @@
     "Now playing" : {
 
     },
-    "OFL-1.1 · subtitle font" : {
+    "off" : {
 
     },
     "Off" : {
 
     },
     "Off (processor only)" : {
+
+    },
+    "offline" : {
+
+    },
+    "Offline mode · only downloaded titles are shown" : {
+
+    },
+    "OFL-1.1 · subtitle font" : {
 
     },
     "On" : {
@@ -1557,6 +1539,9 @@
 
     },
     "On a device already signed in, open Quick Connect and enter" : {
+
+    },
+    "On another device, go to plex.tv/link and enter this code:" : {
 
     },
     "One sign-in is no longer used by any profile. Remove it from this computer?" : {
@@ -1577,7 +1562,19 @@
     "Only changes how the picture is drawn on this device, to ease the graphics card; the processor works more. It does not change what is downloaded: for that, use the network limit." : {
 
     },
+    "Only I control playback" : {
+
+    },
     "Only signs and foreign dialogue." : {
+
+    },
+    "Only the host can choose what the room watches and control playback." : {
+
+    },
+    "Only the host can choose what the room watches." : {
+
+    },
+    "Only the host controls playback in this room." : {
 
     },
     "Only when audio differs" : {
@@ -1586,13 +1583,22 @@
     "Open" : {
 
     },
+    "Open any movie or episode and press Play, or use Watch Together on its page, to share it with the room." : {
+
+    },
+    "Open diagnostics" : {
+
+    },
+    "Open folder" : {
+
+    },
     "Open full screen in TV mode." : {
 
     },
     "Open or activate" : {
 
     },
-    "On another device, go to plex.tv/link and enter this code:" : {
+    "Open Player" : {
 
     },
     "Open Plex Sign-In" : {
@@ -1610,6 +1616,9 @@
     "Other User" : {
 
     },
+    "Others can still chat and leave." : {
+
+    },
     "Outline" : {
 
     },
@@ -1619,19 +1628,16 @@
     "Override the look of ASS/SSA subtitles too." : {
 
     },
-    "PIN Required" : {
-
-    },
-    "PIN removed" : {
-
-    },
-    "PIN set" : {
-
-    },
     "Pale blue" : {
 
     },
     "Parallel requests per server" : {
+
+    },
+    "Participants" : {
+
+    },
+    "Passed" : {
 
     },
     "Passthrough to an AV receiver" : {
@@ -1640,7 +1646,16 @@
     "Password" : {
 
     },
+    "Paste the invitation link from your Flick Server's administrator: it holds the address and the key, and serves watch together and downloads alike. It is stored in the system keychain." : {
+
+    },
     "Pause" : {
+
+    },
+    "Paused" : {
+
+    },
+    "Paused · %@" : {
 
     },
     "Photos" : {
@@ -1667,6 +1682,15 @@
     "Picture in Picture is not available on this device." : {
 
     },
+    "PIN removed" : {
+
+    },
+    "PIN Required" : {
+
+    },
+    "PIN set" : {
+
+    },
     "Play" : {
 
     },
@@ -1676,16 +1700,19 @@
     "Play or pause" : {
 
     },
+    "Play/Pause" : {
+
+    },
     "Play/pause, fast forward and rewind from remotes that send them." : {
 
     },
     "Playback" : {
 
     },
-    "Playback Info" : {
+    "Playback buffer" : {
 
     },
-    "Playback buffer" : {
+    "Playback Info" : {
 
     },
     "Playback settings" : {
@@ -1709,6 +1736,12 @@
     "Position" : {
 
     },
+    "Positive: the sound comes later." : {
+
+    },
+    "Positive: the subtitles come later." : {
+
+    },
     "Preferences" : {
 
     },
@@ -1719,6 +1752,9 @@
 
     },
     "Privacy" : {
+
+    },
+    "Probe Again" : {
 
     },
     "Processor (software)" : {
@@ -1742,6 +1778,9 @@
     "Profiles made here. Each one signs in to its own servers." : {
 
     },
+    "Published by" : {
+
+    },
     "QR code for plex.tv/link" : {
 
     },
@@ -1763,6 +1802,9 @@
     "Recently Added" : {
 
     },
+    "Reconnecting…" : {
+
+    },
     "Release Date" : {
 
     },
@@ -1772,13 +1814,19 @@
     "Remove %@?" : {
 
     },
+    "Remove from favourites" : {
+
+    },
     "Remove Key" : {
+
+    },
+    "Remove Link" : {
 
     },
     "Remove PIN" : {
 
     },
-    "Remove from favourites" : {
+    "Replace with a new link" : {
 
     },
     "Report progress to servers" : {
@@ -1799,6 +1847,21 @@
     "Resume · %@" : {
 
     },
+    "Room" : {
+
+    },
+    "Room chat" : {
+
+    },
+    "Room code" : {
+
+    },
+    "Room code copied" : {
+
+    },
+    "Room settings" : {
+
+    },
     "Run" : {
 
     },
@@ -1812,7 +1875,22 @@
         }
       }
     },
+    "Save" : {
+
+    },
+    "Saved for the current profile only. Some rows here are shared by everyone on this computer." : {
+
+    },
+    "Saved for the current profile only. Some rows here are shared by everyone on this device." : {
+
+    },
+    "Say something…" : {
+
+    },
     "Scan %@" : {
+
+    },
+    "Scene-by-scene brightness analysis" : {
 
     },
     "Scheduled Tasks" : {
@@ -1824,18 +1902,6 @@
     "SDR display" : {
 
     },
-    "Save" : {
-
-    },
-    "Saved for the current profile only. Some rows here are shared by everyone on this computer." : {
-
-    },
-    "Saved for the current profile only. Some rows here are shared by everyone on this device." : {
-
-    },
-    "Scene-by-scene brightness analysis" : {
-
-    },
     "Search" : {
 
     },
@@ -1845,22 +1911,31 @@
     "Seasons" : {
 
     },
+    "Send" : {
+
+    },
     "Sends Dolby and DTS tracks untouched so your receiver decodes them. Atmos is only reproduced this way, in Dolby Digital Plus; Dolby TrueHD and DTS-HD cannot be sent from a Mac. Formats your device refused during the last check are marked; the player never forces them, and falls back to decoding if the receiver rejects a stream." : {
 
     },
     "Server" : {
 
     },
-    "Server Management" : {
-
-    },
-    "Server Transcode" : {
-
-    },
     "Server address" : {
 
     },
+    "Server Management" : {
+
+    },
     "Server offline" : {
+
+    },
+    "Server reachable" : {
+
+    },
+    "Server ready" : {
+
+    },
+    "Server Transcode" : {
 
     },
     "Server users" : {
@@ -1875,7 +1950,19 @@
     "Set PIN" : {
 
     },
+    "Set Up" : {
+
+    },
     "Settings" : {
+
+    },
+    "Settings…" : {
+
+    },
+    "Share this code. Everyone watches from their own server." : {
+
+    },
+    "Shared title" : {
 
     },
     "Shared with you" : {
@@ -1884,13 +1971,13 @@
     "Show" : {
 
     },
-    "Show Hidden Profiles (%lld)" : {
+    "Show “Who’s watching?” each time Flick opens." : {
 
     },
     "Show a skip button" : {
 
     },
-    "Show “Who’s watching?” each time Flick opens." : {
+    "Show Hidden Profiles (%lld)" : {
 
     },
     "Shows on the last episode and on movies. With a next episode, the Up next card appears instead." : {
@@ -1908,6 +1995,12 @@
     "Sign in as someone the server does not list. Plex Home members are listed already." : {
 
     },
+    "Sign-in key" : {
+
+    },
+    "sign-in needed" : {
+
+    },
     "Siri Remote: swipe or press to move, click to open, Menu goes back, Play/Pause plays or pauses." : {
 
     },
@@ -1917,7 +2010,16 @@
     "Skip" : {
 
     },
+    "Skip automatically" : {
+
+    },
+    "Skip Back 10 Seconds" : {
+
+    },
     "Skip Credits" : {
+
+    },
+    "Skip Forward 10 Seconds" : {
 
     },
     "Skip Intro" : {
@@ -1926,10 +2028,13 @@
     "Skip Recap" : {
 
     },
-    "Skip automatically" : {
+    "Skipped" : {
 
     },
     "Some servers did not answer: %@" : {
+
+    },
+    "Someone" : {
 
     },
     "Sort" : {
@@ -1950,10 +2055,19 @@
     "Start in Flick Frame" : {
 
     },
+    "Start over" : {
+
+    },
     "Start Over" : {
 
     },
-    "Start over" : {
+    "Starting downloads…" : {
+
+    },
+    "Starting…" : {
+
+    },
+    "Status" : {
 
     },
     "Stereo" : {
@@ -1963,6 +2077,15 @@
 
     },
     "Stop" : {
+
+    },
+    "Storage" : {
+
+    },
+    "stream %@" : {
+
+    },
+    "Subtitle delay" : {
 
     },
     "Subtitles" : {
@@ -1983,43 +2106,19 @@
     "System player (AVPlayer)" : {
 
     },
-    "Test & Save" : {
-
-    },
-    "The key was refused by TMDB." : {
-
-    },
-    "This product uses the TMDB API but is not endorsed or certified by TMDB." : {
-
-    },
-    "TMDB" : {
-
-    },
-    "TMDB connected" : {
-
-    },
-    "Toggle Flick Frame" : {
-
-    },
-    "Transcoding" : {
-
-    },
-    "TV Show Genres" : {
-
-    },
-    "TV Shows" : {
-
-    },
-    "TV shows" : {
-
-    },
     "Technical Details" : {
 
     },
-    "The Apple TV sends every track to your receiver as multichannel PCM. That is lossless for Dolby TrueHD and DTS-HD MA; Atmos and DTS:X height objects are not reproduced, because apps cannot send Dolby or DTS untouched on Apple TV." : {
+    "Test & Save" : {
 
     },
-    "The TV switches to each title's frame rate and dynamic range. Needs Match Content in the Apple TV's Video and Audio settings." : {
+    "Test Connection" : {
+
+    },
+    "Testing…" : {
+
+    },
+    "The Apple TV sends every track to your receiver as multichannel PCM. That is lossless for Dolby TrueHD and DTS-HD MA; Atmos and DTS:X height objects are not reproduced, because apps cannot send Dolby or DTS untouched on Apple TV." : {
 
     },
     "The cache could not be cleared: %@" : {
@@ -2028,7 +2127,13 @@
     "The episodes could not be loaded." : {
 
     },
+    "The file is no longer there" : {
+
+    },
     "The interface stays neutral: colour comes from the artwork you are looking at." : {
+
+    },
+    "The key was refused by TMDB." : {
 
     },
     "The licence text could not be loaded." : {
@@ -2043,7 +2148,10 @@
     "The rest of your library is here." : {
 
     },
-    "The server did not answer. Check the address and try again." : {
+    "The room expired." : {
+
+    },
+    "The room was closed." : {
 
     },
     "The server re-encodes the video or audio before sending it." : {
@@ -2065,7 +2173,7 @@
     "The title is no longer on the system player, so Picture in Picture cannot start." : {
 
     },
-    "This Plex Home member is protected by Plex." : {
+    "The TV switches to each title's frame rate and dynamic range. Needs Match Content in the Apple TV's Video and Audio settings." : {
 
     },
     "This account belongs to a protected profile." : {
@@ -2074,10 +2182,28 @@
     "This change needs the PIN of a protected profile." : {
 
     },
+    "This Computer" : {
+
+    },
+    "This Device" : {
+
+    },
+    "This Plex Home member is protected by Plex." : {
+
+    },
+    "This product uses the TMDB API but is not endorsed or certified by TMDB." : {
+
+    },
     "This profile is protected." : {
 
     },
+    "This server is reached without encryption across the Internet: your sign-in tokens travel in the clear. Ask for an https link." : {
+
+    },
     "This title is no longer available." : {
+
+    },
+    "Time left for everything" : {
 
     },
     "Tip: in Apple TV Settings, Video and Audio, set Audio Format to Auto. Forcing Dolby Digital 5.1 re-encodes everything to lossy 5.1." : {
@@ -2089,6 +2215,18 @@
     "Titles, people, collections" : {
 
     },
+    "TMDB" : {
+
+    },
+    "TMDB connected" : {
+
+    },
+    "Toggle Flick Frame" : {
+
+    },
+    "Toggle Sidebar" : {
+
+    },
     "Tone mapping" : {
 
     },
@@ -2098,10 +2236,13 @@
     "Track %lld" : {
 
     },
+    "Transcode 4K on the server" : {
+
+    },
     "Transcode 1080p+ on the server" : {
 
     },
-    "Transcode 4K on the server" : {
+    "Transcoding" : {
 
     },
     "Try again" : {
@@ -2113,6 +2254,15 @@
     "Turn on %@" : {
 
     },
+    "TV Show Genres" : {
+
+    },
+    "TV shows" : {
+
+    },
+    "TV Shows" : {
+
+    },
     "Undo merge" : {
 
     },
@@ -2122,6 +2272,9 @@
     "Unknown (%@)" : {
 
     },
+    "unknown layout" : {
+
+    },
     "Unknown user" : {
 
     },
@@ -2129,6 +2282,9 @@
 
     },
     "Unreachable" : {
+
+    },
+    "Unread messages" : {
 
     },
     "Unwatched" : {
@@ -2156,6 +2312,9 @@
     "Use Quick Connect" : {
 
     },
+    "Used" : {
+
+    },
     "Used when a title offers the language; otherwise the file's own default track plays. You can always switch in the player." : {
 
     },
@@ -2180,6 +2339,16 @@
     "Video & HDR" : {
 
     },
+    "video %@ · audio %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "video %1$@ · audio %2$@"
+          }
+        }
+      }
+    },
     "Video in" : {
 
     },
@@ -2195,22 +2364,64 @@
     "Volume" : {
 
     },
+    "Volume boost" : {
+
+    },
     "Volume Boost" : {
 
     },
-    "Volume boost" : {
+    "Volume Down" : {
 
     },
     "Volume levelling" : {
 
     },
-    "Waiting for Plex" : {
+    "Volume Up" : {
+
+    },
+    "Waiting" : {
 
     },
     "Waiting for approval" : {
 
     },
+    "Waiting for Plex" : {
+
+    },
+    "Waiting to start" : {
+
+    },
+    "Watch" : {
+
+    },
+    "Watch in Room" : {
+
+    },
+    "Watch room" : {
+
+    },
+    "Watch Room" : {
+
+    },
+    "Watch the same title as friends, each playing from their own server. Only the room and the playback position are shared: never your library or your sign-ins." : {
+
+    },
+    "Watch the same title at the same time as friends, each from their own server. Add the address of your Flick Server in Settings to turn it on." : {
+
+    },
+    "Watch together" : {
+
+    },
+    "Watch Together" : {
+
+    },
+    "Watch together needs your Flick Server: add its invitation link in the Connection tab first." : {
+
+    },
     "Watched" : {
+
+    },
+    "Watching" : {
 
     },
     "We'll find her before nightfall,\nand then we all go home." : {
@@ -2228,6 +2439,9 @@
     "When off, files this device cannot play are refused instead of converted." : {
 
     },
+    "When off, only you can play, pause and seek." : {
+
+    },
     "When the display is in HDR" : {
 
     },
@@ -2240,6 +2454,9 @@
     "Who’s watching?" : {
 
     },
+    "Wi-Fi only by default. A change applies the next time Flick opens." : {
+
+    },
     "Without a graphics decoder" : {
 
     },
@@ -2249,10 +2466,16 @@
     "Wrong Plex PIN. Try again." : {
 
     },
-    "Wrong password." : {
+    "Yellow" : {
 
     },
-    "Yellow" : {
+    "You" : {
+
+    },
+    "You become the host and choose what everyone watches. Friends join with the code, and each plays the title from their own server." : {
+
+    },
+    "You joined this room from another device." : {
 
     },
     "You sign in on plex.tv from another device. Flick never sees your Plex password." : {
@@ -2261,10 +2484,16 @@
     "You sign in on plex.tv in your browser. Flick never sees your Plex password." : {
 
     },
-    "Your Preferences" : {
+    "You were removed from the room." : {
+
+    },
+    "You're still in the room." : {
 
     },
     "Your password is sent once to get a sign-in token. It is never stored; the token is kept in the system keychain." : {
+
+    },
+    "Your Preferences" : {
 
     },
     "Your server" : {
@@ -2277,238 +2506,6 @@
 
     },
     "Your settings could not be saved." : {
-
-    },
-    "client API %@" : {
-
-    },
-    "external" : {
-
-    },
-    "forced" : {
-
-    },
-    "movies" : {
-
-    },
-    "none" : {
-
-    },
-    "not detectable on this platform yet" : {
-
-    },
-    "off" : {
-
-    },
-    "offline" : {
-
-    },
-    "sign-in needed" : {
-
-    },
-    "stream %@" : {
-
-    },
-    "unknown layout" : {
-
-    },
-    "video %@ · audio %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "video %1$@ · audio %2$@"
-          }
-        }
-      }
-    },
-    "· off" : {
-
-    },
-    "· offline" : {
-
-    },
-    "(you)" : {
-
-    },
-    "About Flick" : {
-
-    },
-    "Chat" : {
-
-    },
-    "Chat (%lld)" : {
-
-    },
-    "Chat is turned off in this room." : {
-
-    },
-    "Close Room for Everyone" : {
-
-    },
-    "Copy Code" : {
-
-    },
-    "Couldn't copy the code" : {
-
-    },
-    "Create Room" : {
-
-    },
-    "Create a room" : {
-
-    },
-    "Disconnected" : {
-
-    },
-    "Everyone can control playback" : {
-
-    },
-    "Everyone plays from their own server, in sync." : {
-
-    },
-    "Go" : {
-
-    },
-    "Host" : {
-
-    },
-    "Join" : {
-
-    },
-    "Join a room" : {
-
-    },
-    "Leave" : {
-
-    },
-    "Licences: Settings › Advanced" : {
-
-    },
-    "Lost the connection to the room. You can rejoin it." : {
-
-    },
-    "Message" : {
-
-    },
-    "Mini Player" : {
-
-    },
-    "No messages yet." : {
-
-    },
-    "Nothing yet." : {
-
-    },
-    "Only I control playback" : {
-
-    },
-    "Only the host can choose what the room watches." : {
-
-    },
-    "Only the host controls playback in this room." : {
-
-    },
-    "Open Player" : {
-
-    },
-    "Open any movie or episode and press Play, or use Watch Together on its page, to share it with the room." : {
-
-    },
-    "Others can still chat and leave." : {
-
-    },
-    "Participants" : {
-
-    },
-    "Paused" : {
-
-    },
-    "Play/Pause" : {
-
-    },
-    "Reconnecting…" : {
-
-    },
-    "Room code" : {
-
-    },
-    "Room code copied" : {
-
-    },
-    "Room settings" : {
-
-    },
-    "Say something…" : {
-
-    },
-    "Send" : {
-
-    },
-    "Set Up" : {
-
-    },
-    "Settings…" : {
-
-    },
-    "Share this code. Everyone watches from their own server." : {
-
-    },
-    "Shared title" : {
-
-    },
-    "Skip Back 10 Seconds" : {
-
-    },
-    "Skip Forward 10 Seconds" : {
-
-    },
-    "The room expired." : {
-
-    },
-    "The room was closed." : {
-
-    },
-    "Toggle Sidebar" : {
-
-    },
-    "Volume Down" : {
-
-    },
-    "Volume Up" : {
-
-    },
-    "Waiting" : {
-
-    },
-    "Watch the same title at the same time as friends, each from their own server. Add the address of your Flick Server in Settings to turn it on." : {
-
-    },
-    "Watch together" : {
-
-    },
-    "Watching" : {
-
-    },
-    "When off, only you can play, pause and seek." : {
-
-    },
-    "You become the host and choose what everyone watches. Friends join with the code, and each plays the title from their own server." : {
-
-    },
-    "You joined this room from another device." : {
-
-    },
-    "You were removed from the room." : {
-
-    },
-    "You're still in the room." : {
-
-    },
-    "“%@” isn't available on your connected server." : {
-
-    },
-    "−%lld s" : {
 
     }
   },
