@@ -119,6 +119,8 @@ struct HostControls: View {
 struct ChatView: View {
     @Environment(AppModel.self) private var app
     var room: RoomState
+    /// The messages' height; `nil`: 96 to 288 pt (the room page).
+    var listHeight: CGFloat? = nil
     @State private var text = ""
 
     var body: some View {
@@ -158,7 +160,7 @@ struct ChatView: View {
                 .font(.flick(size: 14))
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(minHeight: 96.ui, maxHeight: 288.ui)
+            .frame(minHeight: listHeight ?? 96.ui, maxHeight: listHeight ?? 288.ui)
             .onChange(of: room.chat.count, initial: true) { if let last = room.chat.last { proxy.scrollTo(last.id, anchor: .bottom) } }
         }
     }

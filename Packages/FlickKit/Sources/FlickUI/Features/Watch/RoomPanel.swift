@@ -20,6 +20,16 @@ struct RoomPanel: View {
     /// The management tab scrolls past this height (the desktop's 50 vh).
     var maxHeight: CGFloat
 
+    /// The chat's messages get a set height: a scroller with only a ceiling
+    /// shrank to its floor over the controls (macOS), or left the tvOS panel empty.
+    private var chatHeight: CGFloat {
+        #if os(tvOS)
+        max(96.ui, maxHeight - 200.ui)
+        #else
+        max(96, min(288.ui, maxHeight - 120))
+        #endif
+    }
+
     /// The chat tab, unless the chat was turned off.
     static func showsChat(_ room: RoomState, _ tab: Tab) -> Bool { tab == .chat && room.chatEnabled }
 
@@ -39,13 +49,12 @@ struct RoomPanel: View {
                 .font(.flick(size: 12, weight: .semibold)).foregroundStyle(.white.opacity(0.6))
                 .padding(.horizontal, 4)
                 .accessibilityAddTraits(.isHeader)
-            if chat { ChatView(room: room) } else { management }
+            if chat { ChatView(room: room, listHeight: chatHeight) } else { management }
         }
         .padding(12)
         #if os(tvOS)
-        // A side panel on the right, the whole height (`PlayerScreen`).
+        // A side panel on the right, as tall as what it shows (`PlayerScreen`).
         .frame(width: 480.ui, alignment: .leading)
-        .frame(maxHeight: .infinity, alignment: .top)
         #else
         .frame(maxWidth: 416.ui)
         #endif
@@ -61,7 +70,8 @@ struct RoomPanel: View {
     private var code: String { room.shareCode.isEmpty ? room.roomID : room.shareCode }
 
     private var management: some View {
-        ScrollView {
+        // Sized to its rows: a bare ScrollView shrank to nothing over the controls.
+        CappedScroll(maxHeight: maxHeight, rows: 3 + room.participants.count + (room.isHost ? 3 : 0)) {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 0) {
@@ -86,13 +96,7 @@ struct RoomPanel: View {
                 .tvFocusSection()
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            // Room inside the scroller for a focused button's lift and shadow: it clips at its edges.
-            .padding(.horizontal, 12)
-            .padding(.bottom, 12)
         }
-        .padding(.horizontal, -12)
-        .padding(.bottom, -12)
-        .frame(maxHeight: maxHeight)
     }
 }
 

@@ -402,9 +402,9 @@ extension PlayerContent {
         .disabled(model.error != nil)
     }
 
-    /// The room (`RoomPanel`) as a side panel on the right, the whole height.
+    /// The room (`RoomPanel`) as a side panel at the top right.
     @ViewBuilder fileprivate var room: some View {
-        ZStack(alignment: .trailing) {
+        ZStack(alignment: .topTrailing) {
             Color.clear
             if let tab = model.shownPanel, let room = app.watch.room {
                 RoomPanel(room: room, tab: tab, maxHeight: height - 40)
