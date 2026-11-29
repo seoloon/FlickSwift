@@ -6,6 +6,15 @@ import SwiftUI
 // helpers give it regions to aim at and a place to land. Elsewhere they
 // change nothing: the keyboard focus of macOS and iPadOS stays as it was.
 
+extension EnvironmentValues {
+    /// Disabled only so the remote's left / right stay on a row beside it
+    /// (`ArrowsHeldKey`): that is not out of reach, so a control here neither
+    /// keeps nor takes back the focus (`remembersRemoteFocus`). Without it,
+    /// the Settings column took the focus back as soon as the remote left a
+    /// row with arrows, and nothing under that row could be reached.
+    @Entry var heldAside = false
+}
+
 extension View {
     /// A region the focus engine enters as a whole on tvOS (a column, a
     /// card), even when nothing in it lines up with the focused view.
@@ -73,6 +82,7 @@ private struct RemoteFocusMemory: ViewModifier {
     /// It had focus last while reachable.
     @State private var hadFocus = false
     @Environment(\.isEnabled) private var enabled
+    @Environment(\.heldAside) private var heldAside
     /// The player's cover leaves the screen under it enabled (`PlayerLayer`).
     @Environment(Router.self) private var router: Router?
     #endif
@@ -100,6 +110,6 @@ private struct RemoteFocusMemory: ViewModifier {
     }
 
     #if os(tvOS)
-    private var reachable: Bool { enabled && router?.player == nil }
+    private var reachable: Bool { (enabled || heldAside) && router?.player == nil }
     #endif
 }

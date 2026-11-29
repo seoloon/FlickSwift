@@ -294,6 +294,7 @@ struct SettingsView: View {
             .frame(width: 240.ui)
             #if os(tvOS)
             .disabled(arrowsHeld && !enteringFromBar)
+            .environment(\.heldAside, arrowsHeld && !enteringFromBar)
             #endif
             .padding(.leading, metrics.gutter)
             .padding(.top, metrics.pageTop)

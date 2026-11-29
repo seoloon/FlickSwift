@@ -166,13 +166,17 @@ private struct PlayerContent: View {
             // timeline takes focus again once the bar is enabled (tvOS).
             if !open && focus == nil { focus = .timeline }
         }
+        #if !os(tvOS)
         .onChange(of: focus) { _, now in
             // Focus asked of a button that cannot take it (macOS and iPad
             // without Full Keyboard Access) must not leave the player's
             // keys without a focused view: back to the timeline. Not under
             // a panel (its rows hold focus) nor "Playback stopped" (its Back).
+            // Not on tvOS: there `nil` is a button without a tag (Back 10 s),
+            // and the remote was sent back to the timeline from it.
             if now == nil && !model.panelOpen && model.error == nil { focus = .timeline }
         }
+        #endif
         // The room ended or was left: its card goes with it.
         .onChange(of: app.watch.room == nil) { _, gone in
             if gone { model.roomPanel = nil }

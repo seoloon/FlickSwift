@@ -26,12 +26,23 @@ struct PlayerBottomBar: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            titleLine
             #if os(tvOS)
-            // The controls above the timeline: down from it opens the info panel.
-            controls
+            // One line above the timeline (down from it opens the info panel): the
+            // title on the left, the transport centred, "Ends at" and the options on the right.
+            HStack(spacing: 16) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) { titleParts }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .shadow(color: .black.opacity(0.6), radius: 8, y: 1)
+                TransportButtons(model: model, focus: focus)
+                HStack(spacing: 16) {
+                    endsAt.shadow(color: .black.opacity(0.6), radius: 8, y: 1)
+                    options
+                }
+                .frame(maxWidth: .infinity, alignment: .trailing)
+            }
             timelineRow
             #else
+            titleLine
             timelineRow
             controls
             #endif
@@ -40,34 +51,43 @@ struct PlayerBottomBar: View {
 
     // MARK: Title
 
-    @ViewBuilder private var titleLine: some View {
-        let item = model.item
+    private var titleLine: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            if let item {
-                Text(item.episode.flatMap(\.seriesTitle) ?? item.title)
-                    .font(.flick(size: 15, weight: .semibold))
-                    .lineLimit(1)
-                if let subtitle = Self.subtitle(item) {
-                    Text(subtitle)
-                        .font(.flick(size: 13))
-                        .foregroundStyle(.white.opacity(0.6))
-                        .lineLimit(1)
-                }
-            }
-            if model.intent.item.isLocal {
-                LocalBadge(quiet: true, fontSize: 13).padding(.leading, 4)
-            } else if let server = ServerSources.resolve([model.intent.item], entries: app.servers).first {
-                ServerBadge(server: server, quiet: true, fontSize: 13).padding(.leading, 4)
-            }
+            titleParts
             Spacer(minLength: 0)
-            if let duration = model.timeline.durationMs, duration > 0 {
-                Text(L("Ends at \(Format.endTime(leftMs: duration - model.positionMs))"))
-                    .font(.flick(size: 13).monospacedDigit())
-                    .foregroundStyle(.white.opacity(0.6))
-                    .fixedSize()
-            }
+            endsAt
         }
         .shadow(color: .black.opacity(0.6), radius: 8, y: 1)
+    }
+
+    /// The title, the episode or the year, and where it plays from.
+    @ViewBuilder private var titleParts: some View {
+        let item = model.item
+        if let item {
+            Text(item.episode.flatMap(\.seriesTitle) ?? item.title)
+                .font(.flick(size: 15, weight: .semibold))
+                .lineLimit(1)
+            if let subtitle = Self.subtitle(item) {
+                Text(subtitle)
+                    .font(.flick(size: 13))
+                    .foregroundStyle(.white.opacity(0.6))
+                    .lineLimit(1)
+            }
+        }
+        if model.intent.item.isLocal {
+            LocalBadge(quiet: true, fontSize: 13).padding(.leading, 4)
+        } else if let server = ServerSources.resolve([model.intent.item], entries: app.servers).first {
+            ServerBadge(server: server, quiet: true, fontSize: 13).padding(.leading, 4)
+        }
+    }
+
+    @ViewBuilder private var endsAt: some View {
+        if let duration = model.timeline.durationMs, duration > 0 {
+            Text(L("Ends at \(Format.endTime(leftMs: duration - model.positionMs))"))
+                .font(.flick(size: 13).monospacedDigit())
+                .foregroundStyle(.white.opacity(0.6))
+                .fixedSize()
+        }
     }
 
     /// "S1 E2 · Title" for an episode, else the year.
@@ -153,23 +173,22 @@ struct PlayerBottomBar: View {
 
     // MARK: Controls
 
+    #if !os(tvOS)
+    /// The volume, the transport and the options (tvOS: none of the volume,
+    /// the TV's own is the remote's; Volume Boost stays in the Audio tab).
     private var controls: some View {
         HStack(spacing: 16) {
-            #if os(tvOS)
-            // No volume bar: the TV's own volume is the remote's. Volume Boost stays in the Audio tab.
-            Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
-            #else
             VolumeControl(volume: model.snapshot?.volume ?? Double(app.settings.audio.volume), muted: model.snapshot?.muted ?? false,
                           focus: focus, keys: $keys,
                           setVolume: { model.poke(); model.setVolume($0) },
                           setMuted: { model.poke(); model.setMuted($0) })
                 .frame(maxWidth: .infinity, alignment: .leading)
-            #endif
             TransportButtons(model: model, focus: focus)
             options
                 .frame(maxWidth: .infinity, alignment: .trailing)
         }
     }
+    #endif
 
     /// AirPlay (`RoutePickerButton`), Episodes, the menu, Picture in Picture and full
     /// screen (macOS: elsewhere the player is always full screen, D13).

@@ -84,6 +84,12 @@ struct PlayerInfoPanelTV: View {
         .focusSection()
         .accessibilityElement(children: .contain)
         .onAppear { focus.wrappedValue = .infoTab(tab) }
+        // Up from the content reaches the tabs at the tab under it (Playback above
+        // Volume Boost): it lands on the open tab instead. Along the tabs, as pressed.
+        .onChange(of: focus.wrappedValue) { was, now in
+            guard was == nil, case .infoTab(let reached)? = now, reached != tab else { return }
+            focus.wrappedValue = .infoTab(tab)
+        }
     }
 
     private var tabs: some View {
@@ -134,6 +140,7 @@ struct PlayerInfoPanelTV: View {
             list()
                 .frame(maxWidth: column)
                 .disabled(arrowsHeld)
+                .environment(\.heldAside, arrowsHeld)
             VStack(spacing: 0) { side() }
                 .frame(maxWidth: 480.ui)
                 .focusSection()
