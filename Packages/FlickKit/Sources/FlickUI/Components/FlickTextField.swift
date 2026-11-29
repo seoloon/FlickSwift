@@ -40,6 +40,8 @@ struct FlickTextField: View {
                 #if os(tvOS)
                 // The system's field: its own focus platter is the focus. A frame of ours around it drew a second bubble.
                 .font(.flick(size: large ? 24 : 15, weight: large ? .medium : .regular))
+                // Dark on the focused (light) platter: the dialog's white otherwise reaches the text.
+                .foregroundStyle(focused ? Color.black : Color.white)
                 #else
                 .textFieldStyle(.plain)
                 // No system focus ring inside the field's own white border.
@@ -91,8 +93,8 @@ struct FlickTextField: View {
 
     @ViewBuilder private var field: some View {
         #if os(tvOS)
-        // The system's colour: white on the focused platter would vanish.
-        let p = Text(prompt ?? "")
+        // Grey on both the dark field and the light focused platter.
+        let p = Text(prompt ?? "").foregroundStyle(focused ? Color.black.opacity(0.45) : Color.white.opacity(0.45))
         #else
         let p = Text(prompt ?? "").foregroundStyle(.white.opacity(0.35))
         #endif

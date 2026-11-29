@@ -132,6 +132,9 @@ struct SettingsView: View {
     @State private var licences = false
     /// tvOS: a row of the pane holds left / right (`ArrowsHeldKey`): the column is out of reach.
     @State private var arrowsHeld = false
+    /// tvOS: down from the bar is on its way to the column. The engine first lands on the
+    /// row under the gear; should it hold the arrows, the column must still take the focus.
+    @State private var enteringFromBar = false
     /// tvOS: the section under the remote's focus in the sections column.
     @FocusState private var sectionFocus: SettingsSection?
     #if os(tvOS)
@@ -154,7 +157,17 @@ struct SettingsView: View {
         .onChange(of: personal) { select(section) }
         #if os(tvOS)
         // Down from the bar lands on the open section of the column (`FrameShell`).
-        .onChange(of: router.settingsEntry) { if wide { sectionFocus = current } }
+        .onChange(of: router.settingsEntry) {
+            guard wide else { return }
+            enteringFromBar = true
+            sectionFocus = current
+            // Should the focus never land (refused), the column holds again soon after.
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(1))
+                enteringFromBar = false
+            }
+        }
+        .onChange(of: sectionFocus) { _, now in if now != nil { enteringFromBar = false } }
         #endif
         // A `flickserver://` link while another section is open: the route is
         // already Settings › Flick Server, so `section` does not change.
@@ -280,7 +293,7 @@ struct SettingsView: View {
             }
             .frame(width: 240.ui)
             #if os(tvOS)
-            .disabled(arrowsHeld)
+            .disabled(arrowsHeld && !enteringFromBar)
             #endif
             .padding(.leading, metrics.gutter)
             .padding(.top, metrics.pageTop)
