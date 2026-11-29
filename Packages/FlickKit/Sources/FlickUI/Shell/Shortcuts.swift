@@ -4,7 +4,7 @@ import SwiftUI
 /// they can be tested without a menu bar.
 enum Shortcuts {
     /// Go's numbered entries: Home ⌘1, then each navigation entry in the
-    /// sidebar's order, up to ⌘9. Settings (⌘,) and Search (⌘F) have their own.
+    /// sidebar's order, up to ⌘9. Settings (⌘,) and Search (⌘F, macOS only) have their own.
     static func goItems(_ nav: [NavItem]) -> [(NavItem, KeyEquivalent)] {
         let numbered = nav.filter { $0.id != "settings" && $0.id != "search" }.prefix(9)
         return zip(numbered, 1...).map { item, n in (item, KeyEquivalent(Character("\(n)"))) }

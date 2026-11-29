@@ -45,7 +45,10 @@ public struct FlickCommands: Commands {
         CommandMenu(L("Go")) { go }
         CommandGroup(after: .sidebar) {
             Button(L("Toggle Sidebar")) { app.toggleSidebar(reduceMotion: Self.reduceMotion) }
+                // iPadOS 26: its View › Show Sidebar has ⌃⌘S, and a key twice in the menu bar is an exception (crash at launch, 0.1.0 (7)).
+                #if os(macOS)
                 .keyboardShortcut("s", modifiers: [.control, .command])
+                #endif
                 .disabled(window == nil || !FrameMode.available || app.frame)
             // The desktop's Menu key, which Apple keyboards lack.
             Button(L("Flick Frame")) { Task { await AppModel.shared.toggleFrame() } }
@@ -70,7 +73,10 @@ public struct FlickCommands: Commands {
         }
         .disabled(window == nil || window?.player != nil)
         Button(L("Search")) { window?.go(.search) }
+            // iPadOS 26: Edit › Find has ⌘F (see Toggle Sidebar).
+            #if os(macOS)
             .keyboardShortcut("f", modifiers: .command)
+            #endif
             .disabled(window == nil || window?.player != nil)
         Divider()
         // Escape stays in the window (`BackCommands`); the player reads its own Back.
