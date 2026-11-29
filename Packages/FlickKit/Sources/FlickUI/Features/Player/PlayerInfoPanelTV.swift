@@ -130,19 +130,20 @@ struct PlayerInfoPanelTV: View {
             } side: {
                 DelayRow(model: model, kind: .subtitles)
             }
-        case .playback: playback.frame(maxWidth: column, alignment: .leading)
+        case .playback: playback
         }
     }
 
-    /// A list on the left, its settings on the right.
-    private func columns(@ViewBuilder list: () -> some View, @ViewBuilder side: () -> some View) -> some View {
+    /// A list on the left, its settings (or its page) on the right.
+    private func columns(sideWidth: CGFloat? = nil, @ViewBuilder list: () -> some View,
+                         @ViewBuilder side: () -> some View) -> some View {
         HStack(alignment: .top, spacing: 48.ui) {
             list()
                 .frame(maxWidth: column)
                 .disabled(arrowsHeld)
                 .environment(\.heldAside, arrowsHeld)
-            VStack(spacing: 0) { side() }
-                .frame(maxWidth: 480.ui)
+            VStack(alignment: .leading, spacing: 0) { side() }
+                .frame(maxWidth: sideWidth ?? 480.ui, alignment: .leading)
                 .focusSection()
         }
         .onPreferenceChange(ArrowsHeldKey.self) { held in
@@ -193,12 +194,15 @@ struct PlayerInfoPanelTV: View {
     /// resolution, Network limit, Playback Info.
     private static let playbackPages: Set<PlayerMenu.Page> = [.video, .resolution, .quality, .info]
 
+    /// The list stays on the left; the page picked opens beside it, on the
+    /// right (select a row, then right into the page). Back closes the page,
+    /// back on its row.
     @ViewBuilder private var playback: some View {
         let page = model.menuPage
-        if page == .root {
-            let list = PlayerMenu.rows(tracks: model.snapshot?.tracks ?? [], decision: model.snapshot?.decision, settings: app.settings,
-                                       source: model.session.source, subtitle: model.subtitleStream)
-                .filter { Self.playbackPages.contains($0.page) }
+        let list = PlayerMenu.rows(tracks: model.snapshot?.tracks ?? [], decision: model.snapshot?.decision, settings: app.settings,
+                                   source: model.session.source, subtitle: model.subtitleStream)
+            .filter { Self.playbackPages.contains($0.page) }
+        columns(sideWidth: column) {
             VStack(spacing: 2) {
                 ForEach(list, id: \.page) { row in
                     MenuRow(row.label, action: { model.poke(); cameFrom = row.page; model.menuPage = row.page }) { focused in
@@ -208,31 +212,27 @@ struct PlayerInfoPanelTV: View {
                             .lineLimit(1)
                             .truncationMode(.tail)
                             .foregroundStyle(focused ? Color.black.opacity(0.55) : .white.opacity(0.55))
-                        Image(systemName: "chevron.right").font(.flick(size: 13, weight: .semibold)).opacity(0.5)
+                        Image(systemName: "chevron.right").font(.flick(size: 13, weight: .semibold))
+                            // Full while its page is open beside it.
+                            .opacity(page == row.page ? 1 : 0.5)
                     }
                     .focused($rows, equals: .page(row.page))
                     .accessibilityValue(row.value)
+                    .accessibilityAddTraits(page == row.page ? .isSelected : [])
                 }
             }
-            .onAppear { if let cameFrom { rows = .page(cameFrom) } }
-        } else {
-            VStack(alignment: .leading, spacing: 2) {
-                MenuRow(page.title, action: { model.menuPage = .root }) { _ in
-                    Image(systemName: "chevron.left").font(.flick(size: 13, weight: .semibold)).opacity(0.6)
-                    Text(page.title).fontWeight(.semibold)
-                }
-                .focused($rows, equals: .back)
-                .accessibilityHint(L("Back"))
-                MenuDivider()
-                let pageHeight = listHeight - 56.ui
-                switch page {
-                case .video: TrackPage(model: model, kind: .video, listHeight: pageHeight, focus: $rows)
-                case .resolution: ResolutionPage(model: model, listHeight: pageHeight, focus: $rows)
-                case .quality: QualityPage(model: model, listHeight: pageHeight, focus: $rows)
-                case .info: PlaybackInfoPage(model: model, listHeight: pageHeight, focus: $rows)
-                case .root, .audio, .subtitles: EmptyView()
-                }
+        } side: {
+            switch page {
+            case .video: TrackPage(model: model, kind: .video, listHeight: listHeight, focus: $rows)
+            case .resolution: ResolutionPage(model: model, listHeight: listHeight, focus: $rows)
+            case .quality: QualityPage(model: model, listHeight: listHeight, focus: $rows)
+            case .info: PlaybackInfoPage(model: model, listHeight: listHeight, focus: $rows)
+            case .root, .audio, .subtitles: EmptyView()
             }
+        }
+        // The page closed under the remote (Back): its row takes the focus.
+        .onChange(of: page) { _, now in
+            if now == .root, let cameFrom { rows = .page(cameFrom) }
         }
     }
 }

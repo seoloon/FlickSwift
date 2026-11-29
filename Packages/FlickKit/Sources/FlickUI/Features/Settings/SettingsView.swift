@@ -160,9 +160,14 @@ struct SettingsView: View {
         .onChange(of: router.settingsEntry) {
             guard wide else { return }
             enteringFromBar = true
-            sectionFocus = current
-            // Should the focus never land (refused), the column holds again soon after.
             Task { @MainActor in
+                // A beat later, and once more: the row under the gear may hold
+                // the arrows and have disabled the column, refusing a focus asked
+                // in the same update (down from the gear then went nowhere, now and then).
+                sectionFocus = current
+                try? await Task.sleep(for: .milliseconds(150))
+                if sectionFocus == nil { sectionFocus = current }
+                // Should the focus never land, the column holds again soon after.
                 try? await Task.sleep(for: .seconds(1))
                 enteringFromBar = false
             }

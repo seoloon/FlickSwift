@@ -530,7 +530,7 @@ final class RemoteNavigationTests: XCTestCase {
     }
 
     /// The player's Playback Info with its technical details (the info
-    /// panel's Playback tab since chantier 6): the remote moves down through
+    /// panel's Playback tab since chantier 6, the page right of its list): the remote moves down through
     /// every line (the page scrolls) to Fewer Details.
     func testPlaybackInfoScrollsWithTheRemote() throws {
         let media = try XCTUnwrap(ProcessInfo.processInfo.environment["FLICK_UITEST_MEDIA"], "TEST_RUNNER_FLICK_UITEST_MEDIA=<sdr-h264.mp4>")
@@ -539,7 +539,10 @@ final class RemoteNavigationTests: XCTestCase {
         XCTAssertTrue(fewer.waitForExistence(timeout: 20), "the menu opens on the technical details")
         // The sample lasts 10 s: paused, the player stays open while the remote reads.
         press(.playPause)
-        var trail: [String] = []
+        // The page opens right of the Playback list: down into the list, then right into the page.
+        press(.down)
+        press(.right)
+        var trail: [String] = [focusedLabel]
         for _ in 0..<40 where !fewer.hasFocus { press(.down); trail.append(focusedLabel) }
         XCTAssertTrue(fewer.hasFocus, "down goes through the lines to Fewer Details (focus went \(trail))")
         XCTAssertGreaterThan(Set(trail).count, 6, "line by line: \(trail)")

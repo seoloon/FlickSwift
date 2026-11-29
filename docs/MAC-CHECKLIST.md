@@ -192,6 +192,8 @@ Sur `main`, après `6dcdf2d` (le même correctif est aussi sur `showcase-catalog
 | R17 | lecteur tvOS : de Play, gauche / droite renvoyaient sur la jauge | `onChange(of: focus)` remettait la jauge dès que le focus était `nil`, ce qui sur tvOS veut dire « un bouton sans étiquette » (±10 s, la roue) : réservé à macOS / iPad | `testTransportIsReachableFromTheTimeline` |
 | R18 | panneau du lecteur : « haut » depuis Volume Boost arrivait sur l'onglet Playback (au-dessus) | en arrivant du contenu sur un autre onglet que l'ouvert, le focus va à l'onglet ouvert ; le long des onglets, rien ne change | Audio : haut depuis Volume Boost → Audio |
 | R19 | barre du lecteur tvOS trop vide | une seule ligne au-dessus de la jauge : titre à gauche, ±10 s / Play au centre, « Ends at » et la roue à droite | capture : plus de ligne vide sous le titre ; un titre long se tronque avant les boutons |
+| R20 | panneau du lecteur, Playback : la page remplaçait la liste | la liste reste à gauche, la page s'ouvre à droite (sélection, puis droite dans la page) ; Retour ferme la page et rend le focus à sa ligne | `testPlaybackInfoScrollsWithTheRemote` (adapté) ; Display resolution / Network limit : le focus va au choix coché |
+| R21 | Réglages : bas depuis la roue n'arrive parfois pas dans la colonne | le focus est demandé une mise à jour plus tard, puis redemandé 150 ms après s'il n'a pas pris (la ligne sous la roue désactivait la colonne dans la même mise à jour) | 10 fois de suite : roue → bas → section ouverte |
 
 ---
 
