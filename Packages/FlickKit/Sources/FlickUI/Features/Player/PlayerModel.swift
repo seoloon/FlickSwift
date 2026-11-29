@@ -401,6 +401,23 @@ final class PlayerModel {
         send(.setFill(fill))
     }
 
+    /// Audio and subtitle delays, ms (positive: later than the picture), mpv
+    /// only. Viewing choices for this player, as `fill`: sent again as each load starts.
+    private(set) var audioDelayMs = 0
+    private(set) var subtitleDelayMs = 0
+    /// ±10 s: past that the file is out of sync, not the room.
+    nonisolated static let delayLimitMs = 10_000
+
+    func setAudioDelay(_ ms: Int) {
+        audioDelayMs = min(Self.delayLimitMs, max(-Self.delayLimitMs, ms))
+        send(.setAudioDelay(ms: audioDelayMs))
+    }
+
+    func setSubtitleDelay(_ ms: Int) {
+        subtitleDelayMs = min(Self.delayLimitMs, max(-Self.delayLimitMs, ms))
+        send(.setSubtitleDelay(ms: subtitleDelayMs))
+    }
+
     // MARK: Scrubbing (tvOS)
 
     /// A swipe starts from the position shown; nothing without a duration.
@@ -947,6 +964,8 @@ final class PlayerModel {
             loadStarted = true
             // A new engine starts with the whole picture: fill is sent again.
             if fill { send(.setFill(true)) }
+            if audioDelayMs != 0 { send(.setAudioDelay(ms: audioDelayMs)) }
+            if subtitleDelayMs != 0 { send(.setSubtitleDelay(ms: subtitleDelayMs)) }
         }
         if started && [.playing, .paused, .buffering].contains(phase) { lastPositionMs = snapshot.positionMs }
         if phase == .error {

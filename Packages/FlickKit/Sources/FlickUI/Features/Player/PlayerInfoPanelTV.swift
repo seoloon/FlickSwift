@@ -5,7 +5,8 @@ import FlickPlayer
 
 /// tvOS: the player's info panel, a glass band across the top of the screen
 /// (40 % of its height) that stands in for the menu. Down on the timeline
-/// opens it (`PlayerModel.handle`); Back, or up from its tabs, closes it.
+/// opens it (`PlayerModel.handle`); only Back closes it, so up from the
+/// tabs never leaves it by mistake.
 /// Its tabs are Info (title, episode, overview, "Ends at"), Audio, Subtitles
 /// and Playback, whose pages are the menu's (`PlayerMenuPages`). Select
 /// opens a tab; Back on a Playback page returns to its list.
@@ -45,6 +46,9 @@ struct PlayerInfoPanelTV: View {
     @FocusState private var rows: MenuFocus?
     /// The Playback page left for: its row takes focus on the way back.
     @State private var cameFrom: PlayerMenu.Page?
+    /// A slider of the right column has focus (`ArrowsHeldKey`): the list on
+    /// the left is out of reach, so left lowers the value instead of moving there.
+    @State private var arrowsHeld = false
 
     init(model: PlayerModel, focus: FocusState<PlayerFocus?>.Binding, height: CGFloat) {
         self.model = model
@@ -107,15 +111,35 @@ struct PlayerInfoPanelTV: View {
         switch tab {
         case .info: info.frame(maxWidth: column, alignment: .leading)
         case .audio:
-            // Side by side: the tracks keep the panel's whole height, the boost uses the width beside them.
-            HStack(alignment: .top, spacing: 48.ui) {
+            // Side by side: the tracks keep the panel's whole height, the settings use the width beside them.
+            columns {
                 TrackPage(model: model, kind: .audio, listHeight: listHeight, focus: $rows)
-                    .frame(maxWidth: column)
+            } side: {
                 BoostBlock(model: model)
-                    .frame(maxWidth: 480.ui)
+                DelayRow(model: model, kind: .audio)
             }
-        case .subtitles: SubtitlePage(model: model, listHeight: listHeight, focus: $rows).frame(maxWidth: column)
+        case .subtitles:
+            columns {
+                SubtitlePage(model: model, listHeight: listHeight, focus: $rows)
+            } side: {
+                DelayRow(model: model, kind: .subtitles)
+            }
         case .playback: playback.frame(maxWidth: column, alignment: .leading)
+        }
+    }
+
+    /// A list on the left, its settings on the right.
+    private func columns(@ViewBuilder list: () -> some View, @ViewBuilder side: () -> some View) -> some View {
+        HStack(alignment: .top, spacing: 48.ui) {
+            list()
+                .frame(maxWidth: column)
+                .disabled(arrowsHeld)
+            VStack(spacing: 0) { side() }
+                .frame(maxWidth: 480.ui)
+                .focusSection()
+        }
+        .onPreferenceChange(ArrowsHeldKey.self) { held in
+            MainActor.assumeIsolated { arrowsHeld = held }
         }
     }
 

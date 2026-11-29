@@ -98,7 +98,11 @@ struct PlayerMenu: View {
                     TrackPage(model: model, kind: .audio, listHeight: listHeight, focus: $focus)
                     MenuDivider()
                     BoostBlock(model: model)
-                case .subtitles: SubtitlePage(model: model, listHeight: listHeight, focus: $focus)
+                    DelayRow(model: model, kind: .audio)
+                case .subtitles:
+                    SubtitlePage(model: model, listHeight: listHeight, focus: $focus)
+                    MenuDivider()
+                    DelayRow(model: model, kind: .subtitles)
                 case .video: TrackPage(model: model, kind: .video, listHeight: listHeight, focus: $focus)
                 case .resolution: ResolutionPage(model: model, listHeight: listHeight, focus: $focus)
                 case .quality: QualityPage(model: model, listHeight: listHeight, focus: $focus)
@@ -197,6 +201,18 @@ extension PlayerMenu {
         if case .bitstream(_, _, reencoded: false) = decision.audio { return L("Not available while your receiver decodes the sound.") }
         if decision.engine == .native { return L("Not available with the system player.") }
         return nil
+    }
+
+    /// Why *Audio delay* / *Subtitle delay* are off: mpv shifts them, the system player cannot.
+    nonisolated static func delayUnavailable(_ decision: PlaybackDecision?) -> String? {
+        decision?.engine == .native ? L("Not available with the system player.") : nil
+    }
+
+    /// A delay as the row shows it: "0 s", "+0.3 s", "−1.2 s".
+    nonisolated static func delayLabel(seconds: Double) -> String {
+        let tenths = Int((seconds * 10).rounded())
+        if tenths == 0 { return "0 s" }
+        return (tenths > 0 ? "+" : "−") + String(format: "%.1f s", Double(abs(tenths)) / 10)
     }
 
     /// The hint under *Volume Boost*.

@@ -95,6 +95,17 @@ import FlickPlayer
         #expect(PlayerMenu.boostHint(Self.decision(engine: .native)) == "Not available with the system player.")
     }
 
+    /// The delays are mpv's; the row reads them to the tenth, signed.
+    @Test func playerMenuDelaysReadSignedTenths() {
+        #expect(PlayerMenu.delayUnavailable(Self.decision()) == nil)
+        #expect(PlayerMenu.delayUnavailable(Self.decision(engine: .native)) == "Not available with the system player.")
+        #expect(PlayerMenu.delayLabel(seconds: 0) == "0 s")
+        #expect(PlayerMenu.delayLabel(seconds: 0.04) == "0 s")
+        #expect(PlayerMenu.delayLabel(seconds: 0.3) == "+0.3 s")
+        #expect(PlayerMenu.delayLabel(seconds: -1.2) == "−1.2 s")
+        #expect(PlayerMenu.delayLabel(seconds: 10) == "+10.0 s")
+    }
+
     /// "Measured now": "—" until the engine has answered (mpv's first read
     /// is empty), never zeros; the system player's one bitrate is the stream's.
     @Test func playerMenuMeasuresShowDashesUntilRead() {

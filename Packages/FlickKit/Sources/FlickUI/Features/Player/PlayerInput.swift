@@ -25,6 +25,8 @@ enum PlayerKeyResult: Equatable, Sendable {
     case focusTimeline
     /// Handled (the Episodes panel closed): focus goes to its button.
     case focusEpisodes
+    /// tvOS: up from the timeline, focus goes to Play / Pause above it.
+    case focusTransport
 }
 
 extension PlayerModel {
@@ -42,7 +44,8 @@ extension PlayerModel {
     /// tvOS: a swipe's preview playhead (`scrub`) takes select (seek there)
     /// and Back (drop it) before anything else. Down on the timeline opens
     /// the info panel, which stands in for the menu: up from the timeline
-    /// goes to the controls above it.
+    /// puts focus on Play / Pause above it (said, not left to the focus
+    /// engine, which did not get there), unless a Skip button or Up Next shows.
     func handle(_ key: PlayerKey, onTimeline: Bool) -> PlayerKeyResult {
         // One Siri Remote press may also reach the command center (R-T21a-1).
         if key == .playPause && !nowPlaying.inAppPlayPause() { return .handled }
@@ -118,6 +121,10 @@ extension PlayerModel {
             if onTimeline && direction == .down {
                 infoPanelOpen = true
                 return .handled
+            }
+            if onTimeline && direction == .up {
+                if skipButtonVisible || nextUpVisible { return .ignored }
+                return .focusTransport
             }
             #else
             if onTimeline && direction == .up {

@@ -800,6 +800,24 @@ import AppKit
         await until("fill sent again") { f.engines.made.flatMap(\.commands).filter { $0 == .setFill(true) }.count == 2 }
     }
 
+    /// The delays go to the engine at once, within ±10 s, and again after a reload.
+    @Test func delaysAreClampedAndSentAgainAfterAReload() async throws {
+        let f = try fixture()
+        await started(f)
+        await play(f, at: 300_000)
+        f.model.setAudioDelay(250)
+        f.model.setSubtitleDelay(-60_000)
+        #expect(f.model.audioDelayMs == 250)
+        #expect(f.model.subtitleDelayMs == -10_000)
+        #expect(f.engine.commands.suffix(2) == [.setAudioDelay(ms: 250), .setSubtitleDelay(ms: -10_000)])
+        await f.model.pickQuality(4_000_000)
+        f.engine.emit(.fileLoaded, .position(ms: 300_000), .playbackRestart)
+        await until("delays sent again") {
+            let sent = f.engines.made.flatMap(\.commands)
+            return sent.filter { $0 == .setAudioDelay(ms: 250) }.count == 2 && sent.filter { $0 == .setSubtitleDelay(ms: -10_000) }.count == 2
+        }
+    }
+
     @Test func networkLimitReloadsButDisplayLimitAppliesLive() async throws {
         let f = try fixture()
         await started(f)

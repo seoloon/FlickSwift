@@ -566,6 +566,9 @@ final class RemoteNavigationTests: XCTestCase {
             trail.append(focusedLabel)
             XCTAssertEqual(focusedLabel, tab, "right goes along the tabs (focus went \(trail))")
         }
+        press(.up)
+        XCTAssertTrue(info.exists, "up from a tab never closes the panel: only Back does")
+        XCTAssertEqual(focusedLabel, "Playback", "up from a tab stays on it")
         press(.select)
         XCTAssertTrue(app.buttons["Playback Info"].waitForExistence(timeout: 5), "the Playback tab lists the menu's other pages")
         shot("chantier6-player-info-panel")
@@ -574,6 +577,27 @@ final class RemoteNavigationTests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["Position"].exists, "Back closed only the panel: the player's timeline is still there")
         press(.down)
         XCTAssertTrue(info.waitForExistence(timeout: 5), "the timeline has the focus again: down opens the panel again (focus on \(focusedLabel))")
+    }
+
+    /// The player: up from the timeline lands on Play / Pause, left and right
+    /// go along the transport, down comes back to the timeline.
+    func testTransportIsReachableFromTheTimeline() throws {
+        let media = try XCTUnwrap(ProcessInfo.processInfo.environment["FLICK_UITEST_MEDIA"], "TEST_RUNNER_FLICK_UITEST_MEDIA=<sdr-h264.mp4>")
+        launch("-FlickDemoPlayer", media)
+        XCTAssertTrue(app.descendants(matching: .any)["Position"].waitForExistence(timeout: 20), "the player opens")
+        // Paused: the player stays open with its controls up.
+        press(.playPause)
+        press(.up)
+        XCTAssertEqual(focusedLabel, "Play", "up from the timeline lands on Play (focus on \(focusedLabel))")
+        press(.left)
+        XCTAssertEqual(focusedLabel, "Back 10 seconds", "left goes along the transport")
+        press(.right)
+        press(.right)
+        XCTAssertEqual(focusedLabel, "Forward 10 seconds", "right goes along the transport")
+        XCTAssertFalse(app.descendants(matching: .any)["Volume"].exists, "no volume bar on a television")
+        press(.down)
+        press(.down)
+        XCTAssertTrue(app.buttons["Info"].waitForExistence(timeout: 5), "down comes back to the timeline, then opens the panel (focus on \(focusedLabel))")
     }
 
     /// A library's grid: up from a card on the right of the first row, past

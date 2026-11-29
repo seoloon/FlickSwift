@@ -86,6 +86,31 @@ struct BoostBlock: View {
     }
 }
 
+/// *Audio delay* / *Subtitle delay*: shifts the sound or the subtitles
+/// against the picture by 0.1 s, ±10 s, for this player (mpv only).
+struct DelayRow: View {
+    enum Kind { case audio, subtitles }
+    let model: PlayerModel
+    var kind: Kind
+
+    var body: some View {
+        let unavailable = PlayerMenu.delayUnavailable(model.snapshot?.decision)
+        let ms = kind == .audio ? model.audioDelayMs : model.subtitleDelayMs
+        let limit = Double(PlayerModel.delayLimitMs) / 1000
+        CompactRows {
+            SliderRow(kind == .audio ? L("Audio delay") : L("Subtitle delay"),
+                      hint: unavailable ?? (kind == .audio ? L("Positive: the sound comes later.") : L("Positive: the subtitles come later.")),
+                      value: Binding(get: { Double(ms) / 1000 }, set: { seconds in
+                          model.poke()
+                          let next = Int((seconds * 1000).rounded())
+                          if kind == .audio { model.setAudioDelay(next) } else { model.setSubtitleDelay(next) }
+                      }),
+                      in: -limit...limit, step: 0.1, format: PlayerMenu.delayLabel(seconds:))
+                .disabled(unavailable != nil)
+        }
+    }
+}
+
 /// Display resolution: the client-side limit, applied live; back to the root.
 struct ResolutionPage: View {
     let model: PlayerModel

@@ -8,12 +8,14 @@ import AppKit
 /// What has keyboard / remote focus in the player.
 enum PlayerFocus: Hashable, Sendable {
     case timeline, volume
+    /// Play / Pause: up from the timeline lands there (tvOS).
+    case transport
     /// The Episodes button: Back from its panel lands there.
     case episodes
     /// A Skip button, Up Next's Next Episode: the remote lands on them as they come.
     case skip, nextUp
     #if os(tvOS)
-    /// A tab of the info panel (`PlayerInfoPanelTV`): up from it closes the panel.
+    /// A tab of the info panel (`PlayerInfoPanelTV`). Only Back closes the panel: up from a tab does nothing.
     case infoTab(PlayerInfoPanelTV.Tab)
     #endif
 }
@@ -673,18 +675,11 @@ private struct PlayerKeys: ViewModifier {
     @discardableResult
     private func press(_ key: PlayerKey) -> PlayerKeyResult {
         keys = true
-        #if os(tvOS)
-        // Up from the info panel's tabs: nothing above, the panel closes.
-        if key == .move(.up), case .infoTab? = focus.wrappedValue {
-            model.infoPanelOpen = false
-            focus.wrappedValue = .timeline
-            return .focusTimeline
-        }
-        #endif
         let result = model.handle(key, onTimeline: focus.wrappedValue == .timeline)
         switch result {
         case .focusTimeline: focus.wrappedValue = .timeline
         case .focusEpisodes: focus.wrappedValue = .episodes
+        case .focusTransport: focus.wrappedValue = .transport
         case .handled, .ignored: break
         }
         return result

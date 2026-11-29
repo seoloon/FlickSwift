@@ -155,26 +155,20 @@ struct PlayerBottomBar: View {
 
     private var controls: some View {
         HStack(spacing: 16) {
+            #if os(tvOS)
+            // No volume bar: the TV's own volume is the remote's. Volume Boost stays in the Audio tab.
+            Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
+            #else
             VolumeControl(volume: model.snapshot?.volume ?? Double(app.settings.audio.volume), muted: model.snapshot?.muted ?? false,
                           focus: focus, keys: $keys,
                           setVolume: { model.poke(); model.setVolume($0) },
                           setMuted: { model.poke(); model.setMuted($0) })
                 .frame(maxWidth: .infinity, alignment: .leading)
-            TransportButtons(model: model)
-                .modifier(StepAside(active: capturing))
+            #endif
+            TransportButtons(model: model, focus: focus)
             options
                 .frame(maxWidth: .infinity, alignment: .trailing)
-                .modifier(StepAside(active: capturing))
         }
-    }
-
-    /// tvOS: the volume bar has focus and takes left / right for itself.
-    private var capturing: Bool {
-        #if os(tvOS)
-        focus.wrappedValue == .volume
-        #else
-        false
-        #endif
     }
 
     /// AirPlay (`RoutePickerButton`), Episodes, the menu, Picture in Picture and full
@@ -266,14 +260,6 @@ struct PlayerBottomBar: View {
             action()
         }
         .background(Circle().fill(.white.opacity(on ? 0.2 : 0)))
-    }
-}
-
-/// tvOS: buttons that must not take focus for a moment are disabled.
-private struct StepAside: ViewModifier {
-    var active: Bool
-    func body(content: Content) -> some View {
-        content.disabled(active)
     }
 }
 

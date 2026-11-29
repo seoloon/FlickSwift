@@ -6,6 +6,7 @@ import FlickPlayer
 /// Every press also shows the controls again.
 struct TransportButtons: View {
     let model: PlayerModel
+    var focus: FocusState<PlayerFocus?>.Binding
 
     var body: some View {
         HStack(spacing: Self.spacing) {
@@ -19,6 +20,7 @@ struct TransportButtons: View {
                 model.poke()
                 model.togglePause()
             }
+            .focused(focus, equals: .transport)
             button("arrow.clockwise", L("Forward 10 seconds")) { model.seek(by: PlaybackFlow.seekStepMs) }
             if model.intent.preroll != nil {
                 button("forward.end", L("Skip")) { model.advancePreroll() }

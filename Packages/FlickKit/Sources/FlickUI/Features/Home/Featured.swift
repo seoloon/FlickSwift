@@ -31,9 +31,10 @@ final class SlideClock {
 }
 
 /// Full-bleed featured carousel (`Featured` of `Home.tsx`). It advances on
-/// its own until it is looked at (pointer over it, or keyboard / remote
-/// focus on it); with focus, left / right past the first / last button pages
-/// through it. On touch, swipe sideways. Play / Resume start the title over
+/// its own until it is looked at (pointer over it, or keyboard focus on it).
+/// tvOS: it never stops for the focus, which sits on it whenever Home opens
+/// (the carousel never moved there). With focus, left / right past the
+/// first / last button pages through it. On touch, swipe sideways. Play / Resume start the title over
 /// Home; Details (and View, for what does not play) open its page.
 struct Featured: View {
     var items: [MediaItem]
@@ -65,7 +66,15 @@ struct Featured: View {
         let listed = items[index % items.count]
         return app?.overridden(listed) ?? listed
     }
-    private var pausedByViewer: Bool { hover || focus != nil }
+    /// The pointer or the focus is on it: the ambient light takes its slide.
+    private var lookedAt: Bool { hover || focus != nil }
+    private var pausedByViewer: Bool {
+        #if os(tvOS)
+        false
+        #else
+        lookedAt
+        #endif
+    }
     /// Also held while another screen is on top or the app is in the background.
     private var paused: Bool { pausedByViewer || !enabled || scenePhase != .active || Self.heldForCaptures }
     #if DEBUG
@@ -105,8 +114,8 @@ struct Featured: View {
         .task(id: index) { await clock.run { if items.count > 1 { go(1) } } }
         .onChange(of: paused, initial: true) { _, now in clock.paused = now }
         // The featured title sets the mood while it is being looked at.
-        .onChange(of: PausedItem(id: item.id, paused: pausedByViewer), initial: true) { _, now in
-            if now.paused { ambient?.show(item) }
+        .onChange(of: LookedAtItem(id: item.id, lookedAt: lookedAt), initial: true) { _, now in
+            if now.lookedAt { ambient?.show(item) }
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(L("Featured"))
@@ -120,9 +129,9 @@ struct Featured: View {
             .allowsHitTesting(false)
     }
 
-    private struct PausedItem: Equatable {
+    private struct LookedAtItem: Equatable {
         var id: ItemRef
-        var paused: Bool
+        var lookedAt: Bool
     }
 
     // MARK: Slide
