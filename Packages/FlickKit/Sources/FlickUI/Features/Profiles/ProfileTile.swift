@@ -39,7 +39,8 @@ struct ProfileTile<Overlay: View>: View {
             FlickFocusHover { focused, hovering in
                 let lifted = focused || hovering || selected
                 VStack(spacing: 16) {
-                    avatar(lifted: lifted, focused: focused || selected)
+                    // Native tvOS focus: the system lifts the avatar; only `selected` is still drawn.
+                    avatar(lifted: lifted && (CardFocusTV.drawn || selected), focused: (focused && CardFocusTV.drawn) || selected)
                     Text(card.name)
                         .font(.flick(size: 18, weight: .semibold)).lineLimit(1).truncationMode(.tail)
                         .foregroundStyle(lifted ? .white : .white.opacity(0.8))
@@ -90,6 +91,7 @@ struct ProfileTile<Overlay: View>: View {
             }
         }
         .frame(width: size, height: size)
+        .tvCardFocus(focused: focused, shape: Circle())
         .shadow(color: .black.opacity(lifted ? 0.85 : 0.6), radius: lifted ? 30 : 15, y: lifted ? 30 : 12)
         .scaleEffect(lifted ? 1.1 : 1)
         .offset(y: lifted ? -6 : 0)

@@ -20,6 +20,9 @@ Journaux (décisions prises sans l'auteur, points mineurs reportés, tâche par 
 
 ## 2. Ordre de travail
 
+> **Fait le 2026-11-29 (nuit) sur le Mac** : étapes 1 et 2, c'est-à-dire compilation, tests du paquet, trois SDK en Debug et Release, et 29/29 tests d'interface tvOS, avec trois correctifs. On a aussi vérifié la vitrine sur TV. Détail : `HANDOFF.md` §0.000. **Reste : étape 3** (A3 et B2 à l'œil ; aucune capture iPhone, iPad ou Mac n'est encore prise), **puis 4 à 8**.
+
+
 **Travaille sur une seule branche : `showcase-catalog`.** Elle contient les trois lots. Les correctifs de compilation y vont tous, et la fusion finale l'apporte d'un coup. Pour savoir d'où vient une erreur : `git log --oneline b743904..HEAD -- <fichier>`. Les commits du chantier 6 vont jusqu'à `7c14cfc`, ceux du chantier 7 jusqu'à `94fe4a9`, ceux de la vitrine viennent après.
 
 ```sh

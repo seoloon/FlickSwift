@@ -4,31 +4,63 @@
 > puis le 2026-11-28 avant un passage temporaire sur le PC de l'auteur (voir §0),
 > et le 2026-11-28 à la fin des chantiers 4 et 5 (écrits sur le PC), puis le 2026-11-28 au soir
 > sur le Mac : chantiers 4 et 5 compilés, corrigés, testés, fusionnés, TestFlight build 4 (voir §0),
-> puis le 2026-11-28 tard sur le PC : finitions avant sortie (tvOS, Flick Server, îlot macOS), **non compilées** (voir §0.0).
+> puis le 2026-11-28 tard sur le PC : finitions avant sortie (tvOS, Flick Server, îlot macOS), **non compilées** (voir §0.0),
+> puis le 2026-11-28 sur le PC : chantier 6 (design tvOS) écrit sur la branche `chantier-6-tvos`, **non compilé** (voir §0.00, §3 et §4),
+> puis le 2026-11-29 sur le PC : chantier 7 (toucher, conventions macOS) écrit sur la branche `chantier-7-touch-mac` (qui contient le chantier 6), **non compilé** (voir §0.00, §3 et §4),
+> puis le 2026-11-29 sur le PC : étape 2 de la vitrine (`-FlickShowcase`) écrite sur la branche `showcase-catalog` (qui contient les chantiers 6 et 7), **non compilée** (voir §0.00).
 > À lire en entier avant de toucher au dépôt. Ce document dit où on en est,
 > ce qui a été décidé, les règles à respecter et quoi faire ensuite.
 
-## 0.000 Pour le Mac (écrit sur le PC le 2026-11-29) — LIRE AVANT TOUT
+> **Mac : commencer par `docs/MAC-START-HERE.md`** (ordre de travail, règles, ce qu'il faut demander à l'auteur).
 
-**Les chantiers 6 (tvOS) et 7 (toucher, conventions macOS) et l'étape 2 de la vitrine sont écrits, relus, NON COMPILÉS**, sur des branches poussées (pas encore dans `main`) : `chantier-6-tvos` ⊂ `chantier-7-touch-mac` ⊂ `showcase-catalog`. **Commencer par `docs/MAC-START-HERE.md`** (ordre de travail, règles, ce qu'il faut demander à l'auteur). Faire `git fetch && git switch showcase-catalog` (elle contient tout) puis lire **sa** version de ce fichier (§0.00) et de `docs/MAC-CHECKLIST.md` (partie A = chantier 6, partie B = chantier 7, B4 = vitrine). Le §0.00 ci-dessous date d'avant ce passage.
+## 0.000 Passage Mac du 2026-11-29 (nuit) : branche `showcase-catalog` compilée et testée — À LIRE EN PREMIER
 
-## 0.00 Pour le PC (écrit sur le Mac le 2026-11-28 au soir) — À LIRE EN PREMIER
+**Fait sur le Mac, sur `showcase-catalog` (chantiers 6 + 7 + vitrine étape 2), poussé :**
 
-**État : tout est sur `main` et poussé, arbre propre.** Le passage PC « finitions avant sortie » (§0.0) a été compilé, testé, corrigé et envoyé.
+- **Compilation** : une seule erreur dans les trois lots (`AdminView.libraries`, `return` manquant, `8184af4`). Paquet, puis trois SDK en Debug **et** Release : verts, **aucun avertissement nouveau** (le seul, `MPVMetalLayer.swift:48`, existait déjà et sert la Release). Catalogue de textes : rien à ajouter (une synchronisation n'ajoute aucune clé).
+- **Tests du paquet** : tous verts avec `FLICK_MPV_TESTS=1` (~1 300, dont toutes les suites nouvelles des chantiers 6 et 7 et `ShowcaseCatalogTests`). `NowPlayingTests.aPrerollOffersPlayPauseOnly` a échoué **une fois** pendant que les tests d'interface chargeaient le Mac, puis 3/3 vert seul : sensible au temps, code inchangé par la branche.
+- **Tests d'interface tvOS : 29/29 verts** (après correctifs). Trois vrais bugs trouvés et corrigés :
+  - `e519192` : sur la fiche tvOS, **Retour avec le synopsis ouvert quittait l'app**. La ligne du synopsis était une vue focalisable avec un toucher : le `.disabled` sous la boîte ne lui retirait pas le focus. Elle devient un `Button` (le repli prévu en A3), et le premier paragraphe de la boîte prend le focus ;
+  - `dce67ab` : **le lien `flickserver://` laissait le focus sur Appearance**. Le lien recrée Settings avec le brouillon déjà là, donc `onChange(of: invitationDraft)` ne voyait jamais son arrivée. Il passe en `initial: true` (constaté par journal) ;
+  - `e819e90` : **Search revient au champ de l'app** (`SearchView.inlineKeyboard = false`, l'interrupteur prévu). Le clavier intégré du système place son champ **sous la barre Flick Frame**, en haut de l'écran, et noircit la page (capture montrée à l'auteur). Les tests « champ » de `f72d2d8` sont rétablis, `testSearchTypesAndReachesResults` et `goToSearchField` supprimés.
+- **Tests assouplis** (le comportement vu à l'écran est le bon) :
+  - depuis le synopsis, « bas » arrive sur le portrait **sous** lui, pas sur le premier (le plus proche, normal sur tvOS) ;
+  - le soulèvement natif des cartes (`.hoverEffect`) ne change pas les cadres XCUITest : l'assertion de largeur est retirée, et la capture `chantier6-card-focus` le montre (le focus natif marche, `CardFocusTV.native` reste à `true`) ;
+  - Admin : un appui peut tomber pendant le défilement ;
+  - Diagnostics s'ouvre sur les filtres de Logs, et « haut » depuis « All » va à la barre, car les onglets sont au-dessus d'« Engine » (**à juger par l'auteur**). Une ligne d'espaces n'est pas un élément d'accessibilité.
+- **Vitrine (B4)**, sur TV avec `-FlickShowcase` (chemin absolu) :
+  - Home (carrousel Tears of Steel), fiche, série Caminandes avec images, lecteur (Sintel lu), Watch Together (Alex / Sam / Kids), Search, profils : les vrais films partout ;
+  - un écart : **Search avec `-FlickDemoSearchResults` montre tout le catalogue** au lieu des titres qui contiennent « ar ». À corriger avant les captures de la fiche, ou prendre la capture avec un autre terme.
+- **Vu sur les captures, à décider** : sur la fiche d'une série défilée, le bouton Retour flottant chevauche la ligne du serveur (`chantier6-detail-series`).
+- Disque : Xcode ouvert reconstruisait son propre DerivedData (un second jeu de caches) : quitté avec l'accord de l'auteur. Les caches npm, uv, Homebrew et le DerivedData des autres projets ont été vidés, avec son accord.
+
+**Pas encore fait (prochain passage Mac) :**
+
+- A3 et B2 à l'œil, ligne par ligne. Plusieurs lignes demandent une **vraie Siri Remote** (balayage, clics de bord, Top Shelf) ou un iPhone ou iPad réel (haptique), et les gestes du chantier 7 n'ont pas de tests d'interface iOS. Aucune capture iPhone, iPad ou Mac n'est encore prise.
+- A4 (cible Top Shelf), la fusion dans `main` et TestFlight 0.1.x (build 6) : **à décider par l'auteur**.
+- Captures de la vitrine (étape 3).
+
+## 0.00 État après les chantiers 6 et 7 (écrits sur le PC les 2026-11-28 et 2026-11-29, d'après le Mac du soir) — À LIRE EN PREMIER
+
+**Chantier 6 (design tvOS) : écrit sur la branche `chantier-6-tvos` (de `main` b743904), relu, mais NON COMPILÉ, NON TESTÉ, NON CAPTURÉ** (PC sans Swift). Pas encore fusionné dans `main`. **À faire sur le Mac : `docs/MAC-CHECKLIST.md` partie A** (compiler, tests, interrupteurs et vérifications à l'œil, cible Top Shelf dans Xcode, captures à l'auteur, fusion avec son accord, TestFlight 0.1.x avec son feu vert). Journal : `docs/superpowers/journals/chantier-6-tvos-progress.md`.
+
+**Chantier 7 (iPhone / iPad au doigt, conventions macOS) : écrit sur la branche `chantier-7-touch-mac` (de `chantier-6-tvos` 7c14cfc, donc elle contient le chantier 6), relu, mais NON COMPILÉ, NON TESTÉ, NON CAPTURÉ** (PC sans Swift). Pas encore fusionné dans `main`. **À faire sur le Mac : `docs/MAC-CHECKLIST.md` partie A (chantier 6) d'abord, puis partie B (chantier 7)** : compiler, tests, vérifications à l'œil de chaque tâche, captures à l'auteur, fusion dans `main` avec son accord (le chantier 6 puis le 7, ou le 7 seul), TestFlight 0.1.x (build 6) avec son feu vert, puis les captures de la vitrine. Journal : `docs/superpowers/journals/chantier-7-touch-mac-progress.md`.
+
+**Le reste ci-dessous décrit `main` tel que laissé par le Mac le 2026-11-28 au soir : tout y est poussé, arbre propre.** Le passage PC « finitions avant sortie » (§0.0) a été compilé, testé, corrigé et envoyé.
 
 - **Version : 0.1.0 (5) sur TestFlight** (iOS, tvOS, macOS), tag `v0.1.0`. **Décision de l'auteur : l'app n'est pas en 1.0.** Toute build envoyée chez Apple reste en 0.1.x jusqu'à nouvel ordre. Prochain envoi : `CURRENT_PROJECT_VERSION` = 6 (et `MARKETING_VERSION` 0.1.1 si l'auteur le veut), tag `v0.1.x` sur le commit envoyé, feu vert de l'auteur avant chaque envoi.
 - **Tests au 2026-11-28 soir** : 1 112 tests du paquet, 23 tests d'interface tvOS (`FlickTVUITests`), trois SDK en Debug et Release sans avertissement nouveau.
 
 **À faire, dans l'ordre (décidé par l'auteur) :**
 
-1. **Chantier 6** (design tvOS dédié) : `docs/superpowers/{specs,plans}/2026-11-28-chantier-6-tvos.md`. Y ajouter les points vus sur le Mac :
+1. **Chantier 6** (design tvOS dédié) : **écrit sur le PC, non compilé** (branche `chantier-6-tvos`, `docs/superpowers/{specs,plans}/2026-11-28-chantier-6-tvos.md`). Reste à le compiler, le vérifier et le fusionner : partie A de `MAC-CHECKLIST.md`. Il traite les points vus sur le Mac (à confirmer à l'œil) :
    - après un lien `flickserver://` ouvert depuis une autre section de Settings, le focus de la télécommande reste sur la section quittée. La boîte système « Ouvrir dans Flick ? » retire le focus à l'app, puis tvOS le rend à l'ancien élément. Un `sectionFocus = .flickserver` posé dans `onChange(of: invitationDraft)` ne suffit pas : il faut le poser quand l'app reprend le focus ;
    - sous un champ pleine largeur, « bas » vise le bouton le plus proche du **centre** (ajout Jellyfin : « Change Server » plutôt que « Use Quick Connect »). Il faut une rangée de boutons qui désigne son entrée ;
    - grille tvOS à **7** affiches par rangée (la spec visait environ 8) ;
    - Search : **5** tuiles de genre par ligne (grandes) ;
    - la façon fiable d'envoyer le focus sur un élément précis en entrant dans un écran depuis la barre : `FrameShell` → `Router.settingsEntry` → `SettingsView` (voir `fb8cdcd`). `defaultFocus(priority: .userInitiated)` et `focusScope` + `prefersDefaultFocus` **n'ont pas marché** pour ce cas.
-2. **Chantier 7** (iPhone / iPad au doigt, conventions macOS) : `docs/superpowers/{specs,plans}/2026-11-28-chantier-7-touch-mac.md`.
-3. **Vitrine, étape 2** (`docs/superpowers/specs/2026-11-28-showcase-media-and-screenshots.md` §4) : `-FlickShowcase <dossier>` (DEBUG) et son test unitaire. **Le format réel du catalogue est dans `docs/showcase/catalog.json`**, copie de celui du Mac, à utiliser pour le décodeur et le test. Champs en plus de la spec :
+2. **Chantier 7** (iPhone / iPad au doigt, conventions macOS) : **écrit sur le PC, non compilé** (branche `chantier-7-touch-mac`, `docs/superpowers/{specs,plans}/2026-11-28-chantier-7-touch-mac.md`). Reste à le compiler, le vérifier et le fusionner : partie B de `MAC-CHECKLIST.md`, après la partie A.
+3. **Vitrine, étape 2** (`docs/superpowers/specs/2026-11-28-showcase-media-and-screenshots.md` §4) : **écrite sur le PC, non compilée**, branche `showcase-catalog` (de `chantier-7-touch-mac` 94fe4a9 : `2905b98`, correctif `95f1825`). `ShowcaseCatalog` (`Features/Home/ShowcaseCatalog.swift`, DEBUG), branché dans chaque démo de la liste, test `ShowcaseCatalogTests` (7). Vérifications : `MAC-CHECKLIST.md` B4. Points ouverts : la sonde de la démo du lecteur ne lit pas le MKV (repli : le film décrit d'après le catalogue, mpv l'ouvre ; si les menus de pistes restent vides, remux en MP4, commande en B4) ; page personne, Admin, `-FlickDemoPlayerSeries` restent sur l'ancienne démo (hors matrice). Spec d'origine : `-FlickShowcase <dossier>` (DEBUG) et son test unitaire. **Le format réel du catalogue est dans `docs/showcase/catalog.json`**, copie de celui du Mac, à utiliser pour le décodeur et le test. Champs en plus de la spec :
    - `kind: "series"` pour l'élément série, auquel les épisodes renvoient par `series: "<id>"` ;
    - `endYear`, `tagline`, `crew: [{name, job}]` ;
    - `video` (chemin relatif au dossier) ;
@@ -59,7 +91,7 @@
 
 ## 0.0 Passage PC du 2026-11-28 tard — finitions avant sortie (compilé et testé sur le Mac le soir même)
 
-**À faire sur le Mac, dans l'ordre : `docs/MAC-CHECKLIST.md` partie A** (compiler, tests, vérifications à l'œil, captures, TestFlight 0.1.0 (5)).
+**À faire sur le Mac, dans l'ordre : `docs/MAC-CHECKLIST.md` partie C** (compiler, tests, vérifications à l'œil, captures, TestFlight 0.1.0 (5)).
 
 **Sur le Mac, le 2026-11-28 au soir (vérifié)** :
 
@@ -317,6 +349,58 @@ Dix-sept tâches, chacune relue ; **aucune n'a été compilée** (PC sans Xcode)
 - **R-C5-1** Modèles : opus pour les tâches de service / protocole (1 à 11), sonnet pour les écrans (12 à 16) ; relecteurs sonnet, relecture finale opus.
 - Points mineurs reportés et concerns de compilation tâche par tâche : `docs/superpowers/journals/chantier-5-server-progress.md` (lignes « minor (deferred) » et « Concerns »), à relire au moment de compiler. Exemples : `URLSessionWebSocketTask` Sendable et `next(isolation:)`, codes de fermeture lus 1006 si `receive` échoue d'abord, réglage cellulaire appliqué au lancement suivant, réveil d'arrière-plan sans gestionnaire de téléchargements avant le lancement suivant.
 
+### Ce que le chantier 6 ajoute (écrit sur le PC, non compilé)
+
+Neuf tâches, chacune relue plus une relecture finale ; **aucune compilée ni testée** (PC sans Swift). Branche `chantier-6-tvos`, 17 commits de `b743904` à `ccd7bfb`, plus celui de la tâche 9. Tout sous `Packages/FlickKit/Sources/FlickUI/` sauf mention.
+- **Focus natif des cartes** (T1) : `Components/CardFocusTV.swift` (`.hoverEffect` du système, interrupteur `CardFocusTV.native`), utilisé par `MediaCard`, `CastRow`, `KnownForCard`, `GenreTile`, `ProfileTile`, `LibrariesView`.
+- **Home** (T2) : `Features/Home/HomeTV.swift`, héros plein écran, Continue Watching 25 % plus large (`HomeTVLayoutTests`).
+- **Fiche d'un titre** (T3) : `Features/Detail/DetailTV.swift`, `SeasonTabsTV.swift`, fond fixe voilé au défilement, saisons en onglets de texte, synopsis lisible dans un dialogue qui défile ; `DetailView` découpé (`DetailHeading`, `DetailActions`) sans changement hors tvOS.
+- **Lecteur** (T4) : `Features/Player/PlayerInfoPanelTV.swift` (panneau de verre en haut, ouvert par Bas sur la barre), `RemoteTouchSurface.swift` + `Scrub.swift` (balayage de la Siri Remote), `PlayerInput.swift`, `RoomPanel` en panneau latéral, bandeau de discussion à droite.
+- **Réglages** (T5) : `Components/OptionListTV.swift` (liste de choix au-delà de 3 options), symbole de section, refocalisation après un lien `flickserver://` (`SettingsView`).
+- **Recherche** (T6) : clavier en grille du système (`Features/Search/SearchTV.swift`, interrupteur `SearchView.inlineKeyboard`).
+- **Top Shelf et liens `flick://`** (T7) : nouveau produit `FlickShelf` du paquet (`ShelfLink`, `ShelfSnapshot`, `ShelfStore`), `Shell/TopShelfWriter.swift`, extension `FlickTopShelf/` (sources seulement ; **cible Xcode et App Group à faire sur le Mac, avec l'accord de l'auteur et de l'ami**), schéma `flick` dans `FlickSwift/Info.plist`.
+- **Écrans restants** (T8) : Admin, Diagnostics, Watch Together, ajout Jellyfin atteints à la télécommande ; tests `FlickTVUITests`.
+- **Registre** (T9) : `docs/parity.md`, lignes touchées → `adapted (tvOS design, C6)` et cinq lignes « Apple » nouvelles (Top Shelf, `flick://`, balayage, panneau d'infos, liste de choix).
+
+### Décisions du plan (chantier 6)
+
+Chaque décision porte son coût si elle est fausse.
+- **R-C6-0** Ni compilation, ni test, ni capture sur le PC ; les implémenteurs vérifient Swift 6 en lisant, les relecteurs traitent une erreur de compilation probable comme Importante ; toute vérification va dans `MAC-CHECKLIST.md` partie A. Coût : des commits `fix(build)` sur le Mac, comme aux chantiers 4 et 5.
+- **R-C6-1** T1 et T6 écrivent la voie native (`hoverEffect`, `searchable`) et gardent le repli par un interrupteur d'une ligne (`CardFocusTV.native`, `SearchView.inlineKeyboard`). Coût : le Mac bascule l'interrupteur (pour la recherche, remettre aussi les deux anciens tests).
+- **R-C6-2** T7 écrit `FlickShelf`, `TopShelfWriter`, les liens `flick://` et les sources de l'extension, mais ne touche ni `project.pbxproj` ni l'App Group de l'app (les profils Release ne l'ont pas : la signature casserait). Coût : une étape Mac de plus (A4).
+- **R-C6-3** La grille garde les valeurs de l'auteur (200 pt / 32 pt : 7 par rangée sur 1920), pas 8. Coût : une ligne de `Metrics`.
+- **R-C6-4** Les implémenteurs commitent eux-mêmes avec signature GPG ; si elle échoue, ils préparent et s'arrêtent. Coût : le contrôleur commite (T7 : `2468858`).
+- **R-C6-5** Le schéma `flick` va dans l'`Info.plist` commun et `flick://item|play` est pris en charge sur toutes les plateformes (lien vers un titre, rien de personnel). Coût : entourer la branche d'`onOpenURL` de `#if os(tvOS)`. Note : sur iOS / macOS, une page web peut ouvrir `flick://play` pour un titre déjà présent sur les serveurs de l'utilisateur.
+- **T1** Les deux points Importants du relecteur (le cadre XCUITest peut ne pas montrer le soulèvement ; `hoverEffect` dans un `ButtonStyle` maison peut ne rien faire) ne sont pas vérifiables sur le PC : parqués avec l'interrupteur. Coût : le Mac bascule l'interrupteur ou assouplit le test.
+- **T2** `resumeCardsAreAQuarterLarger` compare à `Metrics.frame(scale: 1).thumbWidth * 1.25` (la spec dit 1,25 × la largeur des métriques en usage ; le brief donnait une base fausse sur tvOS : 364 contre 336). Coût : aucun.
+- **T4** Les commandes du lecteur tvOS sont **au-dessus** de la barre : Bas sur la barre ouvre le panneau (spec), une rangée en dessous serait inatteignable ; c'est aussi le lecteur d'Apple. Coût : l'auteur demande de les redescendre, le panneau aura besoin d'un autre déclencheur. Le bandeau de discussion passe à droite sur tvOS (il recouvrait les onglets du panneau).
+- **T7** Hors ligne sur tvOS = aucun serveur connecté (`OfflineWatcher` n'est pas tvOS, D-C5-2) : le Top Shelf se vide au prochain chargement de Home. Coût : un Top Shelf périmé jusque-là.
+- **Relecture finale** Corrigés : clics de bord avalés après une dérive minime du doigt, synopsis du panneau lisible, doublons d'aides de focus (`tvEntersOnFirst` / `tvFocusTag`), libellé VoiceOver « Seasons ». Reportés : `MicroGamepad` dans `GCSupportedGameControllers` (change la règle de l'App Store sur les manettes : décision de l'auteur, vérification A3 « Final 5 »), plus 2 mineurs sans troisième copie ni gêne. Coût : petits correctifs.
+- Points mineurs reportés, tâche par tâche : `docs/superpowers/journals/chantier-6-tvos-progress.md` (lignes « minor (deferred) »).
+
+### Ce que le chantier 7 ajoute (écrit sur le PC, non compilé)
+
+Huit tâches, chacune relue, plus une relecture finale et une vague de correctifs ; **aucune compilée ni testée** (PC sans Swift). Branche `chantier-7-touch-mac`, de `7c14cfc` à `9358d7d`, plus le commit de la tâche 8. Tout sous `Packages/FlickKit/Sources/FlickUI/` sauf mention. Les voies tvOS du chantier 6 ne sont pas touchées (`#if os(iOS)` et chemins macOS seulement).
+- **Zones de toucher et choix natifs** (T1) : `Design/TouchTarget.swift` (`touchTarget`, 44 pt sans changer le dessin) sur `FlickButton`, `Segmented`, `Sidebar` ; sur iPhone et iPad une `SelectRow` ouvre le menu système (`Components/SettingsList.swift`).
+- **Feuilles** (T2) : `Components/FlickDialog.swift` + `SheetDrag.swift`, boîte de dialogue en feuille en bas sur iPhone, fermée en tirant la poignée ; un code PIN ne se ferme jamais d'un balayage.
+- **Retour par balayage** (T3) : `Shell/BackSwipe.swift`, `RouteStack` dans `Shell/Shell.swift`, bande de 20 pt au bord de la page, iPhone et iPad.
+- **Tirer pour recharger** (T4) : `.refreshable` sur Home, grilles, Favourites, page d'un titre (`HomeModel`, `LibraryGridModel`, `DetailModel`).
+- **Lecteur au doigt** (T5) : `Features/Player/TapSeek.swift`, `SeekRipple.swift`, `PlayerScreen.swift` (double toucher ±10 s cumulé, pincer pour remplir), `PlayerCommand.setFill` dans `MPVEngine` et `AVPlayerEngine`, boutons de transport à 44 pt.
+- **Page d'un titre sur iPhone, aperçus, haptique** (T6) : `Features/Detail/DetailPhone.swift`, `EpisodeRowsPhone.swift`, aperçu de carte (`MediaCard`, `ItemMenu`), `Components/Feedback.swift` (`Haptic`).
+- **Conventions macOS** (T7) : `Shell/FlickCommands.swift` (menus Go, View, Playback, Settings ⌘, About Flick, Help › Diagnostics), `Shell/Shortcuts.swift`, `FlickSwift/FlickApp.swift`, bulles d'aide sur les boutons à icône.
+- **Registre** (T8) : `docs/parity.md`, lignes touchées → `adapted (touch, C7 : …)` / `adapted (macOS conventions, C7 : …)` et sept lignes « Apple » nouvelles (menus et raccourcis, À propos, retour interactif, tirer pour recharger, double toucher et pincer, aperçu de carte, haptique) ; la ligne des licences d'À propos est `adapted` (texte simple, pas d'URL dans l'app).
+
+### Décisions du plan (chantier 7)
+
+Chaque décision porte son coût si elle est fausse.
+- **R-C7-0** Comme R-C6-0 : ni compilation, ni test, ni capture sur le PC ; toute vérification va dans `mac-steps.md` puis `MAC-CHECKLIST.md` partie B. Coût : des commits `fix(build)` sur le Mac.
+- **R-C7-1** La branche part de `chantier-6-tvos`, pas de `main` (le chantier 6 n'est pas fusionné et les deux touchent les mêmes fichiers partagés). Coût : rebaser le 7 sur `main` quand le 6 est fusionné (trivial s'il l'est tel quel).
+- **R-C7-2** Les implémenteurs commitent avec signature GPG ; si elle échoue, ils préparent et s'arrêtent, le contrôleur commite. Coût : un commit non signé.
+- **T3** L'iPad en disposition régulière garde le balayage, dans une bande de 20 pt au bord de la page, à droite de la barre latérale (convention d'iPadOS) ; la spec dit « iPhone et iPad ». Coût : un drapeau sur `RouteStack`.
+- **Vague finale** Corrigés : un tirage raté de Home / Favourites garde les rangées et prévient (T4), page d'une série en liste verticale sur iPhone portrait (T6), entrées de Go grisées sous le lecteur, tap de réussite après le résultat (T6), `.help` seulement sur les boutons à icône (T7), glissement de feuille remis à zéro par `@GestureState` (T2). Reportés : `refresh()` invalide le cache avant de lire (une visite hors ligne après un échec montre la page d'erreur ; coût : une visite), licences d'À propos en texte simple (`adapted`), métriques de feuille par l'environnement, Toggle Sidebar sur iPad compact (cosmétique).
+- **Feuille sur `@GestureState`** Acceptée bien qu'un glissement qui ferme puisse revenir en arrière pendant la transition de fermeture : le correctif demandé était la remise à zéro à l'annulation. Coût : un petit correctif sur le Mac (`@State drag` + `@GestureState dragging` remis à zéro dans `onChange`).
+- Points mineurs reportés, tâche par tâche : `docs/superpowers/journals/chantier-7-touch-mac-progress.md` (lignes « minor (deferred) »).
+
 ### Points mineurs reportés qui méritent un coup d'œil de l'auteur
 
 (Liste complète : `progress.md` du chantier 3, lignes « minor (deferred) ».)
@@ -387,6 +471,23 @@ Dix-sept tâches, chacune relue ; **aucune n'a été compilée** (PC sans Xcode)
   - Un seul jeu de caches (`$SCRATCH/dd`, `$SCRATCH/spm`, `$SCRATCH/swiftpm`), même pour Release (`CONFIGURATION=Release DERIVED_DATA=... SPM_DIR=...`) : jamais un second dossier DerivedData. Vérifier `df -h /` avant chaque grosse compilation et s'arrêter sous 15 Gio. Claude nettoie lui-même les caches régénérables.
   - Ne rien supprimer hors du scratchpad sans l'accord de l'auteur. Les caches de compilation du projet sont régénérables.
 - Méthode : **superpowers:subagent-driven-development**. Une tâche = un implémenteur + un relecteur + des tours de correction. Le journal `progress.md` fait foi après une compaction. Les revues de sécurité automatiques ont trouvé de vrais problèmes (jetons, décompression d'images, TLS) : les traiter comme des constats Importants.
+- **Chantier 6 (tvOS) :**
+  - Une rangée de boutons sous un champ pleine largeur : « bas » vise le bouton le plus proche du **centre**. Poser `tvEntersOnFirst()` sur la rangée et `tvFocusTag` sur son premier bouton (`Components/RemoteFocus.swift`), ne pas recopier le `defaultFocus` à la main.
+  - Focus des cartes : `CardFocusTV.native` choisit entre l'effet du système et le focus dessiné ; ne dessiner un second effet que si l'interrupteur est à `false`. Un `ButtonStyle` maison peut neutraliser `hoverEffect` : en cas de doute, regarder une capture.
+  - Entrer dans un écran avec le focus sur un élément précis : `Router.settingsEntry` (voir plus haut), pas `defaultFocus(priority:)` ni `focusScope` seuls.
+  - Le Top Shelf : **toute écriture du cliché est suivie de `topShelfContentDidChange()`**, et il **échoue fermé** (profil à PIN, plus de serveur, écriture impossible : dossier `TopShelf` supprimé, jamais l'ancien contenu). Le cliché ne contient ni adresse, ni jeton, ni `http` (le test `snapshotHoldsNoSecret` le garde). L'extension n'importe que `FlickShelf`, jamais `FlickUI`.
+  - Un aperçu de balayage ne doit **jamais avaler un clic de bord** (±10 s) ni chercher tout seul : sous le seuil de 10 s (`PlayerInput`) il est abandonné, et gauche / droite ne cherchent pas tant qu'un aperçu est en cours ; le clic sans glisser met en pause.
+  - Jamais d'extension ni d'App Group dans `project.pbxproj` écrits depuis le PC ; l'extension ne s'embarque qu'en Debug tant que les profils de compte n'ont pas le groupe.
+- **Chantier 7 (toucher, macOS) :**
+  - Une zone de toucher se pose par `touchTarget` (`Design/TouchTarget.swift`) : jamais agrandir le dessin pour atteindre 44 pt, la mise en page ne bouge pas.
+  - `.refreshable` se pose sur la vue **externe** : il atteint le `ScrollView` de `ScreenScroll` par l'environnement. Un tirage qui échoue garde le contenu et prévient ; il ne remplace jamais la page par un résultat vide.
+  - Les actions de menu macOS passent par `FocusedValues` (`FlickCommands`) et agissent sur la fenêtre active, jamais sur un état global ; le corps de `Commands` ne suit pas l'observation d'`AppModel`.
+  - Les touches de lecture du menu Playback (⌘← / ⌘→, ⌘↑ / ⌘↓, ⇧⌘→) sont coupées pendant une saisie (chat de la salle, Search) : sinon elles volent les flèches du champ.
+  - Une feuille qui n'est pas fermable (code PIN) ne se ferme jamais d'un balayage : elle suit le doigt un peu puis revient toujours.
+  - Un saut en attente (double toucher) ne doit jamais atterrir sur le titre suivant : abandonné au changement de titre ; un seul saut du total une fois les touchers finis.
+  - Le geste de retour est un `simultaneousGesture` sur les pages (la bande laisse passer les touchers) ; repli une ligne vers `highPriorityGesture`, voir `MAC-CHECKLIST.md` B2 T3.
+  - L'haptique (`Haptic`, tic de sélection) n'existe que sur iOS et suit le **résultat** (Favourite, Watched, téléchargement), pas le toucher.
+
 
 ## 5. Ce que l'auteur doit faire (à lui rappeler)
 
@@ -440,7 +541,7 @@ Réglé le 2026-11-15 : place disque, compte Jellyfin débloqué, D11 et D12 acc
 
 ## 6. Prochaines étapes, dans l'ordre
 
-0. **`MAC-CHECKLIST.md` partie A** : compiler et vérifier le passage PC du 2026-11-28 tard (§0.0), TestFlight 1.0 (5).
+0. **`MAC-CHECKLIST.md` partie A** (chantier 6, branche `chantier-6-tvos`) **puis partie B** (chantier 7, branche `chantier-7-touch-mac`, qui contient le 6) : compiler et vérifier, montrer les captures à l'auteur, fusionner avec son accord, TestFlight 0.1.x (build 6). (Le passage du §0.0, partie C, est fait : TestFlight 0.1.0 (5).)
 0b. **Chantier 6** (design tvOS dédié) puis **chantier 7** (iPhone / iPad au doigt + conventions macOS), **avant la v1** (décision de l'auteur, 2026-11-28 : « un design réel pour chaque version », « la v1 se doit d'être parfaite, mais pas immédiatement ») : specs `docs/superpowers/specs/2026-11-28-chantier-{6-tvos,7-touch-mac}.md`, plans `docs/superpowers/plans/` (mêmes noms). macOS ne reçoit pas de nouveau design (c'est déjà celui du desktop), seulement ses conventions (⌘,, menus, bulles d'aide, À propos).
 0c. Captures vitrine **après** les chantiers 6 et 7.
 1. **Retour de l'auteur sur la build 1.0 (4)** (iOS, tvOS, macOS) : en priorité la fenêtre macOS (si elle est encore trop large : lire le journal `category == "window"`, voir §0), la connexion qui tient après relance sur Mac, la navigation tvOS, l'écran allumé pendant la lecture sur Apple TV, Watch Together et téléchargements sur de vrais appareils (§5).

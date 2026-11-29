@@ -29,7 +29,23 @@ struct FlickDialog<Icon: View, Content: View>: View {
     var content: Content
     var onClose: () -> Void
 
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.metrics) private var metrics
+    @Environment(\.animationIntensity) private var intensity
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @GestureState private var drag: CGFloat = 0
+    #endif
+
     var body: some View {
+        #if os(iOS)
+        if DialogPlacement(compactWidth: sizeClass == .compact) == .bottomSheet { sheet } else { centeredDraggable }
+        #else
+        centered
+        #endif
+    }
+
+    private func header(closeInset: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 20) {
             HStack(alignment: .top, spacing: 16) {
                 VStack(alignment: .leading, spacing: 6) {
@@ -43,19 +59,72 @@ struct FlickDialog<Icon: View, Content: View>: View {
                 if dismissible {
                     // Centred on the corner's arc (32 pt radius, 22 pt button half): concentric with the card.
                     FlickButton(icon: "xmark", variant: .ghost, size: .icon, label: L("Close"), action: onClose)
-                        .padding(.top, -22.ui)
-                        .padding(.trailing, -22.ui)
+                        .padding(.top, -closeInset)
+                        .padding(.trailing, -closeInset)
                 }
             }
             content
         }
         .foregroundStyle(.white)
-        .padding(32.ui)
-        .frame(maxWidth: 608.ui, alignment: .leading)
-        .flickGlass(.strong, in: RoundedRectangle(cornerRadius: 32.ui, style: .continuous))
-        .padding(16)
+    }
+
+    private var centered: some View {
+        header(closeInset: 22.ui)
+            .padding(32.ui)
+            .frame(maxWidth: 608.ui, alignment: .leading)
+            .flickGlass(.strong, in: RoundedRectangle(cornerRadius: 32.ui, style: .continuous))
+            .padding(16)
+            .accessibilityAddTraits(.isModal)
+    }
+
+    #if os(iOS)
+    /// iPad: same swipe, from a strip along the card's top edge.
+    private var centeredDraggable: some View {
+        centered
+            .overlay(alignment: .top) {
+                Color.clear.frame(height: 28).contentShape(Rectangle()).gesture(sheetDragGesture)
+            }
+            .offset(y: drag)
+        .animation(drag == 0 ? Motion.reduced(Motion.panel, intensity: intensity, reduceMotion: reduceMotion) : nil, value: drag)
+    }
+
+    /// iPhone: anchored to the bottom, full width, top corners rounded, a handle
+    /// to drag it down. Only the handle takes the drag, so the content keeps its
+    /// own scrolling; the glass runs under the home indicator while the content
+    /// stays inside the safe area.
+    private var sheet: some View {
+        let shape = UnevenRoundedRectangle(topLeadingRadius: metrics.radius3XL, bottomLeadingRadius: 0,
+                                           bottomTrailingRadius: 0, topTrailingRadius: metrics.radius3XL, style: .continuous)
+        return VStack(spacing: 0) {
+            Capsule().fill(.white.opacity(0.35)).frame(width: 36, height: 5)
+                .frame(maxWidth: .infinity, minHeight: 28)
+                .contentShape(Rectangle())
+                .accessibilityHidden(true)
+                .gesture(sheetDragGesture)
+            header(closeInset: 0)
+                .padding(.horizontal, 24).padding(.bottom, 16)
+        }
+        .background { Color.clear.flickGlass(.strong, in: shape).ignoresSafeArea(edges: .bottom) }
+        .offset(y: drag)
+        .animation(drag == 0 ? Motion.reduced(Motion.panel, intensity: intensity, reduceMotion: reduceMotion) : nil, value: drag)
+        .frame(maxHeight: .infinity, alignment: .bottom)
         .accessibilityAddTraits(.isModal)
     }
+
+    private var sheetDragGesture: some Gesture {
+        DragGesture()
+            // A locked sheet only gives a little, then comes back; a cancelled drag resets by itself.
+            .updating($drag) { value, state, _ in
+                let down = max(0, value.translation.height)
+                state = dismissible ? down : down * 0.15
+            }
+            .onEnded { value in
+                if SheetDrag.dismisses(translation: value.translation.height, velocity: value.velocity.height, dismissible: dismissible) {
+                    onClose()
+                }
+            }
+    }
+    #endif
 }
 
 /// Whether a dialog is presented under a host (its content goes out of reach on tvOS).

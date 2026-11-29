@@ -138,12 +138,10 @@ private struct ClipUnderPlayer: Shape {
 private struct DesktopShell: View {
     @Environment(AppModel.self) private var app
     @Environment(Router.self) private var router
-    @Environment(\.animationIntensity) private var intensity
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// Per device, like the desktop's localStorage.
-    @AppStorage("sidebar.collapsed") private var collapsed = false
 
     var body: some View {
+        let collapsed = app.sidebarCollapsed
         let base = Metrics.desktop(app.settings.appearance.density)
         var metrics = base
         metrics.contentLeft = collapsed ? base.sidebarCollapsedWidth : base.sidebarWidth
@@ -164,7 +162,7 @@ private struct DesktopShell: View {
             #endif
             Sidebar(items: app.navItems, section: router.section, collapsed: collapsed,
                     go: { router.go($0.route) },
-                    toggle: { withAnimation(Motion.reduced(sidebarCurve, intensity: intensity, reduceMotion: reduceMotion)) { collapsed.toggle() } },
+                    toggle: { app.toggleSidebar(reduceMotion: reduceMotion) },
                     enterFrame: { Task { await app.toggleFrame() } })
                 #if os(macOS)
                 .ignoresSafeArea()
@@ -205,27 +203,9 @@ private struct PhoneShell: View {
                         .padding(.horizontal, 16)
                         .padding(.bottom, 4)
                 }
-                .overlay(alignment: .leading) { EdgeSwipeBack() }
         }
         .modifier(ProfileSwitcherHost(opening: .above))
         .environment(\.metrics, .phone)
-    }
-}
-
-/// A swipe from the left edge goes back, as in a navigation stack.
-private struct EdgeSwipeBack: View {
-    @Environment(Router.self) private var router
-
-    var body: some View {
-        if router.hasAppHistory {
-            Color.clear
-                .frame(width: 20)
-                .contentShape(Rectangle())
-                .gesture(DragGesture(minimumDistance: 12).onEnded { drag in
-                    if drag.translation.width > 80, abs(drag.translation.height) < drag.translation.width { router.back() }
-                })
-                .accessibilityHidden(true)
-        }
     }
 }
 #endif
@@ -250,11 +230,22 @@ struct WindowDragStrip: View {
 /// The history, drawn as a stack: every entry stays alive (scroll position
 /// and loaded content survive Back), only the top one shows. A new screen
 /// rises 10 pt into place (`enter`), without fading, as on the desktop.
+/// iPhone and iPad: a swipe from the left edge drags the top page away and
+/// uncovers the one below it (`BackSwipe`).
 struct RouteStack: View {
     @Environment(AppModel.self) private var app
     @Environment(Router.self) private var router
     @Environment(\.animationIntensity) private var intensity
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    #if os(iOS)
+    /// How far the top page follows the finger (0 at rest).
+    @State private var swipe: CGFloat = 0
+    @State private var width: CGFloat = 0
+    /// The page is leaving: a second swipe waits, so each goes back one page only.
+    @State private var settling = false
+    /// Resets when the touch ends or is cancelled (no `onEnded` then).
+    @GestureState private var dragging = false
+    #endif
 
     private struct Entry: Hashable, Identifiable {
         var index: Int
@@ -269,7 +260,10 @@ struct RouteStack: View {
             ForEach(entries) { entry in
                 let isTop = entry.index == top
                 RouteScreen(route: entry.route)
-                    .opacity(isTop ? 1 : 0)
+                    .opacity(opacity(entry.index, top: top))
+                    #if os(iOS)
+                    .offset(x: shift(entry.index, top: top))
+                    #endif
                     .animation(nil, value: isTop)
                     .allowsHitTesting(isTop)
                     .disabled(!isTop)
@@ -281,12 +275,85 @@ struct RouteStack: View {
             }
         }
         .animation(Motion.reduced(Motion.enter, intensity: intensity, reduceMotion: reduceMotion), value: entries)
+        #if os(iOS)
+        // Simultaneous, on the pages themselves: a tap within the edge band still
+        // reaches the control under it, and the sidebar (iPad) is outside RouteStack.
+        .simultaneousGesture(backGesture, including: canGoBack ? .all : .subviews)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .onChange(of: dragging) { _, now in
+            if !now, !settling, swipe > 0 { settle(back: false) }
+        }
+        #endif
         // A new profile in use: every screen is built afresh (nothing the
         // previous one loaded survives in a screen's state), unless this
         // window stays on Settings › Profiles (`AppModel.keepsPlace`).
         .id(router.epoch)
         .modifier(ProfileSwitchFade())
     }
+
+    /// Only the top page shows, and the one below it while a swipe uncovers it.
+    private func opacity(_ index: Int, top: Int) -> Double {
+        if index == top { return 1 }
+        #if os(iOS)
+        if index == top - 1 { return Double(BackSwipe.progress(translation: swipe, width: width)) }
+        #endif
+        return 0
+    }
+
+    #if os(iOS)
+    /// The top page follows the finger; the one below comes from −30 % of the width.
+    private func shift(_ index: Int, top: Int) -> CGFloat {
+        guard swipe > 0 else { return 0 }
+        if index == top { return swipe }
+        if index == top - 1 { return -0.3 * width * (1 - BackSwipe.progress(translation: swipe, width: width)) }
+        return 0
+    }
+
+    /// Not on the root page, under a dialog or under the player.
+    private var canGoBack: Bool {
+        router.hasAppHistory && router.dialog == nil && router.player == nil
+    }
+
+    /// Only a drag starting within 20 pt of the page's left edge, and going right
+    /// (drags further in, or vertical ones, are the page's own scrolls).
+    private var backGesture: some Gesture {
+        DragGesture(minimumDistance: 10)
+            .updating($dragging) { _, state, _ in state = true }
+            .onChanged { drag in
+                guard !settling, BackSwipe.starts(at: drag.startLocation.x, canGoBack: canGoBack),
+                      BackSwipe.isHorizontal(drag.translation) else { return }
+                swipe = max(0, drag.translation.width)
+            }
+            .onEnded { drag in
+                guard !settling, BackSwipe.starts(at: drag.startLocation.x, canGoBack: canGoBack) else { return }
+                settle(back: BackSwipe.isHorizontal(drag.translation)
+                    && BackSwipe.commits(translation: drag.translation.width, velocity: drag.velocity.width, width: width))
+            }
+    }
+
+    /// Back: the page slides out, then the stack drops it; otherwise it slides back, the stack untouched.
+    private func settle(back: Bool) {
+        let animation = Motion.reduced(Motion.panel, intensity: intensity, reduceMotion: reduceMotion)
+        guard back else {
+            withAnimation(animation) { swipe = 0 }
+            return
+        }
+        let leaving = router.current
+        let finish = {
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction) {
+                // A tap elsewhere may have navigated meanwhile: then nothing is dropped.
+                if router.current == leaving { router.back() }
+                swipe = 0
+            }
+            settling = false
+        }
+        guard let animation else { return finish() }
+        settling = true
+        withAnimation(animation) { swipe = width } completion: { finish() }
+    }
+    #endif
 }
 
 /// One route's screen.
@@ -386,7 +453,15 @@ private struct AdminRoute: View {
     @Environment(AppModel.self) private var app
 
     var body: some View {
+        #if DEBUG
+        if AdminDemo.isOn {
+            AdminView(model: AdminModel(admin: { _ in AdminDemo.Provider() }, toast: { app.show($0) }))
+        } else {
+            AdminView(model: AdminModel(admin: { try? await app.catalog.provider($0) as? any AdminProvider }, toast: { app.show($0) }))
+        }
+        #else
         AdminView(model: AdminModel(admin: { try? await app.catalog.provider($0) as? any AdminProvider }, toast: { app.show($0) }))
+        #endif
     }
 }
 
@@ -533,7 +608,7 @@ private struct LibraryByID: View {
 
 // MARK: Back and toasts
 
-/// Back from the keyboard (Escape, ⌘[) and the Siri Remote (Menu). On tvOS
+/// Back from the keyboard (Escape; ⌘[ is Go › Back) and the Siri Remote (Menu). On tvOS
 /// Menu at the top level is left to the system, which leaves the app.
 /// While the player is open, it reads Back itself (`PlayerScreen`).
 private struct BackCommands: ViewModifier {
@@ -556,8 +631,8 @@ private struct BackCommands: ViewModifier {
     #if !os(tvOS)
     private var keys: some View {
         Group {
+            // ⌘[ is Go › Back (`FlickCommands`).
             Button(L("Back")) { router.back() }.keyboardShortcut(.cancelAction)
-            Button(L("Back")) { router.back() }.keyboardShortcut("[", modifiers: .command)
         }
         .focusable(false)
         .opacity(0)

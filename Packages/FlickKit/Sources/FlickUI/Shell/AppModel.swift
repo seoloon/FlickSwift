@@ -155,6 +155,11 @@ public final class AppModel {
     /// Flick Frame is on (macOS, iPad: `toggleFrame`). tvOS is always in it
     /// (`Shell`), whatever this says.
     private(set) var frame = false
+    /// The desktop sidebar shows its icons only (`DesktopShell`, View ›
+    /// Toggle Sidebar). Per device, like the desktop's localStorage.
+    var sidebarCollapsed = UserDefaults.standard.bool(forKey: "sidebar.collapsed") {
+        didSet { UserDefaults.standard.set(sidebarCollapsed, forKey: "sidebar.collapsed") }
+    }
     /// What entering and leaving Flick Frame does to the window (a stand-in in tests).
     @ObservationIgnored var frameWindow = FrameWindow.system
     /// Flick Frame is being entered: a second press meanwhile starts no second intro.
@@ -206,6 +211,10 @@ public final class AppModel {
     /// Offline mode, with the downloads.
     @ObservationIgnored public private(set) var offline: OfflineWatcher?
     #endif
+    #if os(tvOS)
+    /// The Top Shelf's snapshot (§3.7), written after each Home load.
+    @ObservationIgnored let topShelf: TopShelfWriter
+    #endif
 
     /// Builds everything under `paths`. A broken cache database or image
     /// folder degrades to memory / temporary storage instead of failing.
@@ -252,6 +261,9 @@ public final class AppModel {
         self.catalog = catalog
         self.images = images
         self.registry = registry
+        #if os(tvOS)
+        self.topShelf = TopShelfWriter.live(images: images)
+        #endif
         // Before the first restore (`start()`): it decides what loads. It
         // reads the shared settings, as `settings.json` holds them.
         self.profiles = ProfileService(store: store, registry: registry, settings: { store.loadSettings() })
@@ -430,10 +442,10 @@ public final class AppModel {
     /// said on screen (never a crash at launch).
     static func launch() -> AppModel {
         #if DEBUG
-        // Demo launches (`-FlickDemo…`) run over a throwaway folder and an
+        // Demo launches (`-FlickDemo…`, `-FlickShowcase`) run over a throwaway folder and an
         // in-memory credential store: they never read or write the real
         // settings, servers or Keychain.
-        if ProcessInfo.processInfo.arguments.contains(where: { $0.hasPrefix("-FlickDemo") }) {
+        if ProcessInfo.processInfo.arguments.contains(where: { $0.hasPrefix("-FlickDemo") || $0 == "-FlickShowcase" }) {
             let tmp = Paths(root: FileManager.default.temporaryDirectory.appendingPathComponent("Flick-Demo-\(UUID().uuidString)"))
             // Never fall through to the real files.
             do { return try AppModel(paths: tmp, secrets: MemoryBackend()) } catch { fatalError("Demo store unusable: \(error)") }
@@ -498,7 +510,26 @@ public final class AppModel {
         let found = await catalog.libraries().data
         guard load == librariesLoad else { return }
         libraries = found
+        #if os(tvOS)
+        // The last server went: nothing of it stays on the Top Shelf.
+        if servers.isEmpty { await topShelf.clear() }
+        #endif
     }
+
+    #if os(tvOS)
+    /// Home loaded `rows`: the Top Shelf follows (§3.7). Nobody picked, or a
+    /// PIN (Flick or Plex Home) on the profile in use: an empty shelf. No offline
+    /// mode on tvOS (D-C5-2): online means a connection is on. `generation`:
+    /// the `homeGeneration` the load started under; a stale pass (a profile
+    /// change since) is dropped.
+    func homeLoaded(_ rows: [HomeRow], generation: Int) async {
+        guard generation == homeGeneration else { return }
+        let state = profiles.state
+        let card = state.profiles.first { $0.id == state.active }
+        let protected = state.enabled && (card.map { $0.locked || $0.accounts.contains(where: \.plexPin) } ?? true)
+        await topShelf.update(rows: rows, profileProtected: protected, online: servers.contains(where: \.connected))
+    }
+    #endif
 
     /// The connections of whoever uses the app (every one with multi-user
     /// off), turned-off ones included: the Servers screen, navigation and
@@ -652,6 +683,10 @@ public final class AppModel {
     /// active profile's settings are applied. The metadata cache stays: it
     /// is keyed by connection.
     func resetForProfile(keeping window: Router? = nil) async {
+        #if os(tvOS)
+        // Before anything else: the previous profile's titles leave the Top Shelf.
+        await topShelf.clear()
+        #endif
         overrides = [:]
         playbackPatches = [:]
         for wait in settling.values { wait.cancel() }
@@ -846,7 +881,9 @@ public final class AppModel {
 
     /// Toggles watched or favourite on the server, then everywhere it shows.
     /// A failure leaves everything as it was and says so.
-    func toggle(_ flag: ItemFlag, of listed: MediaItem) async {
+    /// True when the server accepted the change.
+    @discardableResult
+    func toggle(_ flag: ItemFlag, of listed: MediaItem) async -> Bool {
         let item = overridden(listed)
         let patch = FlagOverride.toggling(flag, of: item.user)
         let epoch = profileEpoch
@@ -856,8 +893,10 @@ public final class AppModel {
             case .favorite: try await catalog.setFavorite(item.id, patch.favorite ?? false)
             }
             commit(patch, of: item.id, epoch: epoch)
+            return true
         } catch {
             show((error as? FlickError)?.message ?? error.localizedDescription)
+            return false
         }
     }
 

@@ -280,6 +280,9 @@
         }
       }
     },
+    "+%lld s" : {
+
+    },
     "0 turns motion off. The system's reduced-motion setting always wins." : {
 
     },
@@ -667,6 +670,9 @@
 
     },
     "Continue" : {
+
+    },
+    "Continue Watching" : {
 
     },
     "Controls" : {
@@ -1087,6 +1093,9 @@
     "ISC · the library behind swift-sodium" : {
 
     },
+    "Info" : {
+
+    },
     "Initials" : {
 
     },
@@ -1439,6 +1448,9 @@
 
     },
     "Next episode" : {
+
+    },
+    "Next Up" : {
 
     },
     "Night mode" : {
@@ -2065,6 +2077,9 @@
     "This profile is protected." : {
 
     },
+    "This title is no longer available." : {
+
+    },
     "Tip: in Apple TV Settings, Video and Audio, set Audio Format to Auto. Forcing Dolby Digital 5.1 re-encodes everything to lossy 5.1." : {
 
     },
@@ -2316,6 +2331,9 @@
     "(you)" : {
 
     },
+    "About Flick" : {
+
+    },
     "Chat" : {
 
     },
@@ -2349,6 +2367,9 @@
     "Everyone plays from their own server, in sync." : {
 
     },
+    "Go" : {
+
+    },
     "Host" : {
 
     },
@@ -2361,10 +2382,16 @@
     "Leave" : {
 
     },
+    "Licences: Settings › Advanced" : {
+
+    },
     "Lost the connection to the room. You can rejoin it." : {
 
     },
     "Message" : {
+
+    },
+    "Mini Player" : {
 
     },
     "No messages yet." : {
@@ -2397,6 +2424,9 @@
     "Paused" : {
 
     },
+    "Play/Pause" : {
+
+    },
     "Reconnecting…" : {
 
     },
@@ -2418,16 +2448,34 @@
     "Set Up" : {
 
     },
+    "Settings…" : {
+
+    },
     "Share this code. Everyone watches from their own server." : {
 
     },
     "Shared title" : {
 
     },
+    "Skip Back 10 Seconds" : {
+
+    },
+    "Skip Forward 10 Seconds" : {
+
+    },
     "The room expired." : {
 
     },
     "The room was closed." : {
+
+    },
+    "Toggle Sidebar" : {
+
+    },
+    "Volume Down" : {
+
+    },
+    "Volume Up" : {
 
     },
     "Waiting" : {
@@ -2458,6 +2506,9 @@
 
     },
     "“%@” isn't available on your connected server." : {
+
+    },
+    "−%lld s" : {
 
     }
   },

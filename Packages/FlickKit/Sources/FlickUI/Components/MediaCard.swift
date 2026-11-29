@@ -22,11 +22,24 @@ struct MediaCard: View {
     @Environment(AmbientState.self) private var ambient: AmbientState?
     @Environment(\.metrics) private var metrics
     @State private var lifted = false
+    #if os(tvOS)
+    @Environment(\.episodeCaptions) private var episodeCaptions
+    #endif
 
     private var shown: MediaItem { app?.overridden(item) ?? item }
     private var thumb: Bool { shape == .thumb }
-    private var title: String { thumb ? (shown.episode?.seriesTitle ?? shown.title) : shown.title }
+    private var title: String {
+        #if os(tvOS)
+        if episodeCaptions, !Format.episodeLabel(shown).isEmpty { return Format.episodeLabel(shown) }
+        #endif
+        return thumb ? (shown.episode?.seriesTitle ?? shown.title) : shown.title
+    }
     private var subtitle: String {
+        #if os(tvOS)
+        if episodeCaptions, !Format.episodeLabel(shown).isEmpty {
+            return [shown.title, Format.runtime(ms: shown.runtimeMs)].filter { !$0.isEmpty }.joined(separator: " · ")
+        }
+        #endif
         if shown.episode != nil { return "\(Format.episodeLabel(shown)) · \(shown.title)" }
         return shown.year.map(String.init) ?? ""
     }
@@ -42,7 +55,12 @@ struct MediaCard: View {
             .frame(width: fluid ? nil : (thumb ? metrics.thumbWidth : metrics.posterWidth))
             .frame(maxWidth: fluid ? .infinity : nil)
             .zIndex(lifted ? 1 : 0)
+            #if os(iOS)
+            // A long press shows the poster large above the menu.
+            .contextMenu { ItemMenu(item: shown) } preview: { CardPreview(item: shown) }
+            #else
             .contextMenu { ItemMenu(item: shown) }
+            #endif
             .onChange(of: lifted) { _, now in if now { ambient?.show(shown) } }
             .accessibilityLabel(subtitle.isEmpty ? title : "\(title), \(subtitle)")
             .accessibilityValue(shown.user.played ? L("Watched") : "")
@@ -53,6 +71,13 @@ struct MediaCard: View {
         router?.go(.item(item.id, section: router?.section ?? ""))
     }
 }
+
+#if os(tvOS)
+extension EnvironmentValues {
+    /// A series' episode shelf: the card reads "S1 E3", then the title and the runtime (no series name).
+    @Entry var episodeCaptions = false
+}
+#endif
 
 /// Draws the card; the button only reports presses.
 private struct CardStyle: ButtonStyle {
@@ -92,6 +117,7 @@ private struct CardFace: View {
     private var thumb: Bool { shape == .thumb }
     private var lifted: Bool { focused || hovering }
     private var scale: CGFloat {
+        guard CardFocusTV.drawn else { return 1 }
         if pressed { return focused ? 1.04 : 0.97 }
         return focused ? 1.1 : hovering ? 1.04 : 1
     }
@@ -107,8 +133,12 @@ private struct CardFace: View {
             }
             .lineLimit(1)
             .padding(.horizontal, 2)
+            #if os(tvOS)
+            .modifier(TVCardLabel(focused: focused))
+            #else
             .offset(y: focused ? 6 : 0)
             .opacity(lifted ? 1 : 0.78)
+            #endif
         }
         .scaleEffect(scale)
         .flickAnimation(Motion.focus, value: scale)
@@ -133,7 +163,7 @@ private struct CardFace: View {
                         .padding(16)
                 }
             }
-            .overlay { Sheen(light: light).opacity(lifted ? 1 : 0).animation(.easeOut(duration: 0.25), value: lifted) }
+            .overlay { Sheen(light: light).opacity(lifted && CardFocusTV.drawn ? 1 : 0).animation(.easeOut(duration: 0.25), value: lifted) }
             .overlay(alignment: .topLeading) {
                 if let source {
                     ServerBadge(server: source, fontSize: 11)
@@ -168,12 +198,32 @@ private struct CardFace: View {
             }
             .clipShape(shape)
             .overlay { shape.strokeBorder(.white.opacity(lifted ? 0.10 : 0.06), lineWidth: 1) }
-            .background { CardShadow(shape: shape, lifted: lifted) }
+            .background { CardShadow(shape: shape, lifted: lifted && CardFocusTV.drawn) }
             .rotation3DEffect(.degrees(tilt.width), axis: (x: 1, y: 0, z: 0), perspective: 0.3)
             .rotation3DEffect(.degrees(tilt.height), axis: (x: 0, y: 1, z: 0), perspective: 0.3)
             .modifier(PointerTilt(tilt: $tilt, light: $light, maxTilt: Self.maxTilt))
+            .tvCardFocus(focused: focused, shape: shape)
+            #if os(iOS)
+            // iPad: the card rises under a trackpad's pointer.
+            .contentShape(.hoverEffect, shape)
+            .hoverEffect(.lift)
+            #endif
     }
 }
+
+#if os(iOS)
+/// The long-press preview: the poster (`.large`) in 2:3, else the title's other artwork.
+private struct CardPreview: View {
+    var item: MediaItem
+
+    var body: some View {
+        Color.white.opacity(0.06)
+            .overlay { ArtworkImage(item.images.poster ?? item.images.thumb ?? item.images.backdrop, size: .large) }
+            .frame(width: 300.ui, height: 450.ui)
+            .clipped()
+    }
+}
+#endif
 
 /// `0 32px 56px -18px` lifted / `0 10px 24px -14px` at rest: a shape inset
 /// by the (negative) spread, blurred and dropped.

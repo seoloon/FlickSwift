@@ -336,6 +336,19 @@ extension MPVEngineTests {
             await engine.idle()
         }
 
+        /// Fill (a pinch on iPhone and iPad) is mpv's `panscan`: 1.0 crops the black bars, 0.0 shows the whole picture.
+        @Test @MainActor func setFillSetsPanscan() async throws {
+            let client = FakeClient()
+            let engine = MPVEngine(client: client)
+            try engine.send(.setFill(true))
+            try engine.send(.setFill(false))
+            await engine.idle()
+            #expect(client.calls.filter { $0.name == "panscan" }.map(\.value) == [.double(1), .double(0)])
+            #expect(client.calls.allSatisfy { !$0.onMain })
+            engine.shutdown()
+            await engine.idle()
+        }
+
         @Test @MainActor func invalidValuesAndAStoppedEngineThrow() async {
             let engine = MPVEngine(client: FakeClient())
             #expect(throws: FlickError.self) { try engine.send(.setVolume(.nan)) }

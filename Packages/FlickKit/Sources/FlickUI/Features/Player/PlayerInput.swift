@@ -38,12 +38,33 @@ extension PlayerModel {
     /// panel gives focus to its button), else leaves full screen (Escape on
     /// macOS), else leaves the player. In the mini player (macOS) only the
     /// transport answers, and Back returns to the full player.
+    ///
+    /// tvOS: a swipe's preview playhead (`scrub`) takes select (seek there)
+    /// and Back (drop it) before anything else. Down on the timeline opens
+    /// the info panel, which stands in for the menu: up from the timeline
+    /// goes to the controls above it.
     func handle(_ key: PlayerKey, onTimeline: Bool) -> PlayerKeyResult {
         // One Siri Remote press may also reach the command center (R-T21a-1).
         if key == .playPause && !nowPlaying.inAppPlayPause() { return .handled }
         if miniPlayer { return handleInMiniPlayer(key) }
         let wasHidden = !chrome
         poke()
+        if let preview = scrub {
+            // A finger that only drifted while clicking is no swipe: drop the
+            // preview and let the click act as usual (±10 s, play / pause).
+            let drifted = abs(preview.targetMs - preview.originMs) < PlaybackFlow.seekStepMs
+            if drifted, key == .activate || key == .move(.left) || key == .move(.right) {
+                cancelScrub()
+            } else {
+                switch key {
+                case .activate: commitScrub(); return .handled
+                case .back: cancelScrub(); return .handled
+                // A sideways swipe may also come as a move: it never seeks on its own.
+                case .move(.left), .move(.right): return .handled
+                default: break
+                }
+            }
+        }
         // Back closes the room card first; Play / Pause always passes.
         if shownPanel != nil {
             switch key {
@@ -55,6 +76,18 @@ extension PlayerModel {
         if episodesOpen {
             switch key {
             case .back: episodesOpen = false; return .focusEpisodes
+            case .playPause: togglePause(); return .handled
+            default: return .ignored
+            }
+        }
+        if infoPanelOpen {
+            // Back on a page of the Playback tab returns to its list.
+            if menuPage != .root && key == .back {
+                menuPage = .root
+                return .handled
+            }
+            switch key {
+            case .back: infoPanelOpen = false; return .focusTimeline
             case .playPause: togglePause(); return .handled
             default: return .ignored
             }
@@ -81,6 +114,12 @@ extension PlayerModel {
                 return wasHidden ? .focusTimeline : .handled
             }
             if wasHidden { return .focusTimeline }
+            #if os(tvOS)
+            if onTimeline && direction == .down {
+                infoPanelOpen = true
+                return .handled
+            }
+            #else
             if onTimeline && direction == .up {
                 // A Skip button or Up Next sits above the timeline: up goes
                 // there (focus navigation). Otherwise up is the menu's shortcut.
@@ -88,6 +127,7 @@ extension PlayerModel {
                 menuOpen = true
                 return .handled
             }
+            #endif
             return .ignored
         case .activate:
             guard wasHidden || onTimeline else { return .ignored }

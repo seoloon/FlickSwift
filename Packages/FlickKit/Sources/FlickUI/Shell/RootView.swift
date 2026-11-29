@@ -1,5 +1,6 @@
 import SwiftUI
 import FlickCore
+import FlickShelf
 #if os(macOS)
 import AppKit
 #endif
@@ -93,6 +94,8 @@ public struct RootView: View {
         }
         .environment(app)
         .environment(router)
+        // The menus act on the active window (`FlickCommands`).
+        .focusedSceneValue(\.windowRouter, router)
         .environment(app.ambient)
         .environment(app.registry)
         .environment(\.imageLoader, app.images)
@@ -104,8 +107,15 @@ public struct RootView: View {
         .tint(.white)
         .preferredColorScheme(.dark)
         .task { await app.start() }
+        // A `flick://` link from the Top Shelf: the title's page, or its playback (§3.7).
         // A `flickserver://` link: Settings › Flick Server › Connection with the field filled (D-C5-9).
-        .onOpenURL { _ = router.openInvitation($0) }
+        .onOpenURL { url in
+            if url.scheme?.lowercased() == ShelfLink.scheme {
+                Task { await openShelfLink(ShelfLink(url: url)) }
+            } else {
+                router.openInvitation(url)
+            }
+        }
         #if os(macOS)
         // An open window takes the link: without this every link opened a new window.
         .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
@@ -128,6 +138,8 @@ public struct RootView: View {
             if args.contains("-FlickDemoEditor") { router.go(.settings(section: SettingsSection.profiles.rawValue)) }
             if args.contains("-FlickDemoDownloads") { router.go(.settings(section: "flickserver", tab: "downloads")) }
             if args.contains("-FlickDemoWatch") { router.go(.watch) }
+            if args.contains("-FlickDemoAdmin") { router.go(.admin) }
+            if args.contains("-FlickDemoDiagnostics") { router.go(.debug) }
             if args.contains("-FlickDemoServers") { router.go(.settings(section: "servers")) }
             if let i = args.firstIndex(of: "-FlickDemoPreferences") {
                 router.go(.settings(section: i + 1 < args.count && args[i + 1] == "root" ? nil : "playback", personal: true))
@@ -137,8 +149,8 @@ public struct RootView: View {
             }
             if args.contains("-FlickDemoLibraries") { router.go(.libraries(kind: nil)) }
             if args.contains("-FlickDemoMovies") { router.go(.libraries(kind: .movies)) }
-            if args.contains("-FlickDemoDetail") { router.go(.item(HomeDemo.ref(0), section: "home")) }
-            if args.contains("-FlickDemoSeries") { router.go(.item(HomeDemo.ref(Int(DetailDemo.seriesKey)!), section: "home")) }
+            if args.contains("-FlickDemoDetail") { router.go(.item(DetailDemo.filmRef, section: "home")) }
+            if args.contains("-FlickDemoSeries") { router.go(.item(DetailDemo.seriesRef, section: "home")) }
             if args.contains("-FlickDemoFavorites") || args.contains("-FlickDemoFavoritesEmpty") { router.go(.favorites) }
             if args.contains("-FlickDemoPerson") { router.go(.person(ItemRef(server: HomeDemo.server, key: "p0"), name: "Amy Adams", from: HomeDemo.ref(0))) }
             if args.contains("-FlickDemoSearch") || args.contains("-FlickDemoSearchResults") { router.go(.search) }
@@ -213,6 +225,28 @@ extension RootView {
         guard router.player == intent else { return router.play(intent) }
         router.closePlayer()
         Task { @MainActor [router] in router.play(intent) }
+    }
+
+    /// A Top Shelf link: once the servers are restored (a link may launch the
+    /// app), the title's page, and for Play the player over it from where
+    /// *Resume* says (the page's first play button). A server or title gone:
+    /// Home and a message, as for a malformed link (`nil`). Under "Who's watching?" nothing plays.
+    private func openShelfLink(_ link: ShelfLink?) async {
+        for _ in 0..<100 where !app.ready {
+            do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
+        }
+        let ref = link.map { ItemRef(server: ServerID(uuid: $0.server), key: $0.key) }
+        guard let link, let ref, app.ready, let found = try? await app.catalog.item(ref) else {
+            router.go(.home)
+            return app.show(L("This title is no longer available."))
+        }
+        router.go(.item(ref, section: "home"))
+        guard case .play = link, !app.showsPicker,
+              let button = DetailView.playButtons(item: app.overridden(found), resume: app.settings.playback.resume).first
+        else { return }
+        // In a room only the host picks the title (`DetailActions.start`).
+        if DetailView.guestMustWait(room: app.watch.room) { return app.show(L("Only the host can choose what the room watches.")) }
+        DetailView.press(button, router: router)
     }
 
     /// The picker's profiles and switch: the app's, or in debug builds

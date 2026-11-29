@@ -42,6 +42,8 @@ struct FlickButton: View {
     /// countdown; `nil` draws nothing. Animate it from the caller.
     var fill: Double?
     var action: () -> Void
+    /// Fills the width it is offered (`stretched()`).
+    private var stretches = false
 
     init(_ title: String? = nil, icon: String? = nil, iconFilled: Bool = false,
          variant: FlickButtonVariant = .glass, size: FlickButtonSize = .md, label: String? = nil,
@@ -62,11 +64,23 @@ struct FlickButton: View {
             FlickInteractive { active in
                 content(active: active)
             }
+            .touchTarget(CGSize(width: size.isIcon ? size.height : TouchTarget.minimum, height: size.height))
         }
         .buttonStyle(FlickPressStyle())
         .tint(.white)
         .flickFocusable(activate: action)
         .accessibilityLabel(label ?? title ?? "")
+        #if os(macOS)
+        // An icon without its title says what it does on hover.
+        .modifier(IconTooltip(text: size.isIcon || title == nil ? label : nil))
+        #endif
+    }
+
+    /// Across the width it is offered: Play on the iPhone title page (`DetailPhone`).
+    func stretched() -> FlickButton {
+        var copy = self
+        copy.stretches = true
+        return copy
     }
 
     /// A primary button is white at rest, except on a television: there only
@@ -104,6 +118,7 @@ struct FlickButton: View {
         .foregroundStyle(foreground(active: active))
         .padding(.horizontal, size.padding)
         .frame(width: size.isIcon ? size.height : nil, height: size.height)
+        .frame(maxWidth: stretches ? .infinity : nil)
         .background {
             ZStack {
                 if variant == .glass || variant == .danger || (variant == .primary && !whiteAtRest) { Color.clear.flickGlass() }
@@ -146,3 +161,13 @@ private struct DisabledDim: ViewModifier {
     .padding(60)
     .background(LinearGradient(colors: [.indigo, .black], startPoint: .top, endPoint: .bottom))
 }
+
+#if os(macOS)
+/// `.help` only when there is a tooltip to show (an icon without its title).
+private struct IconTooltip: ViewModifier {
+    var text: String?
+    func body(content: Content) -> some View {
+        if let text, !text.isEmpty { content.help(Text(verbatim: text)) } else { content }
+    }
+}
+#endif

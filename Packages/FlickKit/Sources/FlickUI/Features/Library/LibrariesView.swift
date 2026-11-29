@@ -110,8 +110,9 @@ private struct LibraryTile: View {
     var body: some View {
         Button(action: open) {
             FlickFocusHover { focused, hovering in
-                face(lifted: focused || hovering)
-                    .scaleEffect(focused ? 1.07 : hovering ? 1.03 : 1)
+                face(lifted: (focused || hovering) && CardFocusTV.drawn)
+                    .tvCardFocus(focused: focused, shape: RoundedRectangle(cornerRadius: metrics.radius2XL, style: .continuous))
+                    .scaleEffect(CardFocusTV.drawn ? (focused ? 1.07 : hovering ? 1.03 : 1) : 1)
                     .flickAnimation(Motion.focus, value: focused || hovering)
             }
         }

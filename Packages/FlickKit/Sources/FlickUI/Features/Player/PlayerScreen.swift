@@ -12,6 +12,10 @@ enum PlayerFocus: Hashable, Sendable {
     case episodes
     /// A Skip button, Up Next's Next Episode: the remote lands on them as they come.
     case skip, nextUp
+    #if os(tvOS)
+    /// A tab of the info panel (`PlayerInfoPanelTV`): up from it closes the panel.
+    case infoTab(PlayerInfoPanelTV.Tab)
+    #endif
 }
 
 /// The full-window player (`PlayerView.tsx`), over the router (D9). Black
@@ -44,6 +48,8 @@ struct PlayerScreen: View {
         }
         .onAppear(perform: open)
         .onDisappear(perform: close)
+        // Playback in the menu bar (`FlickCommands`).
+        .focusedSceneValue(\.playerModel, model)
     }
 
     private func open() {
@@ -98,6 +104,10 @@ private struct PlayerContent: View {
     @State private var height: CGFloat = 800
     /// The pointer is over the window (the mini player's overlay shows).
     @State private var hovering = false
+    #if os(tvOS)
+    /// Swipes on the remote move a preview playhead (`PlayerModel.scrub`).
+    @State private var surface = RemoteTouchSurface()
+    #endif
 
     var body: some View {
         ZStack {
@@ -116,6 +126,10 @@ private struct PlayerContent: View {
             scrims
             prompts
             chrome
+            #if os(tvOS)
+            infoPanel
+            room
+            #endif
             #endif
             if let error = model.error { ErrorScreen(message: error) { model.leave() } }
         }
@@ -167,6 +181,22 @@ private struct PlayerContent: View {
             // or Up Next button stays on screen and keeps it.
             if !shown && focus != .skip && focus != .nextUp { focus = .timeline }
         }
+        #if os(tvOS)
+        // The touch surface scrubs while the timeline has focus with the controls up.
+        .onChange(of: focus == .timeline && visible && !model.panelOpen, initial: true) { _, on in
+            // A preview left behind (focus moved, a panel opened) is dropped, never committed later.
+            guard on else {
+                surface.stop()
+                model.cancelScrub()
+                return
+            }
+            surface.start { [model] dx in
+                if model.scrub == nil { model.beginScrub() }
+                model.moveScrub(dx: dx)
+            }
+        }
+        .onDisappear { surface.stop() }
+        #endif
     }
 
     // MARK: Picture
@@ -199,6 +229,11 @@ private struct PlayerContent: View {
                         if focus == nil { focus = .timeline }
                     }))
                 .accessibilityHidden(true)
+        }
+        #elseif os(iOS)
+        PlayerTouch(model: model) {
+            model.poke()
+            if focus == nil { focus = .timeline }
         }
         #endif
         // Before the first frame, the artwork stands in for the video.
@@ -309,9 +344,14 @@ private struct PlayerContent: View {
                 // finds nothing below (the desktop's `FocusGroup boundary`).
                 .disabled(model.panelOpen)
                 #endif
+                #if os(tvOS)
+                // No menu on tvOS (the info panel), and the room is a side panel.
+                .overlay(alignment: .topTrailing) { episodes }
+                #else
                 .overlay(alignment: .topTrailing) { menu }
                 .overlay(alignment: .topTrailing) { episodes }
                 .overlay(alignment: .topTrailing) { room }
+                #endif
                 .padding(.horizontal, 32)
                 .padding(.bottom, 20)
                 .opacity(visible ? 1 : 0)
@@ -340,6 +380,37 @@ extension PlayerContent {
         .flickAnimation(Motion.panel, value: model.menuOpen)
     }
 
+    #if os(tvOS)
+    /// The info panel across the top (`PlayerInfoPanelTV`), in place of the menu.
+    @ViewBuilder fileprivate var infoPanel: some View {
+        ZStack(alignment: .top) {
+            Color.clear
+            if model.infoPanelOpen {
+                PlayerInfoPanelTV(model: model, focus: $focus, height: height * 0.4)
+                    .padding(.horizontal, 32)
+                    .padding(.top, 20)
+                    .transition(.opacity.combined(with: .offset(y: -24)))
+            }
+        }
+        .flickAnimation(Motion.panel, value: model.infoPanelOpen)
+        .disabled(model.error != nil)
+    }
+
+    /// The room (`RoomPanel`) as a side panel on the right, the whole height.
+    @ViewBuilder fileprivate var room: some View {
+        ZStack(alignment: .trailing) {
+            Color.clear
+            if let tab = model.shownPanel, let room = app.watch.room {
+                RoomPanel(room: room, tab: tab, maxHeight: height - 40)
+                    .padding(.trailing, 32)
+                    .padding(.vertical, 20)
+                    .transition(.opacity.combined(with: .offset(x: 40)))
+            }
+        }
+        .flickAnimation(Motion.panel, value: model.shownPanel)
+        .disabled(model.error != nil)
+    }
+    #else
     /// The room card (`RoomPanel`), where the menu opens.
     @ViewBuilder fileprivate var room: some View {
         ZStack {
@@ -353,6 +424,7 @@ extension PlayerContent {
         .alignmentGuide(.top) { $0[.bottom] + 4 }
         .flickAnimation(Motion.panel, value: model.shownPanel)
     }
+    #endif
 
     /// The Episodes panel, where the menu opens and moving the same way
     /// (`EpisodesPanel`): an episode picked plays in place; the one playing
@@ -373,6 +445,85 @@ extension PlayerContent {
         .flickAnimation(Motion.panel, value: model.episodesOpen)
     }
 }
+
+#if os(iOS)
+/// The picture under the finger (iPhone and iPad). A tap shows the controls.
+/// A double tap on the left / right third jumps 10 s back / forward; each
+/// further double tap on that side less than 600 ms after the last adds 10 s
+/// (`TapSeek`), shown by `SeekRipple`, and the player seeks once, by the
+/// total, when the taps stop (in a room, the room hears one seek). A jump
+/// still gathering when the title changes is dropped. A pinch out fills the
+/// screen, a pinch in shows the whole picture again.
+private struct PlayerTouch: View {
+    let model: PlayerModel
+    let onTap: () -> Void
+    @State private var width: CGFloat = 0
+    /// The jump gathering, until `TapSeek.window` passes without a tap.
+    @State private var pending: TapSeek?
+    @State private var lastTap: ContinuousClock.Instant?
+    /// One per counted tap: a light impact each.
+    @State private var counted = 0
+    @State private var landing: Task<Void, Never>?
+
+    var body: some View {
+        Color.clear
+            .contentShape(Rectangle())
+            .ignoresSafeArea()
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            // The double tap first: a single tap shows the controls once the
+            // double tap has failed (the system's double-tap delay, ~0.3 s).
+            .gesture(SpatialTapGesture(count: 2).exclusively(before: SpatialTapGesture()).onEnded { value in
+                switch value {
+                case .first(let tap): doubleTap(at: tap.location)
+                case .second: onTap()
+                }
+            })
+            .simultaneousGesture(MagnifyGesture().onEnded { value in
+                let scale = value.magnification
+                if scale > 1.1 && !model.fill || scale < 0.9 && model.fill { model.toggleFill() }
+            })
+            .overlay {
+                if let pending { SeekRipple(seek: pending).ignoresSafeArea().transition(.opacity) }
+            }
+            .flickAnimation(.easeOut(duration: 0.2), value: pending == nil)
+            .sensoryFeedback(.impact(weight: .light), trigger: counted)
+            .accessibilityHidden(true)
+            .onDisappear { landing?.cancel() }
+            // Never lands on the next title.
+            .onChange(of: model.intent.item) {
+                landing?.cancel()
+                pending = nil
+            }
+    }
+
+    private func doubleTap(at point: CGPoint) {
+        guard let side = TapSeek.zone(x: point.x, width: width) else { return onTap() }
+        count(side)
+    }
+
+    private func count(_ side: TapSeek.Side) {
+        let now = ContinuousClock.now
+        // The other side: the jump gathered so far lands first.
+        if let pending, pending.side != side { land(pending) }
+        pending = (pending ?? TapSeek(side: side, totalMs: 0)).adding(tapAt: now, last: lastTap)
+        lastTap = now
+        counted += 1
+        landing?.cancel()
+        landing = Task {
+            do { try await Task.sleep(for: TapSeek.window) } catch { return }
+            if let pending { land(pending) }
+        }
+    }
+
+    /// One seek by the whole jump, never past the start or the end.
+    private func land(_ seek: TapSeek) {
+        pending = nil
+        let from = model.shownPositionMs()
+        let to = seek.target(fromMs: from, durationMs: model.timeline.durationMs)
+        if to != from { model.seek(by: to - from) }
+    }
+}
+#endif
 
 /// The video is on an AirPlay receiver: the desktop's `CastOverlay` (its
 /// icon in a circle, "Casting to …", the title and its subtitle) over a
@@ -522,6 +673,14 @@ private struct PlayerKeys: ViewModifier {
     @discardableResult
     private func press(_ key: PlayerKey) -> PlayerKeyResult {
         keys = true
+        #if os(tvOS)
+        // Up from the info panel's tabs: nothing above, the panel closes.
+        if key == .move(.up), case .infoTab? = focus.wrappedValue {
+            model.infoPanelOpen = false
+            focus.wrappedValue = .timeline
+            return .focusTimeline
+        }
+        #endif
         let result = model.handle(key, onTimeline: focus.wrappedValue == .timeline)
         switch result {
         case .focusTimeline: focus.wrappedValue = .timeline

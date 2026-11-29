@@ -25,6 +25,26 @@ enum SettingsSection: String, CaseIterable, Hashable, Sendable {
         }
     }
 
+    /// The SF Symbol drawn large at the head of the sections column (tvOS).
+    var symbol: String {
+        switch self {
+        case .general: "gearshape"
+        case .appearance: "paintbrush"
+        case .playback: "play.rectangle"
+        case .audio: "speaker.wave.2"
+        case .video: "sparkles.tv"
+        case .subtitles: "captions.bubble"
+        case .servers: "server.rack"
+        case .metadata: "text.magnifyingglass"
+        case .flickserver: "person.2.wave.2"
+        case .profiles: "person.crop.circle"
+        case .network: "network"
+        case .controls: "gamecontroller"
+        case .privacy: "hand.raised"
+        case .advanced: "wrench.and.screwdriver"
+        }
+    }
+
     /// Port of `sectionFromParam`: a section id, or one that was merged into
     /// another (old links still land); `nil` for anything else.
     init?(param: String?) {
@@ -112,6 +132,13 @@ struct SettingsView: View {
     @State private var licences = false
     /// tvOS: the section under the remote's focus in the sections column.
     @FocusState private var sectionFocus: SettingsSection?
+    #if os(tvOS)
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.resetFocus) private var resetFocus
+    @Namespace private var focusScope
+    /// A `flickserver://` link was opened: the focus goes to Flick Server once the app has it back.
+    @State private var focusFlickServer = false
+    #endif
 
     private var wide: Bool { width >= 880 }
 
@@ -130,6 +157,33 @@ struct SettingsView: View {
         // A `flickserver://` link while another section is open: the route is
         // already Settings › Flick Server, so `section` does not change.
         .onChange(of: router.invitationDraft) { _, draft in if draft != nil { select(SettingsSection.flickserver.rawValue) } }
+        #if os(tvOS)
+        // The system's "Open in Flick?" took the focus, and tvOS gives it back
+        // to the section left: once the app is active again, Flick Server takes it.
+        // `initial`: opening the link may build this screen anew, the draft already there.
+        .onChange(of: router.invitationDraft, initial: true) { _, draft in
+            guard draft != nil, wide else { return }
+            focusFlickServer = true
+            Task { @MainActor in
+                // Should the app not go inactive (no prompt).
+                try? await Task.sleep(for: .seconds(1))
+                landOnFlickServer()
+                // Safety: the link's wait ends even if `.active` never comes.
+                try? await Task.sleep(for: .seconds(4))
+                focusFlickServer = false
+            }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active, focusFlickServer else { return }
+            landOnFlickServer()
+            Task { @MainActor in
+                // Once more, should tvOS give its focus back after `.active`; then the wait is over.
+                try? await Task.sleep(for: .seconds(1))
+                landOnFlickServer()
+                focusFlickServer = false
+            }
+        }
+        #endif
         #if DEBUG
         .task {
             let args = ProcessInfo.processInfo.arguments
@@ -145,6 +199,20 @@ struct SettingsView: View {
         }
         #endif
     }
+
+    #if os(tvOS)
+    /// Only from another entry of the column (where tvOS puts the focus back):
+    /// focus in the Flick Server pane (`sectionFocus == nil`) or already on it stays put.
+    private func landOnFlickServer() {
+        guard focusFlickServer, current == .flickserver, let at = sectionFocus, at != .flickserver else { return }
+        sectionFocus = .flickserver
+        // `@FocusState` is refused once the page moved (HANDOFF §4): the default focus (`tvEntersOnFirst`) is the open section.
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(100))
+            if sectionFocus != .flickserver { resetFocus(in: focusScope) }
+        }
+    }
+    #endif
 
     private func select(_ param: String?) {
         licences = false
@@ -173,6 +241,14 @@ struct SettingsView: View {
     private var split: some View {
         HStack(alignment: .top, spacing: 40) {
             VStack(alignment: .leading, spacing: 16) {
+                #if os(tvOS)
+                Image(systemName: current.symbol)
+                    .font(.flick(size: 64, weight: .semibold))
+                    .frame(height: 80.ui, alignment: .leading)
+                    .padding(.horizontal, 16)
+                    .contentTransition(.symbolEffect(.replace))
+                    .accessibilityHidden(true)
+                #endif
                 // "Preferences" at 44 pt is wider than the column: smaller, so it never breaks inside the word.
                 Text(Self.title(personal: personal))
                     .font(.flick(size: personal ? 36 : 44, weight: .bold))
@@ -190,7 +266,7 @@ struct SettingsView: View {
                     VStack(spacing: 2) {
                         ForEach(visibleSections, id: \.self) { item in
                             SectionButton(title: item.title, active: current == item) { open(item) }
-                                .modifier(SectionFocusTag(focus: $sectionFocus, section: item))
+                                .tvFocusTag($sectionFocus, item)
                         }
                     }
                     .padding(.vertical, 2)
@@ -202,8 +278,7 @@ struct SettingsView: View {
             .padding(.top, metrics.pageTop)
             // Two columns the remote moves between whatever the heights: left
             // lands on the open section, right on the section's content.
-            .tvFocusSection()
-            .modifier(SectionListFocus(focus: $sectionFocus, current: current))
+            .tvEntersOnFirst($sectionFocus, current)
             pane(for: current, back: nil)
                 .tvFocusSection()
         }
@@ -211,8 +286,10 @@ struct SettingsView: View {
         // gear sits far right, past the rows) comes in, on the open section
         // of the column rather than whichever row lies under the gear.
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .tvFocusSection()
-        .modifier(SectionListFocus(focus: $sectionFocus, current: current))
+        .tvEntersOnFirst($sectionFocus, current)
+        #if os(tvOS)
+        .focusScope(focusScope)
+        #endif
     }
 
     private var current: SettingsSection { selected ?? visibleSections[0] }
@@ -248,35 +325,6 @@ struct SettingsView: View {
                 SettingsRows(section: item, tab: tab, showLicences: { licences = true }, open: { open($0) })
             }
         }
-    }
-}
-
-/// tvOS: moving into the sections column lands on the open section, not on
-/// whichever entry happens to sit level with the control left.
-private struct SectionListFocus: ViewModifier {
-    var focus: FocusState<SettingsSection?>.Binding
-    var current: SettingsSection
-
-    func body(content: Content) -> some View {
-        #if os(tvOS)
-        content.defaultFocus(focus, current, priority: .userInitiated)
-        #else
-        content
-        #endif
-    }
-}
-
-/// tvOS: ties a section's entry to `SectionListFocus`.
-private struct SectionFocusTag: ViewModifier {
-    var focus: FocusState<SettingsSection?>.Binding
-    var section: SettingsSection
-
-    func body(content: Content) -> some View {
-        #if os(tvOS)
-        content.focused(focus, equals: section)
-        #else
-        content
-        #endif
     }
 }
 

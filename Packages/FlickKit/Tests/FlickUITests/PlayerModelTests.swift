@@ -786,6 +786,20 @@ import AppKit
         #expect(!f.engine.commands.contains(.seekAbsolute(ms: 8_000)))
     }
 
+    /// Fill (a pinch) outlives a reload: the new load gets it again.
+    @Test func fillIsSentAgainAfterAReload() async throws {
+        let f = try fixture()
+        await started(f)
+        await play(f, at: 300_000)
+        f.model.toggleFill()
+        #expect(f.model.fill)
+        #expect(f.engine.commands.last == .setFill(true))
+        await f.model.pickQuality(4_000_000)
+        #expect(f.engine.loads.count == 2)
+        f.engine.emit(.fileLoaded, .position(ms: 300_000), .playbackRestart)
+        await until("fill sent again") { f.engines.made.flatMap(\.commands).filter { $0 == .setFill(true) }.count == 2 }
+    }
+
     @Test func networkLimitReloadsButDisplayLimitAppliesLive() async throws {
         let f = try fixture()
         await started(f)
@@ -854,6 +868,74 @@ import AppKit
         #expect(f.model.menuPage == .quality, "the card fades out as it is")
         f.model.menuOpen = true
         #expect(f.model.menuPage == .root, "a menu opened again starts on its root")
+    }
+
+    /// A finger that drifted a little while clicking (a 6 s preview) is no
+    /// swipe: the edge click still steps 10 s and the centre click pauses.
+    @Test func aTinyDriftLeavesTheClicksAlone() async throws {
+        let f = try fixture()
+        await started(f)
+        await play(f, at: 100_000)
+        f.model.beginScrub()
+        f.model.moveScrub(dx: 0.04)
+        #expect(f.model.scrub != nil)
+        var sent = f.engine.commands.count
+        #expect(f.model.handle(.move(.right), onTimeline: true) == .handled)
+        #expect(f.model.scrub == nil)
+        #expect(f.engine.commands.count == sent + 1)
+        #expect(f.engine.commands.last == .seekRelative(ms: PlaybackFlow.seekStepMs))
+
+        f.model.beginScrub()
+        f.model.moveScrub(dx: 0.04)
+        sent = f.engine.commands.count
+        #expect(f.model.handle(.activate, onTimeline: true) == .handled)
+        #expect(f.model.scrub == nil)
+        #expect(f.engine.commands.last == .togglePause)
+        #expect(f.engine.commands.count == sent + 1, "play / pause, no seek")
+    }
+
+    /// tvOS's swipe preview (`scrub`): Back drops it before anything else,
+    /// without seeking (the player stays open); select seeks to its target
+    /// as any seek does (`seek(to:)`: in a room, the room hears it).
+    @Test func backCancelsWithoutSeeking() async throws {
+        let f = try fixture()
+        await started(f)
+        await play(f, at: 100_000)
+        let sent = f.engine.commands.count
+        f.model.beginScrub()
+        f.model.moveScrub(dx: 0.5)
+        #expect(f.model.scrub?.targetMs == 175_000, "a quarter of the surface: 75 s")
+        #expect(f.model.handle(.move(.right), onTimeline: true) == .handled)
+        #expect(f.model.handle(.move(.left), onTimeline: true) == .handled)
+        #expect(f.engine.commands.count == sent, "a swipe that also comes as a move never seeks ±10 s")
+        #expect(f.model.scrub?.targetMs == 175_000)
+        #expect(f.model.handle(.back, onTimeline: true) == .handled)
+        #expect(f.model.scrub == nil)
+        #expect(f.model.positionMs == 100_000)
+        #expect(f.engine.commands.count == sent, "nothing reaches the session")
+        #expect(!f.model.closed, "Back only dropped the preview")
+
+        f.model.beginScrub()
+        f.model.moveScrub(dx: 0.5)
+        #expect(f.model.handle(.activate, onTimeline: true) == .handled)
+        #expect(f.model.scrub == nil)
+        #expect(f.engine.commands.last == .seekAbsolute(ms: 175_000))
+        #expect(f.model.positionMs == 175_000)
+    }
+
+    /// tvOS's info panel: Back on a Playback page returns to its list, then
+    /// closes the panel (focus back on the timeline) before anything else.
+    @Test func backClosesTheInfoPanelFirst() async throws {
+        let f = try fixture()
+        await started(f)
+        await play(f, at: 100_000)
+        f.model.infoPanelOpen = true
+        f.model.menuPage = .info
+        #expect(f.model.panelOpen)
+        #expect(f.model.handle(.back, onTimeline: false) == .handled)
+        #expect(f.model.menuPage == .root && f.model.infoPanelOpen, "a Playback page returns to its list")
+        #expect(f.model.handle(.back, onTimeline: false) == .focusTimeline)
+        #expect(!f.model.infoPanelOpen && !f.model.closed)
     }
 
     /// *Volume Boost* and *Boost* are saved and applied to the engine at once;

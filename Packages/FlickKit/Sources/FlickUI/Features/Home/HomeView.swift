@@ -33,15 +33,34 @@ struct HomeView: View {
         // Reloads when the servers change and after a toggle (Home stays alive under a title's page).
         .task(id: app.homeKey) {
             guard app.ready else { return }
+            #if os(tvOS)
+            let generation = app.homeGeneration
+            #endif
             await model.load()
+            #if os(tvOS)
+            // The sample never reaches the real Top Shelf.
+            if !demo, !Task.isCancelled { await app.homeLoaded(model.rows, generation: generation) }
+            #endif
         }
+        #if os(iOS)
+        // `refreshable` reaches the ScrollView inside `ScreenScroll` through the environment.
+        .refreshable { await model.load() }
+        #endif
         // Seed the ambience with the first featured title.
         .onChange(of: model.loaded, initial: true) { _, loaded in
             if loaded, let first = model.featured.first ?? model.rows.first?.items.first { ambient.show(first) }
         }
     }
 
-    private var content: some View {
+    @ViewBuilder private var content: some View {
+        #if os(tvOS)
+        HomeTV(model: model, showIssues: app.settings.notifications.serverOffline)
+        #else
+        desktopContent
+        #endif
+    }
+
+    private var desktopContent: some View {
         ScreenScroll {
             VStack(alignment: .leading, spacing: 0) {
                 if model.featured.isEmpty {

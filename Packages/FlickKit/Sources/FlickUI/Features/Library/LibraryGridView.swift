@@ -64,6 +64,9 @@ struct LibraryGridView: View {
             .padding(.bottom, 96)
         }
         .task(id: Request(sort: model.sort, filter: model.filter)) { await model.loadMore() }
+        #if os(iOS)
+        .refreshable { await model.refresh() }
+        #endif
     }
 
     /// Sort and filter; they scroll sideways when the screen is narrower than both.

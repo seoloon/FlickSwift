@@ -29,7 +29,8 @@ final class FavoritesModel {
         guard let catalog else { return }
         let found = await catalog.favorites(limit: Self.limit)
         guard !Task.isCancelled else { return }
-        items = found.data
+        // Every server failed on a reload: keep what is shown, say why.
+        if !(found.data.isEmpty && !found.issues.isEmpty && loaded) { items = found.data }
         issues = found.issues
         loaded = true
     }
@@ -68,6 +69,9 @@ struct FavoritesView: View {
             guard app.ready else { return }
             await model.load()
         }
+        #if os(iOS)
+        .refreshable { await model.load() }
+        #endif
         // The first title gives the ambience.
         .onChange(of: items.first?.id, initial: true) { _, _ in
             if let first = items.first { ambient.show(first) }

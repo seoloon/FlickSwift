@@ -150,6 +150,7 @@ public final class AVPlayerEngine: PlayerEngine {
             throw .unsupported(FlickCode.plrCommand.tag("Subtitle delay is not available with the system player."))
         case .setAudioDelay:
             throw .unsupported(FlickCode.plrCommand.tag("Audio delay is not available with the system player."))
+        case .setFill(let fill): playerLayer.videoGravity = fill ? .resizeAspectFill : .resizeAspect
         case .stop: return
         }
     }

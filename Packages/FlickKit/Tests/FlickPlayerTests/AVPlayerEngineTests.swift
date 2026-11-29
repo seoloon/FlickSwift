@@ -32,7 +32,8 @@ private func decision(_ video: VideoOutputPlan = .sdr) -> PlaybackDecision {
 
 @Suite struct AVPlayerEngineTests {
     /// Delays have no AVPlayer equivalent; the volume never goes past 1.0
-    /// (D14: no boost with the system player); a shut-down engine refuses work.
+    /// (D14: no boost with the system player); fill is the layer's video
+    /// gravity; a shut-down engine refuses work.
     @Test @MainActor func delaysAreUnsupportedAndTheVolumeStopsAtOne() async throws {
         let engine = AVPlayerEngine(settings: Settings())
         let out = Collected()
@@ -54,6 +55,11 @@ private func decision(_ video: VideoOutputPlan = .sdr) -> PlaybackDecision {
         #expect(throws: FlickError.self) { try engine.send(.setVolume(.nan)) }
         try engine.send(.setSpeed(9))
         #expect(engine.player.defaultRate == 4)
+        #expect(engine.playerLayer.videoGravity == .resizeAspect)
+        try engine.send(.setFill(true))
+        #expect(engine.playerLayer.videoGravity == .resizeAspectFill)
+        try engine.send(.setFill(false))
+        #expect(engine.playerLayer.videoGravity == .resizeAspect)
         engine.shutdown()
         await consumer.value
         #expect(throws: FlickError.self) { try engine.send(.setPause(true)) }

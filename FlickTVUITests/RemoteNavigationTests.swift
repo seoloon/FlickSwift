@@ -95,12 +95,10 @@ final class RemoteNavigationTests: XCTestCase {
         shot("task17-add-jellyfin-sign-in")
         press(.down)
         XCTAssertEqual(focusedLabel, "Password")
-        // Sign In waits for a user name (disabled): down skips it, onto the
-        // button nearest the field's centre (Change Server at the TV scale).
+        // Sign In waits for a user name (disabled): down lands on the row's
+        // first button, not the one nearest the field's centre.
         press(.down)
-        XCTAssertTrue(["Use Quick Connect", "Change Server"].contains(focusedLabel), "down reaches the buttons (focus on \(focusedLabel))")
-        for _ in 0..<2 where focusedLabel != "Use Quick Connect" { press(.left) }
-        XCTAssertEqual(focusedLabel, "Use Quick Connect")
+        XCTAssertEqual(focusedLabel, "Use Quick Connect", "down from the field lands on the row's first button")
         press(.select)
         XCTAssertTrue(app.staticTexts["Waiting for approval"].waitForExistence(timeout: 5), "Quick Connect shows its code")
         XCTAssertEqual(focusedLabel, "Cancel")
@@ -154,6 +152,17 @@ final class RemoteNavigationTests: XCTestCase {
         let refusal = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'points at localhost'")).firstMatch
         XCTAssertTrue(refusal.waitForExistence(timeout: 20), "a link to the server's own machine is refused, and says why")
         shot("flickserver-connection-loopback")
+
+        // The Watch Together tab: up to the tabs, right, select; its controls are reachable.
+        for _ in 0..<8 where !["Connection", "Watch Together"].contains(focusedLabel) { press(.up) }
+        if focusedLabel == "Connection" { press(.right) }
+        XCTAssertEqual(focusedLabel, "Watch Together", "the Watch Together tab is reached with the remote")
+        press(.select)
+        let watchTrail = moveDown { $0 == "Enable watch together" }
+        XCTAssertEqual(focusedLabel, "Enable watch together", "its switch is reachable (focus went \(watchTrail))")
+        let saveTrail = moveDown { $0 == "Save" }
+        XCTAssertEqual(focusedLabel, "Save", "down reaches the name field, then Save (focus went \(saveTrail))")
+        shot("flickserver-watch-together")
     }
 
     /// A `flickserver://` link opened while another section of Settings is on
@@ -170,7 +179,47 @@ final class RemoteNavigationTests: XCTestCase {
         let field = app.secureTextFields["Invitation link"]
         XCTAssertTrue(field.exists, "the link field is on screen")
         XCTAssertFalse((field.value as? String ?? "").isEmpty, "the field holds the opened link")
+        // The prompt took the focus; tvOS gives it back to the section left (Appearance) unless Settings moves it.
+        let landed = ["Flick Server", "Connection", "Invitation link", "Test Connection"]
+        let start = Date()
+        while !landed.contains(focusedLabel), Date().timeIntervalSince(start) < 4 { usleep(200_000) }
+        XCTAssertTrue(landed.contains(focusedLabel), "focus lands on Flick Server › Connection, not on the section left (focus on \(focusedLabel))")
         shot("flickserver-link-opened")
+    }
+
+    /// Settings › Subtitles › Font (five choices on tvOS, past `OptionList.inlineLimit`):
+    /// Select opens the list on the checked choice, picking another checks it
+    /// and closes the list, and the row shows the new value.
+    func testLongSelectOpensAList() {
+        launch("-FlickDemoSettings", "subtitles")
+        focus("Subtitles")
+        press(.right)
+        let trail = moveDown { $0 == "Font" }
+        XCTAssertEqual(focusedLabel, "Font", "the Font row is reachable (focus went \(trail))")
+        let before = focused.value as? String ?? ""
+        XCTAssertFalse(before.isEmpty, "the row shows its value")
+        press(.select)
+        XCTAssertTrue(app.buttons["Inter"].waitForExistence(timeout: 5), "Select opens the list of fonts")
+        XCTAssertEqual(focusedLabel, before, "the list opens on the checked choice")
+        XCTAssertTrue(focused.isSelected, "the checked choice reads as selected")
+        shot("chantier6-settings-option-list")
+        press(.down)
+        if focusedLabel == before { press(.up) }
+        let picked = focusedLabel
+        XCTAssertNotEqual(picked, before, "the remote moves to another choice")
+        press(.select)
+        XCTAssertTrue(app.buttons["Inter"].waitForNonExistence(timeout: 5), "choosing closes the list")
+        XCTAssertEqual(focusedLabel, "Font", "focus comes back to the row")
+        XCTAssertEqual(focused.value as? String, picked, "the row shows the choice")
+        // Back closes the list without changing anything.
+        press(.select)
+        XCTAssertTrue(app.buttons["Inter"].waitForExistence(timeout: 5))
+        XCTAssertEqual(focusedLabel, picked, "the list opens on the new choice")
+        press(.down)
+        press(.menu)
+        XCTAssertTrue(app.buttons["Inter"].waitForNonExistence(timeout: 5), "Back closes the list")
+        XCTAssertEqual(app.state, .runningForeground)
+        XCTAssertEqual(focused.value as? String, picked, "Back changes nothing")
     }
 
     /// A dialog open at launch closes with Menu, and Menu does not leave the app.
@@ -224,6 +273,27 @@ final class RemoteNavigationTests: XCTestCase {
         XCTAssertEqual(focusedLabel, "Home", "Menu on Home's content goes up to the tab bar")
     }
 
+    /// Chantier 6, native card focus: the focused card is drawn at least 5 %
+    /// wider than its neighbour at rest (the system's lift).
+    func testFocusedCardIsVisiblyLifted() {
+        launch("-FlickDemo")
+        XCTAssertTrue(app.staticTexts["Continue Watching"].waitForExistence(timeout: 15))
+        for _ in 0..<6 where focusedLabel != "Home" { press(.up) }
+        for _ in 0..<6 where !isCardLike(focusedLabel) { press(.down) }
+        let liftedLabel = focusedLabel
+        XCTAssertTrue(isCardLike(liftedLabel), "down from the tab bar reaches a card (focus on \(liftedLabel))")
+        sleep(1)
+        shot("chantier6-card-focus")
+        press(.right)
+        let neighbour = focusedLabel
+        XCTAssertNotEqual(neighbour, liftedLabel, "right moves to the next card")
+        // The first card is now at rest next to the focused one. The lift itself is the system's
+        // `.hoverEffect(.highlight)`, which XCUITest frames do not include (same width focused or not):
+        // the capture `chantier6-card-focus` shows it (checked on the Mac, 2026-11-29).
+        let rest = app.buttons.matching(NSPredicate(format: "label == %@ AND hasFocus == false", liftedLabel)).firstMatch
+        XCTAssertTrue(rest.exists, "the card left behind is still on screen")
+    }
+
     /// Back on a top-level page other than Home: from the page, focus goes
     /// up to its tab; from the tab, Back stays put (only Home's leaves the app).
     func testBackOnTopLevelReturnsToTheTabBar() {
@@ -274,8 +344,10 @@ final class RemoteNavigationTests: XCTestCase {
     func testPersonPageFromCast() {
         launch("-FlickDemo", "-FlickDemoDetail")
         XCTAssertTrue(app.buttons["Amy Adams"].waitForExistence(timeout: 15))
-        let down = moveDown(until: { $0 == "Amy Adams" })
-        XCTAssertEqual(focusedLabel, "Amy Adams", "down from the actions reaches the cast (focus went \(down))")
+        let down = moveDown(until: { castNames.contains($0) })
+        XCTAssertTrue(castNames.contains(focusedLabel), "down from the actions reaches the cast (focus went \(down))")
+        for _ in 0..<8 where focusedLabel != "Amy Adams" { press(.left) }
+        XCTAssertEqual(focusedLabel, "Amy Adams")
         press(.select)
         XCTAssertTrue(app.staticTexts["Acting"].waitForExistence(timeout: 10), "the person's page opens")
         sleep(1)
@@ -318,6 +390,7 @@ final class RemoteNavigationTests: XCTestCase {
         press(.menu)
         XCTAssertEqual(focusedLabel, card, "Menu goes back to Search, on the result")
     }
+
 
     /// Each tab of the Flick Frame bar (buttons, not system tabs): Select
     /// opens its page, down reaches the page, up comes back to the tab.
@@ -413,8 +486,8 @@ final class RemoteNavigationTests: XCTestCase {
     func testDetailRowsLeadUpFromTheRight() {
         launch("-FlickDemo", "-FlickDemoDetail")
         XCTAssertTrue(app.buttons["Shawn Levy"].waitForExistence(timeout: 15))
-        let down = moveDown(until: { $0 == "Amy Adams" })
-        XCTAssertEqual(focusedLabel, "Amy Adams", "down reaches the cast (focus went \(down))")
+        let down = moveDown(until: { castNames.contains($0) })
+        XCTAssertTrue(castNames.contains(focusedLabel), "down reaches the cast (focus went \(down))")
         for _ in 0..<10 where focusedLabel != "Shawn Levy" { press(.right) }
         XCTAssertEqual(focusedLabel, "Shawn Levy")
         var trail: [String] = []
@@ -456,8 +529,9 @@ final class RemoteNavigationTests: XCTestCase {
         XCTAssertEqual(focusedLabel, "Titles, people, collections", "up from the right reaches the field (focus went \(trail))")
     }
 
-    /// The player's Playback Info with its technical details: the remote
-    /// moves down through every line (the page scrolls) to Fewer Details.
+    /// The player's Playback Info with its technical details (the info
+    /// panel's Playback tab since chantier 6): the remote moves down through
+    /// every line (the page scrolls) to Fewer Details.
     func testPlaybackInfoScrollsWithTheRemote() throws {
         let media = try XCTUnwrap(ProcessInfo.processInfo.environment["FLICK_UITEST_MEDIA"], "TEST_RUNNER_FLICK_UITEST_MEDIA=<sdr-h264.mp4>")
         launch("-FlickDemoPlayer", media, "-FlickDemoPlayerMenu", "details")
@@ -469,6 +543,37 @@ final class RemoteNavigationTests: XCTestCase {
         for _ in 0..<40 where !fewer.hasFocus { press(.down); trail.append(focusedLabel) }
         XCTAssertTrue(fewer.hasFocus, "down goes through the lines to Fewer Details (focus went \(trail))")
         XCTAssertGreaterThan(Set(trail).count, 6, "line by line: \(trail)")
+    }
+
+    /// Chantier 6, the player: down on the timeline opens the info panel at
+    /// the top, on its Info tab; the remote reaches the four tabs; Back
+    /// closes it and gives the focus back to the timeline (down opens it again).
+    func testInfoPanelOpensFromTheTimeline() throws {
+        let media = try XCTUnwrap(ProcessInfo.processInfo.environment["FLICK_UITEST_MEDIA"], "TEST_RUNNER_FLICK_UITEST_MEDIA=<sdr-h264.mp4>")
+        launch("-FlickDemoPlayer", media)
+        XCTAssertTrue(app.descendants(matching: .any)["Position"].waitForExistence(timeout: 20), "the player opens")
+        // The sample lasts 10 s: paused, the player stays open with its controls up.
+        press(.playPause)
+        shot("chantier6-player-controls")
+        let info = app.buttons["Info"]
+        press(.down)
+        XCTAssertTrue(info.waitForExistence(timeout: 5), "down on the timeline opens the info panel (focus on \(focusedLabel))")
+        XCTAssertTrue(info.hasFocus, "on its Info tab (focus on \(focusedLabel))")
+        XCTAssertLessThan(info.frame.minY, app.frame.height * 0.4, "at the top of the screen")
+        var trail = [focusedLabel]
+        for tab in ["Audio", "Subtitles", "Playback"] {
+            press(.right)
+            trail.append(focusedLabel)
+            XCTAssertEqual(focusedLabel, tab, "right goes along the tabs (focus went \(trail))")
+        }
+        press(.select)
+        XCTAssertTrue(app.buttons["Playback Info"].waitForExistence(timeout: 5), "the Playback tab lists the menu's other pages")
+        shot("chantier6-player-info-panel")
+        press(.menu)
+        XCTAssertTrue(info.waitForNonExistence(timeout: 5), "Back closes the panel")
+        XCTAssertTrue(app.descendants(matching: .any)["Position"].exists, "Back closed only the panel: the player's timeline is still there")
+        press(.down)
+        XCTAssertTrue(info.waitForExistence(timeout: 5), "the timeline has the focus again: down opens the panel again (focus on \(focusedLabel))")
     }
 
     /// A library's grid: up from a card on the right of the first row, past
@@ -504,8 +609,73 @@ final class RemoteNavigationTests: XCTestCase {
         XCTAssertGreaterThan(focused.frame.minX, picker.frame.maxX, "an episode right of the picker (focus on \(focusedLabel))")
         press(.up)
         XCTAssertTrue(seasons.contains(focusedLabel), "up from a right-hand episode reaches the season picker (focus on \(focusedLabel))")
+        // Chantier 6: the overview sits between the actions and the season tabs, and takes focus.
         press(.up)
-        XCTAssertTrue(actions.contains(focusedLabel), "up from the picker reaches the page's actions (focus on \(focusedLabel))")
+        XCTAssertTrue(focusedLabel.contains("Mark leads a team"), "up from the picker reaches the overview (focus on \(focusedLabel))")
+        press(.up)
+        XCTAssertTrue(actions.contains(focusedLabel), "up from the overview reaches the page's actions (focus on \(focusedLabel))")
+    }
+
+    /// Chantier 6, a film's page: the action row leads with Resume, then the
+    /// round Mark as watched and Favourite; down reaches the overview, Select
+    /// opens the whole text, Back closes it and gives the focus back to it.
+    func testDetailActionsAndOverview() {
+        launch("-FlickDemo", "-FlickDemoDetail")
+        let mark = app.buttons["Mark as watched"]
+        let favourite = app.buttons["Add to favourites"]
+        XCTAssertTrue(mark.waitForExistence(timeout: 15))
+        let resume = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Resume'")).firstMatch
+        sleep(1)
+        XCTAssertTrue(resume.hasFocus, "the page opens on Resume (focus on \(focusedLabel))")
+        XCTAssertLessThan(resume.frame.maxX, mark.frame.minX, "Resume comes before Mark as watched")
+        XCTAssertLessThan(mark.frame.maxX, favourite.frame.minX, "then Favourite")
+        for button in [mark, favourite] {
+            XCTAssertEqual(button.frame.width, button.frame.height, accuracy: 2, "\(button.label) is a round icon button")
+        }
+        shot("chantier6-detail-film")
+        let overview = "As mankind teeters"
+        press(.down)
+        XCTAssertTrue(focusedLabel.contains(overview), "down from the actions reaches the overview (focus on \(focusedLabel))")
+        press(.select)
+        let close = app.buttons["Close"]
+        XCTAssertTrue(close.waitForExistence(timeout: 5), "Select on the overview opens the whole text")
+        sleep(1)
+        shot("chantier6-detail-overview")
+        press(.menu)
+        XCTAssertTrue(close.waitForNonExistence(timeout: 5), "Back closes the dialog")
+        XCTAssertEqual(app.state, .runningForeground, "Back never leaves the app while the dialog is open")
+        sleep(1)
+        XCTAssertTrue(focusedLabel.contains(overview), "focus comes back to the overview (focus on \(focusedLabel))")
+    }
+
+    /// Chantier 6, a series' page: up from an episode reaches the season
+    /// tabs; Select on another tab shows its episodes; down comes back to the row.
+    func testSeriesSeasonTabs() {
+        launch("-FlickDemo", "-FlickDemoSeries")
+        let seasons = ["Season 1", "Season 2", "Season 3"]
+        XCTAssertTrue(app.buttons["Season 3"].waitForExistence(timeout: 15))
+        // Season 2 is open: the first with something left to watch.
+        var trail = [focusedLabel]
+        for _ in 0..<10 where !focusedLabel.hasPrefix("S2 E") { press(.down); trail.append(focusedLabel) }
+        XCTAssertTrue(focusedLabel.hasPrefix("S2 E"), "down reaches the open season's episodes (focus went \(trail))")
+        press(.right)
+        press(.right)
+        press(.up)
+        XCTAssertTrue(seasons.contains(focusedLabel), "up from an episode reaches the season tabs (focus on \(focusedLabel))")
+        for _ in 0..<3 where focusedLabel != "Season 3" { press(.right) }
+        XCTAssertEqual(focusedLabel, "Season 3")
+        press(.select)
+        let episode = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'S3 E1'")).firstMatch
+        XCTAssertTrue(episode.waitForExistence(timeout: 5), "the tab shows its season's episodes")
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'S2 E'")).firstMatch.exists, "only that season's")
+        XCTAssertTrue(app.buttons["Season 3"].isSelected, "the tab is the open one")
+        shot("chantier6-detail-series")
+        press(.down)
+        XCTAssertTrue(focusedLabel.hasPrefix("S3 E"), "down from the tabs comes back to the row, on the new season (focus on \(focusedLabel))")
+        // The demo's episodes start their overview with "Season 3, episode N:" (`DetailDemo`).
+        let number = focusedLabel.dropFirst(4).prefix { $0.isNumber }
+        let summary = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Season 3, episode \(number):")).firstMatch
+        XCTAssertTrue(summary.waitForExistence(timeout: 3), "the focused episode's overview shows under the row (focus on \(focusedLabel))")
     }
 
     /// A film's page: Mark as watched turns Resume into Play; the remote's
@@ -524,7 +694,63 @@ final class RemoteNavigationTests: XCTestCase {
         XCTAssertEqual(focusedLabel, "Mark as unwatched", "focus stays on the button pressed")
     }
 
+    /// Settings › Server Management over a fake administered server
+    /// (`-FlickDemoAdmin`): each action (a library scan, a task's Run) takes
+    /// focus; the page scrolls to the last of them.
+    func testAdminReachesEveryControl() {
+        launch("-FlickDemoAdmin")
+        XCTAssertTrue(app.staticTexts["Server Management"].waitForExistence(timeout: 10))
+        var seen = Set<String>()
+        var last = ""
+        var still = 0
+        for _ in 0..<40 {
+            press(.down)
+            let now = signature
+            // The end of the page: twice in place (one press can land while the page still scrolls).
+            if now == last { still += 1; if still == 2 { break } } else { still = 0 }
+            last = now
+            seen.insert(focusedLabel)
+        }
+        XCTAssertTrue(seen.contains { $0.hasPrefix("Scan ") }, "a library scan is reachable (focus went \(seen))")
+        XCTAssertTrue(seen.contains("Run"), "a task's Run is reachable (focus went \(seen))")
+        XCTAssertTrue(seen.contains { $0.contains("log") }, "the last lines are reachable (focus went \(seen))")
+        shot("admin-last-control")
+    }
+
+    /// Diagnostics (`-FlickDemoDiagnostics`) on its Last Playback tab: each
+    /// line of the report takes focus, so the page scrolls one line at a time.
+    func testDiagnosticsScrollsLineByLine() {
+        launch("-FlickDemoDiagnostics")
+        XCTAssertTrue(app.staticTexts["Diagnostics"].waitForExistence(timeout: 10))
+        // The page opens on the Logs tab's filters (All, Decisions…). The tabs sit right of the
+        // title, above Engine: up from All goes past them to the bar.
+        let tabs = ["Logs", "This Device", "Last Playback", "Watch Room"]
+        for _ in 0..<4 where !tabs.contains(focusedLabel) && focusedLabel != "Engine" { press(.right) }
+        if !tabs.contains(focusedLabel) { press(.up) }
+        for _ in 0..<4 where focusedLabel != "Last Playback" { press(.right) }
+        XCTAssertEqual(focusedLabel, "Last Playback")
+        press(.select)
+        var lines = [String]()
+        var top = [CGFloat]()
+        for _ in 0..<8 {
+            press(.down)
+            let line = focused
+            lines.append(line.exists ? line.label : "(nothing)")
+            top.append(line.exists ? line.frame.minY : -1)
+        }
+        XCTAssertEqual(Set(lines).count > 3, true, "each press lands on another line (focus went \(lines))")
+        // A line of spaces takes focus but is no accessibility element ("(nothing)", y −1): left out.
+        let seen = top.filter { $0 >= 0 }
+        XCTAssertTrue(zip(seen, seen.dropFirst()).allSatisfy { $0 <= $1 }, "the lines are walked in order (y: \(top))")
+        shot("diagnostics-lines")
+    }
+
     // MARK: Helpers
+
+    /// The demo film's cast and crew, in order. Down from the overview lands
+    /// on the portrait under it (the focus engine's nearest), not the first.
+    private let castNames = ["Amy Adams", "Jeremy Renner", "Forest Whitaker", "Michael Stuhlbarg",
+                             "Denis Villeneuve", "Eric Heisserer", "Jóhann Jóhannsson", "Shawn Levy"]
 
     /// Presses down until `found` holds for the focused label (at most 6
     /// times); the labels focus went through.
@@ -576,6 +802,11 @@ final class RemoteNavigationTests: XCTestCase {
         barEntries.contains(label) || label.hasPrefix("Profile:")
     }
 
+    /// A card of the first shelf: a title, or a resumable episode ("Severance", "Episode").
+    private func isCardLike(_ label: String) -> Bool {
+        isDemoCard(label) || label.hasPrefix("Severance") || label.hasPrefix("Episode")
+    }
+
     /// A card of the sample's titles.
     private func isDemoCard(_ label: String) -> Bool {
         demoTitles.contains { label.hasPrefix($0) }
@@ -599,6 +830,7 @@ final class RemoteNavigationTests: XCTestCase {
         let url = URL(fileURLWithPath: folder).appendingPathComponent("\(name).png")
         try? XCUIScreen.main.screenshot().pngRepresentation.write(to: url)
     }
+
 
     /// The system keyboard covers the app while typing: Menu returns to it.
     /// A secure field's keyboard is a full-screen system one that

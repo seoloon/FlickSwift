@@ -12,9 +12,14 @@ enum DetailDemo {
     /// The "other server" the film is also on.
     static let living = ServerDescriptor(id: ServerID(), kind: .plex, name: "Living room", remoteID: "living",
                                          baseURL: URL(string: "https://example.invalid")!, user: UserProfile(id: "u", name: "Viewer"))
-    static let home = ServerDescriptor(id: HomeDemo.server, kind: .jellyfin, name: "Seoflix", remoteID: "home",
+    static let home = ServerDescriptor(id: HomeDemo.server, kind: .jellyfin, name: ShowcaseCatalog.current?.server.name ?? "Seoflix", remoteID: "home",
                                        baseURL: URL(string: "https://example.invalid")!, user: UserProfile(id: "u", name: "Viewer"))
     static let servers = [home, living]
+
+    /// What `-FlickDemoDetail` and `-FlickDemoSeries` open: the sample's
+    /// film and series, or the showcase's (`ShowcaseCatalog.film`, `.show`).
+    static var filmRef: ItemRef { ShowcaseCatalog.current?.film?.id ?? HomeDemo.ref(0) }
+    static var seriesRef: ItemRef { ShowcaseCatalog.current?.show?.id ?? HomeDemo.ref(Int(seriesKey)!) }
 
     private static let cast: [Credit] = ([
         ("Amy Adams", .actor, "Louise Banks"), ("Jeremy Renner", .actor, "Ian Donnelly"), ("Forest Whitaker", .actor, "Colonel Weber"),
@@ -64,8 +69,15 @@ enum DetailDemo {
     static func episodes(season n: Int) -> [MediaItem] {
         (1...8).map { e in
             let key = 100 + n * 10 + e
+            // The tvOS page shows the focused episode's overview under the row; elsewhere the demo stays as it was.
+            #if os(tvOS)
+            let overview: String? = "Season \(n), episode \(e): the team on the severed floor finds another clue about the work they do, and about who they are outside it."
+            #else
+            let overview: String? = nil
+            #endif
             return MediaItem(id: HomeDemo.ref(key), kind: .episode, title: ["Good News About Hell", "Half Loop", "In Perpetuity", "The You You Are", "The Grim Barbarity of Optics",
                                                                             "Hide and Seek", "Defiant Jazz", "What's for Dinner?"][e - 1],
+                             overview: overview,
                              year: 2021 + n, runtimeMs: (46 + e) * 60_000, genres: ["Drama"], images: HomeDemo.images(key),
                              user: UserState(played: n == 1, positionMs: n == 2 && e == 3 ? 20 * 60_000 : 0),
                              episode: EpisodeInfo(seriesTitle: "Severance", seasonNumber: n, episodeNumber: e))
@@ -76,6 +88,12 @@ enum DetailDemo {
     static var all: [MediaItem] { [film(), series()] + similar() + (1...3).flatMap { episodes(season: $0) } }
 
     @MainActor static func model(for id: ItemRef) -> DetailModel {
+        if let showcase = ShowcaseCatalog.current, let item = showcase.items.first(where: { $0.id == id }) {
+            // Similar: the other films sharing a genre (none for an episode, as in the sample).
+            let similar = item.kind == .episode ? [] : showcase.movies.filter { $0.id != item.id && !Set($0.genres).isDisjoint(with: item.genres) }
+            return DetailModel(item: item, seasons: showcase.seasons[item.id] ?? [], episodes: showcase.episodes, similar: similar,
+                               servers: { [showcase.server] })
+        }
         let servers: @MainActor () -> [ServerDescriptor] = { Self.servers }
         if id.key == seriesKey {
             let seasons = seasons()

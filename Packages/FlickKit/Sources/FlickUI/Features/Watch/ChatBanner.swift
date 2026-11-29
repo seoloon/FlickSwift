@@ -48,8 +48,14 @@ struct ChatBanner: View {
                 .accessibilityAddTraits(.updatesFrequently)
             }
         }
+        #if os(tvOS)
+        // On the right, where the room's side panel opens: clear of the info panel's tabs.
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+        .padding(.top, 64).padding(.trailing, 32)
+        #else
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .padding(.top, 64).padding(.leading, 32)
+        #endif
         .flickAnimation(Motion.enter, value: shown?.id)
         .allowsHitTesting(false)
         // A new message from someone else, once; the chat there at the start is history.

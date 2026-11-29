@@ -30,12 +30,18 @@ struct ClampedText: View {
                         .hidden()
                         .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { fullHeight = $0 }
                 }
+                #if os(iOS)
+                // A touch on the text opens it too (More / Less stays for VoiceOver).
+                .onTapGesture { if overflows || expanded { toggle() } }
+                #endif
             if overflows || expanded {
-                FlickButton(expanded ? L("Less") : L("More"), variant: .ghost, size: .sm) {
-                    withAnimation(Motion.panel) { expanded.toggle() }
-                }
+                FlickButton(expanded ? L("Less") : L("More"), variant: .ghost, size: .sm) { toggle() }
             }
         }
+    }
+
+    private func toggle() {
+        withAnimation(Motion.panel) { expanded.toggle() }
     }
 }
 

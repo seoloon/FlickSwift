@@ -1,4 +1,7 @@
 import SwiftUI
+#if os(iOS)
+import UIKit
+#endif
 
 /// Eight fading ticks that turn once a second (`Spinner` of the desktop).
 struct Spinner: View {
@@ -180,4 +183,14 @@ struct Pill: View {
     .padding(40)
     .foregroundStyle(.white)
     .background(Theme.background)
+}
+
+/// The success tap of iPhone and iPad (Favourite, Watched, a download added); nothing elsewhere.
+/// Imperative, not `sensoryFeedback`: a context menu's entry is gone before a trigger could change.
+@MainActor enum Haptic {
+    static func success() {
+        #if os(iOS)
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        #endif
+    }
 }

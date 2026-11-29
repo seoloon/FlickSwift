@@ -58,12 +58,23 @@ final class PlayerModel {
     /// The room card the Watch room / Chat buttons open (`RoomPanel`); opening it closes the menu and the episodes.
     var roomPanel: RoomPanel.Tab? {
         didSet {
-            if roomPanel != nil { menuOpen = false; episodesOpen = false }
+            if roomPanel != nil { menuOpen = false; episodesOpen = false; infoPanelOpen = false }
             if oldValue != nil && roomPanel == nil { poke() }
+        }
+    }
+    /// tvOS: the info panel at the top (`PlayerInfoPanelTV`), in place of the
+    /// menu. It opens with the Playback tab's list (`menuPage` at the root).
+    var infoPanelOpen = false {
+        didSet {
+            if !oldValue && infoPanelOpen { menuPage = .root; roomPanel = nil; episodesOpen = false }
+            if oldValue && !infoPanelOpen { poke() }
         }
     }
     /// The position under the finger while the timeline is dragged.
     var scrubMs: Int?
+    /// tvOS: a swipe on the remote's surface moves a preview playhead (`Scrub`);
+    /// select seeks there, Back drops it. Never set elsewhere.
+    private(set) var scrub: Scrub?
     /// Seconds before the next episode starts by itself; `nil` without a countdown.
     private(set) var countdown: Int?
     /// View Credits closed the Up Next card.
@@ -241,7 +252,7 @@ final class PlayerModel {
     }
 
     /// Any panel over the bar (menu, episodes, room).
-    var panelOpen: Bool { menuOpen || episodesOpen || shownPanel != nil }
+    var panelOpen: Bool { menuOpen || episodesOpen || shownPanel != nil || infoPanelOpen }
 
     /// The Watch room and Chat buttons: open that tab, or close the card when it already shows it.
     func togglePanel(_ tab: RoomPanel.Tab) {
@@ -353,6 +364,8 @@ final class PlayerModel {
         hideTask = Task { [weak self, clock] in
             do { try await clock.sleep(for: PlaybackFlow.hideAfter) } catch { return }
             guard let self, self.phase == .playing, !self.panelOpen else { return }
+            // A preview nobody sees any more is never committed by a later select.
+            self.scrub = nil
             self.chrome = false
         }
     }
@@ -375,6 +388,45 @@ final class PlayerModel {
 
     func togglePause() {
         send(.togglePause)
+    }
+
+    /// The picture fills the screen, its black bars cropped (a pinch on
+    /// iPhone and iPad), else it shows whole. A viewing choice for this
+    /// player: the next episode, a quality change or an engine fallback
+    /// opens the same way (sent again as each load starts, `apply`).
+    private(set) var fill = false
+
+    func toggleFill() {
+        fill.toggle()
+        send(.setFill(fill))
+    }
+
+    // MARK: Scrubbing (tvOS)
+
+    /// A swipe starts from the position shown; nothing without a duration.
+    func beginScrub() {
+        guard timeline.durationMs != nil else { return }
+        let at = shownPositionMs()
+        scrub = Scrub(originMs: at, targetMs: at)
+        poke()
+    }
+
+    /// `dx`: the finger's move across the surface, −2…2 for its whole width.
+    func moveScrub(dx: Double) {
+        guard let scrub else { return }
+        self.scrub = scrub.moved(byFraction: dx / 2, durationMs: timeline.durationMs)
+        poke()
+    }
+
+    /// Select: a seek like any other (in a room, the room hears it).
+    func commitScrub() {
+        guard let scrub else { return }
+        self.scrub = nil
+        seek(to: scrub.targetMs)
+    }
+
+    func cancelScrub() {
+        scrub = nil
     }
 
     /// Full screen / Exit full screen, and a double click on the picture
@@ -773,7 +825,9 @@ final class PlayerModel {
         nextDismissed = false
         skipExpired = false
         scrubMs = nil
+        scrub = nil
         menuOpen = false
+        infoPanelOpen = false
         episodesOpen = false
         poke()
         launch()
@@ -891,6 +945,8 @@ final class PlayerModel {
             loadStarted = false
         } else if phase == .playing || phase == .paused, !loadStarted, loadStartMs == 0 || snapshot.positionMs != 0 {
             loadStarted = true
+            // A new engine starts with the whole picture: fill is sent again.
+            if fill { send(.setFill(true)) }
         }
         if started && [.playing, .paused, .buffering].contains(phase) { lastPositionMs = snapshot.positionMs }
         if phase == .error {

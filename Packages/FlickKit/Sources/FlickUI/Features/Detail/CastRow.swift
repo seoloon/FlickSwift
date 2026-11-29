@@ -60,6 +60,7 @@ struct CastRow: View {
         func makeBody(configuration: Configuration) -> some View {
             FlickFocusHover { focused, hovering in
                 let lifted = focused || hovering
+                let drawn = focused && CardFocusTV.drawn
                 VStack(spacing: 10.ui) {
                     ZStack {
                         if credit.image != nil {
@@ -74,10 +75,11 @@ struct CastRow: View {
                     .frame(width: 96.ui, height: 96.ui)
                     .clipShape(Circle())
                     .overlay {
-                        Circle().strokeBorder(focused ? Color.white : .white.opacity(hovering ? 0.3 : 0.1), lineWidth: focused ? 3.ui : 1)
+                        Circle().strokeBorder(drawn ? Color.white : .white.opacity(hovering ? 0.3 : 0.1), lineWidth: drawn ? 3.ui : 1)
                     }
-                    .shadow(color: .black.opacity(focused ? 0.7 : 0.5), radius: focused ? 22 : 14, y: focused ? 16 : 10)
-                    .scaleEffect(configuration.isPressed ? 1.02 : focused ? 1.12 : hovering ? 1.04 : 1)
+                    .shadow(color: .black.opacity(drawn ? 0.7 : 0.5), radius: drawn ? 22 : 14, y: drawn ? 16 : 10)
+                    .scaleEffect(CardFocusTV.drawn ? (configuration.isPressed ? 1.02 : focused ? 1.12 : hovering ? 1.04 : 1) : 1)
+                    .tvCardFocus(focused: focused, shape: Circle())
                     VStack(spacing: 2) {
                         Text(credit.name)
                             .font(.flick(size: 14, weight: .semibold))
@@ -90,7 +92,11 @@ struct CastRow: View {
                     }
                     .multilineTextAlignment(.center)
                     .lineSpacing(0)
+                    #if os(tvOS)
+                    .modifier(TVCardLabel(focused: focused))
+                    #else
                     .offset(y: focused ? 8.ui : 0)
+                    #endif
                 }
                 .frame(width: 120.ui)
                 .contentShape(Rectangle())

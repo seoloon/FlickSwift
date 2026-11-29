@@ -62,6 +62,13 @@ enum HomeDemo {
 
     /// Writes a generated picture for every artwork of the sample into the cache.
     static func seed(_ cache: ImageCache, items: [MediaItem]? = nil) async {
+        var items = items
+        if let showcase = ShowcaseCatalog.current {
+            // `-FlickShowcase`: the catalogue's real artwork; what a screen still
+            // shows of the sample (a person's page) keeps its generated pictures.
+            await showcase.seed(cache)
+            items = (items ?? []).filter { showcase.item($0.id.key) == nil }
+        }
         let all = items ?? (rows + recommendations).flatMap(\.items)
         for item in all {
             let hue = Double(titles[(Int(item.id.key) ?? 0) % titles.count].2) / 360
@@ -108,7 +115,8 @@ enum HomeDemo {
 struct HomeDemoScreen: View {
     @Environment(AppModel.self) private var app
     @State private var ready = false
-    @State private var model = HomeModel(rows: HomeDemo.rows, recommendations: HomeDemo.recommendations, seed: 7)
+    @State private var model = ShowcaseCatalog.current.map { HomeModel(rows: $0.rows, featured: $0.featured, seed: 7) }
+        ?? HomeModel(rows: HomeDemo.rows, recommendations: HomeDemo.recommendations, seed: 7)
 
     var body: some View {
         Group {

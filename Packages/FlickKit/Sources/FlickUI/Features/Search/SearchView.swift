@@ -12,25 +12,44 @@ struct SearchView: View {
 
     init(model: SearchModel) { _model = State(initialValue: model) }
 
+    /// tvOS: the system's inline keyboard (`SearchTV`) instead of our field.
+    /// The one-line switch back to the field: set this to false.
+    static let inlineKeyboard = false
+
     var body: some View {
+        #if os(tvOS)
+        if Self.inlineKeyboard { SearchTV(term: $model.term) { page(field: false) } } else { page(field: true) }
+        #else
+        page(field: true)
+        #endif
+    }
+
+    private func page(field showsField: Bool) -> some View {
         ScreenScroll {
             VStack(alignment: .leading, spacing: 32) {
                 VStack(alignment: .leading, spacing: 32) {
-                    PageHeader(L("Search"))
-                    FlickTextField(L("Titles, people, collections"), text: $model.term, kind: .search,
-                                   prompt: L("Titles, people, collections"), large: true, autofocus: Self.autofocus)
-                        .frame(maxWidth: 672)
-                        // tvOS: the whole row, so "down" from any entry of the bar reaches the field.
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .tvFocusSection()
+                    if showsField {
+                        PageHeader(L("Search"))
+                        FlickTextField(L("Titles, people, collections"), text: $model.term, kind: .search,
+                                       prompt: L("Titles, people, collections"), large: true, autofocus: Self.autofocus)
+                            .frame(maxWidth: 672)
+                            // tvOS: the whole row, so "down" from any entry of the bar reaches the field.
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .tvFocusSection()
+                    }
                     results
                 }
                 .padding(.horizontal, metrics.gutter)
                 if model.showsGenres { discover }
             }
+            // Clears the Flick Frame bar, over the system search field too (tune from the capture).
             .padding(.top, metrics.pageTop)
             .padding(.bottom, 96)
         }
+        #if os(iOS)
+        // The keyboard goes as soon as the results move.
+        .scrollDismissesKeyboard(.immediately)
+        #endif
         // Once the stored servers are connected: before that every answer is empty.
         .task(id: app.ready) {
             guard app.ready else { return }
@@ -39,7 +58,7 @@ struct SearchView: View {
     }
 
     /// The desktop focuses the field on arrival. On macOS and iPad; not on
-    /// iPhone, where the keyboard would cover the genres, nor on tvOS.
+    /// iPhone, where the keyboard would cover the genres, nor on tvOS (its field, when `inlineKeyboard` is off).
     private static var autofocus: Bool {
         #if os(macOS)
         true

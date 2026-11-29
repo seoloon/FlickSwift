@@ -16,8 +16,9 @@ struct GenreTile: View {
     var body: some View {
         Button(action: open) {
             FlickFocusHover { focused, hovering in
-                face(lifted: focused || hovering)
-                    .scaleEffect(focused ? 1.06 : hovering ? 1.03 : 1)
+                face(lifted: (focused || hovering) && CardFocusTV.drawn)
+                    .tvCardFocus(focused: focused, shape: RoundedRectangle(cornerRadius: metrics.radiusXL, style: .continuous))
+                    .scaleEffect(CardFocusTV.drawn ? (focused ? 1.06 : hovering ? 1.03 : 1) : 1)
                     .flickAnimation(Motion.focus, value: focused || hovering)
             }
         }
