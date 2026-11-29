@@ -13,7 +13,7 @@
 
 > **Mac : commencer par `docs/MAC-START-HERE.md`** (ordre de travail, règles, ce qu'il faut demander à l'auteur).
 
-## 0.000 Passage Mac du 2026-11-29 (nuit) : branche `showcase-catalog` compilée et testée — À LIRE EN PREMIER
+## 0.000 Passage Mac du 2026-11-29 (nuit) : chantiers 6, 7 et vitrine étape 2 compilés, testés, fusionnés, TestFlight 0.1.0 (6) — À LIRE EN PREMIER
 
 **Fait sur le Mac, sur `showcase-catalog` (chantiers 6 + 7 + vitrine étape 2), poussé :**
 
@@ -34,10 +34,17 @@
 - **Vu sur les captures, à décider** : sur la fiche d'une série défilée, le bouton Retour flottant chevauche la ligne du serveur (`chantier6-detail-series`).
 - Disque : Xcode ouvert reconstruisait son propre DerivedData (un second jeu de caches) : quitté avec l'accord de l'auteur. Les caches npm, uv, Homebrew et le DerivedData des autres projets ont été vidés, avec son accord.
 
-**Pas encore fait (prochain passage Mac) :**
+**Décisions de l'auteur (2026-11-29, même nuit) :**
 
-- A3 et B2 à l'œil, ligne par ligne. Plusieurs lignes demandent une **vraie Siri Remote** (balayage, clics de bord, Top Shelf) ou un iPhone ou iPad réel (haptique), et les gestes du chantier 7 n'ont pas de tests d'interface iOS. Aucune capture iPhone, iPad ou Mac n'est encore prise.
-- A4 (cible Top Shelf), la fusion dans `main` et TestFlight 0.1.x (build 6) : **à décider par l'auteur**.
+- **Fusionné dans `main`** (`0ecab06`, commit de fusion). Les trois commits de documentation de `main` étaient des copies de ceux de la branche, et c'est la documentation de la branche qui est gardée. L'arbre est identique à `showcase-catalog`.
+- **TestFlight 0.1.0 (6) envoyé** sur iOS, tvOS et macOS depuis `1912ad2`, sans erreur. Tag **`v0.1.0-b6`** : le numéro de version reste 0.1.0, car l'auteur n'a pas demandé 0.1.1. Prochain envoi : build 7.
+- **Top Shelf : pas encore.** La cible n'existe pas dans le projet Xcode, donc rien n'est embarqué. A4 attend l'accord de l'auteur.
+- **Décisions prises sur le PC (§3 « Décisions du plan », chantiers 6 et 7) : validées par l'auteur.** Ce sont la grille tvOS à 7 affiches, les commandes du lecteur tvOS au-dessus de la barre, le schéma `flick://` sur toutes les plateformes, le balayage de retour iPad au bord de la page et la ligne des licences en texte simple dans À propos.
+
+**Pas encore fait (prochain passage) :**
+
+- A3 et B2 à l'œil, ligne par ligne. Plusieurs lignes demandent une **vraie Siri Remote** (balayage, clics de bord) ou un iPhone ou iPad réel (haptique) : à faire par l'auteur avec la build 6. Les gestes du chantier 7 n'ont pas de tests d'interface iOS. Aucune capture iPhone, iPad ou Mac n'est encore prise.
+- Encore ouverts : le bouton Retour qui chevauche la ligne du serveur sur la fiche d'une série défilée (tvOS), « haut » depuis « All » dans Diagnostics, et Search de la vitrine qui ne filtre pas.
 - Captures de la vitrine (étape 3).
 
 ## 0.00 État après les chantiers 6 et 7 (écrits sur le PC les 2026-11-28 et 2026-11-29, d'après le Mac du soir) — À LIRE EN PREMIER
