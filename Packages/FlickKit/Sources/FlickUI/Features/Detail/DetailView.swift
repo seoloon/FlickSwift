@@ -45,9 +45,18 @@ struct DetailView: View {
                     ScreenScroll { CenteredSpinner().padding(.top, metrics.pageTop) }
                 }
             }
+            #if os(tvOS)
+            // The tvOS page carries its own, which scrolls away with the title (`DetailTV`).
+            if model.item == nil {
+                BackButton()
+                    .padding(.top, metrics.pageTop)
+                    .padding(.leading, metrics.gutter)
+            }
+            #else
             BackButton()
                 .padding(.top, metrics.pageTop)
                 .padding(.leading, metrics.gutter)
+            #endif
         }
         #if os(iOS)
         .refreshable { await model.refresh() }

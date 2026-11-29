@@ -47,6 +47,12 @@ struct DetailTV: View {
             Color.clear
                 .containerRelativeFrame(.vertical) { screen, _ in HomeTVLayout.heroHeight(screen: screen, peek: 96.ui) }
                 .frame(maxWidth: .infinity)
+                // Back at the top of the page, scrolled away with it (floating, it covered the title).
+                .overlay(alignment: .topLeading) {
+                    BackButton()
+                        .padding(.top, metrics.pageTop)
+                        .padding(.leading, metrics.gutter)
+                }
             VStack(alignment: .leading, spacing: 20.ui) {
                 DetailHeading(item: item, model: model)
                 if let notice = model.notice { Notice(tone: .error) { Text(notice) } }

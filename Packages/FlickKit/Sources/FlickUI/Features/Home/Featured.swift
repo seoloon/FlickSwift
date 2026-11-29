@@ -53,6 +53,10 @@ struct Featured: View {
     @State private var hover = false
     @State private var clock = SlideClock()
     @FocusState private var focus: Control?
+    #if os(macOS) || os(tvOS)
+    /// When the focus last moved between the buttons (paging only from where it already was).
+    @State private var focusMovedAt = Date.distantPast
+    #endif
 
     private enum Control: Hashable { case play, details }
 
@@ -63,7 +67,13 @@ struct Featured: View {
     }
     private var pausedByViewer: Bool { hover || focus != nil }
     /// Also held while another screen is on top or the app is in the background.
-    private var paused: Bool { pausedByViewer || !enabled || scenePhase != .active }
+    private var paused: Bool { pausedByViewer || !enabled || scenePhase != .active || Self.heldForCaptures }
+    #if DEBUG
+    /// `-FlickShowcase`: the first slide stays put for the screenshots.
+    private static let heldForCaptures = ProcessInfo.processInfo.arguments.contains("-FlickShowcase")
+    #else
+    private static let heldForCaptures = false
+    #endif
 
     private func go(_ step: Int) {
         withAnimation(Motion.reduced(Motion.enter, intensity: intensity, reduceMotion: reduceMotion)) {
@@ -170,8 +180,11 @@ struct Featured: View {
                 .focused($focus, equals: .details)
         }
         #if os(macOS) || os(tvOS)
+        // The command arrives with the focus already moved: left from Details lands on Play
+        // and must not page too. Only a press on an edge button that already had the focus pages.
+        .onChange(of: focus) { focusMovedAt = .now }
         .onMoveCommand { direction in
-            guard items.count > 1 else { return }
+            guard items.count > 1, Date.now.timeIntervalSince(focusMovedAt) > 0.15 else { return }
             switch direction {
             case .left: if focus == .play { go(-1) }
             case .right: if focus == .details { go(1) }
