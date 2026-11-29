@@ -53,14 +53,16 @@ struct CastRow: View {
 
     /// The portrait at the Frame scale. Focus is unmistakable from the sofa:
     /// the portrait lifts, takes a white ring and a deeper shadow, and its
-    /// name turns full white while the others stay muted.
+    /// name turns full white while the others stay muted. Always drawn, tvOS
+    /// included: the system's lift (`CardFocusTV.native`) put a rounded square
+    /// platter around the round portrait.
     private struct FaceStyle: ButtonStyle {
         var credit: Credit
 
         func makeBody(configuration: Configuration) -> some View {
             FlickFocusHover { focused, hovering in
                 let lifted = focused || hovering
-                let drawn = focused && CardFocusTV.drawn
+                let drawn = focused
                 VStack(spacing: 10.ui) {
                     ZStack {
                         if credit.image != nil {
@@ -78,8 +80,7 @@ struct CastRow: View {
                         Circle().strokeBorder(drawn ? Color.white : .white.opacity(hovering ? 0.3 : 0.1), lineWidth: drawn ? 3.ui : 1)
                     }
                     .shadow(color: .black.opacity(drawn ? 0.7 : 0.5), radius: drawn ? 22 : 14, y: drawn ? 16 : 10)
-                    .scaleEffect(CardFocusTV.drawn ? (configuration.isPressed ? 1.02 : focused ? 1.12 : hovering ? 1.04 : 1) : 1)
-                    .tvCardFocus(focused: focused, shape: Circle())
+                    .scaleEffect(configuration.isPressed ? 1.02 : focused ? 1.12 : hovering ? 1.04 : 1)
                     VStack(spacing: 2) {
                         Text(credit.name)
                             .font(.flick(size: 14, weight: .semibold))

@@ -181,6 +181,9 @@ Sur `main`, après `6dcdf2d` (le même correctif est aussi sur `showcase-catalog
 | R6 | simulateur tvOS : un clic de souris sur le clavier à l'écran ferme le champ | rien dans le code (le clavier tvOS est celui du système) : la souris n'est pas une télécommande | taper au clavier du Mac (clavier matériel du simulateur) ou flèches + Entrée ; sur une vraie Apple TV, la télécommande |
 | R7 | tvOS : « bas » depuis la roue crantée n'entrait plus dans la colonne (régression de R4 : la ligne sous la roue est une ligne à choix, la colonne devenait `.disabled` avant d'avoir reçu le focus) | `enteringFromBar` : la colonne reste atteignable pendant l'entrée depuis la barre (jusqu'à ce qu'elle ait le focus, 1 s au plus) | bas depuis la roue → section ouverte de la colonne, dans Appearance, Subtitles, Audio ; puis R4 toujours vrai |
 | R8 | tvOS : texte blanc sur le plateau clair du champ sélectionné | texte noir quand le champ a le focus, blanc sinon ; indication grise dans les deux cas | contraste lisible, au repos et sélectionné |
+| R9 | tvOS : portrait d'acteur sélectionné dans un carré arrondi | `CastRow` dessine son focus (anneau blanc, ombre, ×1.12) au lieu de l'effet système, qui posait un plateau carré autour du rond | fiche d'un film, rangée Cast : sélection ronde |
+| R10 | tvOS : onglet Playback du lecteur inatteignable | les onglets s'étiraient chacun sur un quart du panneau (le soulignement prenait toute la place) : `.fixedSize()` ; le contenu est une `focusSection` pleine largeur | « bas » depuis chaque onglet atteint ses lignes |
+| R11 | tvOS : panneau Audio du lecteur à l'étroit, lignes coupées | pistes et Volume Boost côte à côte (la liste garde toute la hauteur) ; marge de 12 pt autour des listes (`CappedScroll`) | toutes les pistes visibles sans défiler s'il y en a peu ; aucune ligne sélectionnée coupée (Audio, Subtitles, pages de Playback) |
 
 ---
 

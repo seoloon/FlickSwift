@@ -53,6 +53,9 @@ struct PlayerInfoPanelTV: View {
         _tab = State(initialValue: Tab(model.menuPage))
     }
 
+    /// The width of a list or of the overview.
+    private var column: CGFloat { 720.ui }
+
     /// What a list may take under the tabs before it scrolls.
     private var listHeight: CGFloat { max(120.ui, height - 140.ui) }
 
@@ -61,8 +64,10 @@ struct PlayerInfoPanelTV: View {
         VStack(alignment: .leading, spacing: 12.ui) {
             tabs
             content
-                .frame(maxWidth: 720.ui, alignment: .leading)
                 .font(.flick(size: 13))
+                // One region across the panel: down from any tab (Playback, far right) reaches the rows.
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .focusSection()
         }
         .padding(16.ui)
         .frame(maxWidth: .infinity, maxHeight: height, alignment: .topLeading)
@@ -82,6 +87,8 @@ struct PlayerInfoPanelTV: View {
             ForEach(Tab.allCases, id: \.self) { each in
                 Button { open(each) } label: { Text(each.title) }
                     .buttonStyle(TextTabStyleTV(active: each == tab))
+                    // As wide as its title: the underline would stretch each tab to a quarter of the panel.
+                    .fixedSize()
                     .focused(focus, equals: .infoTab(each))
                     .accessibilityAddTraits(each == tab ? .isSelected : [])
             }
@@ -98,15 +105,17 @@ struct PlayerInfoPanelTV: View {
 
     @ViewBuilder private var content: some View {
         switch tab {
-        case .info: info
+        case .info: info.frame(maxWidth: column, alignment: .leading)
         case .audio:
-            VStack(alignment: .leading, spacing: 2) {
-                TrackPage(model: model, kind: .audio, listHeight: listHeight - 96.ui, focus: $rows)
-                MenuDivider()
+            // Side by side: the tracks keep the panel's whole height, the boost uses the width beside them.
+            HStack(alignment: .top, spacing: 48.ui) {
+                TrackPage(model: model, kind: .audio, listHeight: listHeight, focus: $rows)
+                    .frame(maxWidth: column)
                 BoostBlock(model: model)
+                    .frame(maxWidth: 480.ui)
             }
-        case .subtitles: SubtitlePage(model: model, listHeight: listHeight, focus: $rows)
-        case .playback: playback
+        case .subtitles: SubtitlePage(model: model, listHeight: listHeight, focus: $rows).frame(maxWidth: column)
+        case .playback: playback.frame(maxWidth: column, alignment: .leading)
         }
     }
 

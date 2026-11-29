@@ -167,20 +167,28 @@ struct CappedScroll<Content: View>: View {
     init(maxHeight: CGFloat, rows: Int? = nil, @ViewBuilder content: () -> Content) {
         self.maxHeight = maxHeight
         self.content = content()
-        _height = State(initialValue: rows.map { CGFloat($0) * Self.rowHeight + 8 } ?? maxHeight)
+        _height = State(initialValue: rows.map { CGFloat($0) * Self.rowHeight + 2 * Self.inset } ?? maxHeight)
     }
 
     private static var rowHeight: CGFloat { 42 }
+    /// Room for a focused row's lift: 2 % of a 720 pt row is 7 pt a side on a television.
+    private static var inset: CGFloat {
+        #if os(tvOS)
+        12
+        #else
+        4
+        #endif
+    }
 
     var body: some View {
         ScrollView(.vertical) {
             VStack(alignment: .leading, spacing: 2) { content }
-                .padding(4)
+                .padding(Self.inset)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
         }
         .scrollIndicators(.hidden)
         .scrollBounceBehavior(.basedOnSize)
         .frame(height: min(height, maxHeight))
-        .padding(-4)
+        .padding(-Self.inset)
     }
 }
