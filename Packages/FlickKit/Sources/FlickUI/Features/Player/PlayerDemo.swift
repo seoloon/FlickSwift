@@ -399,11 +399,20 @@ final class DemoPlaybackProvider: PlaybackProvider, Sendable {
                                      sampleRate: description.map { Int($0.mSampleRate) }, bitrate: Int(rate), isDefault: audio.isEmpty))
             index += 1
         }
+        // Text subtitles muxed in the file (MP4 `tx3g` / `mov_text`): the menu lists them as a server would.
+        var subtitles: [SubtitleStream] = []
+        for kind in [AVMediaType.subtitle, .text] {
+            for track in try await asset.loadTracks(withMediaType: kind) {
+                let (tag, code) = try await track.load(.extendedLanguageTag, .languageCode)
+                subtitles.append(SubtitleStream(index: index, format: .srt, language: tag ?? code))
+                index += 1
+            }
+        }
         let size = try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize
         let durationMs = Int(duration.seconds * 1000)
         return MediaSource(id: "demo", name: file.lastPathComponent, container: file.pathExtension.lowercased(), sizeBytes: size,
                            bitrate: size.map { durationMs > 0 ? $0 * 8_000 / durationMs : 0 }, durationMs: durationMs,
-                           video: video, audio: audio)
+                           video: video, audio: audio, subtitles: subtitles)
     }
 
     private static func fourCC(_ code: FourCharCode) -> String {

@@ -495,7 +495,7 @@ private struct SearchRoute: View {
     var body: some View {
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("-FlickDemo") {
-            SearchDemoScreen(term: ProcessInfo.processInfo.arguments.contains("-FlickDemoSearchResults") ? "ar" : "")
+            SearchDemoScreen(term: SearchDemo.demoTerm(ProcessInfo.processInfo.arguments))
         } else {
             SearchView(model: SearchModel(catalog: app.catalog))
         }

@@ -446,6 +446,7 @@ public final class AppModel {
         // in-memory credential store: they never read or write the real
         // settings, servers or Keychain.
         if ProcessInfo.processInfo.arguments.contains(where: { $0.hasPrefix("-FlickDemo") || $0 == "-FlickShowcase" }) {
+            removeOldDemoFolders()
             let tmp = Paths(root: FileManager.default.temporaryDirectory.appendingPathComponent("Flick-Demo-\(UUID().uuidString)"))
             // Never fall through to the real files.
             do { return try AppModel(paths: tmp, secrets: MemoryBackend()) } catch { fatalError("Demo store unusable: \(error)") }
@@ -470,6 +471,22 @@ public final class AppModel {
         }
     }
 
+    #if DEBUG
+    /// Each demo launch fills a throwaway folder (artwork cache included); left behind they
+    /// grew a simulator by gigabytes. Those not touched for 10 minutes go (another demo
+    /// running at the same time keeps its own).
+    private static func removeOldDemoFolders() {
+        let files = FileManager.default
+        let tmp = files.temporaryDirectory
+        let old = Date.now.addingTimeInterval(-600)
+        for url in (try? files.contentsOfDirectory(at: tmp, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
+        where url.lastPathComponent.hasPrefix("Flick-Demo-") {
+            let modified = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? .distantPast
+            if modified < old { try? files.removeItem(at: url) }
+        }
+    }
+    #endif
+
     static var version: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.1.0"
     }
@@ -487,6 +504,12 @@ public final class AppModel {
         started = true
         // Start in Flick Frame, while the app loads under the held launch intro.
         if intro.held { Task { await enterFrameAtLaunch() } }
+        #if DEBUG
+        // `-FlickDemoFrame`: the demo in Flick Frame (iPad / Mac screenshots).
+        if ProcessInfo.processInfo.arguments.contains("-FlickDemoFrame"), FrameMode.available, !intro.held {
+            Task { await frameWindow.ready(); setFrame(true) }
+        }
+        #endif
         if await profiles.resumeLastProfile() {
             adoptProfileSettings()
         } else {
