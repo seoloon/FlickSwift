@@ -11,6 +11,8 @@
 > À lire en entier avant de toucher au dépôt. Ce document dit où on en est,
 > ce qui a été décidé, les règles à respecter et quoi faire ensuite.
 
+> **Mac : commencer par `docs/MAC-START-HERE.md`** (ordre de travail, règles, ce qu'il faut demander à l'auteur).
+
 ## 0.00 État après les chantiers 6 et 7 (écrits sur le PC les 2026-11-28 et 2026-11-29, d'après le Mac du soir) — À LIRE EN PREMIER
 
 **Chantier 6 (design tvOS) : écrit sur la branche `chantier-6-tvos` (de `main` b743904), relu, mais NON COMPILÉ, NON TESTÉ, NON CAPTURÉ** (PC sans Swift). Pas encore fusionné dans `main`. **À faire sur le Mac : `docs/MAC-CHECKLIST.md` partie A** (compiler, tests, interrupteurs et vérifications à l'œil, cible Top Shelf dans Xcode, captures à l'auteur, fusion avec son accord, TestFlight 0.1.x avec son feu vert). Journal : `docs/superpowers/journals/chantier-6-tvos-progress.md`.
