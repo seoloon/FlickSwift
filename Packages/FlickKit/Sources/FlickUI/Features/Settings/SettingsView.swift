@@ -298,8 +298,8 @@ struct SettingsView: View {
             }
             .frame(width: 240.ui)
             #if os(tvOS)
-            .disabled(arrowsHeld && !enteringFromBar)
-            .environment(\.heldAside, arrowsHeld && !enteringFromBar)
+            .disabled(columnHeld)
+            .environment(\.heldAside, columnHeld)
             #endif
             .padding(.leading, metrics.gutter)
             .padding(.top, metrics.pageTop)
@@ -323,6 +323,11 @@ struct SettingsView: View {
     }
 
     private var current: SettingsSection { selected ?? visibleSections[0] }
+
+    /// tvOS: the column is out of reach while a row of the pane holds the arrows,
+    /// never while it has the focus itself: the row's hold may outlive its focus by
+    /// an update, and the column then threw out the focus it had just been given.
+    private var columnHeld: Bool { arrowsHeld && sectionFocus == nil && !enteringFromBar }
 
     @ViewBuilder private var stacked: some View {
         if let selected {

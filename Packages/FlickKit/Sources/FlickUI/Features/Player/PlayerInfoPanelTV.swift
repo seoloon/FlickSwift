@@ -84,12 +84,6 @@ struct PlayerInfoPanelTV: View {
         .focusSection()
         .accessibilityElement(children: .contain)
         .onAppear { focus.wrappedValue = .infoTab(tab) }
-        // Up from the content reaches the tabs at the tab under it (Playback above
-        // Volume Boost): it lands on the open tab instead. Along the tabs, as pressed.
-        .onChange(of: focus.wrappedValue) { was, now in
-            guard was == nil, case .infoTab(let reached)? = now, reached != tab else { return }
-            focus.wrappedValue = .infoTab(tab)
-        }
     }
 
     private var tabs: some View {
@@ -97,6 +91,10 @@ struct PlayerInfoPanelTV: View {
             ForEach(Tab.allCases, id: \.self) { each in
                 Button { open(each) } label: { Text(each.title) }
                     .buttonStyle(TextTabStyleTV(active: each == tab))
+                    // From the content (no tab focused) only the open tab is reachable: up lands
+                    // on it, not on the tab above the row (Playback over Volume Boost). Moving
+                    // the focus there afterwards showed the other tab for a moment.
+                    .disabled(each != tab && focus.wrappedValue == nil)
                     // As wide as its title: the underline would stretch each tab to a quarter of the panel.
                     .fixedSize()
                     .focused(focus, equals: .infoTab(each))
