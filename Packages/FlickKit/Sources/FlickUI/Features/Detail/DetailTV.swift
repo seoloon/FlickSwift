@@ -67,18 +67,30 @@ struct DetailTV: View {
     }
 
     /// Three lines the remote lands on; Select opens the whole text, a line per paragraph.
+    /// A `Button`, not a focusable line with a tap: the dialog's `.disabled`
+    /// cover only takes the focus off controls, so the line kept it and Back
+    /// went past the dialog to the system, leaving the app.
     private func overviewLine(_ overview: String, title: String) -> some View {
-        Text(overview)
-            .font(.flick(size: 17)).lineSpacing(5)
-            .foregroundStyle(.white.opacity(0.8))
-            .lineLimit(3)
-            .frame(maxWidth: 672.ui, alignment: .leading)
-            .readableLine()
-            // Back on it once the dialog closes.
-            .remembersRemoteFocus()
-            .onTapGesture { readingOverview = true }
-            .accessibilityAddTraits(.isButton)
-            .flickDialog(isPresented: $readingOverview, title: title) {
+        Button { readingOverview = true } label: {
+            FlickInteractive { focused in
+                Text(overview)
+                    .font(.flick(size: 17)).lineSpacing(5)
+                    .foregroundStyle(.white.opacity(0.8))
+                    .lineLimit(3)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: 672.ui, alignment: .leading)
+                    // As `readableLine()` draws it.
+                    .padding(.horizontal, 8.ui)
+                    .padding(.vertical, 4.ui)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(.white.opacity(focused ? 0.14 : 0), in: RoundedRectangle(cornerRadius: 8.ui, style: .continuous))
+                    .flickAnimation(.easeOut(duration: 0.15), value: focused)
+            }
+        }
+        .buttonStyle(FlickPressStyle(pressedScale: 0.98))
+        // Back on it once the dialog closes.
+        .remembersRemoteFocus()
+        .flickDialog(isPresented: $readingOverview, title: title) {
                 // As high as the text while it fits; else a fixed height the remote scrolls line by line.
                 ViewThatFits(in: .vertical) {
                     paragraphs(overview)
@@ -89,11 +101,14 @@ struct DetailTV: View {
 
     private func paragraphs(_ overview: String) -> some View {
         VStack(alignment: .leading, spacing: 12.ui) {
-            ForEach(Array(overview.split(whereSeparator: \.isNewline).enumerated()), id: \.offset) { _, paragraph in
+            ForEach(Array(overview.split(whereSeparator: \.isNewline).enumerated()), id: \.offset) { index, paragraph in
                 Text(String(paragraph))
                     .font(.flick(size: 17)).lineSpacing(5)
                     .foregroundStyle(.white.opacity(0.85))
                     .readableLine()
+                    // Nothing else in the dialog claims the remote: without this the focus
+                    // stays on the overview under it, and Back reaches the system.
+                    .takesRemoteFocusOnAppear(index == 0)
             }
         }
     }
