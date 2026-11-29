@@ -144,6 +144,8 @@ private struct HomeSkeleton: View {
                 }
             }
             .padding(.horizontal, metrics.gutter)
+            // Overflows (clipped) instead of making the macOS window seven cards wide.
+            .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
             Spacer(minLength: 0)
         }
         .foregroundStyle(.white.opacity(dim ? 0.04 : 0.08))

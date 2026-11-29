@@ -23,7 +23,7 @@ public final class FlickMacAppDelegate: NSObject, NSApplicationDelegate {
 
 /// A window wider or taller than its screen comes back inside it: TestFlight
 /// 1.0 (3) opened, and left Flick Frame, 2744 pt wide on a 1440 pt screen
-/// (a saved frame, its cause not reproduced in the debug build). Checked
+/// (probably Home's loading skeleton, seven cards wide, since fixed). Checked
 /// when a window becomes main and when it leaves full screen; what the
 /// content asks for is logged, so a cause inside the content shows.
 @MainActor
