@@ -10,7 +10,7 @@
 
 ## 0.000 Pour le Mac (écrit sur le PC le 2026-11-29) — LIRE AVANT TOUT
 
-**Les chantiers 6 (tvOS) et 7 (toucher, conventions macOS) et l'étape 2 de la vitrine sont écrits, relus, NON COMPILÉS**, sur des branches poussées (pas encore dans `main`) : `chantier-6-tvos` ⊂ `chantier-7-touch-mac` ⊂ `showcase-catalog`. Faire `git fetch && git switch showcase-catalog` (elle contient tout) puis lire **sa** version de ce fichier (§0.00) et de `docs/MAC-CHECKLIST.md` (partie A = chantier 6, partie B = chantier 7, B4 = vitrine). Le §0.00 ci-dessous date d'avant ce passage.
+**Les chantiers 6 (tvOS) et 7 (toucher, conventions macOS) et l'étape 2 de la vitrine sont écrits, relus, NON COMPILÉS**, sur des branches poussées (pas encore dans `main`) : `chantier-6-tvos` ⊂ `chantier-7-touch-mac` ⊂ `showcase-catalog`. **Commencer par `docs/MAC-START-HERE.md`** (ordre de travail, règles, ce qu'il faut demander à l'auteur). Faire `git fetch && git switch showcase-catalog` (elle contient tout) puis lire **sa** version de ce fichier (§0.00) et de `docs/MAC-CHECKLIST.md` (partie A = chantier 6, partie B = chantier 7, B4 = vitrine). Le §0.00 ci-dessous date d'avant ce passage.
 
 ## 0.00 Pour le PC (écrit sur le Mac le 2026-11-28 au soir) — À LIRE EN PREMIER
 
