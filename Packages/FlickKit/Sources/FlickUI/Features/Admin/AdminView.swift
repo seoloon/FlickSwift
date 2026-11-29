@@ -99,7 +99,7 @@ struct AdminView: View {
         #if DEBUG
         if AdminDemo.isOn { return AdminDemo.libraries }
         #endif
-        app.libraries.first { $0.server.id == model.server }?.libraries ?? []
+        return app.libraries.first { $0.server.id == model.server }?.libraries ?? []
     }
 
     /// A panel whose section answered, or the server's reason in its place.
