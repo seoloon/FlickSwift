@@ -86,7 +86,12 @@ struct RoomPanel: View {
                 .tvFocusSection()
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            // Room inside the scroller for a focused button's lift and shadow: it clips at its edges.
+            .padding(.horizontal, 12)
+            .padding(.bottom, 12)
         }
+        .padding(.horizontal, -12)
+        .padding(.bottom, -12)
         .frame(maxHeight: maxHeight)
     }
 }

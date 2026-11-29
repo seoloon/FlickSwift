@@ -73,7 +73,8 @@ struct LibraryGridView: View {
     private var controls: some View {
         ViewThatFits(in: .horizontal) {
             controlStrips.frame(maxWidth: .infinity, alignment: .leading)
-            ScrollView(.horizontal) { controlStrips }.scrollIndicators(.hidden)
+            // Unclipped, as `Segmented`'s own strip: a focused pill grows past the scroller.
+            ScrollView(.horizontal) { controlStrips }.scrollIndicators(.hidden).scrollClipDisabled()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         // The whole width: up from any card of the first row, or down from any tab, reaches them.

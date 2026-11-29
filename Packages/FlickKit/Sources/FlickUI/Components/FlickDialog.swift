@@ -63,6 +63,8 @@ struct FlickDialog<Icon: View, Content: View>: View {
                         .padding(.trailing, -closeInset)
                 }
             }
+            // tvOS: the row spans the card, so "up" from any control (a lone button on the left) reaches the close button.
+            .tvFocusSection()
             content
         }
         .foregroundStyle(.white)
@@ -73,6 +75,8 @@ struct FlickDialog<Icon: View, Content: View>: View {
             .padding(32.ui)
             .frame(maxWidth: 608.ui, alignment: .leading)
             .flickGlass(.strong, in: RoundedRectangle(cornerRadius: 32.ui, style: .continuous))
+            // The whole card takes the pointer: a click between its fields never reaches the backdrop, which closes it.
+            .contentShape(RoundedRectangle(cornerRadius: 32.ui, style: .continuous))
             .padding(16)
             .accessibilityAddTraits(.isModal)
     }
@@ -105,6 +109,8 @@ struct FlickDialog<Icon: View, Content: View>: View {
                 .padding(.horizontal, 24).padding(.bottom, 16)
         }
         .background { Color.clear.flickGlass(.strong, in: shape).ignoresSafeArea(edges: .bottom) }
+        // A touch between its fields stays in the sheet (the backdrop closes it).
+        .contentShape(shape)
         .offset(y: drag)
         .animation(drag == 0 ? Motion.reduced(Motion.panel, intensity: intensity, reduceMotion: reduceMotion) : nil, value: drag)
         .frame(maxHeight: .infinity, alignment: .bottom)

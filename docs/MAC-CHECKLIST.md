@@ -167,6 +167,19 @@ Branche **`showcase-catalog`**, partie de `chantier-7-touch-mac` (`94fe4a9`) : `
 
 Détail : `.superpowers/sdd/showcase-step-2/mac-steps.md` n'existe que sur le PC ; tout ce qu'il dit est ici. Ensuite : étape 3 de la spec (captures), sur les simulateurs réservés.
 
+### B5. Retours de l'auteur sur tvOS / Mac (écrit sur le PC le 2026-11-29, non compilé)
+
+Branche `showcase-catalog`, un commit après `844df59`. L'auteur ne pouvait pas ajouter de serveur ; il fera le retour sur le lecteur ensuite.
+
+| # | Retour | Correctif | Vérifier |
+|---|---|---|---|
+| R1 | macOS : un clic à 1 mm d'un champ ferme le dialogue | `FlickDialog` : `contentShape` sur la carte (et la feuille iPhone) ; le fond n'attrape plus les clics tombés entre deux champs | clic partout dans la carte : reste ouverte ; clic hors de la carte : se ferme |
+| R2 | tvOS : la croix du dialogue Plex est inatteignable | la rangée titre + croix est une `focusSection` pleine largeur : « haut » depuis « Get a new code » y arrive | Plex (code + QR) et Jellyfin : haut → croix |
+| R3 | champ de texte doublé d'une bulle blanche interne | tvOS : le champ système seul (plus de fond ni de bordure à nous) ; ailleurs `.focusEffectDisabled()` | tvOS : une seule bulle, au repos et au focus ; macOS : plus d'anneau bleu dans la bordure blanche |
+| R4 | Réglages tvOS : « gauche » sur une ligne à choix (< Forced only >) part dans la colonne des sections | `ArrowsHeldKey` : tant qu'une ligne à flèches (choix, curseur) a le focus, la colonne est `.disabled` ; gauche change la valeur. On sort par haut / bas vers une autre ligne, ou Menu | gauche et droite changent la valeur ; depuis une ligne interrupteur, gauche va bien à la colonne. Si `transformPreference` dans le `ButtonStyle` ne remonte pas, la poser sur `RowShell` avec `@FocusState` |
+| R5 | boutons coupés sur les côtés (colonne des sections) | marge de 8 pt dans le `ScrollView` de la colonne (et -8 dehors) ; idem 12 pt dans le panneau du salon Watch ; `scrollClipDisabled` sur les filtres de la grille quand ils défilent | captures : colonne Réglages, panneau du salon, grille étroite. **Demander à l'auteur les autres endroits coupés** (il pense que ce n'est pas que les réglages) |
+| R6 | simulateur tvOS : un clic de souris sur le clavier à l'écran ferme le champ | rien dans le code (le clavier tvOS est celui du système) : la souris n'est pas une télécommande | taper au clavier du Mac (clavier matériel du simulateur) ou flèches + Entrée ; sur une vraie Apple TV, la télécommande |
+
 ---
 
 

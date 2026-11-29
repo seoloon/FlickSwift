@@ -46,6 +46,8 @@
 
 **Chantier 7 (iPhone / iPad au doigt, conventions macOS) : écrit sur la branche `chantier-7-touch-mac` (de `chantier-6-tvos` 7c14cfc, donc elle contient le chantier 6), relu, mais NON COMPILÉ, NON TESTÉ, NON CAPTURÉ** (PC sans Swift). Pas encore fusionné dans `main`. **À faire sur le Mac : `docs/MAC-CHECKLIST.md` partie A (chantier 6) d'abord, puis partie B (chantier 7)** : compiler, tests, vérifications à l'œil de chaque tâche, captures à l'auteur, fusion dans `main` avec son accord (le chantier 6 puis le 7, ou le 7 seul), TestFlight 0.1.x (build 6) avec son feu vert, puis les captures de la vitrine. Journal : `docs/superpowers/journals/chantier-7-touch-mac-progress.md`.
 
+**Retours de l'auteur du 2026-11-29 (dialogues, champs, réglages tvOS, boutons coupés) : corrigés sur `showcase-catalog`, NON COMPILÉS.** Vérifications : `MAC-CHECKLIST.md` B5.
+
 **Le reste ci-dessous décrit `main` tel que laissé par le Mac le 2026-11-28 au soir : tout y est poussé, arbre propre.** Le passage PC « finitions avant sortie » (§0.0) a été compilé, testé, corrigé et envoyé.
 
 - **Version : 0.1.0 (5) sur TestFlight** (iOS, tvOS, macOS), tag `v0.1.0`. **Décision de l'auteur : l'app n'est pas en 1.0.** Toute build envoyée chez Apple reste en 0.1.x jusqu'à nouvel ordre. Prochain envoi : `CURRENT_PROJECT_VERSION` = 6 (et `MARKETING_VERSION` 0.1.1 si l'auteur le veut), tag `v0.1.x` sur le commit envoyé, feu vert de l'auteur avant chaque envoi.
