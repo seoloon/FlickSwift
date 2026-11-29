@@ -11,7 +11,27 @@
 > À lire en entier avant de toucher au dépôt. Ce document dit où on en est,
 > ce qui a été décidé, les règles à respecter et quoi faire ensuite.
 
+> **Pour l'auteur seul (tester, envoyer chez Apple) : `docs/GUIDE.md`.** Pour Claude sur le Mac : `docs/MAC-START-HERE.md`.
+
 > **Mac : commencer par `docs/MAC-START-HERE.md`** (ordre de travail, règles, ce qu'il faut demander à l'auteur).
+
+## 0.0000 Fin de la nuit du 2026-11-29 : le guide pour l'auteur, captures de la vitrine (en partie)
+
+- **`docs/GUIDE.md`** : comment lancer, tester, compiler et envoyer chez Apple, pas à pas, pour l'auteur seul. **`scripts/release.sh <build> [version]`** envoie une build sur TestFlight en une commande. Il vérifie tout, change le numéro, archive, exporte, demande confirmation, envoie, pose le tag `v<version>-b<build>` et pousse. Ses identifiants viennent de `AppleDev/upload.env` (local, ignoré par Git). **`scripts/run.sh <plateforme> [réglages de démo…]`** passe maintenant les réglages à l'app ; `SIM="…"` choisit le simulateur.
+- **Captures de la vitrine** (`.superpowers/screenshots/showcase/`, hors Git) :
+  - **Apple TV complète**, en 3840 × 2160 : écrans 1 à 6 et 8 à 10 (pas d'écran 7, les téléchargements n'existant pas sur TV). Elles sont prises par `FlickTVUITests/ShowcaseShots.swift`, qui est ignoré sans `TEST_RUNNER_FLICK_SHOWCASE`, avec le focus au bon endroit ;
+  - **iPhone en partie** (prises avant les derniers correctifs, à revoir) ;
+  - **iPad et Mac : rien**. Sur le Mac, l'écran fait 2560 × 1600 : une fenêtre de 1440 × 900 pt n'y tient pas, donc ce sera du 2560 × 1600 (accepté par l'App Store).
+  - L'auteur a arrêté les captures là, et veut **garder les trois simulateurs réservés** (« Flick Capture iPhone », « Flick Capture iPad », « Flick UITest TV ») pour son usage.
+- **Corrigé en chemin** :
+  - Home : « gauche » depuis Details faisait aussi défiler le carrousel (défaut ancien : `onMoveCommand` voit le focus déjà déplacé) ;
+  - fiche tvOS : le bouton Retour défile avec la page (avant, il chevauchait le titre) ;
+  - le lecteur de démo liste les sous-titres d'un MP4. La vitrine lit `video/sintel.mp4`, remuxé avec des sous-titres texte ; le MKV d'origine est gardé ;
+  - la recherche de la vitrine filtre selon le terme (`-FlickDemoSearchResults <terme>`) ;
+  - le carrousel est figé en mode vitrine ;
+  - nouveau réglage `-FlickDemoFrame` ;
+  - les démos effacent les dossiers `Flick-Demo-…` des lancements d'avant (ils avaient fait grossir le simulateur TV de 10 Go).
+- Toujours ouvert : « haut » depuis « All » dans Diagnostics.
 
 ## 0.000 Passage Mac du 2026-11-29 (nuit) : chantiers 6, 7 et vitrine étape 2 compilés, testés, fusionnés, TestFlight 0.1.0 (6) — À LIRE EN PREMIER
 
