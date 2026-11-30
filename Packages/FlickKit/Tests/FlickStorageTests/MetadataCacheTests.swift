@@ -16,7 +16,8 @@ import Testing
         let item: Cached<String> = try #require(try await c.get("s1:item:42"))
         #expect(!item.fresh, "ttl 0 is immediately stale")
 
-        #expect(try await c.invalidatePrefix("s1:item:") == 1)
+        #expect(try await c.invalidate("s1:item:4") == 0, "an exact key, never a prefix")
+        #expect(try await c.invalidate("s1:item:42") == 1)
         #expect(try await c.invalidateServer("s1") == 1)
         let other: Cached<String>? = try await c.get("s2:home")
         #expect(other != nil)
@@ -31,14 +32,17 @@ import Testing
         #expect(gone == nil)
     }
 
-    @Test func likeWildcardsInKeysAreEscaped() async throws {
+    @Test func invalidatingAKeyLeavesItsLookalikes() async throws {
         let c = try MetadataCache(path: nil)
-        try await c.put(server: "s", key: "a_b", value: 1, ttlSecs: 60)
-        try await c.put(server: "s", key: "axb", value: 1, ttlSecs: 60)
-        try await c.put(server: "s", key: "100%", value: 1, ttlSecs: 60)
-        try await c.put(server: "s", key: "100x", value: 1, ttlSecs: 60)
-        #expect(try await c.invalidatePrefix("a_") == 1)
-        #expect(try await c.invalidatePrefix("100%") == 1)
+        for key in ["srv:item:12", "srv:item:123", "a_b", "axb", "100%", "100x"] {
+            try await c.put(server: "s", key: key, value: Data([1, 2]), ttlSecs: 60)
+        }
+        #expect(try await c.invalidate("srv:item:12") == 1)
+        #expect(try await c.invalidate("a_b") == 1)
+        #expect(try await c.invalidate("100%") == 1)
+        let kept: Cached<Data>? = try await c.get("srv:item:123")
+        #expect(kept?.value == Data([1, 2]), "blobs come back whole")
+        #expect(try await c.invalidateServer("s") == 3)
     }
 
     @Test func persistsOnDisk() async throws {

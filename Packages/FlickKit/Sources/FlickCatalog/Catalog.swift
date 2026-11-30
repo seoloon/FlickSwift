@@ -313,6 +313,6 @@ public actor Catalog {
 
     /// Called after playback reports too: resume points changed.
     public func invalidateItem(_ id: ItemRef) async {
-        _ = try? await cache.invalidatePrefix(Self.itemKey(id))
+        _ = try? await cache.invalidate(Self.itemKey(id))
     }
 }

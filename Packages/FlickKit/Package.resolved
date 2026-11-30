@@ -2,15 +2,6 @@
   "originHash" : "751e277071973f9ab29e59acaca9db38345c8403b184801883bbeb6684fc0f61",
   "pins" : [
     {
-      "identity" : "grdb.swift",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/groue/GRDB.swift",
-      "state" : {
-        "revision" : "92a554cd0d5e8d67cb18993c6054e73fe42c066c",
-        "version" : "7.12.0"
-      }
-    },
-    {
       "identity" : "mpvkit",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/mpvkit/MPVKit",

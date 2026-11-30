@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The licences Flick ships under and with: its own (MPL-2.0), GRDB's, the
+/// The licences Flick ships under and with: its own (MPL-2.0), the
 /// playback engine's (MPVKit, LGPL build: mpv, FFmpeg and the libraries
 /// linked with them), the bundled subtitle fonts' and the bundled root
 /// certificates' (Mozilla's, MPL-2.0), as text files of
@@ -24,7 +24,6 @@ struct LicensesView: View {
     static var entries: [Entry] {
         [
             Entry(title: "Flick", note: "MPL-2.0", file: "MPL-2.0"),
-            Entry(title: "GRDB.swift", note: L("MIT licence"), file: "GRDB-MIT"),
             Entry(title: "swift-sodium", note: L("ISC · Argon2id hashing of profile PINs"), file: "swift-sodium"),
             Entry(title: "libsodium", note: L("ISC · the library behind swift-sodium"), file: "libsodium"),
             Entry(title: "MPVKit", note: L("LGPL-3.0 · MPVKit's LGPL build; also Nettle and GMP (LGPL-3.0-or-later)"), file: "LesserGeneralPublic-3.0"),
