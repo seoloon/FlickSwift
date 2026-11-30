@@ -289,7 +289,7 @@ private struct PlayerContent: View {
         ZStack(alignment: .bottomTrailing) {
             Color.clear
             if model.nextUpVisible, let next = model.next {
-                NextUpCard(next: next, countdown: model.countdown, total: model.countdownTotal, focus: $focus,
+                NextUpCard(next: next, countdown: model.countdown, total: model.countdownTotal, focus: $focus, held: model.panelOpen,
                            onPlay: { model.playNext() },
                            onDismiss: {
                                model.dismissNextUp()
@@ -363,7 +363,12 @@ private struct PlayerContent: View {
                 .opacity(visible ? 1 : 0)
                 .offset(y: visible ? 0 : 16)
                 .flickAnimation(Motion.playerBar, value: visible)
+                // Not on tvOS: no touch there, hit testing only gates focus, and the
+                // hidden bar must take it back when a focused Skip / Up Next goes
+                // away (else nothing in the player has focus and the remote is dead).
+                #if !os(tvOS)
                 .allowsHitTesting(visible)
+                #endif
                 .accessibilityHidden(!visible)
         }
         .disabled(model.error != nil)

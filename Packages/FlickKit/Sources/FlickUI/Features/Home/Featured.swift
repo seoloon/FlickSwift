@@ -176,15 +176,13 @@ struct Featured: View {
         // The page's first play button: Resume or Play, as *Resume* has it (D11).
         let play = DetailView.playButtons(item: item, resume: app?.settings.playback.resume ?? .ask).first
         return HStack(spacing: 12) {
-            if let play {
-                FlickButton(play.label, icon: "play", iconFilled: true, variant: .primary, size: .lg) {
-                    if let router { DetailView.press(play, router: router) }
-                }
-                .focused($focus, equals: .play)
-            } else {
-                FlickButton(L("View"), icon: "plus", variant: .primary, size: .lg, action: open)
-                    .focused($focus, equals: .play)
+            // One button whatever the slide: swapping two (a film's Play, a series' View)
+            // under the remote dropped the focus as the carousel moved (tvOS).
+            FlickButton(play?.label ?? L("View"), icon: play == nil ? "plus" : "play", iconFilled: play != nil,
+                        variant: .primary, size: .lg) {
+                if let play, let router { DetailView.press(play, router: router) } else { open() }
             }
+            .focused($focus, equals: .play)
             FlickButton(L("Details"), icon: "info.circle", size: .lg, action: open)
                 .focused($focus, equals: .details)
         }

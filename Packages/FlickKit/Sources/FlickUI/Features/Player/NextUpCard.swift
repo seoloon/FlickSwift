@@ -15,6 +15,8 @@ struct NextUpCard: View {
     /// *Countdown*: the seconds the button takes to fill.
     var total: Int
     var focus: FocusState<PlayerFocus?>.Binding
+    /// A panel is open: Next Episode shows without taking the remote.
+    var held = false
     var onPlay: () -> Void
     var onDismiss: () -> Void
 
@@ -56,7 +58,7 @@ struct NextUpCard: View {
                 FlickButton(L("Next Episode"), icon: "play", iconFilled: true, variant: .primary, size: .sm,
                             fill: countdown == nil ? nil : filled, action: onPlay)
                     .focused(focus, equals: .nextUp)
-                    .modifier(TakesRemoteFocus(focus: focus, as: .nextUp))
+                    .modifier(TakesRemoteFocus(focus: focus, as: .nextUp, held: held))
                 FlickButton(L("View Credits"), variant: .ghost, size: .sm, action: onDismiss)
             }
         }

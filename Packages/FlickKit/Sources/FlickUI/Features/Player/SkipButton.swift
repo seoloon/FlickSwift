@@ -36,7 +36,7 @@ struct SkipButton: View {
             action()
         }
         .focused(focus, equals: .skip)
-        .modifier(TakesRemoteFocus(focus: focus, as: .skip))
+        .modifier(TakesRemoteFocus(focus: focus, as: .skip, held: model.panelOpen))
         .transition(.opacity.combined(with: .offset(y: 12)))
     }
 }
@@ -48,16 +48,19 @@ struct SkipButton: View {
 struct TakesRemoteFocus: ViewModifier {
     var focus: FocusState<PlayerFocus?>.Binding
     var target: PlayerFocus
+    /// A panel is open: the button shows without taking the remote from its rows.
+    var held: Bool
 
-    init(focus: FocusState<PlayerFocus?>.Binding, as target: PlayerFocus) {
+    init(focus: FocusState<PlayerFocus?>.Binding, as target: PlayerFocus, held: Bool = false) {
         self.focus = focus
         self.target = target
+        self.held = held
     }
 
     func body(content: Content) -> some View {
         #if os(tvOS)
         content
-            .onAppear { focus.wrappedValue = target }
+            .onAppear { if !held { focus.wrappedValue = target } }
             .onDisappear { if focus.wrappedValue == target { focus.wrappedValue = .timeline } }
         #else
         content
