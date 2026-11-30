@@ -34,6 +34,8 @@ final class LibraryGridModel {
     @ObservationIgnored private var generation = 0
     /// Where the server's next page starts: pages are asked by offset, whatever was dropped as a repeat.
     @ObservationIgnored private var nextStart = 0
+    /// The ids in `items`, kept with them: a page is checked for repeats without rebuilding it.
+    @ObservationIgnored private var seen: Set<ItemRef> = []
 
     init(catalog: Catalog, library: ItemRef, kinds: [ItemKind]) {
         self.catalog = catalog
@@ -47,6 +49,7 @@ final class LibraryGridModel {
         self.library = library
         self.kinds = []
         self.items = items
+        self.seen = Set(items.map(\.id))
         self.total = items.count
         self.nextStart = items.count
     }
@@ -55,6 +58,7 @@ final class LibraryGridModel {
     private func restart() {
         generation += 1
         items = []
+        seen = []
         nextStart = 0
         total = nil
         error = nil
@@ -91,6 +95,7 @@ final class LibraryGridModel {
             let page = try await catalog.items(query(start: 0))
             guard generation == self.generation else { return }
             items = []
+            seen = []
             nextStart = 0
             absorb(page)
         } catch {
@@ -109,7 +114,6 @@ final class LibraryGridModel {
 
     private func absorb(_ page: FlickCore.Page<MediaItem>) {
         // A server whose list shifts between pages may repeat a title: keep the first.
-        var seen = Set(items.map(\.id))
         items.append(contentsOf: page.items.filter { seen.insert($0.id).inserted })
         // A short answer without a total, or an empty one, is the end; a
         // full one without a total asks for the next page.

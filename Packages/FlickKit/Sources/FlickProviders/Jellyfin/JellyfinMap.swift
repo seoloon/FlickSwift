@@ -41,6 +41,14 @@ enum JellyfinMap {
         }
     }
 
+    /// One parser for every date (two per item): configured once, then only
+    /// read, which `ISO8601DateFormatter` allows from any thread.
+    nonisolated(unsafe) private static let internetDateTime: ISO8601DateFormatter = {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime]
+        return formatter
+    }()
+
     /// RFC 3339 with any number of fraction digits (Jellyfin sends seven).
     static func parseDateTime(_ text: String?) -> Date? {
         guard var text else { return nil }
@@ -50,9 +58,7 @@ enum JellyfinMap {
             fraction = Double("0." + digits) ?? 0
             text.removeSubrange(dot..<text.index(dot, offsetBy: 1 + digits.count))
         }
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime]
-        return formatter.date(from: text).map { $0.addingTimeInterval(fraction) }
+        return internetDateTime.date(from: text).map { $0.addingTimeInterval(fraction) }
     }
 
     /// The date part of a Jellyfin date-time.

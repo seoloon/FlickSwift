@@ -8,6 +8,9 @@ public final class JellyfinProvider: PlaybackProvider {
     /// Fields requested for list views: enough for cards and the hero, without
     /// the heavy `MediaSources`/`People` payloads.
     static let listFields = "Overview,Genres,ProviderIds,DateCreated,Taglines,ChildCount,RecursiveItemCount,PrimaryImageAspectRatio,Studios"
+    /// `items` feeds grids, genre tiles, favourites and the watch history,
+    /// none of which shows the overview, tagline, genres or studios.
+    static let gridFields = "ProviderIds,DateCreated,ChildCount,RecursiveItemCount,PrimaryImageAspectRatio"
     static let imageTypes = "Primary,Backdrop,Thumb,Logo"
 
     typealias Query = [(String, String)]
@@ -16,6 +19,7 @@ public final class JellyfinProvider: PlaybackProvider {
     let http: HTTPClient
     let identity: JellyfinIdentity
     let token: String
+    private let genreLists = ShortCache<ItemKind, [String]>()
 
     public init(descriptor: ServerDescriptor, http: HTTPClient, identity: JellyfinIdentity, token: String) {
         self.descriptor = descriptor
@@ -199,7 +203,7 @@ public final class JellyfinProvider: PlaybackProvider {
     }
 
     public func items(_ query: ItemQuery) async throws -> Page<MediaItem> {
-        var q = listQuery
+        var q: Query = [uid, ("Fields", Self.gridFields), ("EnableImageTypes", Self.imageTypes), ("ImageTypeLimit", "1")]
         q += [
             ("Recursive", "true"), ("StartIndex", String(query.start)), ("Limit", String(query.limit)),
             ("SortBy", Self.sortBy(query.sort)), ("SortOrder", query.order == .descending ? "Descending" : "Ascending"),
@@ -259,11 +263,14 @@ public final class JellyfinProvider: PlaybackProvider {
         return items(r.items)
     }
 
+    /// Kept a minute: `byGenre` resolves every genre tile's name against it.
     public func genres(_ kind: ItemKind) async throws -> [String] {
         guard let type = JellyfinMap.itemTypeName(kind) else { return [] }
         let q: Query = [uid, ("IncludeItemTypes", type), ("Recursive", "true"), ("SortBy", "SortName")]
-        let r: QueryResult<BaseItemDto> = try await get("Genres", q)
-        return r.items.compactMap(\.name)
+        return try await genreLists.value(kind) { () async throws(FlickError) -> [String] in
+            let r: QueryResult<BaseItemDto> = try await self.get("Genres", q)
+            return r.items.compactMap(\.name)
+        }
     }
 
     public func byGenre(_ query: GenreQuery) async throws -> [MediaItem] {
@@ -276,7 +283,12 @@ public final class JellyfinProvider: PlaybackProvider {
     }
 
     public func adjacentEpisodes(_ id: ItemRef) async throws -> Adjacent {
-        let current = try await item(id)
+        try checkServer(id)
+        // Only the series id is read: `SeriesId` comes with the default fields,
+        // without images or user data (`Items/{id}` would send every field).
+        let slim: QueryResult<BaseItemDto> = try await get("Items", [uid, ("Ids", id.key), ("EnableImages", "false"), ("EnableUserData", "false")])
+        let current: MediaItem
+        if let dto = slim.items.first { current = JellyfinMap.item(server: server, dto) } else { current = try await item(id) }
         guard let series = current.episode?.series else { return Adjacent() }
         let q = listQuery + [("AdjacentTo", id.key)]
         let r: QueryResult<BaseItemDto> = try await get("Shows/\(series.key)/Episodes", q)

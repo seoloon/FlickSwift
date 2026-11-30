@@ -27,6 +27,7 @@ public final class PeopleService {
     @ObservationIgnored private let secrets: any SecretsBackend
     @ObservationIgnored private let base: URL
     @ObservationIgnored private let log = Logger(subsystem: "com.seoloon.flick", category: "provider")
+    @ObservationIgnored private var personLookups: [ItemRef: Task<PersonInfo?, Never>] = [:]
 
     public init(catalog: Catalog, cache: MetadataCache, http: HTTPClient, secrets: any SecretsBackend = KeychainBackend(), tmdbBase: URL = TMDB.api) {
         self.catalog = catalog
@@ -82,15 +83,26 @@ public final class PeopleService {
     /// What the person's server knows, at once: the page shows it while TMDB
     /// answers (or does not).
     public func personServer(_ person: ItemRef, name: String) async -> PersonDetails {
-        let server = await catalog.person(person)
+        let server = await serverPerson(person)
         return mergeDetails(name: name, server: server, tmdb: nil, used: .unavailable)
+    }
+
+    /// The server's record of a person. A page asks for it twice at once
+    /// (`personServer`, `personDetails`): one request serves both.
+    private func serverPerson(_ person: ItemRef) async -> PersonInfo? {
+        if let running = personLookups[person] { return await running.value }
+        let lookup = Task { [catalog] in await catalog.person(person) }
+        personLookups[person] = lookup
+        let found = await lookup.value
+        personLookups[person] = nil
+        return found
     }
 
     /// `from` is the title the person was opened from: its cast tells
     /// namesakes apart. `language` is the app's (D8).
     public func personDetails(_ person: ItemRef, name: String, from: ItemRef?, language: String) async -> PersonDetails {
         // Independent lookups: side by side, not one after the other.
-        async let serverInfo = catalog.person(person)
+        async let serverInfo = serverPerson(person)
         async let originItem: MediaItem? = {
             guard let from else { return nil }
             return try? await catalog.item(from)

@@ -31,6 +31,8 @@ public final class PlexProvider: MediaProvider {
     let owned: Bool
     /// The user's plex.tv Watchlist, when a plex.tv sign-in is known.
     private let watchlist: PlexWatchlist?
+    private let sectionLists = ShortCache<ItemKind, [String]>()
+    private let genreTags = ShortCache<String, [(id: String, title: String)]>()
 
     public init(descriptor: ServerDescriptor, http: HTTPClient, identity: PlexIdentity, token: String, owned: Bool, watchlist: PlexWatchlist? = nil) {
         self.descriptor = descriptor
@@ -116,7 +118,8 @@ public final class PlexProvider: MediaProvider {
         try await container("library/all", [("guid", guid)]).metadata.first
     }
 
-    /// Ids of the library sections holding movies (or series).
+    /// Ids of the library sections holding movies (or series). Kept a
+    /// minute, like each section's genres: every genre tile asks for them.
     private func sections(_ kind: ItemKind) async throws(FlickError) -> [String] {
         let wanted: LibraryKind
         switch kind {
@@ -124,12 +127,16 @@ public final class PlexProvider: MediaProvider {
         case .series: wanted = .shows
         default: return []
         }
-        return try await libraries().filter { $0.kind == wanted }.compactMap(\.id.key.sectionKey)
+        return try await sectionLists.value(kind) { () async throws(FlickError) -> [String] in
+            try await self.libraries().filter { $0.kind == wanted }.compactMap(\.id.key.sectionKey)
+        }
     }
 
     /// `(tag id, name)` of every genre of a section.
     private func sectionGenres(_ section: String) async throws(FlickError) -> [(id: String, title: String)] {
-        try await container("library/sections/\(section)/genre").directories.map { ($0.key, $0.title) }
+        try await genreTags.value(section) { () async throws(FlickError) -> [(id: String, title: String)] in
+            try await self.container("library/sections/\(section)/genre").directories.map { ($0.key, $0.title) }
+        }
     }
 
     private static func sort(_ s: SortBy, _ o: FlickCore.SortOrder) -> String {
@@ -256,6 +263,14 @@ public final class PlexProvider: MediaProvider {
         try checkServer(id)
         let m = try await metadata(id.key)
         guard let show = m.grandparentRatingKey else { return Adjacent() }
+        // The season alone answers unless the episode opens or closes it (or
+        // it cannot be read): only then is the whole show listed.
+        if let season = m.parentRatingKey,
+           let episodes = try? await container("library/metadata/\(season)/children").metadata,
+           let position = episodes.firstIndex(where: { $0.ratingKey == id.key }),
+           position > 0, position < episodes.count - 1 {
+            return Adjacent(previous: PlexMap.item(server: server, episodes[position - 1]), next: PlexMap.item(server: server, episodes[position + 1]))
+        }
         let leaves = try await container("library/metadata/\(show)/allLeaves").metadata
         guard let position = leaves.firstIndex(where: { $0.ratingKey == id.key }) else { return Adjacent() }
         func at(_ i: Int) -> MediaItem? { leaves.indices.contains(i) ? PlexMap.item(server: server, leaves[i]) : nil }
@@ -314,18 +329,25 @@ public final class PlexProvider: MediaProvider {
     /// is resolved in each section of the right kind, then that section is asked.
     public func byGenre(_ query: GenreQuery) async throws -> [MediaItem] {
         guard let type = PlexMap.typeNumber(query.kind) else { return [] }
-        var out: [MediaItem] = []
-        for section in try await sections(query.kind) {
-            let genres = try await sectionGenres(section)
-            guard let found = TextRules.findGenre(query.genre, in: genres.map(\.title)),
-                  let tag = genres.first(where: { $0.title == found })?.id else { continue }
-            let q: Query = [
-                ("type", String(type)), ("genre", tag), ("sort", Self.sort(query.sort, query.order)),
-                ("X-Plex-Container-Start", String(query.start)), ("X-Plex-Container-Size", String(query.limit)),
-                ("includeGuids", "1"),
-            ]
-            out += mapItems(try await container("library/sections/\(section)/all", q).metadata)
+        let sections = try await sections(query.kind)
+        // Every section at once; results (and the first failure) keep the sections' order.
+        let pages = await orderedConcurrentMap(sections, limit: max(sections.count, 1)) { (section: String) async -> Result<[MediaItem], FlickError> in
+            do throws(FlickError) {
+                let genres = try await self.sectionGenres(section)
+                guard let found = TextRules.findGenre(query.genre, in: genres.map(\.title)),
+                      let tag = genres.first(where: { $0.title == found })?.id else { return .success([]) }
+                let q: Query = [
+                    ("type", String(type)), ("genre", tag), ("sort", Self.sort(query.sort, query.order)),
+                    ("X-Plex-Container-Start", String(query.start)), ("X-Plex-Container-Size", String(query.limit)),
+                    ("includeGuids", "1"),
+                ]
+                return .success(self.mapItems(try await self.container("library/sections/\(section)/all", q).metadata))
+            } catch {
+                return .failure(error)
+            }
         }
+        var out: [MediaItem] = []
+        for page in pages { out += try page.get() }
         return out
     }
 
