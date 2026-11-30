@@ -284,9 +284,27 @@ struct DetailActions: View {
         }
     }
 
-    /// "Watch Together" (to the Watch screen) or, in a room as its host, "Watch in Room".
-    /// tvOS: a round icon beside watched and favourite.
-    @ViewBuilder private var watchButton: some View {
+    private var watchButton: some View {
+        DetailWatchButton(item: item, phone: phone)
+    }
+
+    @ViewBuilder private var downloadButton: some View {
+        #if !os(tvOS)
+        DetailDownloadButton(item: item)
+        #endif
+    }
+}
+
+/// "Watch Together" (to the Watch screen) or, in a room as its host, "Watch in Room".
+/// tvOS: a round icon beside watched and favourite. A view of its own: only
+/// it follows the room, not the whole row of actions.
+private struct DetailWatchButton: View {
+    var item: MediaItem
+    var phone: Bool
+    @Environment(AppModel.self) private var app
+    @Environment(Router.self) private var router
+
+    var body: some View {
         switch DetailView.watchButton(item: item, room: app.watch.room, available: app.watch.status.available) {
         case .together:
             #if os(tvOS)
@@ -312,11 +330,17 @@ struct DetailActions: View {
             do throws(FlickError) { try await app.watch.selectMedia(item.id) } catch { app.show(error.message) }
         }
     }
+}
 
-    /// The Download button (not on tvOS): an icon, its progress while it downloads, and a way to the
-    /// downloads once it is done.
-    @ViewBuilder private var downloadButton: some View {
-        #if !os(tvOS)
+#if !os(tvOS)
+/// The Download button (not on tvOS): an icon, its progress while it downloads, and a way to the
+/// downloads once it is done. A view of its own: only it redraws with the downloads' progress.
+private struct DetailDownloadButton: View {
+    var item: MediaItem
+    @Environment(AppModel.self) private var app
+    @Environment(Router.self) private var router
+
+    var body: some View {
         let service = app.downloads
         switch DetailView.downloadButton(item: item, configured: service?.configured ?? false, forbidden: service?.forbidden ?? false,
                                          download: service?.download(of: item.id)) {
@@ -331,10 +355,8 @@ struct DetailActions: View {
                 router.go(DetailView.downloadsSettings)
             }
         }
-        #endif
     }
 
-    #if !os(tvOS)
     private func enqueue() {
         guard let service = app.downloads else { return }
         Task {
@@ -347,8 +369,8 @@ struct DetailActions: View {
             }
         }
     }
-    #endif
 }
+#endif
 
 // MARK: - Play / Resume (D11)
 

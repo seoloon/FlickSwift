@@ -227,6 +227,13 @@ struct WindowDragStrip: View {
 
 // MARK: Screens
 
+extension EnvironmentValues {
+    /// The page shows (`RouteStack`): one kept alive under the top page has
+    /// its endless animations (spinners, skeletons) stopped. Not `isEnabled`:
+    /// tvOS's quick switch disables a page still on screen.
+    @Entry var onScreen = true
+}
+
 /// The history, drawn as a stack: every entry stays alive (scroll position
 /// and loaded content survive Back), only the top one shows. A new screen
 /// rises 10 pt into place (`enter`), without fading, as on the desktop.
@@ -268,6 +275,8 @@ struct RouteStack: View {
                     .allowsHitTesting(isTop)
                     .disabled(!isTop)
                     .accessibilityHidden(!isTop)
+                    // A page kept alive under the top one runs no endless animation.
+                    .environment(\.onScreen, opacity(entry.index, top: top) > 0)
                     // Only the page on screen tells Flick Frame it is scrolled.
                     .transformPreference(PageScrolledKey.self) { if !isTop { $0 = false } }
                     .zIndex(Double(entry.index))

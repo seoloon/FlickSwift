@@ -120,6 +120,7 @@ private struct HomeSkeleton: View {
     @Environment(\.metrics) private var metrics
     @Environment(\.animationIntensity) private var intensity
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.onScreen) private var onScreen
     @State private var dim = false
 
     var body: some View {
@@ -150,8 +151,9 @@ private struct HomeSkeleton: View {
         }
         .foregroundStyle(.white.opacity(dim ? 0.04 : 0.08))
         .clipped()
-        .task {
-            guard intensity > 0, !reduceMotion else { return }
+        // Pulses only on a page that shows (`onScreen`), from the start each time.
+        .task(id: onScreen) {
+            guard onScreen, intensity > 0, !reduceMotion else { return withTransaction(Transaction(animation: nil)) { dim = false } }
             withAnimation(.easeInOut(duration: 1).repeatForever(autoreverses: true)) { dim = true }
         }
         .accessibilityElement()

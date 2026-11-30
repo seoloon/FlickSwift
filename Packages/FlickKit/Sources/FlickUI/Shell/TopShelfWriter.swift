@@ -78,8 +78,10 @@ final class TopShelfWriter {
     /// One card, or `nil` without a picture (the Top Shelf has no text-only tile).
     private func entry(_ item: MediaItem, images: inout [String: Data]) async -> ShelfSnapshot.Item? {
         guard let ref = item.images.thumb ?? item.images.backdrop ?? item.images.poster else { return nil }
+        // The picture's identity (item, image tag, size), hashed: a file already
+        // written under this name is this picture, kept as it is.
         let name = cacheKey(ref, size: .large) + ".jpg"
-        if images[name] == nil {
+        if images[name] == nil, !written(name) {
             guard let data = await art(ref) else { return nil }
             // Decoding, scaling and encoding stay off the main actor.
             guard let jpeg = await Task.detached(operation: { TopShelfWriter.jpeg(data) }).value else { return nil }
@@ -97,10 +99,19 @@ final class TopShelfWriter {
             play: ShelfLink.play(server: server, key: item.id.key).url)
     }
 
+    /// Whether the store's images folder already holds `name`.
+    private func written(_ name: String) -> Bool {
+        guard let store else { return false }
+        return FileManager.default.fileExists(atPath: store.imagesDirectory.appending(path: name).path(percentEncoded: false))
+    }
+
     /// Writes, then tells tvOS: without that it keeps showing its cached sections.
-    /// An empty shelf fails closed: if it cannot be written, the whole folder goes
+    /// The same shelf as on disk, every picture already there, writes nothing and
+    /// tells nothing (Home loads often). An empty shelf is always written: it
+    /// fails closed, and if it cannot be written the whole folder goes
     /// (`read()` gives empty for a missing file).
     private func write(_ snapshot: ShelfSnapshot, images: [String: Data], to store: ShelfStore) {
+        if snapshot != .empty, images.isEmpty, snapshot == store.read() { return }
         do { try store.write(snapshot, images: images) } catch {
             // shortcut: a failed non-empty write leaves the previous snapshot; the next Home load writes again.
             if snapshot == .empty { try? FileManager.default.removeItem(at: store.directory) }

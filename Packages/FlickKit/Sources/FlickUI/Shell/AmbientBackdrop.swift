@@ -42,12 +42,17 @@ public final class AmbientState {
         wanted = key
         color = nil
         pending?.cancel()
-        if let hit = cache[key] { return apply(image, hit) }
+        let hit = cache[key]
+        // Nothing lit yet (a screen's first title): at once. Otherwise a known
+        // palette waits like any other, so sweeping a visited shelf does not
+        // restart the backdrop's fetch, blur and crossfade on every card.
+        if let hit, self.image == nil { return apply(image, hit) }
         pending = Task { [weak self, images] in
             try? await Task.sleep(for: .milliseconds(180))
             guard !Task.isCancelled else { return }
             // Palette unavailable: still show the artwork, untinted.
-            let palette = try? await images?.palette(image)
+            var palette = hit
+            if palette == nil { palette = try? await images?.palette(image) }
             guard let self, !Task.isCancelled, self.wanted == key else { return }
             if let palette { self.cache[key] = palette }
             self.apply(image, palette)
@@ -229,8 +234,11 @@ private struct BlurredArtwork: View {
                 "inputBVector": CIVector(x: 0, y: 0, z: 0.62, w: 0),
             ])
             .cropped(to: input.extent)
-        return CIContext(options: [.cacheIntermediates: false]).createCGImage(blurred, from: input.extent)
+        return context.createCGImage(blurred, from: input.extent)
     }
+
+    /// One for every blur: a context is costly to make, and safe to share across threads.
+    private nonisolated(unsafe) static let context = CIContext(options: [.cacheIntermediates: false])
 }
 
 /// Two soft light sources from the palette: the first colour (else the

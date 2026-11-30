@@ -156,19 +156,36 @@ private struct SpatialTarget: ViewModifier {
 /// scrolling under a still pointer does not.
 struct PointerHidesFocus: ViewModifier {
     var focus: SpatialFocus
-    @State private var pointer: CGPoint?
+    @State private var pointer = PointerSpot()
 
     func body(content: Content) -> some View {
         content
             .onContinuousHover { phase in
-                guard case .active(let at) = phase, at != pointer else { return }
-                pointer = at
+                // `pointerUsed` writes only when the focus shows: a move redraws nothing.
+                guard case .active(let at) = phase, pointer.moved(to: at) else { return }
                 focus.pointerUsed()
             }
             #if os(iOS)
             // Only while the focus shows: touch-only use keeps its gestures untouched.
             .simultaneousGesture(TapGesture().onEnded { focus.pointerUsed() }, including: focus.active ? .all : .none)
             #endif
+    }
+}
+
+/// Where the pointer last was and when it last really moved, out of
+/// SwiftUI's state: following it writes nothing a view observes.
+@MainActor final class PointerSpot {
+    private(set) var at: CGPoint?
+    var movedAt = ContinuousClock.now
+
+    /// Records `point`; false when the pointer has not moved (content
+    /// scrolling under a still pointer).
+    @discardableResult
+    func moved(to point: CGPoint, now: ContinuousClock.Instant = .now) -> Bool {
+        guard point != at else { return false }
+        at = point
+        movedAt = now
+        return true
     }
 }
 #endif

@@ -470,7 +470,7 @@ Chaque décision porte son coût si elle est fausse.
   - Plex n'envoie plus le jeton du compte aux serveurs partagés (`adapted`) ;
   - `FlickDialog` : `transformPreference`, le premier dialogue présenté l'emporte ;
   - la section General (réglage « Start in Flick Frame ») est visible depuis le chantier 4.
-- **Réglages réseau appliqués à chaud**, 300 ms après le dernier changement (un curseur reconstruit les connexions une fois, pas à chaque cran ; l'enregistrement, lui, reste immédiat). Un réglage refusé revient à la politique réellement appliquée (*fail closed*).
+- **Réglages réseau appliqués à chaud**, 300 ms après le dernier changement (un curseur reconstruit les connexions une fois, pas à chaque cran ; l'enregistrement attend aussi 300 ms (`saveDebounce`) et part aussitôt avant un changement de profil, une découverte de profils, en quittant ou quand la fenêtre passe en arrière-plan (`flushSettings`)). Un réglage refusé revient à la politique réellement appliquée (*fail closed*).
 - **Textes de l'interface : String Catalog de FlickUI, convention `L("…")`.**
   - Tout texte lisible écrit en dur dans `FlickUI` passe par `L("…")` (`Components/L10n.swift` = `String(localized:bundle: .module)`) : `Text(L("Try again"))`, `FlickButton(L("Add a server"))`, `app.show(L("…"))`, `.accessibilityLabel(L("…"))`. Un littéral passé tel quel à SwiftUI se résout contre le bundle de l'app, jamais contre le catalogue du paquet.
   - Les composants prennent des `String` ; les données des serveurs (titres, noms) s'affichent telles quelles, sans `L`. Les littéraux qui ne sont pas de la langue (`"·"`, `"★ 7.5"`) passent par `Text(verbatim:)`.

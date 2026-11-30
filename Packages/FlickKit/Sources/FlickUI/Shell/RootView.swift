@@ -84,7 +84,8 @@ public struct RootView: View {
         // The active window takes the controllers and the keyboard; Back, View
         // and the spatial focus are its own (`GlobalActions`).
         .onChange(of: active, initial: true) { _, active in
-            guard active else { return }
+            // Leaving the screen (or the app being put away): no settings change waits for a write.
+            guard active else { return app.flushSettings() }
             openRoomPlayer()
             input.fallback = InputRouter.global(app: app, window: router, focus: focus)
             GamepadInput.shared.attach(input, app: app)

@@ -53,12 +53,16 @@ enum SubtitleFonts {
     }
 
     /// Makes the bundled faces drawable by this process (the preview), once.
+    /// In the background (CoreText's font manager is thread-safe): not before
+    /// the first frame, and long done when the preview, deep in Settings, shows.
     @MainActor static func registerBundled() {
         guard !registered, let directory else { return }
         registered = true
-        let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
-        for url in files where url.pathExtension.lowercased() == "ttf" {
-            CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+        Task.detached(priority: .utility) {
+            let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
+            for url in files where url.pathExtension.lowercased() == "ttf" {
+                CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+            }
         }
     }
 

@@ -19,11 +19,24 @@ import FlickTestSupport
         #expect(await app.imageCache.maxBytes == 32 << 20)
     }
 
-    @Test func settingsAreSavedOnEveryChange() throws {
+    /// A slider's steps write the files once, after they pause; a flush (a
+    /// profile change, the window leaving the screen, quitting) writes at once.
+    @Test func settingsAreSavedOnceChangesPause() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("flick-appmodel-\(UUID().uuidString)")
         let app = try AppModel(paths: Paths(root: root), secrets: MemoryBackend())
+        let stored = { try Store(paths: Paths(root: root)).loadSettings() }
+        for secs in 5...60 { app.settings.network.timeoutSecs = secs }
+        #expect(try stored().network.timeoutSecs == NetworkSettings().timeoutSecs, "not at every step")
+        for _ in 0..<60 {
+            if try stored().network.timeoutSecs == 60 { break }
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        #expect(try stored().network.timeoutSecs == 60, "written once the changes pause")
+
         app.settings.appearance.blur = false
-        #expect(try Store(paths: Paths(root: root)).loadSettings().appearance.blur == false)
+        #expect(try stored().appearance.blur == true)
+        app.flushSettings()
+        #expect(try stored().appearance.blur == false, "flushed at once")
     }
 
     // MARK: Item flags (`lib/itemMenu.ts`)

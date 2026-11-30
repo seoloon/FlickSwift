@@ -37,6 +37,9 @@ public final class WatchHub {
     private(set) var statusLoaded = false
     /// The room, while one is open.
     var room: RoomState? { client?.room }
+    /// Whether a room is open, set only when that flips (`roomChanged`): what
+    /// the navigation reads, so the room's every update does not redraw it.
+    private(set) var roomOpen = false
     /// Chat messages received while the chat was not in view.
     private(set) var unread = 0
     var chatOpen = false {
@@ -145,6 +148,7 @@ public final class WatchHub {
         let grew = if let room, let lastRoom, room.roomID == lastRoom.roomID { max(0, room.chat.count - lastRoom.chat.count) } else { 0 }
         lastRoom = room
         unread = room == nil || chatOpen ? 0 : unread + grew
+        if roomOpen != (room != nil) { roomOpen = room != nil }
     }
 
     // MARK: Commands (`flicksync_*`)

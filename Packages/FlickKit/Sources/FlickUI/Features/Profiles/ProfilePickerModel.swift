@@ -265,7 +265,11 @@ extension ProfilePickerModel.Services {
     static func live(_ app: AppModel) -> Self {
         Self(
             state: { app.profiles.state },
-            discover: { _ = await app.profiles.discover() },
+            // New server users are seeded from the settings on disk: a change still waiting lands first.
+            discover: {
+                app.flushSettings()
+                _ = await app.profiles.discover()
+            },
             checkPIN: { (id, pin) async throws(FlickError) in try await app.profiles.checkPIN(id, pin) },
             switchProfile: { (id, pin, plexPin) async throws(FlickError) -> SwitchOutcome in
                 try await app.switchProfile(id, pin: pin, plexPin: plexPin)

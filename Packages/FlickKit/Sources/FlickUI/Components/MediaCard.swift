@@ -294,6 +294,7 @@ struct CardPlaceholder: View {
     var shape: MediaCard.Shape
     var fluid: Bool = false
     @Environment(\.metrics) private var metrics
+    @Environment(\.onScreen) private var onScreen
     @State private var pulse = false
 
     var body: some View {
@@ -305,7 +306,11 @@ struct CardPlaceholder: View {
         }
         .opacity(pulse ? 0.5 : 1)
         .frame(width: fluid ? nil : (shape == .thumb ? metrics.thumbWidth : metrics.posterWidth))
-        .task { withAnimation(.easeInOut(duration: 1).repeatForever()) { pulse = true } }
+        // Pulses only on a page that shows (`onScreen`), from the start each time.
+        .task(id: onScreen) {
+            guard onScreen else { return withTransaction(Transaction(animation: nil)) { pulse = false } }
+            withAnimation(.easeInOut(duration: 1).repeatForever()) { pulse = true }
+        }
         .accessibilityHidden(true)
     }
 }

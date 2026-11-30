@@ -3,6 +3,7 @@ import Foundation
 import CoreGraphics
 import ImageIO
 import UniformTypeIdentifiers
+import Synchronization
 import FlickCore
 import FlickShelf
 @testable import FlickUI
@@ -102,5 +103,32 @@ private func tempStore() -> ShelfStore {
         #expect(CGImageSourceGetType(source) as String? == UTType.jpeg.identifier)
         let image = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
         #expect(image.width == 1280 && image.height == 720)
+    }
+
+    /// Home loads often: the same shelf fetches no picture again and writes nothing.
+    @Test func anUnchangedShelfIsNotWrittenAgain() async throws {
+        let store = tempStore()
+        let picture = png()
+        let fetched = Mutex(0)
+        let writer = TopShelfWriter(store: store, art: { _ in
+            fetched.withLock { $0 += 1 }
+            return picture
+        })
+        await writer.update(rows: rows, profileProtected: false, online: true)
+        let first = fetched.withLock { $0 }
+        #expect(first > 0)
+        // The same snapshot in other bytes: a write would put the compact form back.
+        let file = store.directory.appending(path: "shelf.json")
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .prettyPrinted
+        let marked = try encoder.encode(store.read())
+        try marked.write(to: file)
+
+        await writer.update(rows: rows, profileProtected: false, online: true)
+        #expect(fetched.withLock { $0 } == first, "every picture is already there")
+        #expect(try Data(contentsOf: file) == marked, "nothing written")
+
+        await writer.clear()
+        #expect(store.read() == .empty, "an empty shelf is always written")
     }
 }

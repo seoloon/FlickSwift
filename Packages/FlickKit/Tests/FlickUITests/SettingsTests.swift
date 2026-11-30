@@ -20,6 +20,7 @@ import Synchronization
         let app = try AppModel(paths: paths, secrets: MemoryBackend())
         app.settings.appearance.blur = false
         app.settings.notifications.serverOffline = false
+        app.flushSettings()
         let reloaded = try Store(paths: paths).loadSettings()
         #expect(reloaded.appearance.blur == false)
         #expect(reloaded.notifications.serverOffline == false)
@@ -111,8 +112,8 @@ import Synchronization
         await app.start()
         #expect(builds.withLock { $0.count } == 1)
         for secs in 5...60 { app.settings.network.timeoutSecs = secs }
-        #expect(try Store(paths: paths).loadSettings().network.timeoutSecs == 60, "every step is saved")
         await app.settingsSettled()
+        #expect(try Store(paths: paths).loadSettings().network.timeoutSecs == 60, "the last step is saved")
         #expect(builds.withLock { $0 } == [TimeInterval(NetworkSettings().timeoutSecs), 60], "one reconnection, with the last value")
     }
 

@@ -10,23 +10,33 @@ final class SlideClock {
 
     /// Fraction of the current slide that has played, `0...1`.
     private(set) var progress = 0.0
-    @ObservationIgnored var paused = false
+    @ObservationIgnored var paused = false {
+        didSet { if oldValue, !paused { resumed = .now } }
+    }
+    /// When the last pause ended: a tick never counts time from before it.
+    @ObservationIgnored private var resumed = ContinuousClock.now
 
     /// Plays one slide from the start, then calls `advance`. Cancelled with
     /// its task when the slide changes; time spent paused is not counted.
+    /// Paused, it wakes 4×/s instead of 30×/s (a film playing over Home).
     func run(advance: () -> Void) async {
         progress = 0
         let clock = ContinuousClock()
         var last = clock.now
         while !Task.isCancelled {
-            try? await Task.sleep(for: .milliseconds(33))
+            try? await Task.sleep(for: .milliseconds(paused ? 250 : 33))
             let now = clock.now
             defer { last = now }
             guard !paused, !Task.isCancelled else { continue }
-            let step = min(0.2, (now - last) / .seconds(1))
-            progress = min(1, progress + step / Self.slideSeconds)
+            progress = min(1, progress + Self.played(since: last, resumed: resumed, now: now) / Self.slideSeconds)
             if progress >= 1 { return advance() }
         }
+    }
+
+    /// Seconds to count for a tick at `now` after one at `last`: from the end
+    /// of a pause that came between, at most 0.2 s (a stalled main thread).
+    nonisolated static func played(since last: ContinuousClock.Instant, resumed: ContinuousClock.Instant, now: ContinuousClock.Instant) -> Double {
+        min(0.2, (now - max(last, resumed)) / .seconds(1))
     }
 }
 
@@ -75,8 +85,11 @@ struct Featured: View {
         lookedAt
         #endif
     }
-    /// Also held while another screen is on top or the app is in the background.
-    private var paused: Bool { pausedByViewer || !enabled || scenePhase != .active || Self.heldForCaptures }
+    /// Also held while another screen or the player is on top (the player's
+    /// full-screen cover leaves Home enabled underneath) or the app is in the background.
+    private var paused: Bool {
+        pausedByViewer || !enabled || router?.player != nil || scenePhase != .active || Self.heldForCaptures
+    }
     #if DEBUG
     /// `-FlickShowcase`: the first slide stays put for the screenshots.
     private static let heldForCaptures = ProcessInfo.processInfo.arguments.contains("-FlickShowcase")

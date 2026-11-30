@@ -188,12 +188,16 @@ private func prefs(autoplay: Bool, scale: Double) -> PersonalSettings {
 
         rig.app.settings.subtitles.scale = 2.0
         rig.app.settings.appearance.blur = false
+        #expect(try rig.store.loadProfiles().profiles.first { $0.id == ann.id }?.prefs.subtitles.scale == 1.5, "written once changes pause")
+
+        // The switch first writes what was waiting, under Ann.
+        _ = try await rig.app.switchProfile(ben.id, pin: nil, plexPin: nil)
         let saved = try rig.store
         #expect(saved.loadProfiles().profiles.first { $0.id == ann.id }?.prefs.subtitles.scale == 2.0, "Ann's own")
+        #expect(saved.loadProfiles().profiles.first { $0.id == ben.id }?.prefs.subtitles.scale == 0.8, "never under Ben")
         #expect(saved.loadSettings().subtitles.scale == 1.0, "not the shared one")
         #expect(saved.loadSettings().appearance.blur == false, "shared")
 
-        _ = try await rig.app.switchProfile(ben.id, pin: nil, plexPin: nil)
         #expect(rig.app.settings.playback.autoplayNext == true)
         #expect(rig.app.settings.subtitles.scale == 0.8)
         #expect(rig.app.settings.appearance.blur == false, "shared settings stay")

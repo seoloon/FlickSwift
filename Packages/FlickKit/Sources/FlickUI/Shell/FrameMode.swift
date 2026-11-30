@@ -116,20 +116,32 @@ struct FrameWindow {
 /// real move (`showCursorThenHide`); the system shows it again on the next
 /// move, and on leaving Flick Frame.
 struct HidesIdleCursor: ViewModifier {
-    @State private var moves = 0
-    @State private var at: CGPoint?
+    /// A move only notes the time: one waiting task, no view update per move.
+    @State private var pointer = PointerSpot()
 
     func body(content: Content) -> some View {
         content
             .onContinuousHover { phase in
                 // Scrolling under a still pointer moves nothing: only a real move restarts the wait.
-                guard case .active(let point) = phase, point != at else { return }
-                at = point
-                moves &+= 1
+                guard case .active(let point) = phase else { return }
+                pointer.moved(to: point)
             }
-            .task(id: moves) {
-                do { try await Task.sleep(for: FrameMode.cursorIdle) } catch { return }
-                NSCursor.setHiddenUntilMouseMoves(true)
+            .task {
+                pointer.movedAt = .now
+                // The move the pointer was last hidden after: once per still spell.
+                var hiddenAfter: ContinuousClock.Instant?
+                while true {
+                    let moved = pointer.movedAt
+                    let due = moved + FrameMode.cursorIdle
+                    let now = ContinuousClock.now
+                    if due <= now, hiddenAfter != moved {
+                        NSCursor.setHiddenUntilMouseMoves(true)
+                        hiddenAfter = moved
+                    }
+                    // Hidden (or about to be): look again a while later; else until the move is old enough.
+                    let wake = due <= now ? now + FrameMode.cursorIdle : due
+                    do { try await Task.sleep(until: wake, clock: .continuous) } catch { return }
+                }
             }
             .onDisappear { NSCursor.setHiddenUntilMouseMoves(false) }
     }

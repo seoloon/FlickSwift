@@ -204,6 +204,47 @@ Sur `main`, après `6dcdf2d` (le même correctif est aussi sur `showcase-catalog
 | R29 | tvOS : un Skip ou Up Next qui apparaît prend le focus même avec un panneau ouvert (Info, Episodes, salle) | `TakesRemoteFocus(held:)` : il se montre sans prendre le focus tant qu'un panneau est ouvert | `-FlickDemoPlayerSeries`, panneau Info ouvert à 1 s : à 2 s Skip Intro apparaît, le focus reste dans le panneau |
 | R30 | tvOS, Home : le focus saute de Play quand le carrousel passe d'un film à une série | un seul bouton (Play / Resume / View) dont le texte et l'action changent, au lieu de deux qui s'échangent | Home, focus sur Play, attendre le passage film → série (9 s) ou gauche / droite : le focus reste sur le bouton, sans flash |
 
+### B6. Audit de performance « lossless » (écrit sur le PC le 2026-11-30, non compilé)
+
+Sur `main`, non commité au départ. 64 fichiers, ~1 000 lignes, écrits sans compilateur : **compiler d'abord** les trois SDK, puis `swift test` (nouveaux tests : `ArtworkDecoderTests`, `ProviderLookupTests`, `PeopleServiceSharingTests`, `IdleWorkTests`, et des cas ajoutés à `ImageLoaderTests`, `MetadataCacheTests`, `PlayerModelTests`, `PlayerSessionTests`, `MPVOptionsTests`, `TimelineTests`, `TopShelfWriterTests`, `WatchHubTests`, `AppModelTests`, `SettingsTests`, `ProfileSwitchFlowTests`), puis `FlickTVUITests`. **GRDB est retiré** : SwiftPM doit réécrire les deux `Package.resolved` (leur `originHash` est périmé) ; `MetadataCache` passe sur `import SQLite3`. Si une ligne casse, corriger sans changer le comportement ; si le correctif n'est pas sûr, revenir la ligne en arrière (`git checkout -- <fichier>`) et le noter.
+
+| # | Changement | Vérifier |
+|---|---|---|
+| P1 | cache d'images borné comme le réglage le promet : `ImageCache.enforceLimit` toutes les 50 écritures et au lancement (`AppModel.trimCaches`) ; le cache des fiches n'est jamais purgé (hors ligne) | dossier artwork sous le budget après une longue navigation ; Home pas ralenti au lancement |
+| P2 | affiches décodées à la largeur de leur taille (`ArtworkDecoder.decode(_:maxWidth:)`) : une `.card` 360 × 540, plus 240 × 360 | affiches nettes en grille sur iPhone / Retina (avant / après) |
+| P3 | `ImageLoader` : le dernier qui attend une image et abandonne annule son téléchargement | défiler vite une grande bibliothèque : les cartes visibles arrivent vite ; aucune image qui reste vide après retour |
+| P4 | cache mémoire des images décodées (`DecodedArtwork`, 100 Mo, 64 Mo sur TV) ; un succès s'affiche sans flou ni fondu | revenir sur une grille : cartes instantanées ; premier chargement : fondu inchangé ; mémoire stable sur Apple TV |
+| P5 | `ImageCache.get` `nonisolated` (lectures disque en parallèle) | rien à voir, compile |
+| P6 | genres mis en cache 60 s par serveur (Jellyfin, Plex ; sections Plex en parallèle) | Search › Discover sur Jellyfin et Plex : tuiles identiques, une seule requête de genres |
+| P7 | un seul `ISO8601DateFormatter` | dates Jellyfin (ajouté le, vu le) identiques |
+| P8 | `items()` Jellyfin sans Overview / Taglines / Genres / Studios | grilles, Favoris, tuiles de genre identiques ; la fiche garde résumé, slogan, genres |
+| P9 | grille : ensemble anti-doublons gardé d'une page à l'autre | 20 000 titres sans doublon ; tri / filtre repartent de zéro |
+| P10 | `MetadataCache.invalidate(_:)` exact (l'ancien préfixe effaçait aussi `item:123` pour `item:12`) | `invalidatingAKeyLeavesItsLookalikes` |
+| P11 | GRDB retiré, `MetadataCache` en SQLite système, même fichier et même table | un `cache.sqlite` existant (TestFlight 8) relu sans perte, hors ligne une fiche déjà ouverte s'affiche ; Réglages › Licences sans GRDB |
+| P12 | Plex : épisode suivant / précédent par la saison, `allLeaves` seulement en bord de saison ; Jellyfin : `Items?Ids=` pour l'id de série | Plex en milieu, début et fin de saison ; Jellyfin : Up Next identique |
+| P13 | page d'une personne : une seule requête `person` | `aPersonPageAsksTheServerOnce` |
+| P14 | lecteur : `durationMs` observé ; « Ends at » et volume en sous-vues ; la surface n'est plus replacée à chaque rapport | en lecture, commandes cachées puis visibles : Ends at, volume, Up Next, Skip à jour ; Instruments (SwiftUI) : `PlayerContent` ~1 fois/s au lieu de 4 à 8 |
+| P15 | position tampon (buffered) envoyée avec la position (un seul changement d'instantané) pendant la lecture, tout de suite en pause | barre grise qui avance en lecture et en pause |
+| P16 | glissement de la tête : clé sans la position en lecture, compteur `seeks` ; `TimelineView` à 4 i/s en lecture au-delà de 15 min, pleine cadence en scrub, glissement ou titre plus court ; `SpringFollower.maxGap` 0,1 → 0,3 | ±10 s, glisser la barre, seek d'une salle : la tête glisse ; film long : pas de saccade ; clip court fluide |
+| P17 | Now Playing ne se réveille que si position / durée changent | écran verrouillé / Centre de contrôle : position juste après un seek |
+| P18 | quitter pendant le chargement annule le démarrage (pas dans une salle, pas une fois la session lancée) | Retour pendant le spinner : aucun toast d'erreur ; dans une salle, comportement d'avant |
+| P19 | langue originale cherchée en parallèle des infos de lecture | piste audio par défaut (langue originale) inchangée, démarrage plus rapide sur serveur distant |
+| P20 | mpv : source déjà sous la limite d'affichage → `videotoolbox` sans filtre (sauf entrelacé ou taille inconnue) | limite 1080p, source 1080p : Technical Details `hwdec=videotoolbox`, vf vide ; source 4K : `videotoolbox-copy` + scale ; changer la limite en lecture ne bascule pas à tort |
+| P21 | route PiP recalculée seulement si pistes, phase, titre ou décision changent | bouton PiP (iOS) juste après un changement de piste / sous-titres |
+| P22 | réglages enregistrés 300 ms après le dernier changement ; `flushSettings` avant changement de profil, découverte, en quittant, en arrière-plan | glisser un curseur puis changer de profil aussitôt : la valeur reste au premier ; quitter dans les 300 ms la garde |
+| P23 | polices de sous-titres enregistrées en tâche de fond | Réglages › Subtitles : l'aperçu dessine Inter / Roboto / Montserrat / Poppins |
+| P24 | `WatchHub.roomOpen` pour la barre | onglet Watch qui apparaît / disparaît en entrant / sortant d'une salle |
+| P25 | carrousel en pause sous le lecteur, réveil 250 ms en pause | pas de défilement pendant un film (iOS / tvOS), reprise à la fermeture, progression fluide |
+| P26 | fiche : boutons Watch Together et Download en sous-vues | ordre, focus tvOS, VoiceOver identiques ; progression qui avance pendant un téléchargement |
+| P27 | fond ambiant : un seul `CIContext` ; palette en cache passée par l'attente de 180 ms (sauf premier titre) | le fond s'allume tout de suite sur le premier titre, ne clignote plus en balayant une rangée déjà vue |
+| P28 | `onScreen` : spinner, squelette, placeholder arrêtés sur les pages cachées | ils tournent sur la page visible, reprennent après Retour ; glisser-retour iPhone : la page dessous anime ; focus tvOS inchangé |
+| P29 | logos SVG parsés une fois | logos Jellyfin, Plex, TMDB identiques |
+| P30 | pointeur : plus d'écriture d'état par mouvement ; une seule tâche pour cacher le curseur | Flick Frame macOS : curseur caché 2,5 s après le dernier mouvement, revient au suivant ; la souris cache le focus spatial |
+| P31 | `OfflineWatcher` en pause app cachée / en arrière-plan, vérifie aussitôt au retour | revenir dans l'app hors ligne : bandeau hors ligne réévalué tout de suite |
+| P32 | Top Shelf : pas de réencodage ni de réécriture sans changement (inactif aujourd'hui) | `anUnchangedShelfIsNotWrittenAgain` |
+
+Non fait (pas « lossless ») : flou du hero, ombre des cartes, fond en dégradé, Home en chargement paresseux, `vid=no` sur Mac fenêtre réduite (à-coup au retour), lecture paresseuse de la clé TMDB.
+
 ---
 
 

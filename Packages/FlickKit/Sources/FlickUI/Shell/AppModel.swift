@@ -95,9 +95,9 @@ public enum SwitchPhase: Sendable {
 public final class AppModel {
     public let store: Store
     /// The settings in force: the shared ones with the active profile's
-    /// personal part (D6). Saved on every change, split between
-    /// `settings.json` and the profile (`ProfileService.saveSettings`), then
-    /// applied (player, network policy, cache TTL, artwork cache size).
+    /// personal part (D6). Saved once changes pause (`saveDebounce`), split
+    /// between `settings.json` and the profile (`ProfileService.saveSettings`);
+    /// applied at once (player, network policy, cache TTL, artwork cache size).
     public var settings: Settings {
         didSet {
             guard settings != oldValue else { return }
@@ -174,6 +174,10 @@ public final class AppModel {
 
     @ObservationIgnored let imageCache: ImageCache
     @ObservationIgnored private var started = false
+    /// The settings write waiting for changes to pause (`save`).
+    @ObservationIgnored private var pendingSave: Task<Void, Never>?
+    /// `changeProfiles` calls running: settings are written at once meanwhile.
+    @ObservationIgnored private var changingProfiles = 0
     @ObservationIgnored private var toastTask: Task<Void, Never>?
     @ObservationIgnored private var applying: Task<Void, Never>?
     @ObservationIgnored private var pendingNetwork: Task<Void, Never>?
@@ -274,7 +278,7 @@ public final class AppModel {
         self.makeWatch = makeWatch ?? { WatchHub(app: $0) }
         self.http = http
         self.secrets = secrets
-        // The bundled subtitle fonts, for the Subtitles preview (D17).
+        // The bundled subtitle fonts, for the Subtitles preview (D17), off the main thread.
         SubtitleFonts.registerBundled()
         observeTermination()
         // Start in Flick Frame: the launch intro covers, held, until the
@@ -412,7 +416,8 @@ public final class AppModel {
 
     /// The last moment before the process ends (every platform; on iOS and
     /// tvOS the only one, best effort: the system gives no time to wait):
-    /// the title stops and its Stop report is sent.
+    /// a settings change still waiting is written, the title stops and its
+    /// Stop report is sent.
     private func observeTermination() {
         #if os(macOS)
         let name = NSApplication.willTerminateNotification
@@ -420,7 +425,10 @@ public final class AppModel {
         let name = UIApplication.willTerminateNotification
         #endif
         terminationObserver = NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.session?.shutdown() }
+            MainActor.assumeIsolated {
+                self?.flushSettings()
+                self?.session?.shutdown()
+            }
         }
     }
 
@@ -502,6 +510,7 @@ public final class AppModel {
     public func start() async {
         guard !started else { return }
         started = true
+        trimCaches()
         // Start in Flick Frame, while the app loads under the held launch intro.
         if intro.held { Task { await enterFrameAtLaunch() } }
         #if DEBUG
@@ -523,6 +532,15 @@ public final class AppModel {
         // Once the servers are connected: there is something to probe.
         offline?.start()
         #endif
+    }
+
+    /// The artwork cache back under the budget its setting promises, at low
+    /// priority on the cache's own actor: never in the launch's way. The
+    /// metadata cache is never purged: offline, any title once opened still shows.
+    private func trimCaches() {
+        Task(priority: .utility) { [imageCache] in
+            _ = try? await imageCache.enforceLimit()
+        }
     }
 
     /// After servers change (added, removed, turned on or off). An answer
@@ -565,7 +583,8 @@ public final class AppModel {
     }
 
     var navItems: [NavItem] {
-        let watching = watch.room != nil || watch.status.available
+        // `roomOpen`, not `room`: the room's heartbeats never redraw the navigation.
+        let watching = watch.roomOpen || watch.status.available
         #if DEBUG
         // `-FlickDemoFavorites…`: the sample's server counts as connected, so Favourites has its tab (UI tests).
         if ProcessInfo.processInfo.arguments.contains(where: { $0.hasPrefix("-FlickDemoFavorites") }) {
@@ -647,6 +666,8 @@ public final class AppModel {
         // A second pick while one runs (another window, a double tap) is
         // refused before it touches the running switch's fade or playback.
         guard !switching else { throw .invalid(FlickCode.profBusy.tag("A profile switch is already in progress.")) }
+        // Under the profile they were made for; saved at once until the switch ends (`save`).
+        flushSettings()
         switching = true
         defer { switching = false }
         switchPhase = .leaving
@@ -684,6 +705,10 @@ public final class AppModel {
     /// Profiles), which stays where it is (`keepsPlace`).
     @discardableResult
     func changeProfiles<T>(keeping window: Router? = nil, _ change: (ProfileService) async throws(FlickError) -> T) async throws(FlickError) -> T {
+        // Under the profile they were made for, and before the change reads them back (`save`).
+        flushSettings()
+        changingProfiles += 1
+        defer { changingProfiles -= 1 }
         let before = profiles.activeID
         let result: Result<T, FlickError>
         do { result = .success(try await change(profiles)) } catch { result = .failure(error) }
@@ -775,7 +800,36 @@ public final class AppModel {
 
     // MARK: Settings
 
+    /// How long saving waits after the last settings change: dragging a
+    /// slider writes `settings.json` and `profiles.json` once, not per step.
+    nonisolated static let saveDebounce: Duration = .milliseconds(300)
+
+    /// Writes the settings once their changes pause (`saveDebounce`). While
+    /// a profile changes, at once, as before: a later write could land under
+    /// the next profile.
     private func save() {
+        guard !switching, changingProfiles == 0 else {
+            pendingSave?.cancel()
+            pendingSave = nil
+            return write()
+        }
+        pendingSave?.cancel()
+        pendingSave = Task { [weak self] in
+            do { try await Task.sleep(for: Self.saveDebounce) } catch { return }
+            self?.flushSettings()
+        }
+    }
+
+    /// Writes the settings change still waiting, if any: before a profile
+    /// change, when a window leaves the screen (`RootView`) and on quitting.
+    func flushSettings() {
+        guard let pending = pendingSave else { return }
+        pending.cancel()
+        pendingSave = nil
+        write()
+    }
+
+    private func write() {
         do { try profiles.saveSettings(settings) } catch {
             log.error("settings not saved: \(error.message, privacy: .public)")
             show(L("Your settings could not be saved."))
@@ -873,10 +927,11 @@ public final class AppModel {
     }
 
     /// Waits until every settings change so far is applied, the pending
-    /// network policy included (tests).
+    /// network policy included, and written (tests).
     func settingsSettled() async {
         await pendingNetwork?.value
         await applying?.value
+        flushSettings()
     }
 
     // MARK: Item flags (`lib/itemMenu.ts`)

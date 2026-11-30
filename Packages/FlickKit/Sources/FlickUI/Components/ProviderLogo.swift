@@ -36,21 +36,26 @@ struct ProviderLogo: View {
         .accessibilityAddTraits(.isImage)
     }
 
+    // Each mark parsed once, in its viewBox; a draw only fits it to the rect.
+
     private struct PlexChevron: Shape {
+        private static let mark = SVGPath.path("M5.5 2h6.2l6.8 10-6.8 10H5.5l6.8-10z")
         func path(in rect: CGRect) -> Path {
-            SVGPath.path("M5.5 2h6.2l6.8 10-6.8 10H5.5l6.8-10z").fitted(viewBox: logoBox, in: rect)
+            Self.mark.fitted(viewBox: logoBox, in: rect)
         }
     }
 
     private struct JellyfinOuter: Shape {
+        private static let mark = SVGPath.path("M12 2.8 22 20.2H2z")
         func path(in rect: CGRect) -> Path {
-            SVGPath.path("M12 2.8 22 20.2H2z").fitted(viewBox: logoBox, in: rect)
+            Self.mark.fitted(viewBox: logoBox, in: rect)
         }
     }
 
     private struct JellyfinInner: Shape {
+        private static let mark = SVGPath.path("M12 10.2 16 17.2H8z")
         func path(in rect: CGRect) -> Path {
-            SVGPath.path("M12 10.2 16 17.2H8z").fitted(viewBox: logoBox, in: rect)
+            Self.mark.fitted(viewBox: logoBox, in: rect)
         }
     }
 }

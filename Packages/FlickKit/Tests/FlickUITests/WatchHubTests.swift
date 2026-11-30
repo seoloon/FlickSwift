@@ -430,8 +430,10 @@ private let link = "flickserver://sync.example.com/?v=1&tls=1#k=bWFpbjpkZWZhdWx0
             id += 1
             _ = room.apply(.chat(ChatMessage(id: id, senderID: "alice", senderName: "Alice", text: "hi", timestamp: 0)))
         }
+        #expect(!hub.roomOpen)
         hub.roomChanged(state)
         #expect(hub.unread == 0)
+        #expect(hub.roomOpen, "what the navigation reads")
         message(&state)
         message(&state)
         hub.roomChanged(state)
@@ -455,6 +457,7 @@ private let link = "flickserver://sync.example.com/?v=1&tls=1#k=bWFpbjpkZWZhdWx0
 
         hub.roomChanged(nil)
         #expect(hub.unread == 0)
+        #expect(!hub.roomOpen)
     }
 
     /// The client follows the link and the name shown to others, but never

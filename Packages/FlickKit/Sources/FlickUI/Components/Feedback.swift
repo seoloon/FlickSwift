@@ -9,6 +9,7 @@ struct Spinner: View {
     @State private var turning = false
     @Environment(\.animationIntensity) private var intensity
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.onScreen) private var onScreen
 
     init(label: String? = nil) { self.label = label }
 
@@ -25,8 +26,9 @@ struct Spinner: View {
             }
             .frame(width: 24, height: 24)
             .rotationEffect(.degrees(turning ? 360 : 0))
-            .task {
-                guard intensity > 0, !reduceMotion else { return }
+            // Turns only on a page that shows; stopped without animation, it starts afresh when shown again.
+            .task(id: onScreen) {
+                guard onScreen, intensity > 0, !reduceMotion else { return withTransaction(Transaction(animation: nil)) { turning = false } }
                 withAnimation(.linear(duration: 1).repeatForever(autoreverses: false)) { turning = true }
             }
             if let label { Text(label).font(.flick(size: 14)) }
