@@ -1,6 +1,7 @@
 import SwiftUI
 import ImageIO
 import FlickCore
+import FlickStorage
 
 extension EnvironmentValues {
     /// Injected by the app (task 12); `nil` keeps every `ArtworkImage` on its placeholder.
@@ -49,6 +50,12 @@ public struct ArtworkImage: View {
     }
 
     private func load() async {
+        // Already decoded (a card scrolled back into view): shown at once, no fade.
+        if let ref, loader != nil, let known = DecodedArtwork.image(ref, size: size) {
+            blur = nil
+            loaded = known
+            return
+        }
         loaded = nil
         blur = nil
         if let hash = ref?.blurhash { blur = await Self.blur(hash) }
@@ -57,16 +64,47 @@ public struct ArtworkImage: View {
     }
 
     /// The decoded picture, or `nil` when it cannot be had (no server, network
-    /// error, undecodable bytes, cancelled). Decoding runs off the main actor.
+    /// error, undecodable bytes, cancelled). Decoding runs off the main actor;
+    /// the result is kept in memory (`DecodedArtwork`).
     static func fetch(_ ref: ImageRef, size: ImageSize, loader: ImageLoader) async -> CGImage? {
-        guard let data = try? await loader.data(ref, size: size), !Task.isCancelled else { return nil }
-        return await decode(data, maxPixels: size.maxWidth)
+        if let known = DecodedArtwork.image(ref, size: size) { return known }
+        guard let data = try? await loader.data(ref, size: size), !Task.isCancelled,
+              let image = await decode(data, maxWidth: size.maxWidth) else { return nil }
+        DecodedArtwork.keep(image, ref, size: size)
+        return image
     }
 
     @concurrent private static func blur(_ hash: String) async -> CGImage? { BlurHash.cachedImage(hash) }
 
     @concurrent static func decode(_ data: Data, maxPixels: Int?) async -> CGImage? {
         ArtworkDecoder.decode(data, maxPixels: maxPixels)
+    }
+
+    @concurrent private static func decode(_ data: Data, maxWidth: Int?) async -> CGImage? {
+        ArtworkDecoder.decode(data, maxWidth: maxWidth)
+    }
+}
+
+/// Decoded artwork in memory, under the disk cache's key for (picture, size):
+/// a card that comes back into view is neither read from disk nor decoded again.
+enum DecodedArtwork {
+    // NSCache is thread-safe; it gives memory back under pressure by itself.
+    nonisolated(unsafe) private static let cache: NSCache<NSString, CGImage> = {
+        let cache = NSCache<NSString, CGImage>()
+        #if os(tvOS)
+        cache.totalCostLimit = 64 << 20
+        #else
+        cache.totalCostLimit = 100 << 20
+        #endif
+        return cache
+    }()
+
+    static func image(_ ref: ImageRef, size: ImageSize) -> CGImage? {
+        cache.object(forKey: cacheKey(ref, size: size) as NSString)
+    }
+
+    static func keep(_ image: CGImage, _ ref: ImageRef, size: ImageSize) {
+        cache.setObject(image, forKey: cacheKey(ref, size: size) as NSString, cost: image.bytesPerRow * image.height)
     }
 }
 
@@ -106,7 +144,24 @@ enum ArtworkDecoder {
     /// Cap for `.original` (4K).
     static let originalCap = 3840
 
+    /// `maxPixels` caps the longest side.
     static func decode(_ data: Data, maxPixels: Int?) -> CGImage? {
+        decode(data) { _, _ in maxPixels }
+    }
+
+    /// `maxWidth` caps the width (a size bucket's `maxWidth`): a portrait
+    /// poster keeps the height its width calls for.
+    static func decode(_ data: Data, maxWidth: Int?) -> CGImage? {
+        decode(data) { width, height in maxWidth.map { longestSide(width: width, height: height, maxWidth: $0) } }
+    }
+
+    /// The longest side that brings `width` down to `maxWidth`, rounded up.
+    static func longestSide(width: Int, height: Int, maxWidth: Int) -> Int {
+        (maxWidth * max(width, height) + width - 1) / width
+    }
+
+    /// `longest` gives the cap of the longest side from the source's size (`nil`: `originalCap`).
+    private static func decode(_ data: Data, longest: (_ width: Int, _ height: Int) -> Int?) -> CGImage? {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil), CGImageSourceGetCount(source) > 0,
               let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
               let width = properties[kCGImagePropertyPixelWidth] as? Int,
@@ -116,7 +171,7 @@ enum ArtworkDecoder {
         return CGImageSourceCreateThumbnailAtIndex(source, 0, [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceThumbnailMaxPixelSize: min(maxPixels ?? originalCap, originalCap),
+            kCGImageSourceThumbnailMaxPixelSize: min(longest(width, height) ?? originalCap, originalCap),
         ] as CFDictionary)
     }
 }

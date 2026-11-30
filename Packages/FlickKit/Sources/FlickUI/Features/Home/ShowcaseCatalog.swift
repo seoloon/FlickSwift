@@ -225,7 +225,7 @@ struct ShowcaseCatalog: Sendable {
     /// A missing file leaves that picture out; one already there is kept.
     func seed(_ cache: ImageCache) async {
         for ref in items.flatMap({ [$0.images.poster, $0.images.backdrop, $0.images.thumb] }).compactMap({ $0 }) {
-            guard await cache.get(cacheKey(ref, size: .original)) == nil,
+            guard cache.get(cacheKey(ref, size: .original)) == nil,
                   let data = artFiles(ref).lazy.compactMap({ try? Data(contentsOf: $0) }).first else { continue }
             for size in ImageSize.allCases { try? await cache.put(cacheKey(ref, size: size), data: data) }
         }

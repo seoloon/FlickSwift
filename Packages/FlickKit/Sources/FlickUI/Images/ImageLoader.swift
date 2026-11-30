@@ -16,7 +16,13 @@ public actor ImageLoader {
     private let cache: ImageCache
     private let catalog: Catalog
     private var http: HTTPClient
-    private var inflight: [String: Task<Data, any Error>] = [:]
+    /// A download in flight and who still waits for it.
+    private struct Flight {
+        var task: Task<Data, any Error>
+        var waiters: Set<Int>
+    }
+    private var inflight: [String: Flight] = [:]
+    private var nextWaiter = 0
     private var palettes: [ImageRef: Palette] = [:]
 
     public init(cache: ImageCache, catalog: Catalog, http: HTTPClient) {
@@ -32,10 +38,9 @@ public actor ImageLoader {
     /// per key at a time: the same picture asked twice at once is downloaded once.
     public func data(_ image: ImageRef, size: ImageSize) async throws -> Data {
         let key = cacheKey(image, size: size)
-        if let hit = await cache.get(key) { return hit }
-        if let running = inflight[key] { return try await running.value }
-        let task = Task { [cache, catalog, http] () throws -> Data in
-            if let hit = await cache.get(key) { return hit }
+        if let hit = cache.get(key) { return hit }
+        return try await join(key) { [cache, catalog, http] () async throws -> Data in
+            if let hit = cache.get(key) { return hit }
             let provider = try await catalog.provider(image.item.server)
             let url = try provider.imageURL(image, size: size)
             // A download's own picture (only the downloads' provider lives at `file:///`):
@@ -52,9 +57,36 @@ public actor ImageLoader {
             try? await cache.put(key, data: bytes)
             return bytes
         }
-        inflight[key] = task
-        defer { inflight[key] = nil }
-        return try await task.value
+    }
+
+    /// Waits for the download of `key`, started by `start` unless one is
+    /// already on its way. The last waiter to give up (a card scrolled away)
+    /// cancels it.
+    private func join(_ key: String, start: @escaping @Sendable () async throws -> Data) async throws -> Data {
+        nextWaiter += 1
+        let waiter = nextWaiter
+        let task: Task<Data, any Error>
+        if let running = inflight[key] {
+            task = running.task
+            inflight[key]?.waiters.insert(waiter)
+        } else {
+            task = Task { try await start() }
+            inflight[key] = Flight(task: task, waiters: [waiter])
+        }
+        defer { leave(key, waiter) }
+        return try await withTaskCancellationHandler {
+            try await task.value
+        } onCancel: {
+            Task { await self.leave(key, waiter) }
+        }
+    }
+
+    /// `waiter` stops waiting (done or cancelled; a second call is a no-op).
+    /// Nobody left: the download is cancelled (a no-op once it ended) and forgotten.
+    private func leave(_ key: String, _ waiter: Int) {
+        guard inflight[key]?.waiters.remove(waiter) != nil, let flight = inflight[key], flight.waiters.isEmpty else { return }
+        flight.task.cancel()
+        inflight[key] = nil
     }
 
     /// A profile's picture from its public URL (no credentials sent), cached
@@ -81,16 +113,12 @@ public actor ImageLoader {
     /// A picture from a public URL: no credentials, cached under `key`, one
     /// download per key at a time.
     private func fetchPublic(key: String, url: URL) async throws -> Data {
-        if let hit = await cache.get(key) { return hit }
-        if let running = inflight[key] { return try await running.value }
-        let task = Task { [cache, http] () throws -> Data in
+        if let hit = cache.get(key) { return hit }
+        return try await join(key) { [cache, http] () async throws -> Data in
             let (bytes, _) = try await http.data(for: URLRequest(url: url), limit: ImageLoader.maxBytes)
             try? await cache.put(key, data: bytes)
             return bytes
         }
-        inflight[key] = task
-        defer { inflight[key] = nil }
-        return try await task.value
     }
 
     /// The palette of an image's smallest rendition, memoised.

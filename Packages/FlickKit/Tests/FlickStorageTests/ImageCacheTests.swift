@@ -33,7 +33,7 @@ import FlickCore
             }
             try await group.waitForAll()
         }
-        let bytes = try #require(await cache.get(key))
+        let bytes = try #require(cache.get(key))
         let first = bytes[bytes.startIndex]
         #expect(bytes.allSatisfy { $0 == first }, "one writer's picture, whole")
         #expect(bytes.count == 64 * 1024 + Int(first))
@@ -50,9 +50,17 @@ import FlickCore
         }
         _ = try await cache.enforceLimit()
         #expect(await cache.sizeBytes() <= 2_000)
-        #expect(await cache.get(key(4)) != nil, "most recent kept")
-        #expect(await cache.get(key(0)) == nil, "oldest evicted")
+        #expect(cache.get(key(4)) != nil, "most recent kept")
+        #expect(cache.get(key(0)) == nil, "oldest evicted")
         try await cache.clear()
         #expect(await cache.sizeBytes() == 0)
+    }
+
+    @Test func writesKeepTheBudgetWithoutBeingAsked() async throws {
+        let cache = try ImageCache(directory: makeTempDir(), maxBytes: 10_000)
+        for i in 0..<ImageCache.trimEvery {
+            try await cache.put(String(format: "%064d", i), data: Data(count: 1_000))
+        }
+        #expect(await cache.sizeBytes() <= 10_000)
     }
 }

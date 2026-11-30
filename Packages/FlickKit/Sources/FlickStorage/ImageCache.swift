@@ -37,6 +37,8 @@ private func urlKey(_ prefix: String, _ url: URL) -> String {
 public actor ImageCache {
     /// How recent a file's LRU mark may be before a read refreshes it.
     private static let touchInterval: TimeInterval = 3600
+    /// Writes between two trims: the budget holds without a walk of the folder per picture.
+    static let trimEvery = 50
 
     private let directory: URL
     public var maxBytes: Int
@@ -56,12 +58,14 @@ public actor ImageCache {
         .storage(FlickCode.stoImageCache.tag("The picture cache could not be updated (\(error)). Check the disk space."))
     }
 
-    private func path(_ key: String) -> URL {
+    private nonisolated func path(_ key: String) -> URL {
         // Two-level fan-out keeps directories small.
         directory.appendingPathComponent(String(key.prefix(2)), isDirectory: true).appendingPathComponent(key)
     }
 
-    public func get(_ key: String) -> Data? {
+    /// Off the actor: reads never queue behind each other or behind a write
+    /// (a write replaces the file atomically).
+    public nonisolated func get(_ key: String) -> Data? {
         let url = path(key)
         guard let data = try? Data(contentsOf: url) else { return nil }
         // Touch for LRU, at most once per interval: eviction only needs a rough order.
@@ -86,6 +90,7 @@ public actor ImageCache {
             try? FileManager.default.removeItem(at: tmp)
             throw Self.fail(error)
         }
+        if counter % Self.trimEvery == 0 { _ = try? enforceLimit() }
     }
 
     private func files() -> [(url: URL, size: Int, modified: Date)] {

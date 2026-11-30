@@ -39,7 +39,7 @@ private func setup(url: String, headers: [String: String] = [:]) async throws ->
     #expect(try await loader.data(ref, size: .card) == Data([9, 9]))
     #expect(session.requests.count == 1)
     #expect(session.requests[0].value(forHTTPHeaderField: "X-Token") == "abc")
-    #expect(await cache.get(cacheKey(ref, size: .card)) == Data([9, 9]))
+    #expect(cache.get(cacheKey(ref, size: .card)) == Data([9, 9]))
 }
 
 @Test func loaderWithholdsAuthHeadersFromForeignHost() async throws {
@@ -69,7 +69,7 @@ private func setup(url: String, headers: [String: String] = [:]) async throws ->
     let (client, _) = HTTPClient.recordingStub { _ in (200, [:], big) }
     let loader = ImageLoader(cache: cache, catalog: catalog, http: client)
     await #expect(throws: FlickError.self) { _ = try await loader.data(ref, size: .card) }
-    #expect(await cache.get(cacheKey(ref, size: .card)) == nil, "never cached")
+    #expect(cache.get(cacheKey(ref, size: .card)) == nil, "never cached")
 
     let (declared, _) = HTTPClient.recordingStub { _ in (200, ["Content-Length": String(ImageLoader.maxBytes + 1)], Data([1])) }
     let early = ImageLoader(cache: cache, catalog: catalog, http: declared)
@@ -98,7 +98,7 @@ private func setup(url: String, headers: [String: String] = [:]) async throws ->
     #expect(try await loader.avatar(url) == Data([7, 7, 7]))
     #expect(session.requests.count == 1)
     #expect(session.requests[0].value(forHTTPHeaderField: "Authorization") == nil)
-    #expect(await cache.get(avatarCacheKey(url)) == Data([7, 7, 7]))
+    #expect(cache.get(avatarCacheKey(url)) == Data([7, 7, 7]))
 }
 
 @Test func tmdbPaletteLoadsTheW185PhotoOnceAndCachesItUnderTheTMDBKey() async throws {
@@ -112,7 +112,7 @@ private func setup(url: String, headers: [String: String] = [:]) async throws ->
     #expect(a == b && !a.colors.isEmpty)
     #expect(session.requests.map { $0.url?.absoluteString } == ["https://image.tmdb.org/t/p/w185/abc.jpg"])
     #expect(session.requests[0].value(forHTTPHeaderField: "Authorization") == nil)
-    #expect(await cache.get(tmdbCacheKey(URL(string: "https://image.tmdb.org/t/p/w185/abc.jpg")!)) == png)
+    #expect(cache.get(tmdbCacheKey(URL(string: "https://image.tmdb.org/t/p/w185/abc.jpg")!)) == png)
     await #expect(throws: FlickError.self) { _ = try await loader.tmdbPalette(path: "/../x.jpg") }
 }
 
@@ -132,5 +132,21 @@ private func setup(url: String, headers: [String: String] = [:]) async throws ->
     let ref = ImageRef(item: ItemRef(server: local.id, key: "1"), kind: .poster, tag: "poster")
     #expect(try await loader.data(ref, size: .large) == Data([4, 2]))
     #expect(session.requests.isEmpty)
-    #expect(await cache.get(cacheKey(ref, size: .large)) == nil, "not cached twice")
+    #expect(cache.get(cacheKey(ref, size: .large)) == nil, "not cached twice")
+}
+
+/// A card scrolled away gives its picture up: nobody else waiting, the download stops and is forgotten
+/// (the stub never answers, so a download left running would hold the waiter until the client's timeout).
+@Test func theLastWaiterGivingUpCancelsTheDownload() async throws {
+    let (catalog, _, ref) = try await setup(url: "http://fake.local/img")
+    let (client, session) = HTTPClient.recordingStub { _ in throw StubNoAnswer() }
+    let loader = ImageLoader(cache: try tempCache(), catalog: catalog, http: client)
+    let first = Task { try await loader.data(ref, size: .card) }
+    while session.requests.isEmpty { try await Task.sleep(for: .milliseconds(5)) }
+    first.cancel()
+    await #expect(throws: (any Error).self) { try await first.value }
+    let again = Task { try await loader.data(ref, size: .card) }
+    while session.requests.count < 2 { try await Task.sleep(for: .milliseconds(5)) }
+    again.cancel()
+    _ = try? await again.value
 }
