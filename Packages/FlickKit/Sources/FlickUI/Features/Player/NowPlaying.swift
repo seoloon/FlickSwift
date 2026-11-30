@@ -254,8 +254,13 @@ final class NowPlaying {
         guard watch == nil else { return }
         following = true
         watch = Task { [weak self] in
-            for await _ in Observations({ @MainActor [weak self] in self?.watched() }) {
+            var last: Watched?
+            for await watched in Observations({ @MainActor [weak self] in self?.watched() }) {
                 guard let self, self.following else { return }
+                // Every snapshot change wakes it (`ownsSession` reads the
+                // session): only a change of what it watches counts.
+                if let watched, watched == last { continue }
+                last = watched
                 self.refresh()
             }
         }
@@ -281,7 +286,8 @@ final class NowPlaying {
     // MARK: Following the player
 
     /// What the player shows that Now Playing depends on (read for the
-    /// observation; `refresh` reads it again).
+    /// observation; `refresh` reads it again). The whole-second position, not
+    /// the timeline: a jump still wakes it, a position report does not.
     private struct Watched: Equatable, Sendable {
         var owns: Bool
         var item: ItemRef?
@@ -299,7 +305,7 @@ final class NowPlaying {
         return Watched(
             owns: model.ownsSession && !model.displaced && !model.closed,
             item: model.item?.id, title: model.item?.title, phase: model.phase,
-            durationMs: model.timeline.durationMs, positionMs: model.shownPositionMs(),
+            durationMs: model.durationMs, positionMs: model.positionMs,
             preroll: model.intent.preroll != nil, next: model.next != nil, previous: model.previous != nil
         )
     }
@@ -341,7 +347,7 @@ final class NowPlaying {
         return NowPlayingInfo(
             title: item.map { $0.episode.flatMap(\.seriesTitle) ?? $0.title } ?? "",
             subtitle: item.flatMap(PlayerBottomBar.subtitle),
-            durationMs: model.timeline.durationMs.flatMap { $0 > 0 ? $0 : nil },
+            durationMs: model.durationMs.flatMap { $0 > 0 ? $0 : nil },
             elapsedMs: model.shownPositionMs(),
             rate: model.phase == .playing ? 1 : 0,
             artwork: artwork
@@ -359,7 +365,7 @@ final class NowPlaying {
         guard model.intent.preroll == nil else { return commands }
         if live {
             commands.formUnion([.skipForward, .skipBackward, .nextTrack, .previousTrack])
-            if (model.timeline.durationMs ?? 0) > 0 { commands.insert(.changePlaybackPosition) }
+            if (model.durationMs ?? 0) > 0 { commands.insert(.changePlaybackPosition) }
         }
         if model.next != nil { commands.insert(.nextTrack) }
         if model.previous != nil { commands.insert(.previousTrack) }

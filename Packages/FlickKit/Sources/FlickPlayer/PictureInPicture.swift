@@ -38,8 +38,9 @@ extension PlayerSession {
     /// Works `pictureInPictureRoute` out again when what it depends on
     /// changed (`PictureInPictureKey`): the decision of the title replayed
     /// for `.pictureInPicture`, on the tracks playing, as `switchPurpose`
-    /// would make it. Called on every change of the snapshot, the engine and
-    /// the current title; a position tick only compares the key.
+    /// would make it. Called on every change of the engine and the current
+    /// title, and of the snapshot's tracks, phase, title or decision (never
+    /// on a position tick, `PlayerSession.snapshot`).
     func refreshPictureInPictureRoute() {
         let resume = current == nil ? nil : resumeRequest()
         let key = PictureInPictureKey(

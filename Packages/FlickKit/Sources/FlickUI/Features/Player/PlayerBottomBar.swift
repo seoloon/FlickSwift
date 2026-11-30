@@ -81,14 +81,7 @@ struct PlayerBottomBar: View {
         }
     }
 
-    @ViewBuilder private var endsAt: some View {
-        if let duration = model.timeline.durationMs, duration > 0 {
-            Text(L("Ends at \(Format.endTime(leftMs: duration - model.positionMs))"))
-                .font(.flick(size: 13).monospacedDigit())
-                .foregroundStyle(.white.opacity(0.6))
-                .fixedSize()
-        }
-    }
+    private var endsAt: some View { EndsAt(model: model) }
 
     /// "S1 E2 · Title" for an episode, else the year.
     static func subtitle(_ item: MediaItem) -> String? {
@@ -110,17 +103,33 @@ struct PlayerBottomBar: View {
     /// Where the playhead is being taken: a drag, or a swipe's preview (tvOS).
     private var scrubTarget: Int? { model.scrubMs ?? model.scrub?.targetMs }
 
-    /// What the playhead moves to when not playing (a seek, a scrub, a pause).
+    /// What the playhead moves to (a seek, a scrub, a pause). While playing
+    /// the position is left out (it moves every second): `seeks` stands for it.
     private struct Glide: Equatable {
         var position: Int
+        var seeks: Int
         var scrub: Int?
         var phase: Phase
     }
 
+    private var glide: Glide {
+        Glide(position: model.phase == .playing ? -1 : model.positionMs, seeks: model.seeks, scrub: scrubTarget, phase: model.phase)
+    }
+
+    /// Display rate while the playhead glides or is dragged, and for a clip
+    /// under `smoothBelowMs` (a 250 ms step shows there); else 4 frames a
+    /// second, under half a point a step on a TV-wide bar.
+    private var frameInterval: Double? {
+        let short = model.durationMs.map { $0 > 0 && $0 < Self.smoothBelowMs } ?? false
+        return scrubTarget != nil || gliding || short ? nil : 0.25
+    }
+
+    private static let smoothBelowMs = 900_000
+
     private var timelineRow: some View {
-        TimelineView(.animation(minimumInterval: nil, paused: !ticking)) { context in
+        TimelineView(.animation(minimumInterval: frameInterval, paused: !ticking)) { context in
             let shown = model.shownPositionMs()
-            let duration = model.timeline.durationMs ?? 0
+            let duration = model.durationMs ?? 0
             let scrub = scrubTarget
             let animated = Motion.reduced(Motion.focus, intensity: intensity, reduceMotion: reduceMotion) != nil
             let fill = follower.step(towards: Double(scrub ?? shown), at: context.date, animated: animated)
@@ -135,7 +144,7 @@ struct PlayerBottomBar: View {
             .font(.flick(size: 12, weight: .medium).monospacedDigit())
             .foregroundStyle(.white.opacity(0.7))
         }
-        .onChange(of: Glide(position: model.positionMs, scrub: scrubTarget, phase: model.phase)) {
+        .onChange(of: glide) {
             gliding = true
             glides += 1
         }
@@ -178,10 +187,7 @@ struct PlayerBottomBar: View {
     /// the TV's own is the remote's; Volume Boost stays in the Audio tab).
     private var controls: some View {
         HStack(spacing: 16) {
-            VolumeControl(volume: model.snapshot?.volume ?? Double(app.settings.audio.volume), muted: model.snapshot?.muted ?? false,
-                          focus: focus, keys: $keys,
-                          setVolume: { model.poke(); model.setVolume($0) },
-                          setMuted: { model.poke(); model.setMuted($0) })
+            BarVolume(model: model, focus: focus, keys: $keys)
                 .frame(maxWidth: .infinity, alignment: .leading)
             TransportButtons(model: model, focus: focus)
             options
@@ -279,6 +285,38 @@ struct PlayerBottomBar: View {
             action()
         }
         .background(Circle().fill(.white.opacity(on ? 0.2 : 0)))
+    }
+}
+
+#if !os(tvOS)
+/// The bar's volume, its own view: only it follows the session's snapshot
+/// (a report every 250 ms), not the whole bar.
+private struct BarVolume: View {
+    let model: PlayerModel
+    var focus: FocusState<PlayerFocus?>.Binding
+    @Binding var keys: Bool
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        VolumeControl(volume: model.snapshot?.volume ?? Double(app.settings.audio.volume), muted: model.snapshot?.muted ?? false,
+                      focus: focus, keys: $keys,
+                      setVolume: { model.poke(); model.setVolume($0) },
+                      setMuted: { model.poke(); model.setMuted($0) })
+    }
+}
+#endif
+
+/// "Ends at": its own view, so only it follows the position (each second).
+private struct EndsAt: View {
+    let model: PlayerModel
+
+    var body: some View {
+        if let duration = model.durationMs, duration > 0 {
+            Text(L("Ends at \(Format.endTime(leftMs: duration - model.positionMs))"))
+                .font(.flick(size: 13).monospacedDigit())
+                .foregroundStyle(.white.opacity(0.6))
+                .fixedSize()
+        }
     }
 }
 

@@ -63,6 +63,9 @@ public final class MPVEngine: PlayerEngine {
     /// The roots mpv verifies HTTPS servers against (`nil`: the system's).
     private var trustAnchors: URL?
     private var running = true
+    /// The loaded title's picture height (`MPVOptions.limits`); `nil` when
+    /// unknown, interlaced (its deinterlacer needs frames in memory) or stopped.
+    private var videoHeight: Int?
 
     /// Starts a core rendering into a new `MPVMetalLayer`, with the init
     /// options (`MPVOptions.initOptions`) and the settings' base properties.
@@ -131,7 +134,9 @@ public final class MPVEngine: PlayerEngine {
         if let failure = worker.live.update({ $0.failure }) {
             throw .playback(FlickCode.plrInit.tag("The video engine failed to start (\(failure)). Restart Flick."))
         }
-        var props = MPVOptions.decision(load.decision, settings: load.settings, display: load.display, device: load.device)
+        let video = load.decision.videoStream.flatMap { i in load.source?.video.first { $0.index == i } }
+        videoHeight = video.flatMap { $0.interlaced ? nil : $0.height }
+        var props = MPVOptions.decision(load.decision, settings: load.settings, display: load.display, device: load.device, videoHeight: videoHeight)
         // Auth travels as HTTP headers, never in the URL (D6). A node array
         // avoids mpv's comma splitting (Jellyfin's header has commas).
         let headers = load.target.headers.sorted { $0.key < $1.key }.map { MPVNode.string("\($0.key): \($0.value)") }
@@ -188,7 +193,7 @@ public final class MPVEngine: PlayerEngine {
 
     public func apply(settings: Settings, playing: AudioOutputPlan?, pip: Bool) {
         guard running else { return }
-        let props = MPVOptions.runtime(settings, playing: playing, pip: pip)
+        let props = MPVOptions.runtime(settings, playing: playing, pip: pip, videoHeight: videoHeight)
         let worker = self.worker
         worker.queue.async { for (name, value) in props { worker.perform(.set(name, value)) } }
     }
@@ -239,6 +244,7 @@ public final class MPVEngine: PlayerEngine {
 
     public func stop() {
         guard running else { return }
+        videoHeight = nil
         worker.live.update {
             $0.loaded = false
             $0.position = nil

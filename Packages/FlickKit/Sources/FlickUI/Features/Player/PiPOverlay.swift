@@ -78,7 +78,7 @@ struct PiPOverlay: View {
     private var timeline: some View {
         TimelineView(.animation(minimumInterval: 0.25, paused: !visible || (model.phase != .playing && scrubMs == nil))) { _ in
             let shown = model.shownPositionMs()
-            let duration = model.timeline.durationMs ?? 0
+            let duration = model.durationMs ?? 0
             HStack(spacing: 8) {
                 Text(verbatim: Format.clock(ms: scrubMs ?? shown))
                 Timeline(

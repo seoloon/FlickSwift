@@ -175,7 +175,7 @@ struct PlayerInfoPanelTV: View {
                     }
                 }
             }
-            if let duration = model.timeline.durationMs, duration > 0 {
+            if let duration = model.durationMs, duration > 0 {
                 Text(L("Ends at \(Format.endTime(leftMs: duration - model.positionMs))"))
                     .font(.flick(size: 16).monospacedDigit())
                     .foregroundStyle(.white.opacity(0.6))

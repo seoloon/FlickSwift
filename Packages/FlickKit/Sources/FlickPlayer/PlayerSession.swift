@@ -27,7 +27,13 @@ import FlickCatalog
 @Observable
 public final class PlayerSession {
     public internal(set) var snapshot = PlayerSnapshot() {
-        didSet { refreshPictureInPictureRoute() }
+        didSet {
+            // Never on a position tick: of the snapshot the route reads the
+            // tracks and the decision (the start, the engine and the title
+            // refresh it themselves).
+            guard snapshot.tracks != oldValue.tracks || snapshot.phase != oldValue.phase || snapshot.item != oldValue.item || snapshot.decision != oldValue.decision else { return }
+            refreshPictureInPictureRoute()
+        }
     }
     /// The engine of the current (or last) title; its layer is the picture.
     public internal(set) var engine: (any PlayerEngine)? {
@@ -93,6 +99,9 @@ public final class PlayerSession {
     @ObservationIgnored public var onExternalPause: (@MainActor () -> Void)?
     /// Engine events handled so far, from any engine (tests wait on it).
     @ObservationIgnored var handledEvents = 0
+    /// The buffered end reported while playing, applied with the next
+    /// position: one snapshot change per report instead of two.
+    @ObservationIgnored var pendingBufferedMs: Int?
 
     /// `abilities`: what mpv can do here (default `MPVAbilities.current(os)`,
     /// D1). `catalog`: forgets each played item once its Stop report is sent
@@ -329,6 +338,7 @@ public final class PlayerSession {
         snapshot.positionMs = 0
         snapshot.durationMs = nil
         snapshot.bufferedMs = nil
+        pendingBufferedMs = nil
         snapshot.volume = Double(requested.audio.volume)
         snapshot.muted = false
         do throws(FlickError) {
@@ -357,6 +367,10 @@ public final class PlayerSession {
         let caps = await capabilityReport()
         try stillCurrent(mine)
         let profile = ClientProfiles.make(caps: caps, settings: settings)
+        // Independent of the offers: read while they are asked for. It never
+        // throws; an early throw below cancels it.
+        let item = request.item
+        async let language = OriginalLanguage.of(item, provider: provider)
         let info = try await Self.flick { try await provider.playbackInfo(request.item, profile: profile) }
         try stillCurrent(mine)
         let found: SourceOffer? =
@@ -365,7 +379,7 @@ public final class PlayerSession {
             throw .playback(FlickCode.playNoVersion.tag("The server returned no playable version of this title."))
         }
 
-        let originalLanguage = await OriginalLanguage.of(request.item, provider: provider)
+        let originalLanguage = await language
         try stillCurrent(mine)
         let context = EngineContext(choice: nativeFailure == nil ? settings.playback.playerEngine : .alwaysMPV, mpv: mpv, purpose: purpose)
         let input = DecisionInput(offer: offer, caps: caps, displayID: displayID, settings: settings, audio: request.audio, subtitle: request.subtitle, originalLanguage: originalLanguage, engine: context)

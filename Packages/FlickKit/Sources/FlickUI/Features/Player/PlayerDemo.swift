@@ -122,10 +122,10 @@ enum PlayerDemo {
         #endif
         if ProcessInfo.processInfo.arguments.contains("-FlickDemoPlayerPiP") { return await pictureInPictureTour(model) }
         guard page != nil || at != nil else { return }
-        for _ in 0..<600 where model.phase != .playing || model.timeline.durationMs == nil {
+        for _ in 0..<600 where model.phase != .playing || model.durationMs == nil {
             do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
         }
-        if let at, let duration = model.timeline.durationMs {
+        if let at, let duration = model.durationMs {
             model.seek(to: at < 0 ? duration + at * 1000 : at * 1000)
             log.info("demo seek: \(at) s")
         }

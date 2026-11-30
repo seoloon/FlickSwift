@@ -104,6 +104,30 @@ private let stereo = AudioOutputPlan.pcm(sourceChannels: 2, outputChannels: 2, d
         #expect(get(MPVOptions.base(s), "hwdec") == .string("no"))
     }
 
+    /// A source no taller than the limit has nothing to scale: zero-copy
+    /// decoding and no filter, per file and live alike. An unknown height
+    /// (or a taller one) keeps the limit.
+    @Test func displayLimitLeavesASourceAlreadyUnderIt() {
+        var s = Settings()
+        s.video.maxResolution = 1080
+        let d = decision(.sdr, stereo)
+        let under = [
+            MPVOptions.decision(d, settings: s, display: nil, device: nil, videoHeight: 1080),
+            MPVOptions.runtime(s, playing: stereo, pip: false, videoHeight: 720),
+            MPVOptions.runtime(s, playing: nil, pip: true, videoHeight: 1080),
+        ]
+        for p in under {
+            #expect(get(p, "hwdec") == .string("videotoolbox"))
+            #expect(get(p, "vf") == .string(""))
+        }
+        let scale = MPVNode.string("lavfi=[scale=w=-2:h='min(ih,1080)']")
+        for height in [nil, 0, 2160] as [Int?] {
+            let p = MPVOptions.decision(d, settings: s, display: nil, device: nil, videoHeight: height)
+            #expect(get(p, "hwdec") == .string("videotoolbox-copy"), "height \(String(describing: height))")
+            #expect(get(p, "vf") == scale)
+        }
+    }
+
     @Test func emptySubtitleFontUsesPlatformDefault() {
         let p = MPVOptions.base(Settings())
         #expect(get(p, "sub-font") == .string("Helvetica Neue"))

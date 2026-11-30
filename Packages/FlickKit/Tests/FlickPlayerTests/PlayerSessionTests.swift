@@ -281,6 +281,23 @@ private func has(_ d: PlaybackDecision?, _ code: String) -> Int {
         }
     }
 
+    /// The buffered end reported while playing rides on the next position
+    /// (one snapshot change per report); paused, no position comes, so it
+    /// shows at once, and a pause shows what was held.
+    @Test func bufferedWaitsForThePositionOnlyWhilePlaying() async throws {
+        let f = try Fixture()
+        try await f.play()
+        await f.start()
+        await f.emit(.position(ms: 1_000), .buffered(ms: 30_000))
+        #expect(f.session.snapshot.bufferedMs == nil, "held while playing")
+        await f.emit(.position(ms: 1_250))
+        #expect(f.session.snapshot.bufferedMs == 30_000)
+        await f.emit(.buffered(ms: 35_000), .paused(true))
+        #expect(f.session.snapshot.bufferedMs == 35_000)
+        await f.emit(.buffered(ms: 40_000))
+        #expect(f.session.snapshot.bufferedMs == 40_000, "paused: at once")
+    }
+
     /// A pause nobody asked for (PiP's button, headphones unplugged, an
     /// interruption) is told apart from a commanded one: a watch room
     /// treats it as the person's own pause.

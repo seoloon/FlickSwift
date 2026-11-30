@@ -84,7 +84,9 @@ final class VideoHostView: NSView {
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
 
     func show(_ new: CALayer?) {
-        guard let host = layer else { return }
+        // SwiftUI updates the view on every change of the screen around it:
+        // the same layer is already placed, and resizes come through `layout`.
+        guard let host = layer, new !== video else { return }
         swap(video, for: new, in: host)
         video = new
         relayout()
@@ -149,6 +151,8 @@ final class VideoHostView: UIView {
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
 
     func show(_ new: CALayer?) {
+        // As on macOS: the same layer is already placed, resizes come through `layoutSubviews`.
+        guard new !== video else { return }
         swap(video, for: new, in: layer)
         video = new
         setNeedsLayout()

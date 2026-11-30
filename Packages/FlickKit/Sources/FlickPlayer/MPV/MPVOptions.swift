@@ -113,18 +113,19 @@ public enum MPVOptions {
     // MARK: - Settings
 
     /// Properties that depend only on settings (applied at engine start and
-    /// whenever settings change while nothing plays).
-    public static func base(_ settings: Settings) -> PropertyList {
+    /// whenever settings change while nothing plays). `videoHeight`: the
+    /// playing title's (`hwdec`), so a change mid-playback keeps its decoder.
+    public static func base(_ settings: Settings, videoHeight: Int? = nil) -> PropertyList {
         let v = settings.video
         let sub = settings.subtitles
         var p: PropertyList = [
-            ("hwdec", .string(hwdec(settings))),
+            ("hwdec", .string(hwdec(settings, videoHeight: videoHeight))),
             ("tone-mapping", .string(v.toneMapping.mpvName)),
             ("hdr-compute-peak", .string(v.hdrPeakDetection ? "auto" : "no")),
             ("deinterlace", .string(deinterlace(v.deinterlace))),
             ("video-sync", .string(v.frameSync == .displayResample ? "display-resample" : "audio")),
             ("interpolation", .flag(v.interpolation && v.frameSync == .displayResample)),
-            ("vf", .string(displayFilter(v.maxResolution))),
+            ("vf", .string(displayFilter(v.maxResolution, videoHeight: videoHeight))),
             ("demuxer-max-bytes", .string("\(settings.network.bufferMib)MiB")),
             ("demuxer-max-back-bytes", .string("\(max(settings.network.bufferMib / 3, 16))MiB")),
             ("volume", .double(Double(settings.audio.volume))),
@@ -160,8 +161,8 @@ public enum MPVOptions {
     /// two of them: the volume (the listener's, set from the player; the
     /// settings value is where the next engine starts) and the audio filters,
     /// which follow the playing decision so a bitstream is never filtered.
-    public static func live(_ settings: Settings, playing: AudioOutputPlan) -> PropertyList {
-        base(settings)
+    public static func live(_ settings: Settings, playing: AudioOutputPlan, videoHeight: Int? = nil) -> PropertyList {
+        base(settings, videoHeight: videoHeight)
             .filter { $0.name != "volume" }
             .map { $0.name == "af" ? ($0.name, .string(audioFilter(for: playing, settings: settings))) : $0 }
     }
@@ -169,8 +170,8 @@ public enum MPVOptions {
     /// What `PlayerEngine.apply(settings:playing:pip:)` sets on mpv: `base`
     /// when nothing plays, `live` otherwise, with subtitles enlarged by
     /// `pipSubtitleScale` in Picture in Picture.
-    public static func runtime(_ settings: Settings, playing: AudioOutputPlan?, pip: Bool) -> PropertyList {
-        let props = playing.map { live(settings, playing: $0) } ?? base(settings)
+    public static func runtime(_ settings: Settings, playing: AudioOutputPlan?, pip: Bool, videoHeight: Int? = nil) -> PropertyList {
+        let props = playing.map { live(settings, playing: $0, videoHeight: videoHeight) } ?? base(settings, videoHeight: videoHeight)
         guard pip else { return props }
         return props.map { prop in
             if prop.name == "sub-scale", case .double(let v) = prop.value { (prop.name, .double(v * pipSubtitleScale)) } else { prop }
@@ -184,7 +185,8 @@ public enum MPVOptions {
     /// The display limit's pair (`hwdec`, `vf`) is repeated here so a file
     /// never opens with the `scale` filter on zero-copy VideoToolbox frames:
     /// mpv would drop the filter (spike) and show the picture full size.
-    public static func decision(_ decision: PlaybackDecision, settings: Settings, display: DisplayCapabilities?, device: AudioDevice?) -> PropertyList {
+    /// `videoHeight`: the source's, when known (`limits`).
+    public static func decision(_ decision: PlaybackDecision, settings: Settings, display: DisplayCapabilities?, device: AudioDevice?, videoHeight: Int? = nil) -> PropertyList {
         var p: PropertyList = []
 
         // Audio device and passthrough.
@@ -216,8 +218,8 @@ public enum MPVOptions {
         }
 
         // Display limit and its decoder (see above).
-        p.append(("hwdec", .string(hwdec(settings))))
-        p.append(("vf", .string(displayFilter(settings.video.maxResolution))))
+        p.append(("hwdec", .string(hwdec(settings, videoHeight: videoHeight))))
+        p.append(("vf", .string(displayFilter(settings.video.maxResolution, videoHeight: videoHeight))))
 
         // Colour pipeline.
         p.append(contentsOf: videoTarget(decision.video, display: display))
@@ -370,17 +372,26 @@ public enum MPVOptions {
     /// and then settle on VideoToolbox anyway (spike: `hwdec-current` =
     /// `videotoolbox`, `videotoolbox-copy`). mpv still falls back to the CPU
     /// when VideoToolbox refuses a stream, which `Reconcile.hwdec` reports.
-    static func hwdec(_ settings: Settings) -> String {
+    static func hwdec(_ settings: Settings, videoHeight: Int? = nil) -> String {
         switch settings.video.hardwareDecoding {
         case .off: "no"
-        case .auto: settings.video.maxResolution >= 2160 ? "videotoolbox" : "videotoolbox-copy"
+        case .auto: limits(settings.video.maxResolution, videoHeight: videoHeight) ? "videotoolbox-copy" : "videotoolbox"
         }
     }
 
     /// Client-side display limit: a picture taller than `maxHeight` is scaled
-    /// down before it reaches the GPU. Empty (no filter) at the top setting.
-    static func displayFilter(_ maxHeight: Int) -> String {
-        maxHeight >= 2160 ? "" : "lavfi=[scale=w=-2:h='min(ih,\(maxHeight))']"
+    /// down before it reaches the GPU. Empty (no filter) when it does not apply.
+    static func displayFilter(_ maxHeight: Int, videoHeight: Int? = nil) -> String {
+        limits(maxHeight, videoHeight: videoHeight) ? "lavfi=[scale=w=-2:h='min(ih,\(maxHeight))']" : ""
+    }
+
+    /// The display limit has something to do: below the top setting, unless
+    /// the source (`videoHeight`, when known) is no taller than it, where the
+    /// filter would only copy the frames back unchanged.
+    static func limits(_ maxHeight: Int, videoHeight: Int?) -> Bool {
+        guard maxHeight < 2160 else { return false }
+        guard let videoHeight, videoHeight > 0 else { return true }
+        return videoHeight > maxHeight
     }
 
     static func subtitleFont(_ family: String) -> String {

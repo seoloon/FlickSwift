@@ -37,7 +37,14 @@ extension PlayerSession {
         case .position(let ms):
             // After an error the last known position stands (Stop report, resume).
             guard snapshot.phase != .error else { return }
-            snapshot.positionMs = ms
+            // One snapshot change for the position and the buffered end it carries.
+            var next = snapshot
+            next.positionMs = ms
+            if let buffered = pendingBufferedMs {
+                next.bufferedMs = buffered
+                pendingBufferedMs = nil
+            }
+            snapshot = next
             if s.started && snapshot.phase == .playing && now() - s.lastReport >= .seconds(max(s.settings.playback.reportIntervalSecs, 5)) {
                 s.lastReport = now()
                 report(s, .progress, .playing, snapshot.positionMs, snapshot.durationMs)
@@ -45,7 +52,14 @@ extension PlayerSession {
         case .duration(let ms):
             snapshot.durationMs = ms
         case .buffered(let ms):
-            snapshot.bufferedMs = ms
+            // While playing a position follows within 250 ms and carries it;
+            // paused or stalled, no position comes, so it shows at once.
+            if snapshot.phase == .playing {
+                pendingBufferedMs = ms
+            } else {
+                pendingBufferedMs = nil
+                snapshot.bufferedMs = ms
+            }
         case .volume, .muted:
             break
         case .paused(let paused):
@@ -53,9 +67,11 @@ extension PlayerSession {
             let asked = pauseAsked == paused
             pauseAsked = nil
             phaseChanged(pause: true, paused, s)
+            applyPendingBuffered()
             if paused, wasPlaying, s.started, !asked { onExternalPause?() }
         case .buffering(let buffering):
             phaseChanged(pause: false, buffering, s)
+            applyPendingBuffered()
         case .endReached:
             snapshot.phase = .ended
             current = nil
@@ -134,6 +150,13 @@ extension PlayerSession {
         case .shutdown:
             break
         }
+    }
+
+    /// The buffered end held back while playing (`pendingBufferedMs`), now.
+    func applyPendingBuffered() {
+        guard let ms = pendingBufferedMs else { return }
+        pendingBufferedMs = nil
+        snapshot.bufferedMs = ms
     }
 
     /// `pause` / `paused-for-cache`: the phase, and a progress report at once

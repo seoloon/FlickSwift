@@ -13,8 +13,9 @@ final class SpringFollower {
     private var last: Date?
 
     /// Frames further apart than this (the controls were hidden, the
-    /// timeline paused, the app was away) jump instead of animating.
-    static let maxGap = 0.1
+    /// timeline paused, the app was away) jump instead of animating. Above
+    /// the bar's 250 ms frames while playing, so a seek then still glides.
+    static let maxGap = 0.3
 
     /// The value at `date`, moving towards `target`. `animated: false`
     /// (Reduce Motion, *Animations = 0*) jumps, as does the first frame

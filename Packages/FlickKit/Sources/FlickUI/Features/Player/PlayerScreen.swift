@@ -530,7 +530,7 @@ private struct PlayerTouch: View {
     private func land(_ seek: TapSeek) {
         pending = nil
         let from = model.shownPositionMs()
-        let to = seek.target(fromMs: from, durationMs: model.timeline.durationMs)
+        let to = seek.target(fromMs: from, durationMs: model.durationMs)
         if to != from { model.seek(by: to - from) }
     }
 }

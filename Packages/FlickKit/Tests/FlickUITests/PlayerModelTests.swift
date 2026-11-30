@@ -986,6 +986,31 @@ import AppKit
         #expect(f.model.positionMs == 1_800_000, "within the title")
     }
 
+    /// What the bar reads instead of the timeline: `durationMs` changes with
+    /// the duration only, `seeks` (the playhead glides) with a seek here or a
+    /// jump the engine reports (a room's seek), never with playback.
+    @Test func durationAndSeeksMoveOnlyWithTheirOwnCause() async throws {
+        let f = try fixture()
+        await started(f)
+        await play(f, at: 100_000)
+        #expect(f.model.durationMs == 1_800_000)
+        let seeks = f.model.seeks
+        for step in 1...4 {
+            f.clock.advance(by: .milliseconds(250))
+            f.engine.emit(.position(ms: 100_000 + step * 250))
+        }
+        await until("reports") { f.model.positionMs == 101_000 }
+        #expect(f.model.seeks == seeks, "playing is no seek")
+        f.model.seek(by: PlaybackFlow.seekStepMs)
+        #expect(f.model.seeks == seeks + 1)
+        f.engine.emit(.position(ms: 600_000))
+        await until("the engine's jump") { f.model.positionMs == 600_000 }
+        #expect(f.model.seeks == seeks + 2)
+        f.engine.emit(.duration(ms: 1_900_000))
+        await until("new duration") { f.model.durationMs == 1_900_000 }
+        #expect(f.model.seeks == seeks + 2)
+    }
+
     // MARK: Window (handoff, full screen)
 
     /// M4: the Skip button goes with the error screen ("Playback stopped").

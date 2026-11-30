@@ -90,9 +90,16 @@ final class PlayerModel {
     /// The first frame played: the artwork placeholder goes.
     private(set) var started = false
     /// The interpolated position, for the timeline (`shownPositionMs`).
+    /// Changes with every engine report: only `TimelineView` closures read it.
     private(set) var timeline = PlaybackClock()
+    /// `timeline.durationMs`, written only when it changes: views read this
+    /// one, so they do not follow every report.
+    private(set) var durationMs: Int?
     /// The position the flow works on, in whole seconds (the desktop's `useSecond`).
     private(set) var positionMs = 0
+    /// Bumped by every seek, and by a jump the engine reports (a room's seek):
+    /// the playhead glides to it while playing (`PlayerBottomBar`).
+    private(set) var seeks = 0
     /// The player was left; the screen closes.
     private(set) var closed = false { didSet { refreshAwake() } }
     /// Another window took the session over (D8): this title was stopped
@@ -274,7 +281,7 @@ final class PlayerModel {
     /// Not while casting: the receiver plays to the end, then the next
     /// episode goes to it (the desktop's `!cast.active`).
     var showsNextUp: Bool {
-        casting == nil && PlaybackFlow.showsNextUp(positionMs: positionMs, durationMs: timeline.durationMs, markers: markers, hasNext: next != nil, dismissed: nextDismissed, settings: app.settings)
+        casting == nil && PlaybackFlow.showsNextUp(positionMs: positionMs, durationMs: durationMs, markers: markers, hasNext: next != nil, dismissed: nextDismissed, settings: app.settings)
     }
 
     /// The Up Next card gives way to a Skip button; none in Picture in Picture.
@@ -326,6 +333,11 @@ final class PlayerModel {
         commitProgress()
         generation += 1
         cancelTitleTasks()
+        // Only before the session is asked: once it is, `session.stop()` ends
+        // the start as today (a cancelled request would surface its own
+        // error, which a watch room would hear instead). Never in a room: a
+        // cancelled `routePlay` would leave the room unaware of the abandoned title.
+        if !listening && !app.watch.inRoom { playTask?.cancel() }
         hideTask?.cancel()
         watch?.cancel()
         pip.close()
@@ -374,6 +386,7 @@ final class PlayerModel {
     func seek(to ms: Int) {
         timeline.seek(to: ms, now: now())
         positionMs = Self.second(timeline.basePos)
+        seeks += 1
         send(.seekAbsolute(ms: ms))
         evaluate()
     }
@@ -382,6 +395,7 @@ final class PlayerModel {
     func seek(by deltaMs: Int) {
         timeline.seek(to: shownPositionMs() + deltaMs, now: now())
         positionMs = Self.second(timeline.basePos)
+        seeks += 1
         send(.seekRelative(ms: deltaMs))
         evaluate()
     }
@@ -422,7 +436,7 @@ final class PlayerModel {
 
     /// A swipe starts from the position shown; nothing without a duration.
     func beginScrub() {
-        guard timeline.durationMs != nil else { return }
+        guard durationMs != nil else { return }
         let at = shownPositionMs()
         scrub = Scrub(originMs: at, targetMs: at)
         poke()
@@ -431,7 +445,7 @@ final class PlayerModel {
     /// `dx`: the finger's move across the surface, −2…2 for its whole width.
     func moveScrub(dx: Double) {
         guard let scrub else { return }
-        self.scrub = scrub.moved(byFraction: dx / 2, durationMs: timeline.durationMs)
+        self.scrub = scrub.moved(byFraction: dx / 2, durationMs: durationMs)
         poke()
     }
 
@@ -837,6 +851,7 @@ final class PlayerModel {
         phase = .loading
         started = false
         timeline = PlaybackClock()
+        durationMs = nil
         positionMs = 0
         countdown = nil
         nextDismissed = false
@@ -892,7 +907,7 @@ final class PlayerModel {
         let position = lastPositionMs ?? positionMs
         // From where Up Next starts (credits, or 30 s before the end), the
         // title counts as watched, next episode or not (R-T13-1).
-        let watched = phase == .ended || PlaybackFlow.nextUpStart(durationMs: timeline.durationMs, markers: markers).map { position >= $0 } == true
+        let watched = phase == .ended || PlaybackFlow.nextUpStart(durationMs: durationMs, markers: markers).map { position >= $0 } == true
         let patch = watched ? FlagOverride(played: true, positionMs: 0) : FlagOverride(positionMs: position)
         app.commitPlayback(patch, of: intent.item, since: askedAt, epoch: profileEpoch)
     }
@@ -948,7 +963,12 @@ final class PlayerModel {
         let applied = Applied(position: snapshot.positionMs, phase: snapshot.phase, duration: snapshot.durationMs)
         if applied != lastApplied {
             lastApplied = applied
-            timeline.apply(state: snapshot, now: now())
+            let at = now()
+            let shown = timeline.position(now: at)
+            timeline.apply(state: snapshot, now: at)
+            // Further than the timeline ever runs ahead: a seek made elsewhere.
+            if abs(timeline.basePos - shown) > PlaybackClock.maxAheadMs { seeks += 1 }
+            if timeline.durationMs != durationMs { durationMs = timeline.durationMs }
         }
         if snapshot.phase != phase {
             phase = snapshot.phase
