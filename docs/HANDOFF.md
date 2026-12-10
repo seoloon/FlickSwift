@@ -15,6 +15,20 @@
 
 > **Mac : commencer par `docs/MAC-START-HERE.md`** (ordre de travail, règles, ce qu'il faut demander à l'auteur).
 
+## 0.00000 Mac, 2026-12-10 : deux bugs de la build 9 corrigés, TestFlight 0.1.0 (10)
+
+- **R31, tvOS** : la télécommande mourait dans le lecteur après un Skip Intro expiré ou Up Next. tvOS ne donne pas le focus à la barre cachée (`opacity(0)`), donc les commandes s'affichent d'abord. 4 tests d'interface nouveaux, qui demandent `TEST_RUNNER_FLICK_UITEST_LONG_MEDIA` (un film long).
+- **R32, toutes plateformes** : les épisodes d'une série tournaient sans fin (état non observé dans `DetailModel`).
+- Détail et vérifications : `MAC-CHECKLIST.md` R31 et R32.
+- **TestFlight 0.1.0 (10)** envoyé avec le feu vert de l'auteur (`scripts/release.sh 10`), tag `v0.1.0-b10`. Prochain envoi : build 11.
+- Déjà cassés avant ces correctifs (vérifié sur `main` propre), pas touchés :
+  - `FrameModeTests.startInFlickFrameWaitsForTheWindowUnderTheLaunchIntro` (paquet) ;
+  - `testSettingsSidebarReachesEveryControl` (tvOS : « gauche » depuis le dernier réglage de Playback arrive sur « Player engine », pas « Playback »).
+
+  Les tests live Jellyfin échouent aussi, parce que le serveur refuse les identifiants de `.env.local`.
+- Suite tvOS finale : 31 sur 33. Les deux échecs sont le défaut ci-dessus et `testTransportIsReachableFromTheTimeline`, une lecture de focus instable : il passe dans les deux autres lancements.
+- Les lectures de focus de XCUITest dans le lecteur sont instables sous charge (« (nothing) » alors que l'app a le focus). Les nouveaux tests vérifient donc le comportement : la pause prend, « bas » ouvre Info.
+
 ## 0.0000 Fin de la nuit du 2026-11-29 : le guide pour l'auteur, captures de la vitrine (en partie)
 
 - **`docs/GUIDE.md`** : comment lancer, tester, compiler et envoyer chez Apple, pas à pas, pour l'auteur seul. **`scripts/release.sh <build> [version]`** envoie une build sur TestFlight en une commande. Il vérifie tout, change le numéro, archive, exporte, demande confirmation, envoie, pose le tag `v<version>-b<build>` et pousse. Ses identifiants viennent de `AppleDev/upload.env` (local, ignoré par Git). **`scripts/run.sh <plateforme> [réglages de démo…]`** passe maintenant les réglages à l'app ; `SIM="…"` choisit le simulateur.
