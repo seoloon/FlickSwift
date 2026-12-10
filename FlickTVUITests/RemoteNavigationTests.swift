@@ -603,6 +603,72 @@ final class RemoteNavigationTests: XCTestCase {
         XCTAssertTrue(app.buttons["Info"].waitForExistence(timeout: 5), "down comes back to the timeline, then opens the panel (focus on \(focusedLabel))")
     }
 
+    /// A long title playing, nothing touched until the controls hide: the
+    /// remote still drives the player. Play / Pause pauses, then down opens
+    /// the info panel (the bug of TestFlight 0.1.0 (8) and (9)).
+    func testRemoteStillWorksAfterTheControlsHide() throws {
+        let media = try XCTUnwrap(ProcessInfo.processInfo.environment["FLICK_UITEST_LONG_MEDIA"], "TEST_RUNNER_FLICK_UITEST_LONG_MEDIA=<a film of several minutes>")
+        launch("-FlickDemoPlayer", media)
+        XCTAssertTrue(app.descendants(matching: .any)["Position"].waitForExistence(timeout: 20), "the player opens")
+        // The controls hide 3.5 s into playback.
+        sleep(8)
+        let before = focusedLabel
+        assertRemoteDrivesThePlayer(focusBefore: before)
+    }
+
+    /// An episode playing, nothing touched: Skip Intro comes at 2 s with the
+    /// controls hidden, takes the remote, and goes at 14 s. The remote still
+    /// drives the player afterwards.
+    func testRemoteStillWorksAfterSkipIntroGoes() throws {
+        let media = try XCTUnwrap(ProcessInfo.processInfo.environment["FLICK_UITEST_LONG_MEDIA"], "TEST_RUNNER_FLICK_UITEST_LONG_MEDIA=<a film of several minutes>")
+        launch("-FlickDemoPlayer", media, "-FlickDemoPlayerSeries")
+        XCTAssertTrue(app.descendants(matching: .any)["Position"].waitForExistence(timeout: 20), "the player opens")
+        let skip = app.buttons["Skip Intro"]
+        XCTAssertTrue(skip.waitForExistence(timeout: 10), "Skip Intro comes")
+        XCTAssertTrue(skip.waitForNonExistence(timeout: 20), "Skip Intro goes by itself")
+        sleep(2)
+        let before = focusedLabel
+        assertRemoteDrivesThePlayer(focusBefore: before)
+    }
+
+    /// Skip Intro pressed: the remote still drives the player.
+    func testRemoteStillWorksAfterSkipIntroIsPressed() throws {
+        let media = try XCTUnwrap(ProcessInfo.processInfo.environment["FLICK_UITEST_LONG_MEDIA"], "TEST_RUNNER_FLICK_UITEST_LONG_MEDIA=<a film of several minutes>")
+        launch("-FlickDemoPlayer", media, "-FlickDemoPlayerSeries")
+        let skip = app.buttons["Skip Intro"]
+        XCTAssertTrue(skip.waitForExistence(timeout: 30), "Skip Intro comes")
+        sleep(5)
+        press(.select)
+        XCTAssertTrue(skip.waitForNonExistence(timeout: 5), "Skip Intro skips")
+        sleep(6)
+        let before = focusedLabel
+        assertRemoteDrivesThePlayer(focusBefore: before)
+    }
+
+    /// Up Next comes near the end with the controls hidden and takes the
+    /// remote: Play / Pause still pauses (the demo's card shows a few seconds
+    /// before the file ends, so the clock is stopped first). View Credits then
+    /// dismisses it, and the remote still drives the player.
+    func testRemoteStillWorksAroundUpNext() throws {
+        let media = try XCTUnwrap(ProcessInfo.processInfo.environment["FLICK_UITEST_LONG_MEDIA"], "TEST_RUNNER_FLICK_UITEST_LONG_MEDIA=<a film of several minutes>")
+        launch("-FlickDemoPlayer", media, "-FlickDemoPlayerSeries", "-FlickDemoPlayerAt", "-45")
+        let next = app.buttons["Next Episode"]
+        XCTAssertTrue(next.waitForExistence(timeout: 40), "Up Next comes")
+        press(.playPause)
+        XCTAssertTrue(app.buttons["Play"].waitForExistence(timeout: 5), "Play / Pause pauses under Up Next (focus on \(focusedLabel))")
+        for _ in 0..<4 where focusedLabel != "View Credits" { press(.right) }
+        XCTAssertEqual(focusedLabel, "View Credits", "right reaches View Credits")
+        press(.select)
+        XCTAssertTrue(next.waitForNonExistence(timeout: 5), "View Credits dismisses Up Next")
+        press(.playPause)
+        XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 5), "Play / Pause plays again (focus on \(focusedLabel))")
+        press(.playPause)
+        XCTAssertTrue(app.buttons["Play"].waitForExistence(timeout: 5), "and pauses (focus on \(focusedLabel))")
+        press(.down)
+        press(.down)
+        XCTAssertTrue(app.buttons["Info"].waitForExistence(timeout: 5), "down opens the info panel (focus on \(focusedLabel))")
+    }
+
     /// A library's grid: up from a card on the right of the first row, past
     /// the end of the sort and filter strips, reaches them.
     func testLibraryGridControlsAreReachableFromAnyCard() {
@@ -788,6 +854,17 @@ final class RemoteNavigationTests: XCTestCase {
             trail.append(focusedLabel)
         }
         return trail
+    }
+
+    /// What the remote does, not what XCUITest reads as focused (under load it
+    /// may read nothing while the player has its keys): Play / Pause pauses (the
+    /// transport then offers Play), and down from the timeline opens the info panel.
+    private func assertRemoteDrivesThePlayer(focusBefore: String, file: StaticString = #filePath, line: UInt = #line) {
+        press(.playPause)
+        XCTAssertTrue(app.buttons["Play"].waitForExistence(timeout: 5), "Play / Pause pauses (focus was \(focusBefore), now \(focusedLabel))", file: file, line: line)
+        press(.down)
+        press(.down)
+        XCTAssertTrue(app.buttons["Info"].waitForExistence(timeout: 5), "down opens the info panel (focus on \(focusedLabel))", file: file, line: line)
     }
 
     private func launch(_ arguments: String...) {

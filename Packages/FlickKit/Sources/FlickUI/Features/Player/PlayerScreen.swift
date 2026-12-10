@@ -290,10 +290,17 @@ private struct PlayerContent: View {
             Color.clear
             if model.nextUpVisible, let next = model.next {
                 NextUpCard(next: next, countdown: model.countdown, total: model.countdownTotal, focus: $focus, held: model.panelOpen,
+                           showControls: { model.poke() },
                            onPlay: { model.playNext() },
                            onDismiss: {
+                               // The controls show first: a hidden bar cannot take the remote (`TakesRemoteFocus`).
+                               model.poke()
                                model.dismissNextUp()
                                focus = .timeline
+                               Task { @MainActor in
+                                   await Task.yield()
+                                   focus = .timeline
+                               }
                            })
                     .transition(.opacity.combined(with: .offset(x: 40)))
             }
