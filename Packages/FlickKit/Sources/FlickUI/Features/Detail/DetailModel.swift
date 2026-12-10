@@ -29,8 +29,11 @@ final class DetailModel {
     /// The season the person picked; until then the next one to watch.
     var selectedSeason: ItemRef?
 
-    @ObservationIgnored private var episodesBySeason: [ItemRef: [MediaItem]] = [:]
-    @ObservationIgnored private var failedSeasons: Set<ItemRef> = []
+    /// Observed: the episodes row reads them through `episodes(season:)` and
+    /// `episodesFailed(season:)`, and nothing else tells it they arrived (it
+    /// span forever on a page loaded from a server).
+    private var episodesBySeason: [ItemRef: [MediaItem]] = [:]
+    private var failedSeasons: Set<ItemRef> = []
     @ObservationIgnored private var inFlight: Set<ItemFlag> = []
     @ObservationIgnored private var loadingSeasons: Set<ItemRef> = []
     /// What the server has: the latest copy read (as the person last left

@@ -174,6 +174,33 @@ import FlickTestSupport
         #expect(f.model.episodes(season: open)?.first?.user.positionMs == 600_000, "read again, not kept from the first load")
     }
 
+    /// The episodes row reads `episodes(season:)` and `episodesFailed(season:)`:
+    /// their arrival must redraw it, else it spins forever (all platforms, Jellyfin).
+    @Test func episodesArrivingOrFailingRedrawTheRow() async throws {
+        let server = FakeProvider.makeDescriptor(name: "home")
+        let s1 = MediaItem(id: ItemRef(server: server.id, key: "s1"), kind: .season, title: "Season 1", user: UserState(unplayedCount: 3))
+        let f = try await fixture(item: { MediaItem(id: $0, kind: .series, title: "Severance") }, children: [s1], descriptor: server)
+        await f.model.load()
+        let open = try #require(f.model.currentSeason)
+        let model = f.model
+
+        /// Whether `change` is seen by a view that read the row's two answers.
+        func observed(_ change: () async -> Void) async -> Bool {
+            let told = Box()
+            withObservationTracking {
+                _ = model.episodes(season: open)
+                _ = model.episodesFailed(season: open)
+            } onChange: { MainActor.assumeIsolated { told.states.append(FlagOverride()) } }
+            await change()
+            return !told.states.isEmpty
+        }
+
+        #expect(await observed { await model.loadEpisodes(force: true) }, "episodes arriving redraw the row")
+        f.provider.error = .network("down")
+        #expect(await observed { await model.loadEpisodes(force: true) }, "a failure redraws the row (Try again)")
+        #expect(model.episodesFailed(season: open))
+    }
+
     @Test func similarTitlesFailingDoesNotBreakThePage() async throws {
         // The provider has no `similar`: the page still shows.
         let f = try await fixture { Self.movie($0) }
