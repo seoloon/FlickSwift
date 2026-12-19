@@ -15,6 +15,14 @@
 
 > **Mac : commencer par `docs/MAC-START-HERE.md`** (ordre de travail, règles, ce qu'il faut demander à l'auteur).
 
+## 0.000000 Mac, 2026-12-19 : boutons Audio / Sous-titres, fluidité du Mac (non envoyé)
+
+- **Lecteur** : deux boutons (Audio, Sous-titres) à côté de la roue ouvrent directement leur page (`PlayerModel.toggleTracks`) ; sur tvOS, l'onglet du panneau d'infos. Le menu défile quand il dépasse la place au-dessus de la barre (iPhone, plusieurs pistes).
+- **Défilement saccadé** : causé par une surface de verre sur chaque carte (badge serveur, même invisible, et coche « vu ») et par le flou des lumières du fond. Mesuré sur M1 (Home de la vitrine, défilement automatique) : 145 images lentes sur 430 avant, 22 sur 575 après ; processeur 80 % → 35 %. **Règle : pas de `flickGlass` sur un élément répété dans une liste.**
+- **Normal ↔ Flick Frame** : l'entrée rejouait l'animation de lancement (2,85 s) en plus du plein écran (≈ 0,95 s, système). Elle est remplacée par un simple fondu (`IntroController.brief`) ; l'animation reste au démarrage.
+- Au repos : 0 % de processeur, 130 Mo. Rien d'autre n'a été changé pour l'optimisation.
+- Toujours cassé avant ces changements : `FrameModeTests.startInFlickFrameWaitsForTheWindowUnderTheLaunchIntro`.
+
 ## 0.00000 Mac, 2026-12-10 : deux bugs de la build 9 corrigés, TestFlight 0.1.0 (10)
 
 - **R31, tvOS** : la télécommande mourait dans le lecteur après un Skip Intro expiré ou Up Next. tvOS ne donne pas le focus à la barre cachée (`opacity(0)`), donc les commandes s'affichent d'abord. 4 tests d'interface nouveaux, qui demandent `TEST_RUNNER_FLICK_UITEST_LONG_MEDIA` (un film long).

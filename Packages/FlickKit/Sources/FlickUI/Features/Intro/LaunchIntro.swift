@@ -36,7 +36,7 @@ struct LaunchIntro: View {
     private var cover: some View {
         Theme.background
             .overlay {
-                if let start { FlickIntroView(start: start) }
+                if let start, !app.intro.brief { FlickIntroView(start: start) }
             }
             .ignoresSafeArea()
             // Not skippable: every tap and click lands here, not on the app below.
@@ -52,7 +52,9 @@ struct LaunchIntro: View {
             }
             .task(id: start) {
                 guard start != nil else { return }
-                do { try await Task.sleep(for: .seconds(Double(IntroTimeline.frames) / IntroTimeline.fps)) } catch { return }
+                if !app.intro.brief {
+                    do { try await Task.sleep(for: .seconds(Double(IntroTimeline.frames) / IntroTimeline.fps)) } catch { return }
+                }
                 withAnimation(Self.fade) { leaving = true } completion: { onDone() }
             }
     }

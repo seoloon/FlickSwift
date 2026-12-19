@@ -272,7 +272,8 @@ private struct PaletteLight: View {
     }
 
     /// A 3×3 mesh lit in the middle and clear on every edge: a soft blob
-    /// that reaches nothing at its frame (the gradient's 70 %).
+    /// that reaches nothing at its frame (the gradient's 70 %). No blur on
+    /// top: the mesh is soft already, and the blur was paid at every frame.
     private struct Light: View {
         var color: Color
         var body: some View {
@@ -282,7 +283,6 @@ private struct PaletteLight: View {
                 colors: [.clear, .clear, .clear, .clear, color, .clear, .clear, .clear, .clear],
                 smoothsColors: true
             )
-            .blur(radius: 24)
         }
     }
 }

@@ -49,6 +49,22 @@ final class PlayerModel {
     }
     /// The player menu's page; Back or Left on another page returns to the root.
     var menuPage: PlayerMenu.Page = .root
+    /// The bar's Audio and Subtitles buttons: straight to their page, in the
+    /// menu or (tvOS) the info panel. The same button again closes it.
+    func toggleTracks(_ page: PlayerMenu.Page) {
+        #if os(tvOS)
+        infoPanelOpen = true
+        menuPage = page
+        #else
+        if menuOpen && menuPage == page {
+            menuOpen = false
+        } else {
+            episodesOpen = false
+            menuOpen = true
+            menuPage = page
+        }
+        #endif
+    }
     var episodesOpen = false {
         didSet {
             if episodesOpen { roomPanel = nil }

@@ -254,6 +254,18 @@ import AppKit
 
     // MARK: Markers
 
+    #if !os(tvOS)
+    @Test func theTrackButtonsOpenTheirPageAndCloseIt() throws {
+        let f = try fixture()
+        f.model.toggleTracks(.audio)
+        #expect(f.model.menuOpen && f.model.menuPage == .audio)
+        f.model.toggleTracks(.subtitles)
+        #expect(f.model.menuOpen && f.model.menuPage == .subtitles)
+        f.model.toggleTracks(.subtitles)
+        #expect(!f.model.menuOpen)
+    }
+    #endif
+
     @Test func autoSkipSeeksToTheMarkerEnd() async throws {
         let intro = Marker(kind: .intro, startMs: 10_000, endMs: 40_000)
         let f = try fixture(markers: [intro]) { $0.playback.skipIntro = .auto }

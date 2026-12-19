@@ -10,12 +10,17 @@ final class IntroController {
     private(set) var run = 0
     /// While held, the intro only covers the window (plain background) and waits.
     private(set) var held = false
+    /// The run asked for only covers and fades: a change of mode is something
+    /// the person does often, and the whole animation made it feel slow.
+    private(set) var brief = false
     /// An intro has finished in some window: a window opened later (⌘N, a
     /// new iPad window, a rebuilt scene) does not replay the launch's.
     private(set) var launchPlayed = false
 
     /// `held`: cover the window now, start the animation on `release()`.
-    func play(held: Bool = false) {
+    /// `brief`: no animation, just the cover and its fade.
+    func play(held: Bool = false, brief: Bool = false) {
+        self.brief = brief
         run += 1
         self.held = held
     }

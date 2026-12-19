@@ -215,14 +215,18 @@ struct PlayerBottomBar: View {
                 // Back from the panel lands here (`PlayerKeyResult.focusEpisodes`).
                 .focused(focus, equals: .episodes)
             }
+            trackButton(.audio, icon: "waveform")
+            trackButton(.subtitles, icon: "captions.bubble")
             #if os(tvOS)
             // No menu on tvOS: its pages are the info panel's tabs.
             toggle(icon: "gearshape", label: L("Audio, subtitles and playback info"), on: model.infoPanelOpen) {
                 model.infoPanelOpen = true
             }
             #else
-            toggle(icon: "gearshape", label: L("Audio, subtitles and playback info"), on: model.menuOpen,
-                   rotation: model.menuOpen ? .degrees(90) : .zero) {
+            // Lit for its own pages only: Audio and Subtitles have their button.
+            let gear = model.menuOpen && model.menuPage != .audio && model.menuPage != .subtitles
+            toggle(icon: "gearshape", label: L("Audio, subtitles and playback info"), on: gear,
+                   rotation: gear ? .degrees(90) : .zero) {
                 model.episodesOpen = false
                 model.menuOpen.toggle()
             }
@@ -236,6 +240,16 @@ struct PlayerBottomBar: View {
             }
             #endif
         }
+    }
+
+    /// Audio or Subtitles, one press away from their page.
+    private func trackButton(_ page: PlayerMenu.Page, icon: String) -> some View {
+        #if os(tvOS)
+        let on = false
+        #else
+        let on = model.menuOpen && model.menuPage == page
+        #endif
+        return toggle(icon: icon, label: page.title, on: on) { model.toggleTracks(page) }
     }
 
     /// Watch room and Chat, while in a room: the same button closes its card, the other switches tab.

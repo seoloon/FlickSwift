@@ -388,7 +388,7 @@ extension PlayerContent {
     @ViewBuilder fileprivate var menu: some View {
         ZStack {
             if model.menuOpen {
-                PlayerMenu(model: model, listHeight: height * 0.4)
+                PlayerMenu(model: model, listHeight: height * 0.4, maxHeight: max(160, height - 130))
                     .transition(.asymmetric(
                         insertion: .opacity.combined(with: .scale(scale: 0.94, anchor: .bottomTrailing)).combined(with: .offset(y: 12)),
                         removal: .opacity.combined(with: .scale(scale: 0.96, anchor: .bottomTrailing)).combined(with: .offset(y: 8))))

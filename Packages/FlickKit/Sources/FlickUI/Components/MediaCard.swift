@@ -164,16 +164,19 @@ private struct CardFace: View {
                 }
             }
             .overlay { Sheen(light: light).opacity(lifted && CardFocusTV.drawn ? 1 : 0).animation(.easeOut(duration: 0.25), value: lifted) }
+            // Glass only on the card under focus: a glass surface on every card,
+            // even an invisible one, costs a frame in three while scrolling.
             .overlay(alignment: .topLeading) {
-                if let source {
-                    ServerBadge(server: source, fontSize: 11)
-                        .padding(.horizontal, 8).padding(.vertical, 2)
-                        .flickGlass()
-                        .padding(8)
-                        .opacity(lifted ? 1 : 0)
-                        .offset(y: lifted ? 0 : -4)
-                        .animation(.easeOut(duration: 0.2), value: lifted)
+                ZStack {
+                    if let source, lifted {
+                        ServerBadge(server: source, fontSize: 11)
+                            .padding(.horizontal, 8).padding(.vertical, 2)
+                            .flickGlass()
+                            .padding(8)
+                            .transition(.opacity.combined(with: .offset(y: -4)))
+                    }
                 }
+                .animation(.easeOut(duration: 0.2), value: lifted)
             }
             .overlay(alignment: .topTrailing) {
                 if item.user.played {
@@ -181,7 +184,9 @@ private struct CardFace: View {
                         .font(.flick(size: 11, weight: .heavy))
                         .foregroundStyle(.white)
                         .frame(width: 24.ui, height: 24.ui)
-                        .flickGlass(in: Circle())
+                        // A flat disc, not glass: see the server badge above.
+                        .background(.black.opacity(0.6), in: Circle())
+                        .overlay { Circle().strokeBorder(.white.opacity(0.14), lineWidth: 1) }
                         .padding(8.ui)
                         .accessibilityHidden(true)
                 }

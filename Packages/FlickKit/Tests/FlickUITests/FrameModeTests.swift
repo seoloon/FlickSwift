@@ -91,6 +91,7 @@ import AppKit
         #expect(calls.value == ["fullscreen true, frame true, held true", "sized, held true"])
         #expect(app.frame)
         #expect(app.intro.run == 1, "one intro")
+        #expect(app.intro.brief, "a mode switch covers and fades, without the animation")
         #expect(!app.intro.held, "released once the window is full screen")
 
         await app.toggleFrame()

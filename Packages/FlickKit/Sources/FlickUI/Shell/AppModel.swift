@@ -624,7 +624,7 @@ public final class AppModel {
         guard !frame else { return setFrame(false) }
         enteringFrame = true
         defer { enteringFrame = false }
-        intro.play(held: true)
+        intro.play(held: true, brief: true)
         await intro.covering()
         setFrame(true)
         await frameWindow.sized()

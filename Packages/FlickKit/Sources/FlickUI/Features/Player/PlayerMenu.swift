@@ -42,6 +42,9 @@ struct PlayerMenu: View {
     let model: PlayerModel
     /// Lists scroll past this height (the desktop's 40 % of the window).
     var listHeight: CGFloat
+    /// The room above the bar: a taller page scrolls (an iPhone in landscape
+    /// with several audio tracks over the boost and delay rows).
+    var maxHeight: CGFloat
 
     @Environment(AppModel.self) private var app
     @Environment(\.frostedGlass) private var frosted
@@ -55,6 +58,7 @@ struct PlayerMenu: View {
     var body: some View {
         let page = model.menuPage
         let shape = RoundedRectangle(cornerRadius: metrics.radius2XL, style: .continuous)
+        ScrollView {
         ZStack(alignment: .top) {
             content(page)
                 .fixedSize(horizontal: false, vertical: true)
@@ -65,7 +69,10 @@ struct PlayerMenu: View {
                 .id(page)
                 .transition(.menuSlide(page == .root ? -48 : 48))
         }
-        .frame(height: height, alignment: .top)
+        }
+        .scrollDisabled((height ?? 0) <= maxHeight)
+        .scrollIndicators(.hidden)
+        .frame(height: height.map { min($0, maxHeight) }, alignment: .top)
         .padding(6)
         .frame(maxWidth: 384.ui)
         .clipShape(shape)
