@@ -1,6 +1,7 @@
 import Testing
 import Foundation
 import QuartzCore
+import SwiftUI
 import AVKit
 import FlickCore
 import FlickCatalog
@@ -14,12 +15,60 @@ import AppKit
 @testable import FlickPlayer
 @testable import FlickUI
 
+typealias Settings = FlickCore.Settings
+
 // `PlayerModel`: the flow of `DESK/ui/src/features/player/PlayerView.tsx`
 // (chrome timer, markers, Up Next and its countdown, prerolls, `ended`)
 // over a real `PlayerSession` driven by a scripted engine and `FakeProvider`.
 // Every timer runs on the `ManualClock`.
 
 @MainActor @Suite struct PlayerModelTests {
+    #if os(macOS)
+    // MARK: Typing over the player (the room chat)
+
+    private struct Composer: View {
+        let model: PlayerModel
+        let spatial: SpatialFocus
+        let typed: (String) -> Void
+        @State private var text = ""
+        @State private var keys = true
+        @FocusState private var focus: PlayerFocus?
+
+        var body: some View {
+            FlickTextField("Message", text: $text, autofocus: true)
+                .onChange(of: text) { typed(text) }
+                .modifier(PlayerKeys(model: model, focus: $focus, keys: $keys))
+                .environment(\.spatialFocus, spatial)
+                .environment(Router())
+        }
+    }
+
+    @Test func spaceTypedInATextFieldIsTheFieldsNotPlayPause() async throws {
+        let f = try fixture()
+        await started(f)
+        await until("playing") { !f.engines.made.isEmpty }
+        let spatial = SpatialFocus()
+        var typed = ""
+        let app = NSApplication.shared
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 300, height: 120), styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: Composer(model: f.model, spatial: spatial) { typed = $0 })
+        window.makeKeyAndOrderFront(nil)
+        defer { window.close() }
+        await until("field focused") { spatial.typing }
+        for (characters, code) in [("a", UInt16(0)), (" ", 49), ("b", 11)] {
+            for type in [NSEvent.EventType.keyDown, .keyUp] {
+                app.sendEvent(try #require(NSEvent.keyEvent(
+                    with: type, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber, context: nil,
+                    characters: characters, charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code)))
+            }
+        }
+        await until("typed") { typed.hasSuffix("b") }
+        #expect(typed == "a b")
+        #expect(!f.engine.commands.contains(.togglePause))
+    }
+    #endif
+
     // MARK: Fixture
 
     @MainActor private struct Fixture {

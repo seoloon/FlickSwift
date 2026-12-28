@@ -618,11 +618,12 @@ private struct ErrorScreen: View {
 
 /// The keys and remote buttons of the player, through `PlayerModel.handle`.
 /// A dialog open over the player takes Back first (D9).
-private struct PlayerKeys: ViewModifier {
+struct PlayerKeys: ViewModifier {
     let model: PlayerModel
     var focus: FocusState<PlayerFocus?>.Binding
     @Binding var keys: Bool
     @Environment(Router.self) private var router
+    @Environment(\.spatialFocus) private var spatialFocus
 
     func body(content: Content) -> some View {
         #if os(tvOS)
@@ -643,6 +644,8 @@ private struct PlayerKeys: ViewModifier {
         content
             .onInput(perform: input)
             .onKeyPress(keys: [.space, .return, .upArrow, .downArrow, .leftArrow, .rightArrow]) { key in
+                // A text field (the room chat) keeps its keys: this handler sees them before it does.
+                if spatialFocus?.typing == true { return .ignored }
                 let mapped: PlayerKey = switch key.key {
                 case .space: .playPause
                 case .return: .activate
