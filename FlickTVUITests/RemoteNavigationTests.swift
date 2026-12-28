@@ -867,6 +867,35 @@ final class RemoteNavigationTests: XCTestCase {
         XCTAssertTrue(app.buttons["Info"].waitForExistence(timeout: 5), "down opens the info panel (focus on \(focusedLabel))", file: file, line: line)
     }
 
+    /// The room chat over the player: Left from the message field goes back to
+    /// the video, the timeline focused.
+    func testLeftLeavesTheChatForTheVideo() throws {
+        let media = try XCTUnwrap(ProcessInfo.processInfo.environment["FLICK_UITEST_MEDIA"], "TEST_RUNNER_FLICK_UITEST_MEDIA=<sdr-h264.mp4>")
+        launch("-FlickDemoWatch", "-FlickDemoPlayer", media)
+        XCTAssertTrue(app.descendants(matching: .any)["Position"].waitForExistence(timeout: 30), "the player opens")
+        press(.playPause)
+        press(.up)
+        // To the gear at the end of the bar, then back over Subtitles and Audio.
+        for _ in 0..<6 { press(.right) }
+        for _ in 0..<3 { press(.left) }
+        press(.select)
+        let message = app.staticTexts["Ready when you are."]
+        XCTAssertTrue(message.waitForExistence(timeout: 5), "the chat opens (focus on \(focusedLabel))")
+        press(.select)
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        app.typeText("hi")
+        // Down to "done", which sends (Menu would drop the text).
+        for _ in 0..<4 { press(.down) }
+        press(.select)
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(focusedLabel, "Message", "after sending, back on the field")
+        press(.left)
+        XCTAssertTrue(message.waitForNonExistence(timeout: 5), "Left from the field closes the chat")
+        XCTAssertTrue(app.descendants(matching: .any)["Position"].exists, "the player stays")
+        press(.down)
+        XCTAssertTrue(app.buttons["Info"].waitForExistence(timeout: 5), "the timeline has the focus: Down opens the info panel")
+    }
+
     private func launch(_ arguments: String...) {
         continueAfterFailure = false
         let app = XCUIApplication()

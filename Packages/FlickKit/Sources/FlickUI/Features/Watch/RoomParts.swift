@@ -121,6 +121,8 @@ struct ChatView: View {
     var room: RoomState
     /// The messages' height; `nil`: 96 to 288 pt (the room page).
     var listHeight: CGFloat? = nil
+    /// The player's panel (tvOS): Left from the field, the video being on that side.
+    var leave: (() -> Void)? = nil
     @State private var text = ""
 
     var body: some View {
@@ -173,6 +175,10 @@ struct ChatView: View {
         HStack(alignment: .bottom, spacing: 8) {
             FlickTextField(L("Message"), text: $text, prompt: L("Say something…"), onSubmit: send)
                 .takesRemoteFocusOnAppear()
+                #if os(tvOS)
+                // Send is off with nothing typed, and the keyboard's "done" sends: Left has nowhere else to go.
+                .onMoveCommand { if $0 == .left { leave?() } }
+                #endif
             FlickButton(icon: "paperplane", size: .icon, label: L("Send"), action: send)
                 .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }

@@ -419,7 +419,15 @@ extension PlayerContent {
         ZStack(alignment: .topTrailing) {
             Color.clear
             if let tab = model.shownPanel, let room = app.watch.room {
-                RoomPanel(room: room, tab: tab, maxHeight: height - 40)
+                RoomPanel(room: room, tab: tab, maxHeight: height - 40) {
+                    model.togglePanel(.chat)
+                    // As Back does: the bar is disabled until the panel is gone, so ask twice.
+                    focus = .timeline
+                    Task { @MainActor in
+                        await Task.yield()
+                        focus = .timeline
+                    }
+                }
                     .padding(.trailing, 32)
                     .padding(.vertical, 20)
                     .transition(.opacity.combined(with: .offset(x: 40)))

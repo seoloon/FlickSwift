@@ -19,6 +19,8 @@ struct RoomPanel: View {
     var tab: Tab
     /// The management tab scrolls past this height (the desktop's 50 vh).
     var maxHeight: CGFloat
+    /// tvOS: Left from the chat's field goes back to the video.
+    var leaveChat: (() -> Void)? = nil
 
     /// The chat's messages get a set height: a scroller with only a ceiling
     /// shrank to its floor over the controls (macOS), or left the tvOS panel empty.
@@ -49,7 +51,7 @@ struct RoomPanel: View {
                 .font(.flick(size: 12, weight: .semibold)).foregroundStyle(.white.opacity(0.6))
                 .padding(.horizontal, 4)
                 .accessibilityAddTraits(.isHeader)
-            if chat { ChatView(room: room, listHeight: chatHeight) } else { management }
+            if chat { ChatView(room: room, listHeight: chatHeight, leave: leaveChat) } else { management }
         }
         .padding(12)
         #if os(tvOS)

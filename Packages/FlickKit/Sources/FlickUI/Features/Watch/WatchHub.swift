@@ -36,7 +36,16 @@ public final class WatchHub {
     /// The status was read at least once: the Watch screen waits for it instead of showing "not set up".
     private(set) var statusLoaded = false
     /// The room, while one is open.
-    var room: RoomState? { client?.room }
+    var room: RoomState? {
+        #if DEBUG
+        // The demo room reaches the player too (its room buttons and panel).
+        if WatchDemo.isOn { return Self.demoRoom }
+        #endif
+        return client?.room
+    }
+    #if DEBUG
+    private static let demoRoom = WatchDemo.room
+    #endif
     /// Whether a room is open, set only when that flips (`roomChanged`): what
     /// the navigation reads, so the room's every update does not redraw it.
     private(set) var roomOpen = false
