@@ -15,6 +15,14 @@
 
 > **Mac : commencer par `docs/MAC-START-HERE.md`** (ordre de travail, règles, ce qu'il faut demander à l'auteur).
 
+## 0.0000000 Mac, 2026-12-28 : deux bugs du chat, README, TestFlight 0.1.0 (12)
+
+- **Chat au clavier (Mac / iPad)** : le `onKeyPress` du lecteur, posé au-dessus du champ, avalait Espace, Entrée et les flèches. Il les laisse au champ pendant la saisie (`SpatialFocus.typing`).
+- **Chat sur tvOS** : seul Menu en sortait. « Gauche » depuis le champ ferme le chat et rend le focus à la barre. Test : `testLeftLeavesTheChatForTheVideo` (demande `TEST_RUNNER_FLICK_UITEST_MEDIA`). En Debug, la room de `-FlickDemoWatch` est maintenant aussi visible dans le lecteur.
+- **README.md** ajouté, sur la structure de celui de Flick Desktop.
+- **Captures** : lanceurs et apps de démo dans `~/Desktop/Flick captures/` (hors Git).
+- **TestFlight 0.1.0 (12)** envoyé sur iOS, tvOS et macOS à la demande de l'auteur, tag `v0.1.0-b12` (posé sur le commit du README, code identique). L'auteur pense que c'est la dernière build avant l'App Store. Prochain envoi : build 13. Toujours pas de 1.0 sans sa décision.
+
 ## 0.000000 Mac, 2026-12-19 : boutons Audio / Sous-titres, fluidité du Mac, TestFlight 0.1.0 (11)
 
 - **Lecteur** : deux boutons (Audio, Sous-titres) à côté de la roue ouvrent directement leur page (`PlayerModel.toggleTracks`) ; sur tvOS, l'onglet du panneau d'infos. Le menu défile quand il dépasse la place au-dessus de la barre (iPhone, plusieurs pistes).
